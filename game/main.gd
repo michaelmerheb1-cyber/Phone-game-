@@ -287,7 +287,10 @@ func _loud() -> float:
 func _between() -> void:
 	match sim.phase:
 		"spare": screens.spare()
-		"keep": screens.keep()
+		"keep":
+			if sim.wins == 6 and not sim.endless and not sim.tally.has("ending"):
+				screens.ending()
+			else: screens.keep()
 		"shop":
 			if _exiled_in != sim.hall_no and sim.exiles > 0:
 				_exiled_in = sim.hall_no
@@ -424,6 +427,22 @@ func _picked(what: String, id: String) -> void:
 		"spare":
 			sim.spare(id == "1")
 			state = "play"
+		"finish", "endless":
+			if sim.wins != 6 or sim.phase != "keep" or sim.tally.has("ending"): return
+			sim.count("ending")
+			save.best = maxi(int(save.best), sim.hall_no)
+			if sim.wicks >= 5:
+				save["quiet_room"] = true
+				audio.play("bell_perfect")
+			if what == "finish":
+				_discard_run()
+				_bank()
+				_demo()
+				screens.title(save, "+%d embers brought home" % gain)
+			else:
+				_store()
+				_checkpoint()
+				screens.keep()
 		"keep":
 			sim.keep(id)
 			state = "play"

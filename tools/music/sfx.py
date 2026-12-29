@@ -45,14 +45,25 @@ def phone_body(x, drive, f=1300.):
     """for the big ones that drowned: leans on 400 Hz to 3 kHz, then squeezes, so there is more sound under the same peak"""
     return np.tanh(drive * norm(tone(x, ("ls", 260, -5), ("pk", f, 4.5, .5), ("hs", 5200, -3))))
 # --- the gun. A phone hears 1.5 to 5 kHz best: each shot is a crack there, a short body, and almost no tail
-@sound(.070)
+def hammer(d, key, low, tail):
+    # Short pressure wave, noisy muzzle and a separate mechanical return.
+    body = np.tanh(2.8 * sweep(d, low * 2.3, low, .008)) * ex(d, tail)
+    bark = norm(bp(nz(d, key), 320, 1850) * ex(d, tail * .74))
+    crack = norm(bp(nz(d, key, 1), 1800, 5900) * ex(d, .004, .00025))
+    latch = norm(bp(nz(d, key, 2), 1150, 4300) * ex(d, .005))
+    return np.tanh(1.55 * mix(d, (body, 0, .54), (bark, 0, .95),
+                               (crack, 0, .82), (latch, tail * 1.8, .28)))
+
+@sound(.105)
 def shot():
-    d = .070; crack = bp(nz(d, "shot"), 1700, 4600) * ex(d, .0050, .0004); snap = np.tanh(1.8 * sweep(d, 3400, 620, .0055)) * ex(d, .010, .0004); b = np.tanh(2 * sweep(d, 560, 185, .009)) * ex(d, .013)
-    return edge(np.tanh(1.7 * mix(d, (norm(crack), 0, .85), (snap, 0, .75), (b, 0, .45), (bone(1, 1760.), .018, .10))), 5)
-@sound(.40)
+    return hammer(.105, "shot", 163, .018)
+
+@sound(.35)
 def heavy():
-    d = .4; b = np.tanh(3.0 * sweep(d, 420, 98, .026)) * ex(d, .070); snap = np.tanh(2.2 * sweep(d, 3000, 430, .010)) * ex(d, .026, .0004); k = bp(nz(d, "heavy"), 1300, 4600) * ex(d, .022, .0004)
-    return room(edge(np.tanh(2.0 * mix(d, (b, 0, .75), (snap, 0, .8), (norm(k), 0, .85), (anvil(0, 1174.7, .08, .3), .003, .28), (chain(2, 4, .05), .10, .12))), 4.5), .18, .6, 400)
+    return room(mix(.35, (hammer(.35, "cannon", 93, .045), 0, .86),
+                    (anvil(0, 736., .08, .28), .005, .24),
+                    (chain(2, 4, .06), .088, .13)), .19, .58, 300)
+
 @sound(.13)
 def laser():
     d = .13; t = T(d); f = 1174.7 + 2600 * np.exp(-t / .022); ph = 2 * np.pi * np.cumsum(f) / SR
@@ -159,17 +170,18 @@ def block():
     return norm(y) * .9 + .35 * norm(s) + anvil(2, 880., .07, .3)[:len(t)] * .30
 @sound(.45)
 def slam():
-    r = rs("slam"); sp = np.zeros(int(.4 * SR))
-    for i in range(16): a = r.random() ** 1.5 * .28; k = T(.05); f = r.uniform(280, 900); b = np.sin(2 * np.pi * np.cumsum(f * (1 + 1.2 * k / .05)) / SR) * np.exp(-k / .012); j = int(a * SR); sp[j:j + len(b)] += b * r.uniform(.2, 1)
-    slap = np.tanh(2.6 * sweep(.45, 1300, 360, .022)) * ex(.45, .050, .0005); splat = bp(nz(.4, "slam"), 480, 2800) * ex(.4, .060, .002)
-    return room(phone_body(mix(.45, (np.tanh(3 * sweep(.45, 160, 48, .03)) * ex(.45, .08), 0, .6), (slap, 0, .85), (norm(splat), 0, 1.0), (norm(sp), .02, .50), (highp(nz(.45, "siz"), 4500) * ex(.45, .14, .03), 0, .08)), 1.8), .15, .6)
+    grit = bp(nz(.45, "grit"), 330, 3700) * ex(.45, .084)
+    return room(mix(.45, (hammer(.45, "slam", 70, .071), 0, .76),
+                    (norm(grit), .02, .63), (shards(12, .19, 850, 3900, "stone"), .013, .18)), .26, .7)
 
-# --- warnings and big moments
 @sound(.52)
-def windup():      # two horn notes, always the same: low then the wrong one above it. Its colour sits at 700 to 2500 Hz, where the boss music leaves a gap
-    def horn(n, l, v): return norm(brass(midi(n) + 12, l, 1., False, 3, 1.2, 5, growl=.25, vib=0) * .9 + brass(midi(n), l, 1., False, 3, 1.3, 5, growl=.3, vib=0)) * v
-    x = mix(.52, (horn("A3", .13, .85), 0, 1), (horn("Eb4", .22, 1.), .19, 1), (boots(1, 6, .003), 0, .25), (boots(2, 6, .003), .19, .3))
-    return room(np.tanh(2.0 * norm(tone(x, ("hp", 260), ("pk", 1050, 7, .7), ("pk", 2000, 7, .8), ("hs", 4500, -3)))), .10, .7, 500)
+def windup():
+    # Two strokes on a strained iron chain followed by the rising tension.
+    scrape = band(.52, 420, 3100, "strain") * swell(.52, .80)
+    metal = anvil(1, 830., .04, .29)
+    return room(mix(.52, (metal, 0, .64), (metal, .175, .88),
+                    (norm(scrape), 0, .52), (chain(2, 6, .14), 0, .26)), .15, .8)
+
 @sound(.45)
 def snort():
     def puff(d, k): return bp(nz(d, "sn", k), 350, 1500) * swell(d, .18, 1, 1.8) + .5 * bp(nz(d, "sm", k), 2200, 4200) * swell(d, .15, 1, 2.2)

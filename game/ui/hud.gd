@@ -86,10 +86,10 @@ func _teach() -> void:
 	if sim != null and sim.last_perfect > 0.0: _rang = true
 	if sim != null and lesson == 2 and note_t > 0.0 and note_small.begins_with("Tap when") and sim.bell < 0.95: note_t = 0.0      # it has been rung
 	if sim == null or lesson >= 9 or note_t > 0.0: return
-	if lesson == 0 and sim.t > 0.2: lesson = 1; say("", "Drag to walk. Walk through a banner", 3.4)
+	if lesson == 0 and sim.t > 0.2: lesson = 1; say("", "Drag to steer. Cross a banner to choose", 3.4)
 	elif lesson == 1 and sim.bell >= 1.0 and sim.t > 5.0: lesson = 2; say("", "Tap when the ring closes on the bell", 5.0)
 	elif lesson in [2, 3] and not _rang and sim.t > 23.0 and sim.bell >= 1.0 and _again < 2: _again += 1; say("", "Tap when the ring closes on the bell", 5.0)      # not rung yet: say it once more
-	elif lesson == 2 and sim.t > 17.0: lesson = 3; say("", "The number is their health. Shoot first", 3.6)
+	elif lesson == 2 and sim.t > 17.0: lesson = 3; say("", "Numbers show enemy health", 3.6)
 	elif lesson == 3 and sim.t > 30.0: lesson = 9; say("", "Kill the colored ones, get what they carry", 3.6)
 
 
@@ -155,17 +155,7 @@ func _draw() -> void:
 		var r := Rect2(92, top + 26, w - 92 - 66, 22)
 		_text(Vector2(r.get_center().x, top + 18), sim.boss_def.name, 20, Color("#ffd9a8"), 1)
 		_bar(r, sim.mhp[sim.boss] / sim.mmax[sim.boss], Kit.RED)
-		var under := r.end.y + (42.0 if sim.boss_def.id == "silence" else 26.0)
-		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5 + 24, under), "This one can not be stopped: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
-		elif sim.boss_wind > 0.0: _text(Vector2(w * 0.5 + 24, under), "Ring on the beat to stop it" if sim.bell > 0.85 else "Dodge!", 17, Color("#ffe27a"), 1, Kit.TEXT, 5)
-	if sim.boss >= 0 and sim.boss_def.id == "silence":      # its light: only in the light can it be hurt
-		var r := Rect2(118, top + 52, w - 118 - 66, 13)
-		var dark := sim.light < 0.26
-		_bar(r, sim.light, Color("#5a7dff") if dark else Kit.FIRE)
-		_flame(Vector2(106, top + 60), 11.0, Color("#4a62c8") if dark else Color("#ff7a26"))
-		if dark and sim.boss_wind <= 0.0: _text(Vector2(w * 0.5 + 24, r.end.y + 20), "Too dark to hurt it. Kill to light the hall", 16, Color("#a8c0ff"), 1, Kit.TEXT, 5)
-	elif sim.boss >= 0 and sim.boss_def.id == "paymaster" and sim.boss_wind <= 0.0 and sim.door < 0.5 and sim.fight < 12.0:
-		_text(Vector2(w * 0.5 + 24, top + 74), "Shut tight. Wait until its door opens", 17, Color("#ffd9a8"), 1, Kit.TEXT, 5)
+		_boss_readout(r, w, foot)
 	_omen(w, top)
 	if sim.phase in ["walk", "rush"]:
 		_build(w, top)
@@ -213,7 +203,7 @@ func _draw() -> void:
 			var right_ := hero_px.x < w * 0.52
 			at_ = Vector2(clampf(hero_px.x + (half_ + 52.0) * (1.0 if right_ else -1.0), 26.0 + half_, w - 12.0 - half_), hero_px.y + 92.0)
 		_text(at_ + Vector2(0, -26.0 - up_ - fl_[4]), fl_[0], fl_[3], Color(fl_[1], a_), 1, Kit.TITLE, int(9 * a_))
-	if sim.phase in ["walk", "rush"]: _stats(w, foot)
+	if sim.phase in ["walk", "rush"] and _ring_t <= 0.0: _stats(w, foot)
 	if _ring_t > 0.0:
 		var a := clampf(_ring_t * 4.0, 0.0, 1.0)
 		var up := (0.9 - _ring_t) * 26.0
@@ -308,6 +298,63 @@ func rise(t: String, c: Color, sz := 24) -> void:
 
 
 ## His gun in two numbers, small, over the bell: so every pick can be seen to count.
+const ATTACK := {
+	"pour": "Leave the wax lane", "march": "Move wide", "pour2": "Two strikes",
+	"sweep": "Find the gap", "swing": "Follow the sweep", "keys": "Switch lanes",
+	"flood": "Hold the center", "drop": "Dodge the circles", "rain": "Keep moving",
+	"charge": "Avoid the thorns", "roots": "Slip between roots", "cage": "Dodge inside the ice",
+	"clapper": "Swing • watch the walls", "hush": "Find the lit gap", "steal": "Sidestep",
+	"crowd": "Reinforcements"
+}
+
+
+func _boss_readout(r: Rect2, w: float, foot: float) -> void:
+	var center := r.get_center().x
+	var y := r.end.y + 21
+	var hint := ""
+	var ink := Color("#ffdeb2")
+	match sim.boss_def.id:
+		"silence":
+			_bar(Rect2(r.position.x, y - 16, r.size.x, 8), sim.light, Kit.FIRE)
+			y += 11
+			if sim.light < 0.26: hint = "Kill the crowd for light"
+		"paymaster":
+			hint = "Open! Aim inside" if sim.door > 0.5 else "Armored • clear the sides"
+			if sim.door > 0.5: ink = Kit.GOLD
+		"gardeners":
+			var mate := sim.mk.find(DB.kind["thin"])
+			if mate >= 0 and mate < sim.n:
+				ink = Color("#87ffc2")
+				_bar(Rect2(r.position.x, y - 16, r.size.x, 8), sim.mhp[mate] / sim.mmax[mate], ink)
+				y += 11
+				hint = "Healer on the right"
+			elif sim.fight > 1.0: hint = "Healer returns in %ds" % ceili(sim.mate_t)
+	if hint != "": _text(Vector2(center, y), hint, 15, ink, 1, Kit.TEXT, 4)
+	if sim.zones.is_empty() and sim.boss_wind <= 0: return
+	# Project the whole reachable floor into a strip above the thumb. The next
+	# strike fills from the bottom. Later rows of keys must not hide this one.
+	var band := Rect2(22, foot - 110, w - 144, 22)
+	var scale_x := band.size.x / (Sim.HALF * 2)
+	var mid := band.get_center().x
+	draw_style_box(Kit.box(Color("#120d19ee"), Kit.BRONZE, 6, 1, 0), band.grow(3))
+	for z in sim.zones:
+		if z.wait > 0 or (z.t <= 0 and z.stay <= 0): continue
+		var left := maxf(band.position.x, mid + (z.x - z.w * 0.5 - 0.1) * scale_x)
+		var right := minf(band.end.x, mid + (z.x + z.w * 0.5 + 0.1) * scale_x)
+		if left >= right: continue
+		var fill := clampf(1.0 - z.t / z.m, 0.0, 1.0)
+		var color := Color("#ff5850") if not z.iron else Color("#cc8aff")
+		draw_rect(Rect2(left, band.position.y, right - left, band.size.y), Color(color, 0.22))
+		draw_rect(Rect2(left, band.end.y - band.size.y * fill, right - left, band.size.y * fill), color)
+	var pos := Vector2(mid + (sim.x + Sim.BODY) * scale_x, band.get_center().y)
+	draw_circle(pos, 8, Color.BLACK)
+	draw_circle(pos, 5.5, Color.WHITE)
+	var callout: String = ATTACK.get(sim.boss_move, "")
+	if sim.boss_wind > 0 and sim.bell >= 1.0 and sim.boss_guard <= 0:
+		callout = "Bell on beat to interrupt"
+	_text(Vector2(mid, band.position.y - 12), callout, 17, Color("#fff1ca"), 1, Kit.TITLE, 5)
+
+
 func _stats(w: float, foot: float) -> void:
 	var x := w - 12.0
 	var y := foot - 176.0
@@ -322,12 +369,12 @@ func _offer(w: float, foot: float) -> void:
 		if g.z > 3.0 or g.z < -33.0: continue      # nine seconds to read it
 		# from the second hall on, what he has picked before needs no card until he is close: the banner says it all
 		var from_ := -33.0
-		if sim.hall_no > 1 and known.has(_name_of(g.kind, g.l)) and known.has(_name_of(g.kind, g.r)): from_ = -15.0
+		if g.kind != "rune" and sim.hall_no > 1 and known.has(_name_of(g.kind, g.l)) and known.has(_name_of(g.kind, g.r)): from_ = -15.0
 		if g.z < from_: break
 		var show := smoothstep(from_, from_ + 2.0, g.z)
 		if g.used and g.has("took"): known[_name_of(g.kind, g.l if g.took == 0 else g.r)] = true
 		if g.used: show = 1.0 - smoothstep(1.4, 3.0, g.z)
-		var tall_ := 94.0 if g.kind == "rune" else 64.0      # only as tall as its words need, so the floor stays in sight
+		var tall_ := 106.0 if g.kind == "rune" else 64.0      # only as tall as its words need, so the floor stays in sight
 		var r := Rect2(12, foot - 68.0 - tall_, w - 128.0, tall_)
 		var half := (r.size.x - 6.0) * 0.5
 		for side in 2:
@@ -347,7 +394,12 @@ func _offer(w: float, foot: float) -> void:
 			if g.kind == "rune":
 				var e := sim.evolution_with(o)
 				if not e.is_empty(): extra = "Makes %s" % e.name
-				elif DB.rune[o].mods.get("weight", 0.0) >= 50.0: extra = "Heavy: slower gun"
+				else:
+					var weight: float = DB.rune[o].mods.get("weight", 0.0)
+					if weight > 0:
+						var factor := Sim.weight_factor(sim.S.weight_now + weight) / Sim.weight_factor(sim.S.weight_now)
+						extra = "Weight −%d%% rate" % roundi((1.0 - factor) * 100.0)
+					if sim.runes.has(o): title += " ×%d" % (sim.runes[o] + 1)
 			var ts := 19
 			while ts > 14 and Kit.TITLE.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > half - 10.0: ts -= 1
 			var lines := _wrap(text, 16 if catch_ else 15, half - 12.0)

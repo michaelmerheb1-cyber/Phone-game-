@@ -146,6 +146,7 @@ func title(save: Dictionary, news := "") -> void:
 	t.offset_top = top + 34
 	add_child(t)
 	var line := news if news != "" else ("Best: hall %d" % int(save.best) if int(save.best) > 0 else "Ring the light back into the dark")
+	if news.is_empty() and save.get("quiet_room", false): line += "  •  Five flames saved"
 	var u := Kit.label(line, 18, Kit.GOLD if news != "" else Kit.SOFT)
 	u.add_theme_constant_override("outline_size", 8)
 	u.add_theme_color_override("font_outline_color", Color("#1a0a1c"))
@@ -399,6 +400,7 @@ func runes(back: String, news := "") -> void:
 	var now := []
 	for g in sim.gates:
 		if g.kind == "rune" and not g.used: now.append_array([g.l, g.r])
+	sim.rune_pool()
 	var order: Array = sim.deck.duplicate()
 	order.sort_custom(func(a, b): return _rank(a, now) < _rank(b, now))
 	for id in order:
@@ -420,7 +422,9 @@ func runes(back: String, news := "") -> void:
 		var line: String = "Exiled. It won't show up again" if out else r.text
 		v.add_child(Kit.label(line, 15, Color("#ff8a78") if out else Kit.SOFT, false, false))
 		var tag := ""
-		if not out and id in now: tag = "On a banner now"
+		var pair := sim.evolution_with(id)
+		if not out and not pair.is_empty(): tag = "Makes " + pair.name
+		elif not out and id in now: tag = "On a banner now"
 		elif not out and sim.runes.has(id): tag = "You carry it"
 		if tag != "": v.add_child(Kit.label(tag, 14, Kit.GOLD, false, false))
 		h.add_child(v)
@@ -458,7 +462,8 @@ func runes(back: String, news := "") -> void:
 
 
 func _rank(id: String, now: Array) -> int:
-	return 100 + DB.runes.find(DB.rune[id]) if id in sim.exiled else (0 if id in now else 10) + DB.runes.find(DB.rune[id])
+	var group := 3 if id in sim.exiled else 0 if id in now else 1 if not sim.evolution_with(id).is_empty() else 2
+	return group * DB.runes.size() + DB.runes.find(DB.rune[id])
 
 
 class Cross extends Control:
@@ -501,7 +506,7 @@ func _build() -> Control:
 		var names: Array = []
 		for id in sim.items: names.append(DB.item[id].name + (" x%d" % sim.items[id] if sim.items[id] > 1 else ""))
 		v.add_child(Kit.label("Items: " + ", ".join(names), 15, Kit.SOFT))
-	v.add_child(Kit.label("Damage %s   %s shots a second%s" % [DB.short(sim.S.damage), str(snappedf(sim.S.firerate, 0.1)), "" if sim.S.weight_now < 3.0 else "   %d%% heavy" % int(100.0 - 10000.0 / (100.0 + sim.S.weight_now * 0.62))], 16, Kit.SOFT))
+	v.add_child(Kit.label("Damage %s   %s shots a second%s" % [DB.short(sim.S.damage), str(snappedf(sim.S.firerate, 0.1)), "" if sim.S.weight_now < 3.0 else "   %d%% slower" % int(100.0 - 100.0 * Sim.weight_factor(sim.S.weight_now))], 16, Kit.SOFT))
 	return v
 
 
@@ -536,10 +541,51 @@ func spare() -> void:
 	c.add_child(Kit.label("Get %s gold." % DB.short(250.0 * sim.hall_no), 16, Kit.SOFT))
 
 
+class WickLights extends Control:
+	var lit := 0
+	var elapsed := 0.0
+
+	func _process(dt: float) -> void:
+		elapsed += dt
+		if elapsed < 1.6: queue_redraw()
+
+	func _draw() -> void:
+		for i in 5:
+			var at := Vector2(size.x / 2 + (i - 2) * 46, 53 - (2 - absi(i - 2)) * 6)
+			draw_rect(Rect2(at - Vector2(8, 0), Vector2(16, 83 - at.y)), Color("#c77d47"))
+			draw_rect(Rect2(at - Vector2(6, 0), Vector2(6, 83 - at.y)), Color("#ffce80"))
+			draw_line(at, at - Vector2(0, 9), Color("#6d3625"), 3)
+			if i >= lit: continue
+			var glow := smoothstep(i * 0.2, i * 0.2 + 0.4, elapsed)
+			var flame := at - Vector2(0, 13)
+			for radius in [28, 20, 14]: draw_circle(flame, radius, Color(1, 0.45, 0.05, 0.12 * glow))
+			draw_colored_polygon(PackedVector2Array([flame + Vector2(-7, 2), flame + Vector2(2, -20), flame + Vector2(7, 2)]), Color(1, 0.48, 0.08, glow))
+			draw_circle(flame, 7, Color(1, 0.72, 0.15, glow))
+			draw_circle(flame + Vector2(0, 2), 4, Color(1, 1, 0.84, glow))
+
+
+func ending() -> void:
+	var c := _sheet("ending", 0.80)
+	var saved := sim.wicks >= 5
+	c.add_child(Kit.label("The Quiet Room" if saved else "The last toll", 38, Kit.INK, true))
+	var lights := WickLights.new()
+	lights.lit = sim.wicks
+	lights.custom_minimum_size.y = 96
+	c.add_child(lights)
+	var story := "The bell falls silent. You carry its last note home. Spare all five flames on another descent to open the Quiet Room."
+	if saved: story = "You set five wicks in the cold wax. One by one, the keepers you spared take their places at the bell. For the first time in a hundred years, it rings for morning."
+	c.add_child(Kit.label(story, 19, Kit.INK))
+	c.add_child(Kit.label("6 halls   •   %d kills   •   %d/5 wicks" % [sim.kills, sim.wicks], 18, Kit.GOLD, true))
+	c.add_child(_b("Return to the tower", "finish", "", true, 23))
+	c.add_child(Kit.label("Bank your embers and end this run.", 16, Kit.SOFT))
+	c.add_child(_b("Enter Endless", "endless", "", false, 22))
+	c.add_child(Kit.label("Keep playing with tougher enemies each hall.", 16, Kit.SOFT))
+
+
 func keep() -> void:
 	var c := _sheet("keep", 0.72)
 	c.add_child(Kit.label("Keep one rune", 42, Kit.INK, true))
-	c.add_child(Kit.label("It comes with you. The others stay behind.", 18, Kit.SOFT))
+	c.add_child(Kit.label("Keep one copy. Evolutions, items and gems stay with you.", 18, Kit.SOFT))
 	for id in sim.runes:
 		c.add_child(_card("rune", "keep", id, DB.rune[id].name, DB.rune[id].text))
 	if sim.runes.is_empty(): c.add_child(_b("Go on", "keep", ""))
@@ -589,7 +635,7 @@ func shop() -> void:
 func door() -> void:
 	var c := _sheet("door", 0.86)
 	c.add_child(Kit.label("Pick a door", 42, Kit.INK, true))
-	c.add_child(Kit.label("Next is hall %d. Monsters have twice the health." % (sim.hall_no + 1), 18, Kit.SOFT))
+	c.add_child(Kit.label("Hall %d • Choose your next boss" % (sim.hall_no + 1), 18, Kit.SOFT))
 	for id in sim.doors:
 		var h: Dictionary = DB.hall[id]
 		var b := _b(h.name, "door", id, false, 30)

@@ -233,6 +233,10 @@ func ev(k: String, a = 0.0, b = 0.0, c = 0.0, d = 0, id := 0) -> void:
 
 # ------------------------------------------------------------------ numbers
 
+static func weight_factor(weight: float) -> float:
+	return 100.0 / (100.0 + maxf(0.0, weight) * 0.36)
+
+
 func calc() -> void:
 	var m := {}
 	for id in runes:
@@ -250,7 +254,7 @@ func calc() -> void:
 	var g := func(k: String) -> float: return m.get(k, 0.0)
 	var rich := floorf(gold / 500.0)
 	var weight := maxf(0.0, g.call("weight"))
-	var slow := 100.0 / (100.0 + weight * 0.36)
+	var slow := weight_factor(weight)
 	var armor: float = g.call("armor") + g.call("rich_armor") * rich
 	var trade: float = armor * minf(1.0, g.call("trade_skin"))
 	armor -= trade
@@ -1341,6 +1345,9 @@ func _start_boss() -> void:
 	boss_step = 0
 	boss_mad = false
 	boss_guard = 0
+	boss_move = ""
+	boss_wind = 0.0
+	zones.clear()
 	boss_near = 0.0
 	boss_worn = 0
 	door = 0.0
@@ -1402,7 +1409,7 @@ func _lead_captain(dt: float) -> void:
 	if cap_t > 0.0 or mstun[cap_i] > 0.0: return
 	cap_t = 2.5
 	cap_wind = 1.0
-	_zone(clampf(x, -HALF + 0.8, HALF - 0.8), 2.0, 1.0, "lane")
+	_zone(clampf(x + BODY, -HALF + 0.8, HALF - 0.8), 2.0, 1.0, "lane")
 	ev("snort", mx[cap_i], mz[cap_i])
 
 
@@ -1440,7 +1447,7 @@ func power() -> float:
 
 ## A marked place on the floor. It hits when the mark is full. stay: how long it goes on hurting after that.
 func _zone(px: float, w: float, warn: float, kind := "lane", delay := 0.0, stay := 0.0) -> void:
-	if is_nan(px) and delay <= 0.0: px = clampf(x, -HALF + 0.4, HALF - 0.4)
+	if is_nan(px) and delay <= 0.0: px = clampf(x + BODY, -HALF + 0.4, HALF - 0.4)
 	zones.append({"x": px, "w": w, "t": warn, "m": warn, "kind": kind, "iron": boss_guard > 0, "wait": delay, "z": 0.0, "done": 0.0, "stay": stay, "bite": 0.0, "age": 0.0})
 
 
@@ -1493,17 +1500,18 @@ func _boss_think(dt: float) -> void:
 	var warn := (ceilf(bt + (1.7 if angry else 2.2)) - bt) * 60.0 / BPM
 	mt[boss] = warn + 0.35
 	boss_move = mv_
-	boss_wind = warn
+	# Match the interrupt window to the first actual impact.
+	boss_wind = warn + float({"charge": 0.1, "sweep": 0.4, "flood": 0.3, "hush": 0.8}.get(mv_, 0.0))
 	ev("windup", 0.0, 0.0, 0.0, mv_)
 	match mv_:
-		"pour": _zone(clampf(x, -HALF + 0.9, HALF - 0.9), 2.0, warn)
+		"pour": _zone(clampf(x + BODY, -HALF + 0.9, HALF - 0.9), 2.0, warn)
 		"pour2":
-			_zone(clampf(x, -HALF + 0.9, HALF - 0.9), 1.9, warn)
-			var o := x + (3.4 if x < 0.0 else -3.4)
+			_zone(clampf(x + BODY, -HALF + 0.9, HALF - 0.9), 1.9, warn)
+			var o := clampf(x + BODY + (3.4 if x + BODY < 0.0 else -3.4), -2.5, 2.5)
 			_zone(o, 1.7, warn, "lane", 0.45)
 		"march":      # it comes right up to him, then the floor in front of it burns
 			boss_near = warn + 1.3
-			_zone(clampf(x, -HALF + 1.3, HALF - 1.3), 2.9, warn)
+			_zone(clampf(x + BODY, -HALF + 1.3, HALF - 1.3), 2.9, warn)
 		"sweep":      # the whole floor burns but for one gap
 			var gap := (rng.randf_range(0.9, 2.6)) * (-1.0 if x > 0.0 else 1.0)
 			_but_for(gap, 1.0, warn + 0.4)
@@ -1513,16 +1521,16 @@ func _boss_think(dt: float) -> void:
 			boss_t += 1.6
 		"keys":      # the organ plays: every second lane, then the ones between, on the beat
 			for q in 3:
-				for l in 5: _zone(-3.2 + 1.6 * l + (0.8 if q % 2 else 0.0), 0.8, warn, "lane", q * 1.0)
+				for l in 5: _zone(-3.2 + 1.6 * l + (0.8 if q % 2 else 0.0), 0.70, warn, "lane", q * 1.0)
 			boss_t += 1.4
 		"drop":
-			for q in 4: _zone(rng.randf_range(-HALF + 0.6, HALF - 0.6) if q else x, 1.5, warn, "drop", q * 0.35)
+			for q in 4: _zone(rng.randf_range(-HALF + 0.6, HALF - 0.6) if q else x + BODY, 1.5, warn, "drop", q * 0.35)
 		"rain":      # it keeps throwing at where he is
-			for q in 6: _zone(NAN, 1.35, 0.95, "drop", q * 0.45)
+			for q in 6: _zone(NAN, 1.35, warn, "drop", q * 0.50)
 			_open(3.0)
-			boss_t += 1.6
+			boss_t = maxf(boss_t + 1.6, warn + 2.9)
 		"cage":      # two walls of ice, and then a block into the gap between them
-			var c := clampf(x, -HALF + 1.7, HALF - 1.7)
+			var c := clampf(x + BODY, -HALF + 1.7, HALF - 1.7)
 			_zone(c - 2.1, 1.7, warn, "lane", 0.0, 2.6)
 			_zone(c + 2.1, 1.7, warn, "lane", 0.0, 2.6)
 			_zone(NAN, 1.1, 1.2, "drop", warn + 0.5)
@@ -1530,16 +1538,16 @@ func _boss_think(dt: float) -> void:
 			boss_t += 1.8
 		"charge":      # straight at him, and thorns grow where it ran
 			boss_near = warn + 0.9
-			_zone(clampf(x, -HALF + 1.1, HALF - 1.1), 2.3, warn + 0.1, "lane", 0.0, 3.2)
+			_zone(clampf(x + BODY, -HALF + 1.1, HALF - 1.1), 2.3, warn + 0.1, "lane", 0.0, 3.2)
 		"roots":
 			for q in 3: _zone(-2.4 + 2.4 * q + rng.randf_range(-0.6, 0.6), 1.2, warn, "lane", 0.3 * q, 2.2)
 			boss_t += 0.8
 		"clapper":      # a huge clapper swings across the middle. The walls are out of its reach, but not safe for long
-			_zone(0.0, 1.9, warn, "clapper", 0.0, 6.5)
+			_zone(0.0, 1.65, warn, "clapper", 0.0, 6.5)
 			for q in 3: _zone((HALF - 0.6) * (1.0 if q % 2 else -1.0), 1.7, 1.5, "lane", warn + 0.6 + 1.9 * q)
 			boss_t += 5.6
 		"hush":      # every light goes out
-			ev("gust")
+			ev("hush")
 			light = 0.04
 			_but_for(rng.randf_range(-2.4, 2.4), 1.1, warn + 0.8)
 		"mend":
@@ -1551,7 +1559,7 @@ func _boss_think(dt: float) -> void:
 			ev("steal")
 			_open(warn + 0.6)
 			for q in 2: spawn(DB.kind["mimic"], (-1.0 if q else 1.0) * COL * 3.0, -18.0, 0.6)
-			_zone(clampf(x, -HALF + 0.9, HALF - 0.9), 1.8, warn)
+			_zone(clampf(x + BODY, -HALF + 0.9, HALF - 0.9), 1.8, warn)
 		"swing":      # fire rolls across the floor. One lane stays safe: run through behind it
 			var s := -1.0 if rng.randf() < 0.5 else 1.0
 			for q in 4: _zone(s * (-2.7 + q * 1.8), 1.8, warn, "lane", q * 0.5)
@@ -2256,8 +2264,16 @@ func _queue(i: int, pz: float) -> float:
 	return pz
 
 
+const SWING_RANGE := 1.78
+const SWING_SPEED := 2.25
+
+
+static func clapper_x(age: float) -> float:
+	return SWING_RANGE * sin(age * SWING_SPEED)
+
+
 func _scorch(z: Dictionary, part: float) -> void:
-	if absf(x - z.x) >= z.w * 0.5 + 0.1 or (stat("no_burn") > 0.0 and z.kind == "lane" and boss >= 0 and boss_def.id == "candlemaker"): return
+	if absf(x + BODY - z.x) >= z.w * 0.5 + 0.1 or (stat("no_burn") > 0.0 and z.kind == "lane" and boss >= 0 and boss_def.id == "candlemaker"): return
 	z.bite = 0.5 if z.kind != "clapper" else 1.0
 	hurt((S.hp * 0.13 + 170.0 * HURT * (1.0 + MEAN * (hall_no - 1))) * part * (1.0 if boss >= 0 else 0.6), boss_def.id if boss >= 0 else "captain")
 
@@ -2311,7 +2327,7 @@ func _things(dt: float) -> void:
 		var z: Dictionary = zones[i]
 		if z.wait > 0.0:
 			z.wait -= dt
-			if z.wait <= 0.0 and is_nan(z.x): z.x = clampf(x, -HALF + 0.4, HALF - 0.4)
+			if z.wait <= 0.0 and is_nan(z.x): z.x = clampf(x + BODY, -HALF + 0.4, HALF - 0.4)
 		elif z.t > 0.0:
 			z.t -= dt
 			if z.t <= 0.0:
@@ -2323,7 +2339,7 @@ func _things(dt: float) -> void:
 			z.done -= dt
 			z.age += dt
 			z.bite -= dt
-			if z.kind == "clapper": z.x = 2.3 * sin(z.age * 2.6)
+			if z.kind == "clapper": z.x = clapper_x(z.age)
 			if z.stay > 0.0 and z.bite <= 0.0: _scorch(z, 0.8 if z.kind == "clapper" else 0.35)
 			if phase == "dead": return
 			if z.done <= 0.0: zones.remove_at(i)

@@ -90,6 +90,16 @@ func soon(c: String) -> void:
 
 func play(k: String, amount := 1.0) -> void:
 	if not _started: return
+	if k.begins_with("fire_"):
+		match k:
+			"fire_heavy": _one("heavy", -3.0, 0.93)
+			"fire_lens":
+				_one("shot", -2.5, 1.08)
+				_one("laser", -9.0, 0.71)
+			"fire_fan": _one("shot", -0.5, 0.80)
+			"fire_rapid": _one("shot", -1.0, 1.17)
+			_: _one("shot", 0.0)
+		return
 	if k == "die":
 		_kills(int(amount))
 		return
@@ -105,7 +115,7 @@ func _one(k: String, louder: float, pitch := 1.0) -> void:
 	var d: Dictionary = _def[k]
 	if _t - _last.get(k, -9.0) < d.gap: return
 	# Keep rapid volleys under the music without thinning the opening shots.
-	if k in ["shot", "hit", "die", "heavy"]:
+	if k in ["shot", "hit", "die", "heavy", "laser"]:
 		var density := 1.0 - smoothstep(0.07, 0.24, _t - _last.get(k, -9.0))
 		louder = minf(louder, 1.0) - density * (6.0 if k == "shot" else 4.0)
 	_last[k] = _t
@@ -124,12 +134,12 @@ func _one(k: String, louder: float, pitch := 1.0) -> void:
 func _kills(n: int) -> void:
 	if n >= 7: _one("masskill", 0.0)
 	if _t - _note_t > 0.9: _note = 0
-	if _t - _note_t > 0.11:
+	if _t - _note_t > 0.20:
 		_note_t = _t
 		var up: Array = [1, 2, 3, 4, 5, 4, 3, 5]
-		_one("kill%d" % up[_note % 8], 0.0, 1.0 if _note < 8 else 2.0 if _note % 16 < 4 else 1.0)
+		_one("kill%d" % up[_note % 8], -3.5, 1.0 if _note < 8 else 2.0 if _note % 16 < 4 else 1.0)
 		_note += 1
-	else: _one("die", minf(4.0, n), 1.0 + minf(0.4, _note * 0.02))
+	else: _one("die", -3.0, 1.0 + minf(0.4, _note * 0.02))
 
 
 ## level 0..1 decides how many layers of the music play. quiet turns it down behind menus.

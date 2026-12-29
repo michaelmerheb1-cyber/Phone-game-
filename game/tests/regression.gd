@@ -36,10 +36,45 @@ func _init() -> void:
 		s.offers.append({"kind":"item","id":id,"sold":false,"seals":id != "clean","price":DB.item[id].price})
 	assert(s.buy(0) and s.offers[1].price == 4)
 	assert(s.buy(1) and s.offers[2].price == s.price(400, false) and s.stat("half_once") == 0)
+	# All twelve pairs must trigger regardless of which banner came first.
+	for pair in DB.evolves:
+		for first in 2:
+			s = Sim.new(9)
+			s.add_rune(pair.needs[first])
+			s._take({"kind":"rune", "l":pair.needs[1-first], "r":pair.needs[1-first]})
+			assert(s.evolved.has(pair.id))
+	# Danger is evaluated at the keeper's feet, not the barrel.
+	s = Sim.new(4)
+	s._zone(0, 1, 1)
+	s.x = 0.7
+	s._scorch(s.zones[0], 1)
+	assert(s.hp < s.S.hp)
 	for h in DB.hall:
 		s = Sim.new(5)
 		s.start_hall(h)
+		s.plan.clear()
 		s._start_boss()
+		for angry in [false, true]:
+			var moves: Array = s.boss_def.angry if angry else s.boss_def.moves
+			for index in moves.size():
+				s.zones.clear()
+				s.boss_mad = angry
+				s.mhp[s.boss] = s.mmax[s.boss] * (0.35 if angry else 0.9)
+				s.boss_t = 0
+				s.boss_step = index
+				s._boss_think(1.0/60)
+				assert(s.boss_move == moves[index])
+				if s.zones.is_empty():
+					assert(s.boss_move == "crowd")
+					continue
+				var first_hit := 99.0
+				for z in s.zones:
+					first_hit = minf(first_hit, z.wait + z.t)
+					if z.kind == "clapper":
+						assert(Sim.SWING_RANGE + z.w * 0.5 + 0.1 < minf(Sim.HALF + Sim.BODY, -Sim.LEFT - Sim.BODY))
+				assert(is_equal_approx(first_hit, s.boss_wind))
+		s.zones.clear()
+		s.boss_t = 0
 		var resumed := Sim.new()
 		assert(resumed.restore(bytes_to_var(var_to_bytes(s.checkpoint()))))
 		for j in 180:

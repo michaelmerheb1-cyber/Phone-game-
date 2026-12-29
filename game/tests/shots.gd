@@ -101,6 +101,10 @@ func _go() -> void:
 			"runes":
 				g.exile(g.deck[2]); g.favor(g.deck[4])
 				main.screens.runes("play", "Something is gone. The banner shows another one now")
+			"ending", "quiet":
+				g.wicks = 5 if s == "quiet" else 2
+				main.screens.ending()
+				await create_timer(1.5).timeout
 			"pause": main.screens.pause(true, true, false)
 			"deeds": main.screens.deeds(main.save)
 			"keepers": main.screens.keepers(main.save, main.opened("keeper", int(a.get("floors", "4"))))

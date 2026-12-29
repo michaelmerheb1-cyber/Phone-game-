@@ -1293,7 +1293,7 @@ func _draw_shots() -> void:
 	if dye_b == 0: dye_b = dye_a
 	var few := lerpf(_few, 1.0 - smoothstep(6.0, 26.0, float(_drawn)), 0.1)
 	_few = few
-	var lone := lerpf(0.50, 1.75, few)
+	var lone := lerpf(0.50, 1.75, few) * (1.0 - 0.28 * smoothstep(4.0, 12.0, float(_drawn)) if sim.boss >= 0 else 1.0)
 	shots.material_override.set_shader_parameter("few", few)      # a single shot is a fat bright bolt, a stream of them is made of slim dashes
 	var covered := 0.0
 	var aim_y := SAFE_Y - 0.6 if _safe_open() else 2.3
@@ -1347,7 +1347,7 @@ func look_at_build() -> void:
 	var want: String = DB.keeper[sim.keeper].gun
 	_dress(sim.keeper)
 	hero.body_mat.set_shader_parameter("coat", Color(DB.keeper[sim.keeper].coat) if _body != sim.keeper else Color(1, 1, 1, 0))
-	var best := 1
+	var best := 0
 	for q in [["fan", ["side", "triple"]], ["rapid", ["crank", "wild"]], ["heavy", ["heavy", "bore", "fourth", "cannon"]], ["lens", ["ahead", "drill", "arc"]]]:
 		var have := 0
 		for r in q[1]: have += sim.runes.get(r, 0)
@@ -1695,7 +1695,7 @@ func _falling() -> void:
 			var a: float = z.x / 9.0
 			m.position = Vector3(z.x, 1.3 + (9.0 * maxf(0.0, z.t / z.m) if z.t > 0.0 else absf(z.x) * 0.35), 0.1)
 			m.rotation = Vector3(0, 0, a)
-			m.scale = Vector3.ONE * 2.1
+			m.scale = Vector3.ONE * 1.85
 		else:
 			m.position = Vector3(z.x, 0.5 + 13.0 * pow(z.t / z.m, 0.7), 0.1)
 			m.rotation = Vector3(0.35 * sin(clock * 4.0 + i * 2.0), i * 1.3 + clock * 0.8, 0.30 * cos(clock * 3.3 + i))
@@ -1876,6 +1876,7 @@ func _events() -> void:
 	_arcs = 0
 	_pops = 0
 	var died := 0
+	var impacts := 0
 	for e in sim.events:
 		match e[0]:
 			"die":
@@ -2059,6 +2060,8 @@ func _events() -> void:
 				heard.emit("block", 1.0)
 			"shield": scatter(Vector3(e[1], 1.0, e[2]), 10, 0.34, 5); heard.emit("shield", 1.0)
 			"slam":
+				impacts += 1
+				if impacts > 2: continue
 				_blow = clock
 				for q in 5: burst(Vector3(clampf(e[1], -3.0, 3.0) + randf_range(-0.5, 0.5), 0.8, 0.6 - q * 2.8), 2.1, 0, 0.42)
 				for q in 3: scatter(Vector3(clampf(e[1], -3.0, 3.0), 0.3, -1.0 - q * 3.0), 4, 0.26, 1)
@@ -2113,5 +2116,5 @@ func _events() -> void:
 		hero.shot(clampf(9.0 / maxf(4.0, sim.fire_rate()), 0.18, 1.0))
 		var m := muzzle()
 		flash.add(Vector3(clock, 0.07, 6), Vector3(0.40 * gun_size + 0.10 * randf(), 0, 0), Vector3(0 if randf() < 0.5 else 1, scroll, randf()), m)
-		heard.emit("shot", float(sim.fired))
+		heard.emit("fire_" + gun_kind, float(sim.fired))
 	sim.fired = 0
