@@ -11,6 +11,7 @@ uniform float thin = 1.0;           // how much of the haze reaches it
 uniform vec3 ground_tone = vec3(1.0);
 uniform vec4 fire : source_color = vec4(1.0, 0.6, 0.2, 0.0);     // a = how much every flame here takes this color
 uniform vec4 stone : source_color = vec4(1.0);
+uniform float crooked = 0.0;        // how far the walls lean and sag. The same sum stands in hall_view.gd, _crook()
 varying vec4 v_light;
 varying vec3 v_w;
 varying vec3 v_n;
@@ -18,6 +19,14 @@ varying float v_kind;
 varying float v_on;
 varying vec3 v_move;
 varying float v_wave;
+
+// Old walls: they lean in, tip forward and back and sag, a little differently every few meters. The floor stays flat.
+vec3 lean(vec3 w) {
+	float z = w.z - scroll, side = smoothstep(-4.0, 4.0, w.x), y = max(0.0, w.y) * crooked;
+	float l = sin(z * 0.53) + 0.7 * sin(z * 1.13 + 1.0), r = sin(z * 0.47 + 2.6) + 0.7 * sin(z * 1.21 + 4.0);
+	float tl = sin(z * 0.71 + 0.8), tr = sin(z * 0.63 + 3.9);
+	return w + vec3(-w.x * y * (0.018 + 0.014 * mix(l, r, side)), y * 0.035 * mix(tr, tl, side), y * 0.11 * mix(tl, tr, side));
+}
 
 void vertex() {
 	v_kind = CUSTOM0.x;
@@ -33,6 +42,7 @@ void vertex() {
 		p.y = mix(p.y, p.y + 0.10 * beat_pulse(), step(UV.y, 0.2));
 	}
 	vec3 w = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
+	if (crooked > 0.0) w = lean(w);
 	v_w = w;
 	v_n = worn > 0.5 ? normalize(mat3(MODEL_MATRIX) * NORMAL) : NORMAL * vec3(sign(MODEL_MATRIX[0].x), 1.0, 1.0);
 	v_light = COLOR;
@@ -83,7 +93,7 @@ void fragment() {
 		own *= 1.0 - ground;
 		float air = v_light.g * v_light.g;
 		vec3 night = mix(hall_night.rgb, vec3(0.19, 0.12, 0.42), lit);
-		vec3 l = night * (0.28 + 0.62 * air) + night * vec3(1.1, 1.35, 1.7) * v_light.b * 1.15;
+		vec3 l = night * (0.28 + 0.62 * air + (1.0 - ground) * (0.42 + 0.34 * v_light.g)) + night * vec3(1.1, 1.35, 1.7) * v_light.b * 1.15;
 		float glowing = v_on * (1.0 + 0.22 * beat_pulse() * (0.3 + dance) + 0.5 * party * beat_pulse());
 		l += hall_light.rgb * (v_light.r * 2.5 * glowing + air * 0.16 * lit);
 		l += v_move * (0.3 + 0.5 * v_light.g);
@@ -95,12 +105,17 @@ void fragment() {
 		c *= honest(l, mix(0.42, 0.70, ground));
 		// deep paint and dark vaults: the light lives round the lamps, and the crowd stands out from the walls
 		float wall = 1.0 - ground;
-		c = mix(c, min(c, c * c * 1.6), 0.62 * wall);
+		c = mix(c, min(c, c * c * 1.6), 0.34 * wall);
 		c *= 1.0 / (1.0 + wall * 0.75 * max(0.0, max(c.r, max(c.g, c.b)) - 0.35));
-		c *= mix(1.0, 0.42, wall * smoothstep(3.0, 9.5, v_w.y));
+		c *= mix(1.0, 0.78, wall * smoothstep(4.0, 10.0, v_w.y));
+		if (crooked > 0.0) {      // soot, damp and bare stone in big patches, so no two stretches of wall look the same
+			vec2 q = vec2((v_w.z - scroll) * 0.42 + sign(v_w.x) * 7.0, v_w.y * 0.55);
+			float patch_ = sin(q.x + sin(q.y * 1.7 + 1.0) * 1.3) * sin(q.y + sin(q.x * 0.83) * 1.4) + 0.5 * sin(q.x * 2.3 + q.y * 1.1);
+			c *= 1.0 + wall * step(v_kind, 0.5) * 0.36 * patch_;
+		}
 		// dark closes in from the edges, so the eye stays on the lane where he fights
 		vec2 sc_ = (SCREEN_UV - vec2(0.5, 0.52)) * vec2(1.25, 0.95);
-		c *= 1.0 - 0.62 * smoothstep(0.22, 0.80, length(sc_)) * mix(0.55, 1.0, wall);
+		c *= 1.0 - 0.34 * smoothstep(0.30, 0.85, length(sc_));
 		if (gloss > 0.0 && ground > 0.01) {
 			// the fire bowls and the glow at the far end, seen again in the floor
 			vec2 rip = vec2(sin(v_w.x * 3.1 + clock * 1.3 + sin((v_w.z - scroll) * 1.7)), sin((v_w.z - scroll) * 2.7 - clock * 1.1 + sin(v_w.x * 2.3 + clock * 0.7))) * 0.045 * wet;

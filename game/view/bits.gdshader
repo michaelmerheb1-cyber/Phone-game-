@@ -1,15 +1,15 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
+render_mode unshaded, cull_back, shadows_disabled;
 // Broken pieces. Each one is written once and then flies, lands and slides back with the floor by itself.
 // The model matrix holds: [0] start time, size, color number  [1] push x, y, z  [2] spin, walk at start, 0  [3] start place
 #include "common.gdshaderinc"
 uniform float stay = 15.0;          // seconds a piece lies there
 varying flat vec3 col;
 varying float far;
-varying float shade;
 varying vec3 w_;
 varying vec3 light_;
 varying float hot_;
+varying float up_;
 void vertex() {
 	vec3 a = MODEL_MATRIX[0].xyz;
 	vec3 v = MODEL_MATRIX[1].xyz;
@@ -20,29 +20,37 @@ void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz + v * air - vec3(0.0, 7.5 * air * air, 0.0);
 	at.y = max(at.y, 0.05);
 	at.z += scroll - MODEL_MATRIX[2].y;
-	float r = MODEL_MATRIX[2].x * air;
-	vec3 p = VERTEX * size;
-	p = vec3(p.x * cos(r) - p.y * sin(r), p.x * sin(r) + p.y * cos(r), p.z);
-	p = vec3(p.x, p.y * cos(r * 0.7) - p.z * sin(r * 0.7), p.y * sin(r * 0.7) + p.z * cos(r * 0.7));
-	if (age > land) p.y = abs(p.y) * 0.62;      // lumps, not leaves
+	float pick = fract(a.x * 37.7 + v.x * 5.3 + MODEL_MATRIX[3].x * 3.71);
+	// a ball, a chunk or a length of arm or leg
+	vec3 form = pick < 0.40 ? vec3(0.62, 1.45, 0.62) : (pick < 0.75 ? vec3(1.15, 0.80, 0.95) : vec3(0.85));
+	float r = MODEL_MATRIX[2].x * air, yaw = pick * 43.0;
+	bool lies = age > land;
+	if (lies) r = 1.5708;                        // it comes to rest on its side
+	vec3 p = VERTEX * form * size, n = normalize(NORMAL / form);
+	float c1 = cos(r), s1 = sin(r), c2 = cos(yaw), s2 = sin(yaw);
+	p = vec3(p.x * c1 - p.y * s1, p.x * s1 + p.y * c1, p.z);
+	n = vec3(n.x * c1 - n.y * s1, n.x * s1 + n.y * c1, n.z);
+	p = vec3(p.x * c2 + p.z * s2, p.y, p.z * c2 - p.x * s2);
+	n = vec3(n.x * c2 + n.z * s2, n.y, n.z * c2 - n.x * s2);
+	if (lies) p.y = p.y * 0.62 + size * 0.10;           // sunk a little into the dust, not floating on it
 	float gone = smoothstep(stay, stay + 1.0, age);
 	p *= (1.0 - gone) * step(0.0, age);
 	if (age > stay + 1.0) p *= 0.0;
 	int k = int(a.z + 0.5);
 	vec3 pal[9] = vec3[](vec3(0.30, 0.17, 0.13), vec3(1.0, 0.32, 0.04), vec3(0.62, 0.5, 0.32), vec3(0.9, 0.55, 0.08), vec3(0.3, 0.33, 0.4), vec3(0.2, 0.09, 0.04), vec3(0.55, 0.75, 0.95), vec3(0.45, 0.9, 0.3), vec3(0.78, 0.36, 0.14));
 	col = pal[clamp(k, 0, 8)];
-	col *= 0.75 + 0.5 * fract(a.x * 37.7 + v.x * 5.3);      // no two pieces quite the same
+	col *= 0.75 + 0.5 * pick;      // no two pieces quite the same
 	if (k == 1) col *= max(0.25, 1.6 - age * 0.9);
-	shade = 0.7 + 0.5 * NORMAL.y;
 	far = -at.z;
 	w_ = at + p;
-	vec3 nn = normalize(NORMAL);
-	light_ = moving_light(at, vec3(0.0, 1.0, 0.0)) * (0.5 + 0.5 * nn.y) + mix(hall_night.rgb, hall_light.rgb * 0.8, lit) * (0.55 + 0.6 * nn.y);
+	light_ = moving_light(at, vec3(0.0, 1.0, 0.0)) * (0.45 + 0.65 * n.y) + mix(hall_night.rgb, hall_light.rgb * 0.8, lit) * (0.42 + 0.75 * n.y);
+	light_ = max(light_, vec3(0.03)) * mix(0.35, 1.0, smoothstep(-0.02, size * 0.5, p.y));      // dark where it meets the floor
 	hot_ = k == 1 ? 1.0 : 0.0;
+	up_ = n.y;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(bent(w_), 1.0);
 }
 void fragment() {
 	vec3 to = bent(w_) - CAMERA_POSITION_WORLD;
 	float d = length(to);
-	ALBEDO = mix(col * mix(light_ * 2.2, vec3(1.2), hot_), haze_color(to / d), haze_amount(d));
+	ALBEDO = mix(col * mix(light_ * 2.2, vec3(0.75 + 0.6 * max(0.0, up_)), hot_), haze_color(to / d), haze_amount(d));
 }

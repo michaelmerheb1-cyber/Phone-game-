@@ -14,13 +14,6 @@ uniform float calm = 0.0;           // 1: keeps its own colors in the orange lig
 uniform float edge = 0.0;           // a cold line of light round it, for the boss
 uniform float worn = 0.0;           // cracks that glow, for the boss as it breaks
 uniform float thin = 0.66;           // how much of the haze reaches it
-// Both arms go up when the crowd dances, long enough to be seen from the middle of the hall. x = arm bone, y = forearm bone
-uniform ivec2 arm_l = ivec2(-1);
-uniform ivec2 arm_r = ivec2(-1);
-uniform vec3 sh_l = vec3(0.0);
-uniform vec3 sh_r = vec3(0.0);
-uniform vec3 way_l = vec3(0.7, -0.7, 0.0);      // where the arm points when it hangs
-uniform float reach = 0.0;          // how much longer it gets
 varying vec3 v_w;
 varying vec3 v_n;
 varying vec3 v_move;
@@ -37,12 +30,6 @@ mat4 bone(int row, int b) {
 	return mat4(vec4(x.x, y.x, z.x, 0.0), vec4(x.y, y.y, z.y, 0.0), vec4(x.z, y.z, z.z, 0.0), vec4(x.w, y.w, z.w, 1.0));
 }
 
-vec3 turned(vec3 v, vec3 from, vec3 to) {
-	vec3 k = cross(from, to);
-	float c = dot(from, to);
-	return v * c + cross(k, v) + k * dot(k, v) / (1.0001 + c);
-}
-
 void vertex() {
 	int code = int(UV2.x + 0.5);
 	int a = code % 64;
@@ -54,33 +41,14 @@ void vertex() {
 	if (UV2.y < 0.995) m = m * UV2.y + (bone(r0, b) * (1.0 - t) + bone(r1, b) * t) * (1.0 - UV2.y);
 	vec3 p = (m * vec4(VERTEX, 1.0)).xyz;
 	vec3 n = mat3(m) * NORMAL;
-	if (reach > 0.0 && dance > 0.01) {
-		float l = (a == arm_l.x || a == arm_l.y ? UV2.y : 0.0) + (b == arm_l.x || b == arm_l.y ? 1.0 - UV2.y : 0.0);
-		float r = (a == arm_r.x || a == arm_r.y ? UV2.y : 0.0) + (b == arm_r.x || b == arm_r.y ? 1.0 - UV2.y : 0.0);
-		float w = clamp(l + r, 0.0, 1.0) * smoothstep(0.25, 0.75, dance);
-		if (w > 0.01) {
-			float side = l >= r ? 1.0 : -1.0;
-			vec3 sh = l >= r ? sh_l : sh_r;
-			mat4 bd = bone(r0, 1) * (1.0 - t) + bone(r1, 1) * t;
-			vec3 rest = normalize(vec3(way_l.x * side, way_l.yz));
-			float wag = sin(beat * PI);
-			wag = sign(wag) * pow(abs(wag), 0.6);
-			vec3 up = normalize(vec3(side * 0.62 + wag * 0.42, 0.95 - 0.25 * abs(cos(beat * PI)), 0.10));
-			vec3 v = VERTEX - sh;
-			float along = max(0.0, dot(v, rest));
-			v += rest * along * reach;
-			vec3 q = (bd * vec4(sh, 1.0)).xyz + turned(v, rest, up);
-			p = mix(p, q, w);
-			n = mix(n, turned(NORMAL, rest, up), w);
-		}
-	}
+
 	v_state = floor(INSTANCE_CUSTOM.z * 0.5 + 0.001);
 	v_hit = clamp(INSTANCE_CUSTOM.z - v_state * 2.0, 0.0, 1.0);
 	p.y *= 1.0 - v_hit * 0.13;
 	p.xz *= 1.0 + v_hit * 0.13;
 	// once the music kicks in the whole hall leans left and right as one. The feet stay in their lane
 	float swing = sin(beat * PI);
-	swing = sign(swing) * pow(abs(swing), 0.65) * dance * (1.0 - hero) * (tall < 1.7 ? 0.34 : 0.13);
+	swing = sign(swing) * pow(abs(swing), 0.65) * dance * (1.0 - hero) * (tall < 1.7 ? 0.16 : 0.10);
 	p.x += p.y * swing;
 	p.y *= 1.0 - 0.07 * dance * (1.0 - hero) * abs(cos(beat * PI));
 	v_high = p.y / tall;

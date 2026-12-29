@@ -104,19 +104,6 @@ class Crowd:
 		mat.set_shader_parameter("bones", model.bones)
 		mat.set_shader_parameter("skin", skin)
 		mat.set_shader_parameter("tall", tall)
-		if tall < 1.7:
-			var names: Array = model.head.bones.map(func(q): return q if q is String else q[0])
-			var pv: Array = model.head.pivots
-			var al := names.find("arm_l")
-			var ar := names.find("arm_r")
-			if al >= 0 and ar >= 0:
-				mat.set_shader_parameter("arm_l", Vector2i(al, names.find("fore_l")))
-				mat.set_shader_parameter("arm_r", Vector2i(ar, names.find("fore_r")))
-				mat.set_shader_parameter("sh_l", Vector3(pv[al][0], pv[al][1], pv[al][2]))
-				mat.set_shader_parameter("sh_r", Vector3(pv[ar][0], pv[ar][1], pv[ar][2]))
-				var fl := names.find("fore_l")
-				if fl >= 0: mat.set_shader_parameter("way_l", (Vector3(pv[fl][0], pv[fl][1], pv[fl][2]) - Vector3(pv[al][0], pv[al][1], pv[al][2])).normalized())
-				mat.set_shader_parameter("reach", 1.25)
 		mat.set_shader_parameter("dye", float(model.head.get("dye", 0.0)))
 		mat.set_shader_parameter("calm", 0.72 if tall > 1.3 else 0.12)
 		mat.set_shader_parameter("deep", float(model.head.get("deep", {1.8: 0.85, 3.4: 0.8, 2.6: 0.3, 2.4: 0.3}.get(tall, 0.0))))
@@ -232,7 +219,7 @@ func _ready() -> void:
 	boss.mat.set_shader_parameter("thin", 0.22)
 	boss.visible = false
 	add_child(boss)
-	bits.setup(_rock(), preload("res://view/bits.gdshader"), 2600)
+	bits.setup(_rock(), preload("res://view/bits.gdshader"), 2000)
 	add_child(bits)
 	litter.setup(_rock(), preload("res://view/bits.gdshader"), 900)
 	litter.material_override.set_shader_parameter("stay", 9000.0)
@@ -249,24 +236,27 @@ func _quad() -> QuadMesh:
 
 
 ## A lump of coal: twenty sides, a bit uneven.
+## A rounded lump, a little dented, so what lies on the floor reads as pieces of bodies and not as paper.
 func _rock() -> ArrayMesh:
-	var s := SphereMesh.new()
-	s.radius = 0.5; s.height = 0.9; s.radial_segments = 5; s.rings = 1
-	var a := s.get_mesh_arrays()
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
+	var m := SphereMesh.new()
+	m.radius = 0.5; m.height = 1.0; m.radial_segments = 7; m.rings = 3
+	var a := m.get_mesh_arrays()
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	for i in a[Mesh.ARRAY_INDEX]:
-		var p := v[i]
-		st.add_vertex(p * (0.82 + 0.36 * fposmod(sin(p.x * 91.7 + p.y * 47.3 + p.z * 23.1) * 437.5, 1.0)))
-	st.generate_normals()
-	return st.commit()
+	for i in v.size():
+		var q := v[i] * 2.0
+		v[i] *= 0.92 + 0.16 * sin(q.x * 3.1 + 1.0) * sin(q.y * 2.7 + 2.0) + 0.10 * sin(q.z * 4.3 + q.x * 2.0)
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = v; out[Mesh.ARRAY_NORMAL] = a[Mesh.ARRAY_NORMAL]; out[Mesh.ARRAY_INDEX] = a[Mesh.ARRAY_INDEX]
+	var r := ArrayMesh.new()
+	r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	return r
 
 
 func _make_hall() -> void:
 	_hall_mat = ShaderMaterial.new()
 	_hall_mat.shader = preload("res://view/world.gdshader")
+	_hall_mat.set_shader_parameter("crooked", 1.0)
 	_hall_mat.set_shader_parameter("skin", load("res://textures/hall_crypt.png"))
 	for p in PIECES: pieces[p] = _piece(p, SHOWN)
 	portal = _piece("portal", 1)
@@ -694,6 +684,18 @@ func _strew(k: int) -> void:
 			Vector3(randf_range(-40.0, 40.0), scroll, 0), Vector3(px, 0.06, sim.dist - k * Sim.PIECE - randf() * Sim.PIECE))
 
 
+## Where a leaning wall carries something that hangs on it. The same sum as lean() in world.gdshader.
+func _crook(w: Vector3) -> Vector3:
+	var z := w.z - scroll
+	var side := smoothstep(-4.0, 4.0, w.x)
+	var y := maxf(0.0, w.y)
+	var l := sin(z * 0.53) + 0.7 * sin(z * 1.13 + 1.0)
+	var r := sin(z * 0.47 + 2.6) + 0.7 * sin(z * 1.21 + 4.0)
+	var tl := sin(z * 0.71 + 0.8)
+	var tr := sin(z * 0.63 + 3.9)
+	return w + Vector3(-w.x * y * (0.018 + 0.014 * lerpf(l, r, side)), y * 0.035 * lerpf(tr, tl, side), y * 0.11 * lerpf(tl, tr, side))
+
+
 func _halos(k0: int) -> void:
 	_k0 = k0
 	_halo_for = lamps_on
@@ -711,7 +713,7 @@ func _halos(k0: int) -> void:
 		for l in lamps:
 			if l[3] < 0.4 and q > 5: continue
 			if burn < 0.03 or i >= 200: continue
-			var at := Vector3(l[0], l[1], l[2] + sim.dist - k * Sim.PIECE)
+			var at := _crook(Vector3(l[0], l[1], l[2] + sim.dist - k * Sim.PIECE))
 			mm.set_instance_transform(i, Transform3D(Basis(Vector3((3.4 if l[3] > 1.0 else 1.6) * (1.5 if l[3] > 3.0 else 1.0), 0, burn * (0.95 if l[3] > 1.0 else 0.75)), Vector3(0, 0.01, 0), Vector3(scroll, 0, 0.01)), at))
 			i += 1
 	while i < 200:
@@ -723,7 +725,7 @@ func _halos(k0: int) -> void:
 			mm.set_instance_transform(j, Transform3D(Basis(Vector3(randf_range(0.05, 0.12), 1, 1.0), Vector3(0, 0.01, 0), Vector3(randf(), 0, 0.01)), Vector3(randf_range(-6, 6), randf() * 8.0, -randf() * 38.0)))
 
 
-const DANCES := ["star", "sway", "star", "pull", "star", "bang", "star", "stomp"]
+const DANCES := ["sway", "star", "sway", "pull", "sway", "bang", "sway", "stomp"]
 const NONE := Color(1, 1, 1, 0)
 const STRIDE := 0.86       ## floor covered in one walk cycle, for a body one unit tall
 
@@ -1612,7 +1614,7 @@ func scatter(at: Vector3, count: int, size: float, color: int) -> void:
 		size *= 0.6
 		count = (count + 1) / 2
 	for i in count:
-		bits.add(Vector3(clock, size * (0.55 + 1.05 * pow(randf(), 1.6)), color if randf() < 0.62 else (8 if randf() < 0.6 else 1)),
+		bits.add(Vector3(clock, size * (0.45 + 0.80 * pow(randf(), 1.6)), color if randf() < 0.62 else (8 if randf() < 0.6 else 1)),
 			Vector3(randf_range(-3.4, 3.4), randf_range(2.0, 6.5), randf_range(-6.0, 1.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), at)
 
 
@@ -1639,7 +1641,7 @@ func _events() -> void:
 				var small: bool = tall < 1.6
 				if _dead.size() < 46: _dead.append([e[1], e[2], e[4], 0.0, scroll, randf_range(-0.6, 0.6), 0.42 if small else 0.75])
 				var many := (5 if died < 5 else (2 if died < 16 else 0)) if small else 12
-				scatter(at, many * 3 if small else many * 2, 0.27 + tall * 0.075, BIT.get(d.id, 0))
+				scatter(at, many * 2 if small else many * 2, 0.27 + tall * 0.075, BIT.get(d.id, 0))
 				if died < 5: burst(at, 0.55 + tall * 0.32, 0 if small else 1, 0.2)
 				if not small:
 					light_up(at, 1.6)
