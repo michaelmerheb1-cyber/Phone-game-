@@ -15,8 +15,10 @@ var shade: MultiMeshInstance3D
 var pops := Pool.new()
 var titled := false      # a big title is up: nothing else is written there
 var bits := Pool.new()
+var crumbs := Pool.new()
 var litter := Pool.new()      ## what already lies in the hall before he gets there. More of it the further in
 var _littered := -1
+var _pile: Array = []
 var flash := Pool.new()
 var shots: MultiMeshInstance3D
 var halo: MultiMeshInstance3D
@@ -225,8 +227,11 @@ func _ready() -> void:
 	add_child(boss)
 	bits.setup(_rock(), preload("res://view/bits.gdshader"), 1800)
 	add_child(bits)
-	litter.setup(_rock(), preload("res://view/bits.gdshader"), 2400)
+	litter.setup(_rock(), preload("res://view/bits.gdshader"), 900)
+	crumbs.setup(_crumb(), preload("res://view/bits.gdshader"), 1500)
 	litter.material_override.set_shader_parameter("stay", 9000.0)
+	crumbs.material_override.set_shader_parameter("stay", 9000.0)
+	add_child(crumbs)
 	add_child(litter)
 	flash.setup(_quad(), preload("res://view/flash.gdshader"), 180)
 	flash.sorting_offset = 4.0
@@ -240,6 +245,24 @@ func _quad() -> QuadMesh:
 
 
 ## A broken chunk with six rough sides. The shader makes shards, petals, coins and slabs out of it (bits.gdshader).
+func _crumb() -> ArrayMesh:
+	var c := [Vector3(0.52, 0, 0.05), Vector3(-0.50, 0.04, 0), Vector3(0, 0.50, 0.06), Vector3(0.05, -0.50, 0), Vector3(0, 0.05, 0.52), Vector3(0.04, 0, -0.50)]
+	var at := PackedVector3Array()
+	var up := PackedVector3Array()
+	for f in [[0, 4, 2], [4, 1, 2], [1, 5, 2], [5, 0, 2], [4, 0, 3], [1, 4, 3], [5, 1, 3], [0, 5, 3]]:
+		var flat: Vector3 = (c[f[0]] + c[f[1]] + c[f[2]]).normalized()
+		for q in f:
+			at.append(c[q])
+			up.append((flat * 0.6 + c[q].normalized() * 0.4).normalized())
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = at
+	arr[Mesh.ARRAY_NORMAL] = up
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+
 func _rock() -> ArrayMesh:
 	var c: Array[Vector3] = []
 	var g := 1.618
@@ -462,6 +485,7 @@ func end_show() -> void:
 	flash.clear()
 	bits.clear()
 	litter.clear()
+	crumbs.clear()
 	pops.clear()
 
 
@@ -489,7 +513,9 @@ func enter_hall() -> void:
 	_stood.clear()
 	_k0 = -99
 	_littered = -1
+	_pile.clear()
 	litter.clear()
+	crumbs.clear()
 	lit = smoothstep(0.06, 1.0, sim.light)
 	lamps_on = lit * 9.0
 	scroll = floorf(scroll) + 1000.0 if scroll > 0.0 else 1000.0      # a jump clears what still lies about
@@ -599,7 +625,6 @@ func _at_home(dt: float) -> void:
 
 
 var _cam_x := 0.0
-var _hero_x := 0.0
 var _jolt := 0.0
 var _boss_sum := 0.0
 var _boss_num := 0.0
@@ -701,9 +726,15 @@ func _draw_hall(dt: float) -> void:
 		far_pieces[p].visible = nf[p] > 0
 	portal.multimesh.visible_instance_count = doors
 	portal.visible = doors > 0
-	while _littered < mini(k0 + 9, Sim.BOSS_K):
+	while _littered < mini(k0 + 7, Sim.BOSS_K):
 		_littered += 1
 		_strew(_littered)
+	# laid out a few at a time, far away, so no picture has to wait for it
+	for q in (mini(_pile.size(), 24) if sim.dist > 1.0 else _pile.size()):
+		var one: Array = _pile.pop_back()
+		one[2].y = scroll
+		one[3].z += sim.dist - one[4]
+		(litter if one[0].y > 0.38 else crumbs).add(one[0], one[1], one[2], one[3])      # the small ones have fewer sides
 	if k0 != _k0 or absf(lamps_on - _halo_for) > 0.08: _halos(k0)
 
 
@@ -720,8 +751,8 @@ func _strew(k: int) -> void:
 		if side < 0.45: px = (3.6 - absf(randfn(0.0, 0.7))) * (1.0 if randf() < 0.5 else -1.0)      # swept against the walls
 		elif side < 0.65: px = clampf(heap + randfn(0.0, 0.5), -3.5, 3.5)
 		var big := randf()
-		litter.add(Vector3(clock - 5.0, 0.18 + (0.44 if hot else 0.36) * big * big, [0, 2, 8, own, own, 5][randi() % 6]), Vector3.ZERO,
-			Vector3(randf_range(-40.0, 40.0), scroll, 0), Vector3(px, 0.06, sim.dist - k * Sim.PIECE - randf() * Sim.PIECE))
+		_pile.append([Vector3(clock - 5.0, 0.18 + (0.44 if hot else 0.36) * big * big, [0, 2, 8, own, own, 5][randi() % 6]), Vector3.ZERO,
+			Vector3(randf_range(-40.0, 40.0), scroll, 0), Vector3(px, 0.06, sim.dist - k * Sim.PIECE - randf() * Sim.PIECE), sim.dist])
 	if k < 1: return
 	# heaps against the walls, higher the further in
 	for h in (2 if randf() < 0.35 + 0.65 * far_ else 1):
@@ -733,8 +764,8 @@ func _strew(k: int) -> void:
 			var a := randf() * TAU
 			var out := sqrt(randf())
 			var side := absf(cos(a)) * out          # it leans on the wall
-			litter.add(Vector3(clock - 5.0, randf_range(0.42, 0.78) * (1.0 - 0.35 * out), [0, 0, 5, own, 0][randi() % 5]), Vector3.ZERO,
-				Vector3(randf_range(-40.0, 40.0), scroll, 0.02 + tall * (1.0 - out)), Vector3(wall * (3.72 - side * (1.0 + 0.4 * far_)), 0.06, mid + sin(a) * out * long))
+			_pile.append([Vector3(clock - 5.0, randf_range(0.42, 0.78) * (1.0 - 0.35 * out), [0, 0, 5, own, 0][randi() % 5]), Vector3.ZERO,
+				Vector3(randf_range(-40.0, 40.0), scroll, 0.02 + tall * (1.0 - out)), Vector3(wall * (3.72 - side * (1.0 + 0.4 * far_)), 0.06, mid + sin(a) * out * long), sim.dist])
 
 
 ## Where a leaning wall carries something that hangs on it. The same sum as lean() in world.gdshader.
@@ -876,7 +907,8 @@ func _draw_crowd(dt: float) -> void:
 		var up := 0.0
 		if i == sim.cap_i and sim.mage[i] < 0.62:      # it falls out of the dark
 			up = 15.0 * (1.0 - pow(sim.mage[i] / 0.62, 2.0))
-		c.add(px, up, pz, big * (1.0 - leave), 0.0, f0, f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
+		up -= leave * tall * big * 1.1      # he sinks through the floor, he does not shrink
+		c.add(px, up, pz, big, 0.0, f0, f1, t, clampf(sim.mhit[i], 0.0, 1.0) * lerpf(0.98, 0.55, _thick) + status * 2.0, kd[1])
 		# doors wear a bar until they are broken open
 		if kd[2] >= 1.7 and hn < 5 and pz > -14.0 and pz < -1.5 and sim.mhp[i] > 0.0 and st == Sim.S_SHIELD and i != sim.cap_i:
 			var h := hn * 16
@@ -1203,7 +1235,7 @@ func _draw_shots() -> void:
 			_sbuf[b] = minf(_sbuf[b], 0.07 + gap * 0.92 * maxf(0.0, -sim.sz[i]))
 		_sbuf[b + 1] = clampf(_sbuf[b + 1], 0.7, maxf(0.9, apart))
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
-		_sbuf[b + 3] = sim.sx[i] + (from.x - sim.x) * clampf(1.0 - (from.z - sim.sz[i]) / 3.0, 0.0, 1.0)      # out of the barrel and straight up the hall
+		_sbuf[b + 3] = sim.sx[i]      # out of the barrel and straight up the hall
 		_sbuf[b + 5] = 1.0
 		_sbuf[b + 7] = lerpf(from.y, 0.85, smoothstep(from.z, -16.0, sim.sz[i])) + (aim_y * smoothstep(-3.0, -13.0, sim.sz[i]) if sim.boss >= 0 and absf(sim.sx[i] - sim.mx[sim.boss]) < 2.2 else 0.0)      # at the boss he aims for the chest
 		_sbuf[b + 10] = 1.0
@@ -1270,7 +1302,6 @@ var _side := 0.8           ## how far right of his middle the barrel is
 
 
 func _draw_hero(dt: float) -> void:
-	_hero_x = lerpf(_hero_x, sim.x, 1.0 - exp(-dt * 38.0))      # a fortieth of a second behind the finger: too short to feel, long enough to take the jerk out
 	var want := clampf((sim.tx - sim.x) * 0.5, -1.0, 1.0)
 	_lean = lerpf(_lean, want, minf(1.0, dt * 14.0))
 	_wave.x += dt * 34.0
@@ -1283,7 +1314,7 @@ func _draw_hero(dt: float) -> void:
 	hero.body_mat.set_shader_parameter("hit", glow)
 	var size: float = 0.92 + (sim.S.body / 0.55 - 1.0) * 0.6
 	hero.gun_size = 1.42 * (0.93 + 0.07 * gun_size)
-	hero.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * size) * Basis.from_scale(BUILD.get(sim.keeper, Vector3.ONE) if _body != sim.keeper else Vector3.ONE), Vector3(_hero_x - _side, 0, 0))      # he stands so that the barrel lies on the line the shots fly along
+	hero.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * size) * Basis.from_scale(BUILD.get(sim.keeper, Vector3.ONE) if _body != sim.keeper else Vector3.ONE), Vector3(sim.x - _side, 0, 0))      # he stands so that the barrel lies on the line the shots fly along
 	hero.firing = sim.fire_rate() if sim.phase in ["walk", "rush", "boss"] and sim.t > 0.5 else 0.0
 	if sim.phase == "dead": hero.fall()
 	elif sim.phase == "won": hero.cheer(true)
@@ -1292,9 +1323,12 @@ func _draw_hero(dt: float) -> void:
 	_was_dist = sim.dist
 	_pace = lerpf(_pace, clampf(pace, 0.0, 12.0), minf(1.0, dt * 9.0))
 	hero.tick(dt, _pace / size, want)
+	# his body gives way round the gun: however he leans, the barrel lies on the line the shots fly along, in this very picture
+	var off := hero.muzzle().x - sim.x
+	hero.position.x -= off
+	_side += off
 	_barrel = hero.muzzle()
 	flash.material_override.set_shader_parameter("muzzle", _barrel)
-	_side = lerpf(_side, _side + (_barrel.x - _hero_x), 1.0 - exp(-dt * 24.0))      # his body gives way round the gun, the barrel stays on its line
 
 
 func muzzle() -> Vector3:
@@ -1745,7 +1779,7 @@ func _events() -> void:
 				var small: bool = tall < 1.6
 				if _dead.size() < 46:
 					var last: Array = _stood.get(e[5], [])
-					_dead.append([e[1], e[2], e[4], 0.0, scroll, randf_range(-0.6, 0.6), 0.42 if small else 0.75, last[3] if last else 1.0, last[5] if last else -1])
+					_dead.append([e[1], e[2], e[4], 0.0, scroll, randf_range(-0.6, 0.6), (0.60 if d.id == "hush" else 0.42) if small else 0.75, last[3] if last else 1.0, last[5] if last else -1])
 				var many := (4 if died < 5 else (2 if died < 16 else 0)) if small else 12
 				scatter(at, many * 2 if small else many * 2, 0.27 + tall * 0.075, BIT.get(d.id, 0))
 				if died < 5: burst(at, 0.55 + tall * 0.32, 0 if small else 1, 0.2)
@@ -1768,7 +1802,7 @@ func _events() -> void:
 				# every hit jumps off as a small number, what stands out gets a big one
 				elif e[4] != Sim.HIT_BELL and clock - _tick_t > 0.05 and e[2] > -19.0 and e[2] < -2.5 and e[3] <= sim.crowd_hp() * 2.6 and not _on_words(1.6, e[2]):
 					_tick_t = clock
-					_num(e[1] + randf_range(-0.25, 0.25), 1.15, e[2] + 0.3, e[3], e[4] if e[4] != Sim.HIT_SHOT else 3, 0.27)
+					_num(e[1] + randf_range(0.45, 0.75) * (1.0 if _pops % 2 == 0 else -1.0), 1.0, e[2] + 0.3, e[3], e[4] if e[4] != Sim.HIT_SHOT else 3, 0.27)
 				elif clock - _num_t > 0.24 and not _on_words(2.2, e[2]) and e[2] > -15.0 and e[2] < -5.0 and e[3] > sim.crowd_hp() * 2.6 and (e[4] != Sim.HIT_BELL or randf() < 0.25):
 					_pops += 1
 					_num_t = clock
@@ -1787,7 +1821,10 @@ func _events() -> void:
 						else:
 							burst(hit_at, 0.75, 1, 0.12)
 							if _pops < 3: scatter(hit_at, 1, 0.3, 1)
-				elif _pops < 14 - int(9.0 * _thick): burst(Vector3(e[1], 0.8, e[2] + 0.3), (0.26 + e[3] * 0.4) * (1.0 - 0.5 * _thick) * (1.0 - 0.35 * smoothstep(-6.0, -16.0, e[2])), 1, 0.11)
+				elif _pops < 14 - int(9.0 * _thick):
+					if _thick < 0.12 and _pops < 4:      # while there are few shots every single one tells: chips fly off
+						for q in 3: bits.add(Vector3(clock, randf_range(0.09, 0.17), BIT.get(DB.monsters[e[4]].id, 0) if q else 1), Vector3(randf_range(-2.4, 2.4), randf_range(2.0, 5.0), randf_range(-3.0, 1.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), Vector3(e[1], 0.9, e[2] + 0.2))
+					burst(Vector3(e[1], 0.8, e[2] + 0.3), (lerpf(0.95, 0.40, minf(1.0, _thick * 5.0)) + e[3] * 0.5) * (1.0 - 0.5 * _thick) * (1.0 - 0.35 * smoothstep(-6.0, -16.0, e[2])), 7 if _thick < 0.2 else 1, 0.13)
 				heard.emit("hit", 1.0)
 			"arc":
 				_arcs += 1

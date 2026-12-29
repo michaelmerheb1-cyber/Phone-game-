@@ -56,6 +56,7 @@ func setup(who: String, gun_name: String, dir := "res://models/") -> void:
 	for b in _n:
 		var id := skel.get_bone_name(b)
 		_ci[id] = b
+		if id in ["chest", "pad_r", "uarm_r", "farm_r", "gun"]: AIM[b] = 0.4 if id == "chest" else 0.12
 		_up[b] = 1 if id in UPPER else 0
 		_rest[b] = skel.get_bone_rest(b).origin
 	var pl: AnimationPlayer = s.find_children("*", "AnimationPlayer", true, false)[0]
@@ -114,6 +115,10 @@ func _read(a: Animation, id: String) -> Array:
 
 
 ## Mixes one move into the pose. at = 0..1 through it, w = share, upper = only above the belt
+## A blow or the bell never takes the gun off its line: his chest gives a little, the arm that holds it hardly
+var AIM := {}
+
+
 func _mix(id: String, at: float, w: float, upper := false) -> void:
 	if w < 0.002: return
 	var c: Array = _clip[id]
@@ -126,9 +131,10 @@ func _mix(id: String, at: float, w: float, upper := false) -> void:
 	var e := a + _n
 	for b in _n:
 		if upper and _up[b] == 0: continue
+		var part: float = w * float(AIM.get(b, 1.0)) if upper else w
 		var q := qs[a + b].slerp(qs[e + b], t)
 		var p := ps[a + b].lerp(ps[e + b], t)
-		_q[b] = _q[b].slerp(q, w) if w < 0.998 else q
+		_q[b] = _q[b].slerp(q, part) if part < 0.998 else q
 		_p[b] = _p[b].lerp(p, w)
 
 
@@ -216,7 +222,17 @@ func tick(dt: float, speed: float, steer: float) -> void:
 		_turn("uarm_r", Vector3.RIGHT, kx * 1.1)
 		_turn("gun", Vector3.RIGHT, -kx * 1.5)
 		skel.set_bone_pose_position(_ci.gun, _p[_ci.gun] + _q[_ci.gun] * Vector3(0, 0, -kx))
+	if _full_w < 0.5: _straight(1.0 - 2.0 * _full_w)
 	_weapon(dt)
+
+
+## Turns the arm at the shoulder so that the barrel points straight up the hall, whatever the rest of him is doing.
+func _straight(w: float) -> void:
+	var f := skel.get_bone_global_pose(_ci.gun).basis.z
+	var off := atan2(f.x, f.z)
+	var up := skel.get_bone_global_pose(skel.get_bone_parent(_ci.uarm_r)).basis.get_rotation_quaternion()
+	var q := skel.get_bone_pose_rotation(_ci.uarm_r)
+	skel.set_bone_pose_rotation(_ci.uarm_r, up.inverse() * Quaternion(Vector3.UP, -off * w) * up * q)
 
 
 func _turn(id: String, axis: Vector3, by: float) -> void:

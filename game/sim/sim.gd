@@ -908,7 +908,7 @@ func _hit(i: int, dmg: float, kind: int) -> void:
 	if mhit[i] <= -1.0 or left <= 0.0: mhit[i] = 1.0 if kind != HIT_BELL or mz[i] > -8.0 else 0.25      # one short flash, then its own colors again
 	mpop[i] += dmg
 	if kind != HIT_SHOT or mpopt[i] <= 0.0: mpopk[i] = kind
-	if mpopt[i] <= 0.0: mpopt[i] = 0.14
+	if mpopt[i] <= 0.0: mpopt[i] = 0.14 if sn > 14 else 0.02      # one shot at a time: its number jumps off the moment it lands
 	if left <= 0.0: _killed(i, kind)
 
 
@@ -1713,9 +1713,18 @@ func step(dt: float) -> void:
 	_things(dt)
 
 
+const QUICK := 300.0      ## how fast he gets going sideways, meters a second a second
+var _vx := 0.0
+
+
 func _hero(dt: float) -> void:
 	var v: float = S.steer * (1.35 if speed_t > 0.0 else 1.0)
-	if stun <= 0.0: x = move_toward(x, clampf(tx, LEFT, HALF), v * dt)
+	var to := clampf(tx, LEFT, HALF) - x
+	# two pictures to reach full speed and two to stop: too short to feel, long enough that he never jerks
+	var want := signf(to) * minf(minf(v, sqrt(2.0 * QUICK * absf(to))), absf(to) / dt) if stun <= 0.0 else 0.0
+	_vx = move_toward(_vx, want, QUICK * dt)
+	if absf(to) < 0.004 and absf(_vx) < 0.5: _vx = 0.0
+	x = clampf(x + _vx * dt, LEFT, HALF)
 
 
 func _timers(dt: float) -> void:
@@ -1935,7 +1944,7 @@ func _shots(dt: float) -> void:
 						var d := sd[i]
 						if ahead > 0.0 and absf(mx[m] - x) < 0.6: d += ahead
 						var had := mhp[m]
-						if had > d * 0.5 and (randf() < 0.35 or (m == boss and door > 0.5)): ev("spark", px, mz[m], r)
+						if had > d * 0.5 and (sn < 14 or randf() < 0.35 or (m == boss and door > 0.5)): ev("spark", px, mz[m], r, mk[m])
 						if echo > 0.0:
 							mecho[m] += d * echo
 							if mechot[m] <= 0.0: mechot[m] = 0.8 if stat("echo_fast") <= 0.0 else 0.4
@@ -2012,7 +2021,7 @@ func _monsters(dt: float) -> void:
 			_pop(i)
 			_remove(i)
 			continue
-		if mhit[i] > -1.0: mhit[i] -= dt * (16.0 if mhit[i] > 0.0 else 5.0)
+		if mhit[i] > -1.0: mhit[i] -= dt * (11.0 if mhit[i] > 0.0 else 5.0)
 		if mpopt[i] > 0.0:
 			mpopt[i] -= dt
 			if mpopt[i] <= 0.0: _pop(i)

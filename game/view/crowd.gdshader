@@ -95,7 +95,7 @@ void fragment() {
 	}
 	// a hit lights the edges, the body keeps its own paint
 	o += v_hit * (1.0 - hero) * mix(1.0, 0.4, smoothstep(0.2, 0.6, calm)) * (o * 0.35 + pow(1.0 - max(0.0, dot(n, -dir)), 1.6) * vec3(1.0, 0.72, 0.42) * 0.9);
-	o = mix(o, mix(vec3(1.0, 0.80, 0.50), vec3(1.0, 0.25, 0.12), hero), v_hit * mix(0.07, 0.40, hero));
+	o = mix(o, mix(vec3(1.0, 0.80, 0.50), vec3(1.0, 0.25, 0.12), hero), v_hit * v_hit * mix(0.50, 0.40, hero));
 	if (worn > 0.01) {
 		// thick jagged cracks between plates of wax
 		vec2 q = v_w.xy * 0.95 + vec2(UV.x * 3.0, UV.y * 2.0);
