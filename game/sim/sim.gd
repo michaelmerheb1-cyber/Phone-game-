@@ -1613,12 +1613,12 @@ func _timers(dt: float) -> void:
 		flare_on = maxf(0.0, flare_on - dt)
 		light = 1.0 if flare_on > 0.0 else 0.6
 	else: light = maxf(0.0, light - dt * (0.012 if not ("dark" in vows) else 0.026))
-	if hall_no == 1 and dist < STRETCH and not ("dark" in vows): light = maxf(light, 0.13)      # nobody loses to the dark before knowing about it
+	if not ("dark" in vows) and dist < (STRETCH if hall_no == 1 else RUSH[0] * 0.5): light = maxf(light, 0.13)      # nobody loses to the dark before knowing about it
 	if light <= 0.0 and phase != "won":       # in the dark, the dark bites
 		dark_t -= dt
 		if dark_t <= 0.0:
 			dark_t = 0.5
-			hurt(S.hp * 0.03 / (1.0 - minf(0.9, stat("tough"))), "dark")
+			hurt(S.hp * 0.02 / (1.0 - minf(0.9, stat("tough"))), "dark")
 			if phase == "dead": return
 	_gusts(dt)
 	fire_t = maxf(0.0, fire_t - dt)

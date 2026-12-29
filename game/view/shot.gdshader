@@ -23,8 +23,9 @@ void fragment() {
 	vec2 q = (UV * 2.0 - 1.0) * half_;
 	q.y = -q.y;                       // the front is up
 	float thick = half_.x * 0.40;
-	float len = max(0.02, half_.y * 2.0 - thick * 3.4);
-	vec2 near_ = vec2(q.x, q.y - clamp(q.y, half_.y - thick * 1.6 - len, half_.y - thick * 1.6));
+	float len = max(0.02, half_.y * 2.0 - thick * 6.0);
+	vec2 near_ = vec2(q.x, q.y - clamp(q.y, half_.y - thick * 3.0 - len, half_.y - thick * 3.0));
+	near_.y *= 0.40;      // seen from above it would look cut off, so its ends are drawn longer
 	float d = length(near_) / thick;
 	float tail = smoothstep(-1.0, 0.5, q.y / half_.y);
 	float core = (1.0 - smoothstep(0.72, 1.0, d / (0.45 + 0.55 * tail))) * (0.25 + 0.75 * tail);      // a solid round bolt

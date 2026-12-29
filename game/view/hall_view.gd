@@ -873,6 +873,10 @@ func _heads() -> void:
 			if i >= 0 and sim.mz[i] > -24.0: near_.append(i)
 		near_.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
 		pick.append_array(near_.slice(0, 8 - mini(5, pick.size())))
+	var wall_z := -99.0      # numbers do not shine through a banner
+	for g in sim.gates:
+		if not g.used and g.z > -34.0: wall_z = maxf(wall_z, g.z)
+	pick = pick.filter(func(i): return sim.mz[i] > wall_z)
 	var clear := []      # two numbers never lie on top of each other
 	for i in pick:
 		if not clear.any(func(j): return absf(sim.mx[i] - sim.mx[j]) < 0.7 + 0.02 * absf(sim.mz[i]) and absf(sim.mz[i] - sim.mz[j]) < 0.9 + 0.05 * absf(sim.mz[i])): clear.append(i)
@@ -1321,13 +1325,14 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		if g.kind == "gem":
 			var but: String = info.text
 			many = [[info.sign[0], 200 if info.sign[0].length() < 4 else 168, 2.0], [info.sign[1], 104, 0.98 if but != "" else 0.78]]
-			if but != "": many.append([but, 66, 0.38])
+			if but != "": many.append([but, 66, 0.38])      # one small line
 		elif g.kind == "surge" and not o.has("do"): many = [[info.title, 230, 1.95], ["gun power", 88, 0.95], ["for %s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), 66, 0.38]]
 		elif g.kind == "surge": many = [[info.get("sign", info.title), 120, 1.6]]
 		else: many = [[info.title, 88 if info.title.length() < 11 else 74, 0.62]]
 		for q in many:
 			var t := _word(q[0], q[1], px, q[2])
 			t.set_meta("side", side)
+			if q[1] == 66: t.autowrap_mode = TextServer.AUTOWRAP_OFF
 			root.add_child(t)
 			words.append(t)
 	root.set_meta("cloth", cloths)
@@ -1551,7 +1556,7 @@ func _events() -> void:
 			"hurt":
 				if _hurt < 0.4: hero.hurt()
 				_hurt = 1.0
-				if e[1] >= 1.0: heard.emit("pain", e[1])
+				if e[1] >= 1.0 and e[4] != "dark": heard.emit("pain", e[1])
 				shake = minf(1.0, shake + 0.3 + 1.0 * e[1] / sim.S.hp)
 				heard.emit("wax" if e[4] != "dark" else "snuff", 1.0)
 			"block":
