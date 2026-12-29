@@ -60,6 +60,7 @@ func tell(t: String, icon: Array = []) -> void:
 
 
 func tick(dt: float) -> void:
+	omen_t = maxf(0.0, omen_t - dt)
 	clock += dt
 	note_t -= dt
 	toast_t -= dt
@@ -148,6 +149,7 @@ func _draw() -> void:
 		_bar(r, sim.mhp[sim.boss] / sim.mmax[sim.boss], Kit.RED)
 		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5 + 24, r.end.y + 26), "This one can not be stopped: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
 		elif sim.boss_wind > 0.0: _text(Vector2(w * 0.5 + 24, r.end.y + 26), "Ring on the beat to stop it" if sim.bell > 0.85 else "Dodge!", 17, Color("#ffe27a"), 1, Kit.TEXT, 5)
+	_omen(w, top)
 	if sim.phase in ["walk", "rush"]: _road(Rect2(17, top + 122, 13, foot - 190.0 - top - 122.0))
 	if sim.cap_i >= 0 and sim.boss < 0:
 		var r := Rect2(w * 0.5 - 96, top + 74, 192, 16)
@@ -267,6 +269,21 @@ func _draw() -> void:
 
 
 ## The road to the boss, up the left edge: where he is, where it gets hot, and how many meters are left.
+var _face_of := ""
+var _face: Texture2D
+var _whole: Texture2D
+var omen_t := 0.0          ## the boss looks in from the side for this long
+
+
+## Its picture slides in from the right when the last stretch begins, and out again.
+func _omen(w: float, top: float) -> void:
+	if omen_t <= 0.0 or _whole == null: return
+	var q := smoothstep(0.0, 0.35, omen_t) * smoothstep(0.0, 0.3, 1.9 - omen_t)
+	var h := 210.0
+	var ww := h * _whole.get_width() / _whole.get_height()
+	draw_texture_rect(_whole, Rect2(w - ww * 0.86 * q + 6.0 * sin(clock * 34.0) * exp(-3.0 * (1.9 - omen_t)), top + 176.0, ww, h), false, Color(1, 1, 1, q))
+
+
 func _road(r: Rect2) -> void:
 	var all := sim.length * Sim.WALK
 	var at := func(m: float) -> float: return r.end.y - r.size.y * clampf(m / all, 0.0, 1.0)
@@ -286,14 +303,16 @@ func _road(r: Rect2) -> void:
 	draw_circle(cy, 7.5, Color("#c21f14") if sim.cap_i >= 0 else (Color("#3a130c") if sim.dist < Sim.RUSH[1] + 20.0 else Color("#4a3a2a")))
 	draw_colored_polygon(PackedVector2Array([cy + Vector2(-5, -3), cy + Vector2(-2, 1), cy + Vector2(0, -5), cy + Vector2(2, 1), cy + Vector2(5, -3), cy + Vector2(4, 4), cy + Vector2(-4, 4)]), Color("#ffe0a0"))
 	# the boss waits at the top
-	var e := Vector2(r.get_center().x, r.position.y - 6.0)
+	var e := Vector2(r.get_center().x + 5.0, r.position.y - 10.0)
 	var near := all - sim.dist < all - Sim.STRETCH
 	var k := 1.0 + (0.16 * exp(-4.0 * fposmod(beat, 1.0)) if near else 0.0)
-	draw_circle(e, 15.0 * k, Kit.BRONZE)
-	draw_circle(e, 12.5 * k, Color("#c21f14") if near else Color("#3a130c"))
-	var p := PackedVector2Array()
-	for q in [[-7, 5], [-8, -5], [-3.5, -0.5], [0, -8], [3.5, -0.5], [8, -5], [7, 5]]: p.append(e + Vector2(q[0], q[1]) * k)
-	draw_colored_polygon(p, Color("#ffe0a0"))
+	var id: String = DB.hall[sim.hall_id].boss
+	if _face_of != id:
+		_face_of = id
+		_face = load("res://textures/face-%s.png" % id)
+		_whole = load("res://textures/boss-%s.png" % id)
+	draw_circle(e, 20.0 * k, Color("#ff4a2a") if near else Kit.BRONZE)
+	draw_texture_rect(_face, Rect2(e - Vector2.ONE * 17.5 * k, Vector2.ONE * 35.0 * k), false)
 	# him, and how far it still is
 	var c := Vector2(r.get_center().x, y)
 	draw_circle(c, 11.0, Color("#120808"))

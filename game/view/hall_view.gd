@@ -102,7 +102,7 @@ class Crowd:
 		mat.set_shader_parameter("skin", skin)
 		mat.set_shader_parameter("tall", tall)
 		mat.set_shader_parameter("calm", 0.72 if tall > 1.3 else 0.12)
-		mat.set_shader_parameter("deep", {1.8: 0.85, 3.4: 0.8, 2.6: 0.3, 2.4: 0.3}.get(tall, 0.0))
+		mat.set_shader_parameter("deep", float(model.head.get("deep", {1.8: 0.85, 3.4: 0.8, 2.6: 0.3, 2.4: 0.3}.get(tall, 0.0))))
 		node.material_override = mat
 		node.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
 
@@ -144,6 +144,7 @@ class Crowd:
 
 ## One big moving thing: the hero, the gun, the boss.
 class Actor extends MultiMeshInstance3D:
+	var who := ""
 	var model: Model
 	var clip := "walk"
 	var frame := 0.0
@@ -161,12 +162,18 @@ class Actor extends MultiMeshInstance3D:
 		mm.instance_count = 1
 		mm.set_instance_color(0, Color(1, 1, 1, 0))
 		multimesh = mm
+		who = name
+		_from = -1.0
 		mat.shader = preload("res://view/crowd.gdshader")
+		mat.set_shader_parameter("deep", float(model.head.get("deep", 0.25)))
 		mat.set_shader_parameter("bones", model.bones)
 		mat.set_shader_parameter("skin", model.skin)
 		mat.set_shader_parameter("bright", bright)
 		material_override = mat
 		custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
+
+	var _from := -1.0
+	var _mix := 1.0      ## the view moves this on, about a sixth of a second
 
 	## q = 0..1 through the clip
 	func pose(id: String, q: float, at: Transform3D) -> void:
@@ -174,10 +181,14 @@ class Actor extends MultiMeshInstance3D:
 		var f: float = fposmod(q, 1.0) * c[1] if c[2] else clampf(q, 0.0, 1.0) * (c[1] - 1)
 		var a := int(f)
 		var b := (a + 1) % int(c[1]) if c[2] else mini(a + 1, c[1] - 1)
+		if id != clip:      # one move melts into the next
+			_from = frame
+			_mix = 0.0
 		clip = id
 		frame = c[0] + a
 		multimesh.set_instance_transform(0, at)
-		multimesh.set_instance_custom_data(0, Color(c[0] + a, c[0] + b, clampf(hit, 0.0, 1.0) + state * 2.0, f - a))
+		if _mix < 1.0 and _from >= 0.0: multimesh.set_instance_custom_data(0, Color(_from, c[0] + (a if f - a < 0.5 else b), clampf(hit, 0.0, 1.0) + state * 2.0, smoothstep(0.0, 1.0, _mix)))
+		else: multimesh.set_instance_custom_data(0, Color(c[0] + a, c[0] + b, clampf(hit, 0.0, 1.0) + state * 2.0, f - a))
 
 
 func _ready() -> void:
@@ -197,7 +208,6 @@ func _ready() -> void:
 	boss.setup("candlemaker", 1.02)
 	boss.mat.set_shader_parameter("calm", 0.62)
 	boss.mat.set_shader_parameter("edge", 0.55)
-	boss.mat.set_shader_parameter("deep", 0.25)
 	boss.mat.set_shader_parameter("thin", 0.22)
 	boss.visible = false
 	add_child(boss)
@@ -278,14 +288,14 @@ func _piece(p: String, count: int) -> MultiMeshInstance3D:
 
 func _make_crowds() -> void:
 	for d in DB.monsters:
-		var name: String = d.model
+		var name: String = d.id if Model.exists(d.id) else d.model
 		if not crowds.has(name):
 			var c := Crowd.new(name, Sim.MAX_M + 170 if name == "cinderling" else 40, d.tall)
 			add_child(c.near)
 			add_child(c.far)
 			crowds[name] = c
 			if name != "cinderling": c.split = -22.0
-		kinds.append([crowds[name], Color(Color(d.tint), 0.85) if d.has("tint") else Color(1, 1, 1, 0), d.tall])
+		kinds.append([crowds[name], Color(Color(d.tint), 0.85) if d.has("tint") and name != d.id else Color(1, 1, 1, 0), d.tall])
 
 
 func _make_numbers() -> void:
@@ -408,6 +418,8 @@ func enter_hall() -> void:
 	_tone = Color.BLACK
 	RenderingServer.set_default_clear_color(Color(h.night).darkened(0.5))
 	_furnish(sim.hall_id)
+	var body: String = h.boss if Model.exists(h.boss) else "candlemaker"
+	if boss.who != body: boss.setup(body, 1.02)
 	for g in gate_nodes.values(): g.queue_free()
 	gate_nodes.clear()
 	for p in pickup_nodes.values(): p.queue_free()
@@ -628,7 +640,7 @@ func _halos(k0: int) -> void:
 			mm.set_instance_transform(j, Transform3D(Basis(Vector3(randf_range(0.05, 0.12), 1, 1.0), Vector3(0, 0.01, 0), Vector3(randf(), 0, 0.01)), Vector3(randf_range(-6, 6), randf() * 8.0, -randf() * 38.0)))
 
 
-const DANCES := ["sway", "pull", "sway", "star", "sway", "pull", "sway", "star"]
+const DANCES := ["sway", "pull", "bang", "star", "sway", "stomp", "bang", "pull"]
 const NONE := Color(1, 1, 1, 0)
 const STRIDE := 0.86       ## floor covered in one walk cycle, for a body one unit tall
 
@@ -668,6 +680,7 @@ func _draw_crowd(dt: float) -> void:
 			id = "lunge"; q = 0.42 * (1.0 - sim.mt[i] / 0.55); one = true
 		elif st == Sim.S_WALK and pz > -3.9 and pz < 0.4 and absf(px - sim.x) < sim.mr[i] + 0.9:
 			id = "lunge"; q = clampf((pz + 3.9) / 3.4, 0.0, 1.0); one = true
+		elif st == Sim.S_CHARGE and clips.has("run"): id = "run"
 		elif st == Sim.S_WALK: into = smoothstep(0.0, 0.35, dn - 0.65 * sim.mseed[i])
 		if _show > 0.0 and c == crowds.cinderling and pz > -15.0 and dn > 0.3 and not one: into = 1.0; move = "star"
 		if into >= 1.0: id = move
@@ -682,8 +695,8 @@ func _draw_crowd(dt: float) -> void:
 			t = f - int(f)
 		else:
 			# feet follow the floor, dances follow the music
-			var b: float = (sim.dist - pz) / (STRIDE * tall) + sim.mseed[i] * 7.0
-			b = -b if id == "walk" else (held if id == "star" else beat) / cl[3]
+			var b: float = (sim.dist - pz) / (float(c.model.head.get("stride", STRIDE)) * tall) + sim.mseed[i] * 7.0
+			b = -b if id in ["walk", "run"] else (held if id == "star" else beat) / cl[3]
 			var f: float = fposmod(b, 1.0) * cl[1]
 			f0 = cl[0] + int(f)
 			f1 = cl[0] + (int(f) + 1) % int(cl[1])
@@ -778,6 +791,10 @@ func _heads() -> void:
 		if i >= 0 and sim.mz[i] > -20.0: near_.append(i)
 	near_.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
 	pick.append_array(near_.slice(0, 5 - mini(3, pick.size())))
+	var clear := []      # two numbers never lie on top of each other
+	for i in pick:
+		if not clear.any(func(j): return absf(sim.mx[i] - sim.mx[j]) < 1.5 and absf(sim.mz[i] - sim.mz[j]) < 2.2): clear.append(i)
+	pick = clear
 	var m := mini(TAGS, pick.size())
 	for q in m:
 		var i: int = pick[q]
@@ -936,7 +953,10 @@ func _draw_boss(dt: float) -> void:
 		_worn = lerpf(_worn, sim.boss_worn * 0.34, minf(1.0, dt * 4.0))
 		boss.mat.set_shader_parameter("worn", _worn)
 		_roar = maxf(0.0, _roar - dt)
-		if sim.mstun[i] > 0.0 or _flinch > 0.35: boss.pose("stun", beat * 0.5, at)
+		boss._mix = minf(1.0, boss._mix + dt * 6.0)
+		_enter = maxf(0.0, _enter - dt)
+		if _enter > 0.0 and sim.mt[i] <= 0.0: boss.pose("enter", 1.0 - _enter / 3.0, at)
+		elif sim.mstun[i] > 0.0 or _flinch > 0.35: boss.pose("stun", beat * 0.5, at)
 		elif _roar > 0.0: boss.pose("roar", 1.0 - _roar / 1.6, at)
 		elif sim.mt[i] > 0.0:
 			var q := clampf(sim.mt[i], 0.0, 1.4) / 1.4
@@ -949,7 +969,7 @@ func _draw_boss(dt: float) -> void:
 		else:      # he stomps with the music and leans at you
 			at.origin.z += 0.7 * pow(absf(sin(beat * PI * 0.25)), 3.0)
 			at.origin.y -= 0.10 * (1.0 - absf(sin(beat * PI * 0.5)))
-			boss.pose("dance", beat * 0.25, at)
+			boss.pose("rave" if sim.boss_mad and boss.model.clip.has("rave") else "dance", beat * 0.25, at)
 	elif sim.phase in ["walk", "rush"]:
 		# three tolls before it gets up
 		var left := sim.length - sim.t
@@ -964,7 +984,8 @@ func _draw_boss(dt: float) -> void:
 		if boss.visible:
 			boss.mat.set_shader_parameter("worn", 0.0)
 			boss.hit = 0.0
-			boss.pose("dance", beat * 0.125, Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(0, 0, z)))
+			boss._mix = 1.0
+			boss.pose("idle", beat * 0.25, Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(0, 0, z)))
 	elif _boss_t >= 0.0:
 		_boss_t += dt
 		var sink := clampf(_boss_t - 0.5, 0.0, 2.0)      # his legs give way, he drops to the floor and goes under in his own heap
@@ -991,6 +1012,7 @@ func _draw_boss(dt: float) -> void:
 
 const BIG := 1.65         ## the boss fills the end of the hall
 var _boss_x := 0.0
+var _enter := 0.0
 var _toll := 0
 var _moth := Sprite3D.new()
 var _worn := 0.0
@@ -1463,7 +1485,7 @@ func _events() -> void:
 				boss.visible = true
 				boss.position = Vector3.ZERO
 				_boss_t = -1.0
-				_roar = 1.6
+				_enter = 3.0
 				shake = 0.9
 				heard.emit("boss", 1.0)
 			"won":

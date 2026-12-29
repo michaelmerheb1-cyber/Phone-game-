@@ -76,8 +76,9 @@ void fragment() {
 	o *= 1.0 / (1.0 + 0.22 * hero * max(o.r, o.g));
 	o *= 1.0 / (1.0 + 0.42 * (1.0 - hero) * smoothstep(0.2, 0.6, calm) * max(o.r, o.g));      // big ones keep their paint under strong light
 	o += pow(1.0 - max(0.0, dot(n, -dir)), 3.0) * vec3(0.42, 0.46, 1.0) * edge;
+	o += pow(1.0 - max(0.0, dot(n, -dir)), 2.0) * smoothstep(-0.2, 0.9, n.y) * hall_light.rgb * vec3(1.0, 0.72, 0.6) * (0.16 + 0.34 * lit) * (1.0 - hero);      // firelight along the top edges, as on the sheets
 	float edge_on = pow(1.0 - max(0.0, dot(n, -dir)), 1.3);
-	vec3 hot = mix(c * vec3(1.6, 1.35, 1.1) + vec3(0.12, 0.06, 0.0), vec3(1.0, 0.34, 0.05), clamp(edge_on * 1.15 - 0.12, 0.0, 0.85) * (1.0 - hero)) * (1.0 + 0.35 * beat_pulse() * dance);
+	vec3 hot = mix(c * vec3(1.9, 1.75, 1.35) + vec3(0.20, 0.11, 0.0), vec3(1.0, 0.34, 0.05), clamp(edge_on * 0.95 - 0.22, 0.0, 0.70) * (1.0 - hero)) * (1.0 + 0.35 * beat_pulse() * dance);
 	o = mix(o, hot, own);
 	if (v_state > 0.5) {      // burning, rotting or dazed: a colored edge and only a breath of it on the body
 		vec3 st = v_state < 1.5 ? vec3(1.0, 0.42, 0.08) : (v_state < 2.5 ? vec3(0.4, 0.95, 0.25) : vec3(0.45, 0.7, 1.0));

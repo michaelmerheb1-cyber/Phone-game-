@@ -35,3 +35,9 @@ for n, id, x1 in (("11", "candlemaker", .36), ("18", "organ", .37), ("22", "gard
     c.resize((int(620 * c.width / c.height), 620), Image.LANCZOS).save(f"{OUT}/boss-{id}.png"); print(id, c.size)
 for n, id in (("10", "crypt"), ("16", "choir"), ("20", "orangery"), ("25", "vault"), ("33", "treasury"), ("29", "belfry")):
     im = sheet(n); w, h = im.size; k = int(h * .475); im.crop(((w - k) // 2, 0, (w + k) // 2, h)).resize((520, int(520 / .475)), Image.LANCZOS).save(f"{OUT}/bg-{id}.jpg", quality=84)
+# a round face of every boss, for the top of the road
+from PIL import ImageDraw
+for id, x, y, w in (("candlemaker", .50, .17, .46), ("organ", .50, .66, .62), ("gardeners", .50, .16, .56), ("warden", .50, .12, .46), ("paymaster", .50, .34, .66), ("silence", .50, .16, .56)):
+    b = Image.open(f"{OUT}/boss-{id}.png"); r = w * b.width / 2; cx, cy = x * b.width, max(y * b.height, r * .92)
+    f = b.crop((int(cx - r), int(cy - r), int(cx + r), int(cy + r))).resize((112, 112), Image.LANCZOS); o = Image.new("RGBA", (112, 112), (58, 24, 34, 255)); o.alpha_composite(f)
+    m = Image.new("L", (448, 448), 0); ImageDraw.Draw(m).ellipse((6, 6, 442, 442), fill=255); o.putalpha(m.resize((112, 112), Image.LANCZOS)); o.save(f"{OUT}/face-{id}.png")
