@@ -721,4 +721,4 @@ func words(big: String, small: String) -> void:
 
 func result(big: String, lines: String) -> void:
 	words(big, lines)
-	_col.add_child(_b("Home", "home"))
+	_col.add_child(_b("Back to run", "back_to_run"))

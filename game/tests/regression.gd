@@ -1,6 +1,12 @@
 extends SceneTree
 
 func _init() -> void:
+	var samples := []
+	for i in 19: samples.append(0.016)
+	samples.append(0.096)
+	var report: Array = preload("res://main.gd").frame_stats(samples)
+	assert(is_equal_approx(report[0], 50.0))
+	assert(is_equal_approx(report[1], 16.0) and report[2] == 1)
 	var s := Sim.new(5)
 	s.hurt(1e6)
 	assert(s.hp >= s.S.hp * 0.6666)

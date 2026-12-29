@@ -30,6 +30,8 @@ var _scale := 1.0
 var _ms := 16.0
 var _eased: Array = []      ## every step taken because the phone was too slow, in order. The speed test shows them
 var _test := {}
+var _previous_run: Sim
+var _test_frame := 0
 var _kick := 0
 var _stomp_b := 0
 var _pretend_safe := Vector2.ZERO      ## tests: how much the phone covers, top and bottom
@@ -223,11 +225,15 @@ func _buttons() -> void:
 
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.1)
 	if state == "warm":
 		view.draw(1.0 / 60.0, 1.0)
 		return
+	if state == "test":
+		var now := Time.get_ticks_usec()
+		if _test_frame > 0: _sample_frame((now - _test_frame) * 0.000001)
+		_test_frame = now
 	_watch_speed(dt)
+	dt = minf(dt, 0.1)
 	var running := state in ["play", "test"]
 	if running:
 		if state == "play" and sim.phase == "won" and sim.won_t < 0.5: dt *= 0.3      # the blow that ends it
@@ -480,6 +486,7 @@ func _picked(what: String, id: String) -> void:
 			hud.say("Hall %d" % sim.hall_no, DB.hall[id].name)
 		"revive": _pretend_ad()
 		"test": _start_test()
+		"back_to_run": _return_from_test()
 	if what in ["play", "buy", "restock", "exile", "favor", "door", "revive", "leave", "keep", "spare"]: _checkpoint()
 	_buttons()
 
@@ -533,7 +540,9 @@ func _on_pause() -> void:
 
 
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT] and is_node_ready(): _on_pause()
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT] and is_node_ready():
+		if state == "test": _return_from_test()
+		else: _on_pause()
 
 
 ## The hero follows the thumb's movement, not its place, so it never jumps and the thumb never covers it.
@@ -617,12 +626,13 @@ func _heard(what: String, amount: float) -> void:
 
 # ------------------------------------------------------------------ smoothness
 
-## Draws the hall smaller, then fewer shots, if the phone can't keep up. Goes back up when it can.
+## Reduce rendering work only. Lowering the simulation shot cap changes gun timing.
 func _watch_speed(dt: float) -> void:
 	_ms = lerpf(_ms, dt * 1000.0, 0.05)
 	hud.fps_text = "%d fps  %d monsters  %d shots  %d%%" % [roundi(1000.0 / maxf(1.0, _ms)), sim.n, sim.sn, int(_scale * 100)]
 	if OS.has_feature("headless") or _test.get("fixed", false): return
-	if dt > 0.12 or state not in ["play", "test"]: return      # one long hitch, a loading screen or a switched-off phone says nothing about speed
+	if state not in ["play", "test"]: return
+	dt = minf(dt, 0.10)  # bound a single stall without ignoring sustained low fps
 	_slow += dt
 	_frames += 1
 	if _slow < 2.0: return
@@ -631,8 +641,8 @@ func _watch_speed(dt: float) -> void:
 	_frames = 0
 	if avg <= 0.020: return
 	# two seconds too slow: one step. First a slightly coarser picture, then what only decorates the floor, last the finer edges
-	var step := "picture %d%%" % int(_scale * 100.0 - 10.0)
-	if _scale > 0.5 and view.eased >= _eased.size() - view.eased or view.eased >= HallView.EASE.size() and _scale > 0.5:
+	var step := "picture %d%%" % roundi(maxf(50.0, _scale * 100.0 - 10.0))
+	if _scale > 0.501 and (view.eased >= _eased.size() - view.eased or view.eased >= HallView.EASE.size()):
 		_scale = maxf(0.5, _scale - 0.1)
 		if _scale < 0.65: HallView.Crowd.closer = 5.0
 		get_viewport().scaling_3d_scale = _scale
@@ -643,14 +653,18 @@ func _watch_speed(dt: float) -> void:
 		step = "smooth edges"
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	else:
-		step = "some shots"
-		sim.shot_cap = maxi(160, sim.shot_cap - 50)
+		return
 	_eased.append(step)
 	print("too slow, left out: ", step)
 
 
 ## Speed test: 300 dancing monsters, then a build so full of spread that shots fill the hall.
 func _start_test() -> void:
+	if state != "pause" or _previous_run != null: return
+	_previous_run = sim
+	_test_frame = 0
+	_frames = 0
+	_slow = 0.0
 	sim = Sim.new(7)
 	bot_plays = false
 	_attach()
@@ -658,17 +672,23 @@ func _start_test() -> void:
 	screens.close()
 	hud.show_fps = true
 	sim.plan = []
+	sim.row_t = 60.0
+	sim.n = 0
 	sim.hall_no = 3
+	sim.hot = 1.0
+	sim.phase = "rush"
+	sim.safe = 60.0
 	_test = {"t": 0.0, "part": 0, "times": [], "out": []}
 	hud.say("300 monsters", "Leave it alone for 20 seconds")
 
 
 func _test_step() -> void:
 	sim.hp = sim.S.hp
-	sim.phase = "walk"
+	sim.phase = "rush"
+	sim.hot = 1.0
 	sim.t = 60.0
 	while sim.n < 300:
-		var i := sim.spawn(0, randf_range(-3.5, 3.5), randf_range(-50.0, -4.0))
+		var i := sim.spawn(0, sim.rng.randf_range(-3.5, 3.5), sim.rng.randf_range(-50.0, -4.0))
 		if i < 0: break
 	if _test.part == 0:
 		for i in sim.n:
@@ -676,16 +696,39 @@ func _test_step() -> void:
 			if sim.mz[i] > -1.4: sim.mz[i] -= 44.0
 
 
-func _physics_process(dt: float) -> void:
-	if state != "test": return
+func _return_from_test() -> void:
+	if _previous_run == null: return
+	sim = _previous_run
+	_previous_run = null
+	_test = {}
+	hud.show_fps = false
+	hud.note_t = 0
+	_attach()
+	state = "pause"
+	screens.pause(save.auto, save.sound, save.light)
+	_buttons()
+
+
+## One sample per rendered frame. A physics tick repeats at 60 Hz even on a 30 Hz phone.
+static func frame_stats(times: Array) -> Array:
+	if times.is_empty(): return [0.0, 0.0, 0]
+	var sorted := times.duplicate()
+	sorted.sort()
+	var elapsed := 0.0
+	var stalls := 0
+	for seconds in sorted:
+		elapsed += seconds
+		if seconds > 0.05: stalls += 1
+	var p95: float = sorted[ceili(sorted.size() * 0.95) - 1]
+	return [sorted.size() / elapsed, p95 * 1000.0, stalls]
+
+
+func _sample_frame(dt: float) -> void:
+	if dt <= 0.0: return
+	if _test.t >= 1.0: _test.times.append(dt)
 	_test.t += dt
-	if _test.t > 1.0: _test.times.append(1.0 / maxf(1.0, Engine.get_frames_per_second()))
-	if _test.t < 10.0: return
-	var fps: Array = _test.times.map(func(q): return 1.0 / q)
-	fps.sort()
-	var mean := 0.0
-	for q in fps: mean += q
-	_test.out.append([mean / maxf(1.0, fps.size()), fps[int(fps.size() * 0.05)] if fps.size() else 0.0])
+	if _test.t < 10.0 or _test.times.is_empty(): return
+	_test.out.append(frame_stats(_test.times))
 	_test.t = 0.0
 	_test.times = []
 	_test.part += 1
@@ -694,11 +737,14 @@ func _physics_process(dt: float) -> void:
 		sim.calc()
 		hud.say("Huge spread build", "10 seconds")
 	else:
-		var o: Array = _test.out
+		var words := ""
+		for i in 2:
+			var row: Array = _test.out[i]
+			words += "%s · %.1f fps\n95%% of frames within %.1f ms\n%d frames over 50 ms\n\n" % ["300 dancers" if i == 0 else "Huge spread", row[0], row[1], row[2]]
+		words += "3D resolution %d%%" % roundi(_scale * 100)
+		words += "\n%d detail reductions" % _eased.size()
 		state = "menu"
 		hud.show_fps = false
-		var words := "300 monsters: %d frames a second, lowest %d\nHuge spread: %d frames a second, lowest %d\nHall drawn at %d%% size" % [o[0][0], o[0][1], o[1][0], o[1][1], int(_scale * 100)]
-		words += "\nLeft out to keep up: %s" % (", ".join(_eased.slice(0, 6)) if _eased.size() else "nothing")
 		screens.result("Speed test", words)
 		_test = {}
 		_buttons()
