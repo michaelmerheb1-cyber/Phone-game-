@@ -164,7 +164,11 @@ class Actor extends MultiMeshInstance3D:
 		multimesh = mm
 		who = name
 		_from = -1.0
-		mat.shader = preload("res://view/crowd.gdshader")
+		var gloss := "res://textures/%s_gloss.png" % name
+		if ResourceLoader.exists(gloss):      # real shine on metal, wax and ice
+			mat.shader = preload("res://view/boss.gdshader")
+			mat.set_shader_parameter("detail", load(gloss))
+		else: mat.shader = preload("res://view/crowd.gdshader")
 		mat.set_shader_parameter("deep", float(model.head.get("deep", 0.25)))
 		mat.set_shader_parameter("bones", model.bones)
 		mat.set_shader_parameter("skin", model.skin)
@@ -211,7 +215,7 @@ func _ready() -> void:
 	boss.mat.set_shader_parameter("thin", 0.22)
 	boss.visible = false
 	add_child(boss)
-	bits.setup(_rock(), preload("res://view/bits.gdshader"), 760)
+	bits.setup(_rock(), preload("res://view/bits.gdshader"), 1100)
 	add_child(bits)
 	flash.setup(_quad(), preload("res://view/flash.gdshader"), 180)
 	flash.sorting_offset = 4.0
@@ -420,6 +424,7 @@ func enter_hall() -> void:
 	_furnish(sim.hall_id)
 	var body: String = h.boss if Model.exists(h.boss) else "candlemaker"
 	if boss.who != body: boss.setup(body, 1.02)
+	boss.mat.set_shader_parameter("crack_", {"organ": Vector3(0.35, 1.0, 0.80), "gardeners": Vector3(0.62, 1.0, 0.25), "warden": Vector3(0.75, 0.97, 1.0), "paymaster": Vector3(1.0, 0.80, 0.25), "silence": Vector3(1.0, 0.95, 0.85)}.get(body, Vector3(1.0, 0.50, 0.10)))
 	for g in gate_nodes.values(): g.queue_free()
 	gate_nodes.clear()
 	for p in pickup_nodes.values(): p.queue_free()
@@ -687,6 +692,9 @@ func _draw_crowd(dt: float) -> void:
 		elif st == Sim.S_WALK: into = smoothstep(0.0, 0.35, dn - 0.65 * sim.mseed[i])
 		if _show > 0.0 and c == crowds.cinderling and pz > -15.0 and dn > 0.3 and not one: into = 1.0; move = "star"
 		if into >= 1.0: id = move
+		if clips.has("mend") and id not in ["stun", "rise", "die"]:
+			id = "mend"
+			into = 0.0
 		var cl: Array = clips[id]
 		var f0 := 0
 		var f1 := 0
@@ -765,6 +773,7 @@ func _held() -> float:
 
 func _size(i: int) -> float:
 	if i == sim.cap_i: return 2.1
+	if DB.monsters[sim.mk[i]].id == "thin": return 1.2
 	var own: float = DB.monsters[sim.mk[i]].radius
 	return (1.12 if kinds[sim.mk[i]][2] < 1.6 else 1.0) * (0.95 + 0.10 * sim.mseed[i]) * (0.8 if kinds[sim.mk[i]][2] > 3.0 else 1.0) * (0.7 if sim.mr[i] < own * 0.8 else 1.0)
 
@@ -781,6 +790,7 @@ func _boxes(dt: float) -> void:
 	for i in sim.n:
 		var d: Dictionary = DB.monsters[sim.mk[i]]
 		if d.has("gift") and sim.mhp[i] > 0.0 and sim.mz[i] < 0.6 and sim.mz[i] > -46.0: need.append([Vector3(sim.mx[i], d.tall * _size(i) + 1.30, sim.mz[i]), d.gift, 1.0])
+	need.sort_custom(func(a, b): return a[0].z > b[0].z)
 	var q := _gifts.size() - 1
 	while q >= 0:
 		var g: Array = _gifts[q]
@@ -807,7 +817,7 @@ func _boxes(dt: float) -> void:
 		_box.append(s)
 	for i in _box.size():
 		var s: Sprite3D = _box[i]
-		s.visible = i < need.size() and sim.phase != "dead"
+		s.visible = i < need.size() and sim.phase != "dead" and (i < 1 or need[i][2] < 1.0 or i == 1 and (need[0][0].z - need[1][0].z > 15.0 or absf(need[0][0].x - need[1][0].x) > 2.2))      # the next two are enough to choose between
 		if not s.visible: continue
 		var at: Vector3 = need[i][0]
 		var far := 0.62 + 0.040 * maxf(0.0, -at.z + 1.0)      # far ones stay big enough to read
@@ -819,7 +829,7 @@ func _boxes(dt: float) -> void:
 		t.text = g.name
 		t.modulate = Color(g.color).lightened(0.45)
 		t.position = Vector3(0, 0.78, 0)
-		t.visible = need[i][2] >= 1.0 and at.z > -34.0
+		t.visible = need[i][2] >= 1.0 and at.z > -40.0 and (i == 0 or at.z > -20.0)
 
 
 var tags: MultiMeshInstance3D
@@ -935,12 +945,12 @@ func _draw_shots() -> void:
 	var m := sim.sn
 	var from := _barrel
 	var style := float(["chain", "rapid", "fan", "heavy", "lens"].find(gun_kind))
-	var lone := lerpf(2.9, 1.0, smoothstep(6.0, 40.0, float(m)))      # a single shot is a fat bright bolt, a storm of them is made of thin ones
+	var lone := lerpf(1.25, 0.9, smoothstep(6.0, 40.0, float(m)))      # a single shot is a fat bright bolt, a storm of them is made of thin ones
 	for i in m:
 		var b := i * 16
 		var r := sim.sr[i]
-		_sbuf[b] = (0.34 + r * 1.35) * lone * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, sim.sz[i] + (8.0 if sim.boss >= 0 else 0.0))                 # width
-		_sbuf[b + 1] = (1.5 + r * 1.4) * (0.6 + 0.4 * lone)               # length
+		_sbuf[b] = (0.30 + r * 1.15) * lone * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, sim.sz[i] + (8.0 if sim.boss >= 0 else 0.0))                 # width
+		_sbuf[b + 1] = 2.7 + r * 1.6               # length
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
 		_sbuf[b + 3] = sim.sx[i]      # straight up the hall from the barrel, no bend
 		_sbuf[b + 5] = 1.0
@@ -1308,8 +1318,11 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		root.add_child(m)
 		cloths.append(mat)
 		var many: Array = []      # [words, size, height]
-		if g.kind == "gem": many = [[info.sign[0], 200 if info.sign[0].length() < 4 else 168, 1.95], [info.sign[1], 104, 0.78]]
-		elif g.kind == "surge" and not o.has("do"): many = [[info.title, 230, 1.85], ["gun power", 88, 0.70]]
+		if g.kind == "gem":
+			var but: String = info.text
+			many = [[info.sign[0], 200 if info.sign[0].length() < 4 else 168, 2.0], [info.sign[1], 104, 0.98 if but != "" else 0.78]]
+			if but != "": many.append([but, 66, 0.38])
+		elif g.kind == "surge" and not o.has("do"): many = [[info.title, 230, 1.95], ["gun power", 88, 0.95], ["for %s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), 66, 0.38]]
 		elif g.kind == "surge": many = [[info.get("sign", info.title), 120, 1.6]]
 		else: many = [[info.title, 88 if info.title.length() < 11 else 74, 0.62]]
 		for q in many:

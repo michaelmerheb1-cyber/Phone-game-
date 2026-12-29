@@ -24,9 +24,9 @@ void vertex() {
 	p = vec3(p.x * cos(r) - p.y * sin(r), p.x * sin(r) + p.y * cos(r), p.z);
 	p = vec3(p.x, p.y * cos(r * 0.7) - p.z * sin(r * 0.7), p.y * sin(r * 0.7) + p.z * cos(r * 0.7));
 	if (age > land) p.y *= 0.35;
-	float gone = smoothstep(9.0, 11.0, age);
+	float gone = smoothstep(15.0, 16.0, age);
 	p *= (1.0 - gone) * step(0.0, age);
-	if (age > 11.0) p *= 0.0;
+	if (age > 16.0) p *= 0.0;
 	int k = int(a.z + 0.5);
 	vec3 pal[8] = vec3[](vec3(0.13, 0.10, 0.13), vec3(1.0, 0.32, 0.04), vec3(0.62, 0.5, 0.32), vec3(0.9, 0.55, 0.08), vec3(0.3, 0.33, 0.4), vec3(0.2, 0.09, 0.04), vec3(0.55, 0.75, 0.95), vec3(0.45, 0.9, 0.3));
 	col = pal[clamp(k, 0, 7)];

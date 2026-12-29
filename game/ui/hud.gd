@@ -187,7 +187,7 @@ func _draw() -> void:
 	for fl_ in floats:
 		var a_: float = clampf(fl_[2] * 2.5, 0.0, 1.0)
 		var up_: float = (1.5 - fl_[2]) * 34.0
-		_text(hero_px + Vector2(fl_[4], -26.0 - up_), fl_[0], fl_[3], Color(fl_[1], a_), 1, Kit.TITLE, int(9 * a_))
+		_text(hero_px + Vector2(0, -26.0 - up_ - fl_[4]), fl_[0], fl_[3], Color(fl_[1], a_), 1, Kit.TITLE, int(9 * a_))
 	if sim.phase in ["walk", "rush"]: _stats(w, foot)
 	if _ring_t > 0.0:
 		var a := clampf(_ring_t * 4.0, 0.0, 1.0)
@@ -234,7 +234,8 @@ var floats: Array = []
 func rise(t: String, c: Color, sz := 24) -> void:
 	if floats.size() > 5: floats.pop_front()
 	for q in floats:      # the ones before it make room
-		if q[2] > 1.15: q[4] += 0.0; q[2] -= 0.22
+		q[4] += 27.0
+		q[2] = minf(q[2], 1.1)
 	floats.append([t, c, 1.5, sz, 0.0])
 
 
@@ -251,6 +252,7 @@ func _stats(w: float, foot: float) -> void:
 func _offer(w: float, foot: float) -> void:
 	for g in sim.gates:
 		if g.z > 3.0 or g.z < -46.0: continue
+		if g.kind != "rune": break      # the banner itself says all of it. Only a rune needs more words
 		var show := smoothstep(-46.0, -44.0, g.z)
 		if g.used: show = 1.0 - smoothstep(1.4, 3.0, g.z)
 		var r := Rect2(12, foot - 162.0, w - 128.0, 94.0)

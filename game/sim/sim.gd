@@ -11,7 +11,7 @@ const MAX_S := 380         ## most shots at once
 const ROW := 1.15           ## space between rows of a wave
 const COL := 0.8
 const WALK := 3.6          ## how fast the hall moves past
-static var REACH := -28.0       ## shots burn out here
+static var REACH := -19.0       ## shots burn out here
 static var BASE_RATE := 4.0       ## shots a second with nothing picked up: slow, one at a time
 static var BASE_DMG := 10.0
 const BODY := -0.32        ## his body stands left of the line he shoots along: the gun is on his right
@@ -31,7 +31,7 @@ static var FIRST := 1.0
 static var FULL := 1.0          ## how many come
 static var HURT := 1.0
 static var TOUGHEN := 0.008   ## how fast the crowd catches up with a gun that nothing can touch
-const BASE_HP: Array[float] = [70.0, 170.0, 380.0, 800.0, 1700.0, 3400.0]      ## health of a small one in each hall. It is also what it costs to block it
+const BASE_HP: Array[float] = [90.0, 200.0, 380.0, 800.0, 1700.0, 3400.0]      ## health of a small one in each hall. It is also what it costs to block it
 static var MEAN := 0.8        ## how much harder it hits in every next hall
 const GX := 9
 const GZ := 64
@@ -391,7 +391,7 @@ func to_boss() -> float:
 
 ## How many should be in sight at this many meters from the door. A handful first: he can look at each one.
 func wanted(m: float) -> float:
-	var v := 3.0 + 2.5 * smoothstep(20.0, 110.0, m) + 6.0 * smoothstep(170.0, 310.0, m) + 16.0 * smoothstep(380.0, 610.0, m)
+	var v := 3.0 + 2.5 * smoothstep(20.0, 110.0, m) + 9.0 * smoothstep(170.0, 310.0, m) + 34.0 * smoothstep(395.0, 600.0, m)
 	v = v * (1.0 + 0.30 * (mini(hall_no, 7) - 1)) + 4.0 * (mini(hall_no, 7) - 1)
 	if m > RUSH[0] - 2.0 and m < RUSH[1] - 8.0: v += 80.0 + 12.0 * mini(hall_no, 6)
 	elif m >= RUSH[1] - 8.0 and m < RUSH[1] + 40.0: v *= 0.45      # everyone breathes
@@ -420,11 +420,28 @@ var _carry: Array = []     ## [meters, who]
 var _bag: Array = []
 
 
+var _walls: Array = []     ## meters where a closed line comes
+
+
 ## Every run deals them in another order. A Mender is always among the first two.
 func _lay_carriers() -> void:
 	_carry = []
-	var m := 26.0 if hall_no == 1 else 34.0
-	while m < length * WALK - 30.0:
+	_walls = []
+	for k in GATES.size() - 1:
+		var at: float = GATES[k][0] * PIECE + 4.0
+		if (k % 2 == 1 or hall_no > 1) and at > 80.0 and at < STRETCH - 30.0 and (at + 16.0 < RUSH[0] or at > RUSH[1]): _walls.append(at + rng.randf_range(14.0, 18.0))
+	# two between one gate and the next, the first soon after it: so one can be read at a time, and none hangs before a banner
+	var spots: Array = [22.0]
+	for g in GATES:
+		var at: float = g[0] * PIECE + 4.0
+		spots.append(at + 7.0)
+		if at < STRETCH: spots.append(at + 23.0)
+	for q in [RUSH[0] + 12.0, RUSH[0] + 32.0, RUSH[1] + 6.0]: spots.append(q)
+	spots.sort()
+	var last := -20.0
+	for m in spots:
+		if m - last < 13.0 or m > length * WALK - 24.0: continue
+		last = m
 		if _bag.is_empty():
 			_bag = CARRY.duplicate()
 			if hall_no > 1 or m > 200.0: _bag.append_array(["mender", "plater"])
@@ -437,7 +454,6 @@ func _lay_carriers() -> void:
 				_bag.erase("mender")
 				_bag.insert(rng.randi() % 2, "mender")
 		_carry.append([m, _bag.pop_front()])
-		m += rng.randf_range(22.0, 40.0) * (0.8 if m > RUSH[1] else 1.0)
 
 
 func piece_at(z: float) -> String:
@@ -454,9 +470,9 @@ func _queue_wave() -> void:
 	if v < 7.5:
 		match rng.randi() % 6:
 			0: out = [[a]]
-			1: out = [[a], [a]]
-			2: out = [[a], [], [a]]
-			3: out = [[clampi(a, 1, 7) - 1, clampi(a, 1, 7) + 1]]
+			1: out = [[a], [a], [a]]
+			2: out = [[a, (a + 3) % 9], [], [a]]
+			3: out = [[clampi(a, 1, 7) - 1, clampi(a, 1, 7) + 1], [], [clampi(a, 1, 7)]]
 			4: out = [[a], [(a + 4) % 9]]
 			5: out = [[2, 4, 6]] if v > 5.0 else [[a]]
 	else:
@@ -526,6 +542,10 @@ func _spawn_row(z: float) -> void:
 	_row_no += 1
 	_laid = dist - z * WALK / (WALK + 1.3)      # where he will be when this row reaches him
 	if _reading(z): return
+	if not _walls.is_empty() and _laid >= _walls[0]:      # shoulder to shoulder from wall to wall: shoot a hole or take the blow
+		_walls.pop_front()
+		for q in 2: rows.push_front(".........")
+		for q in 1 + int(hall_no > 1) + int(_laid > 400.0): rows.push_front("ccccccccc")
 	if rows.is_empty(): _queue_wave()
 	var tough := 1.0
 	if _laid > RUSH[0] - 4.0 and _laid < RUSH[1] - 8.0: tough = 0.35      # many, but they fall like grass
@@ -621,6 +641,9 @@ func _gate(kind: String, at: float) -> void:
 	ev("gate")
 
 
+const KIN := {"damage": 0, "wild_damage": 0, "rate": 1, "wild_rate": 1, "healing": 2, "wild_health": 2, "armor": 3, "charge": 4, "wild_bell": 4}
+
+
 func _fill_gate(g: Dictionary) -> void:
 	if g.kind == "surge":
 		# long and gentle against short and huge, or something the bell and the lamps do
@@ -633,7 +656,9 @@ func _fill_gate(g: Dictionary) -> void:
 	if g.kind == "gem":
 		# one side is safe, the other gives more and takes something
 		g.l = ["damage", "rate", "healing", "armor", "charge"][rng.randi() % 5]
-		g.r = ["wild_damage", "wild_rate", "wild_bell", "wild_health"][rng.randi() % 4] if hall_no > 1 or g.at > 200.0 else ["damage", "rate", "healing", "armor", "charge"].filter(func(q): return q != g.l)[rng.randi() % 4]
+		var other: Array = ["wild_damage", "wild_rate", "wild_bell", "wild_health"] if hall_no > 1 or g.at > 200.0 else ["damage", "rate", "healing", "armor", "charge"]
+		other = other.filter(func(q): return KIN[q] != KIN[g.l])      # never the same thing twice, small and large
+		g.r = other[rng.randi() % other.size()]
 		if rng.randf() < 0.5:
 			var q = g.l
 			g.l = g.r
@@ -1112,9 +1137,10 @@ func _gun(dt: float) -> void:
 		i -= 1
 
 
-## One straight line of shots. Only an evolved gun, or a surge, lays more lines beside it.
+## One straight line of shots at first. A faster gun, an evolved one or a surge lays more lines right beside it.
 func strands() -> int:
-	return mini(3, 1 + evolved.size())
+	var r: float = S.firerate
+	return mini(5, 1 + evolved.size() + int(r > 6.5) + int(r > 10.0) + int(r > 16.0))
 
 
 const FAN: Array[int] = [1, 3, 4, 5, 7, 9, 9, 10, 11, 12, 13]          ## shots in one volley by how many side barrels
@@ -1260,7 +1286,7 @@ func _mate(dt: float) -> void:
 	if at < 0:
 		mate_t -= dt
 		if mate_t <= 0.0:
-			var j := spawn(DB.kind["thin"], 2.4 * (1.0 if mx[boss] < 0.0 else -1.0), -13.5)
+			var j := spawn(DB.kind["thin"], 3.3, -12.5)
 			if j >= 0:
 				mhp[j] = mmax[boss] * 0.03
 				mmax[j] = mhp[j]
@@ -1301,7 +1327,7 @@ func _boss_think(dt: float) -> void:
 	if mstun[boss] > 0.0:
 		mstun[boss] -= dt
 		return
-	mx[boss] += clampf(sin(t * 0.7) * 1.5 - mx[boss], -dt * 1.6, dt * 1.6)
+	mx[boss] += clampf(sin(t * 0.7) * (1.5 if boss_def.id != "gardeners" else 0.5) - (0.0 if boss_def.id != "gardeners" else 1.7) - mx[boss], -dt * 1.6, dt * 1.6)
 	if boss_def.id == "gardeners": _mate(dt)
 	boss_crowd -= dt
 	if boss_crowd <= 0.0:
