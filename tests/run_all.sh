@@ -1,0 +1,13 @@
+#!/bin/bash
+# Every check that needs no screen, about three minutes. Run it from anywhere: tests/run_all.sh
+cd "$(dirname "$0")/.."; bad=0
+say() { if [ "$2" = 0 ]; then echo "PASS  $1"; else echo "FAIL  $1"; bad=1; fi; }
+timeout 600 godot4 --headless --path game --import > /tmp/hh_import.txt 2>&1
+o=$(timeout 200 godot4 --headless --path game --import 2>&1 | grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error"); [ -z "$o" ]; say "scripts and shaders load" $?; [ -n "$o" ] && echo "$o" | head
+o=$(timeout 300 godot4 --headless --path game -s tests/straight.gd 2>&1); echo "$o" | grep -q "ALL STRAIGHT"; say "every gun shoots straight" $?; echo "$o" | grep "OFF"
+o=$(timeout 300 godot4 --headless --path game -s tests/dance.gd 2>&1 | grep "lines:"); echo "$o" | grep -q "own line: 0\.[0-2] cm"; say "monsters keep to their lines" $?; echo "      $o"
+o=$(python3 tools/build_web.py 2>&1); [ -s build/web/page/game.bin ] && ! echo "$o" | grep -q ERROR; say "web build" $?
+s=$(stat -c %s build/web/page/game.bin 2>/dev/null || echo 0); [ "$s" -gt 1000000 ] && [ "$s" -lt 33500000 ]; say "game.bin fits: $s of 33500000 bytes" $?
+o=$(timeout 120 node tests/web_boot.mjs 700 195,745 2>&1 | tail -1); echo "$o" | grep -q "^ran 700 frames"; say "web build starts and runs: $o" $?
+python3 tools/check_data.py > /tmp/hh_data.txt; say "every pick does what it says (known fault, see HANDOFF.md)" $?; tail -n +2 /tmp/hh_data.txt
+exit $bad

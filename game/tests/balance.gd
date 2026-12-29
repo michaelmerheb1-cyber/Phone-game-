@@ -22,7 +22,6 @@ func _init() -> void:
 	if tune.has("BASE_DMG"): Sim.BASE_DMG = tune.BASE_DMG
 	if tune.has("STAMPEDE"): Sim.STAMPEDE = tune.STAMPEDE
 	if tune.has("STAND"): Sim.STAND = tune.STAND
-	if a.has("old"): Sim.OLD = true
 	if tune.has("HASTE"): Sim.HASTE = tune.HASTE
 	if tune.has("HASTY"): Sim.HASTY = tune.HASTY
 	var fell := {}

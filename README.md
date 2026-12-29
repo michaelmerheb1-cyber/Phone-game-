@@ -2,11 +2,10 @@
 
 A corridor roguelike for phones. Working title.
 
+- **[HANDOFF.md](HANDOFF.md): start here.** What the game is, how to run and test it, what works, what doesn't, what to do next
 - [Game design](docs/DESIGN.md)
-- [Where it stands and how to work on it](docs/STATUS.md)
 - [Build plan](docs/BUILD-PLAN.md)
-- [Art list](docs/ART-LIST.md): the 41 images the game needs
-
-Finished art goes in `art/sheets/` on the `art-sheets` branch. To see what is still missing, run `python3 tools/check_art.py`.
+- [Art list](docs/ART-LIST.md): the 41 painted sheets, finished, on the `art-sheets` branch in `art/sheets/`
+- [Models](hordehall-models/MANIFEST.md): every monster, boss and hero, and how they were made
 
 All rights reserved.

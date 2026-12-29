@@ -1251,10 +1251,9 @@ const FAN_W: Array[float] = [0.0, 0.62, 0.95, 1.15, 1.3, 1.45, 1.6, 1.75, 1.9, 2
 
 ## Wild aim sways whole streams, each to its own slow beat. Shot by shot at random they would be a cloud, like this every stream stays a line.
 func _sway(stream: int, much: float) -> float:
-	return rng.randf_range(-much, much) if OLD else 0.55 * much * sin(time * 5.2 + stream * 2.4) * (0.75 + 0.25 * sin(time * 1.9 + stream))
+	return 0.55 * much * sin(time * 5.2 + stream * 2.4) * (0.75 + 0.25 * sin(time * 1.9 + stream))
 
 
-static var OLD := false
 const LINES := 15.0        ## so many dashes a second are drawn in one line at most: as much dark between two as they are long
 
 func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
