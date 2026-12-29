@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, blend_premul_alpha, depth
 // INSTANCE_CUSTOM: x = giant, y = surge, z = which gun, w = how far it has flown
 #include "common.gdshaderinc"
 uniform float dim = 1.0;
+uniform float few = 1.0;            // 1: a handful of shots, each a glowing pellet. 0: a storm, each small and clear-edged
 varying flat vec4 c_;
 varying vec2 half_;
 varying flat float seed_;
@@ -17,11 +18,11 @@ void vertex() {
 	float grown = min(a.y * (1.0 + 0.6 * step(3.5, mod(c_.z, 8.0))), 0.3 + c_.w);
 	vec3 dir = normalize(vec3(a.z, 0.0, -1.0));
 	int kind = int(c_.z / 64.0);
-	if (kind == 2 || kind == 3) {
+	if (kind == 0 || kind == 2 || kind == 3) {
 		vec3 eye = bent(at) - CAMERA_POSITION_WORLD;
 		float slant = max(0.10, length(cross(dir, normalize(eye))));
 		float need = wide * (1.0 + 0.034 * length(eye)) / slant;
-		grown = max(grown, need * 1.7);
+		grown = max(grown, need * (kind == 0 ? 1.9 : 1.7));
 		ball_ = need / grown;
 	}
 	vec3 p = bent(at + dir * VERTEX.y * grown);
@@ -42,6 +43,19 @@ void fragment() {
 	float core = (1.0 - smoothstep(0.72, 1.0, d / (0.45 + 0.55 * tail))) * (0.25 + 0.75 * tail);      // a solid round bolt
 	float glow = exp(-max(0.0, d - 0.6) * 2.6) * (1.0 - smoothstep(0.8, 1.0, abs(UV.x * 2.0 - 1.0))) * smoothstep(-1.0, 0.2, q.y / half_.y);
 	int shape = int(c_.z / 64.0);
+	float heart0 = 1.0 - smoothstep(0.52, 0.94, d / (0.45 + 0.55 * tail));
+	if (shape == 0) {      // a round, white-hot pellet that draws a short tail
+		float round_ = half_.x * 0.62;
+		float flat_ = half_.x / max(0.01, half_.y * ball_);      // seen from up here the path is short, so the ball is drawn longer
+		float nose = half_.y - round_ / flat_ * 1.1;
+		float dh = length(vec2(q.x, (q.y - nose) * flat_)) / round_;
+		float run = clamp((q.y + half_.y) / max(0.05, nose + half_.y), 0.0, 1.0);
+		float wt = round_ * 0.80 * run;
+		float tl = (1.0 - smoothstep(0.25, 1.0, abs(q.x) / max(0.004, wt))) * step(q.y, nose) * run * run;
+		core = max(1.0 - smoothstep(0.80, 1.0, dh), 0.72 * tl);
+		heart0 = max(1.0 - smoothstep(0.45, 0.88, dh), 0.45 * tl * run);
+		glow = (exp(-max(0.0, dh - 0.8) * 2.2) * mix(0.42, 1.15, few) + 0.35 * tl * mix(0.5, 1.0, few)) * (1.0 - smoothstep(0.75, 1.0, abs(UV.x * 2.0 - 1.0))) * smoothstep(1.0, 0.92, q.y / half_.y);
+	}
 	float u = UV.x * 2.0 - 1.0;
 	float v = 1.0 - UV.y * 2.0;       // 1 at its nose
 	float in_ = -1.0;                 // over 0 inside the shape, 1 at its heart
@@ -105,13 +119,14 @@ void fragment() {
 	col = mix(col, vec3(0.55, 0.5, 1.0), c_.y * 0.7);
 	if (c_.x > 0.5) col = vec3(1.0, 0.72, 0.25);
 	// Each bolt covers what is behind it, so a hundred of them stay a hundred bolts and never melt into one white blob.
-	float heart = 1.0 - smoothstep(0.52, 0.94, d / (0.45 + 0.55 * tail));
+	float heart = heart0;
 	if (shape > 0) {
 		core = smoothstep(0.0, 0.16, in_);
 		heart = shine >= 0.0 ? shine : smoothstep(0.30, 0.75, in_);
 		glow = dim * max(0.45 * trail, 0.55 * smoothstep(shine >= 0.0 ? -0.22 : -0.55, 0.0, in_)) * (1.0 - smoothstep(0.82, 1.0, max(abs(u), abs(v))));
 	}
-	vec3 bolt = mix(col * 1.02, mix(vec3(1.0, 0.97, 0.90) * 1.08, col, dyed > 0 ? 0.30 : 0.0), heart);
+	if (shape == 0) heart *= mix(0.80, 1.0, few);
+	vec3 bolt = mix(col * mix(0.80, 1.02, few), mix(vec3(1.0, 0.97, 0.90) * 1.08, col, dyed > 0 ? 0.30 : 0.0), heart);
 	bolt *= 1.0 - dark;
 	if (shape > 0) bolt *= mix(shape == 2 ? 0.62 : 0.30, 1.0, smoothstep(0.02, 0.34, in_));      // a dark rim, so a hundred of them stay a hundred
 	float a = core * (0.62 + 0.38 * dim);

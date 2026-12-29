@@ -320,7 +320,12 @@ func _stats(w: float, foot: float) -> void:
 func _offer(w: float, foot: float) -> void:
 	for g in sim.gates:
 		if g.z > 3.0 or g.z < -33.0: continue      # nine seconds to read it
-		var show := smoothstep(-33.0, -31.0, g.z)
+		# from the second hall on, what he has picked before needs no card until he is close: the banner says it all
+		var from_ := -33.0
+		if sim.hall_no > 1 and known.has(_name_of(g.kind, g.l)) and known.has(_name_of(g.kind, g.r)): from_ = -15.0
+		if g.z < from_: break
+		var show := smoothstep(from_, from_ + 2.0, g.z)
+		if g.used and g.has("took"): known[_name_of(g.kind, g.l if g.took == 0 else g.r)] = true
 		if g.used: show = 1.0 - smoothstep(1.4, 3.0, g.z)
 		var tall_ := 94.0 if g.kind == "rune" else 64.0      # only as tall as its words need, so the floor stays in sight
 		var r := Rect2(12, foot - 68.0 - tall_, w - 128.0, tall_)
@@ -357,6 +362,10 @@ func _offer(w: float, foot: float) -> void:
 			while xs > 11 and Kit.TEXT.get_string_size(extra, HORIZONTAL_ALIGNMENT_LEFT, -1, xs).x > half - 8.0: xs -= 1
 			if extra != "": _text(Vector2(t.get_center().x, y), extra, xs, Color(Color("#ffe27a"), a), 1, Kit.TEXT, 4)
 		break
+
+
+var known := {}      ## every upgrade he ever picked, kept from run to run
+func _name_of(kind: String, o) -> String: return o if o is String else "%s %s" % [kind, str(o.get("do", o.get("m", "")))]
 
 
 func _wrap(t: String, fs: int, room: float) -> PackedStringArray:

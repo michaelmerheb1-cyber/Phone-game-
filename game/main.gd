@@ -17,7 +17,7 @@ var pause_b := Button.new()
 var exile_b := Button.new()
 var _exiled_in := 0           ## the hall after which he was last asked
 var state := "title"            ## title, play, pause, menu, test
-var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0, "marks": {}, "found": [], "ranks": {}, "light": false}
+var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0, "marks": {}, "found": [], "ranks": {}, "light": false, "known": {}}
 var tower := Tower.new()
 var gain := 0                  ## embers the last run brought home
 var _down := {}                ## where and when each finger landed
@@ -208,6 +208,7 @@ func _start() -> void:
 
 func _attach() -> void:
 	hud.sim = sim
+	hud.known = save.known
 	screens.sim = sim
 	view.watch(sim)
 	left_over = 0.0

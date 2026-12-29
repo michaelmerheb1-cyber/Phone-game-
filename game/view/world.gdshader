@@ -138,9 +138,10 @@ void fragment() {
 		if (grime > 0.0 && ground > 0.01) {      // trodden in, flat and dark: it hides no warning and no monster
 			vec2 fl = vec2(v_w.x, v_w.z - scroll);
 			float spread = grime * (0.55 + 0.45 * sin(fl.y * 0.31 + sin(fl.x * 0.7)));
-			vec2 c1 = crumbs(fl * 1.7, spread), c2 = crumbs(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * fl * 2.9 + 17.0, spread * 1.15);
+			vec2 c1 = crumbs(fl * 1.35, spread), c2 = crumbs(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * fl * 2.4 + 17.0, spread * 1.15);
 			float on_ = max(c1.x, c2.x);
-			c *= 1.0 - ground * 0.40 * on_;
+			float some = fract(sin(dot(floor(fl * 1.35), vec2(12.9, 78.2))) * 437.5);
+			c *= 1.0 + ground * on_ * mix(-0.48, 0.45, step(0.62, some) * c1.x);      // most darker, some paler than the floor
 			c *= 1.0 + ground * 1.1 * max(c1.y * c1.x, c2.y * c2.x * (1.0 - c1.x));
 		}
 		if (gloss > 0.0 && ground > 0.01) {
@@ -175,6 +176,9 @@ void fragment() {
 			vec3 gq = (v_w - vec3(lamp_a.x, 0.0, lamp_a.z - 1.1)) * vec3(0.46, 0.42, 0.34);
 			float gun = exp(-dot(gq, gq)) * gun_light * 0.62;
 			c = c * (1.0 + 0.7 * gun) + dot(paint.rgb, vec3(0.35, 0.50, 0.15)) * vec3(1.0, 0.56, 0.17) * gun * mix(0.42, 0.62, ground);
+			vec2 near_ = (v_w.xz - vec2(lamp_a.x, lamp_a.z + 0.5)) * vec2(1.05, 0.80);      // white-hot right under the barrel
+			float hot_ = exp(-dot(near_, near_)) * gun_light * ground;
+			c = c * (1.0 + 0.6 * hot_) + dot(paint.rgb, vec3(0.35, 0.50, 0.15)) * vec3(1.0, 0.74, 0.36) * hot_ * 0.34;
 		}
 		if (v_kind > 4.5) c = paint.rgb * own * mix(vec3(0.9, 1.0, 1.25), vec3(1.0), lit) * (0.85 + 0.5 * party * beat_pulse());
 		else c = mix(c, mix(paint.rgb, fire.rgb * (0.35 + 1.1 * paint.g), fire.a) * vec3(1.5, 1.25, 0.95), own * v_on);

@@ -653,7 +653,7 @@ func _mood(dt: float) -> void:
 	var k := minf(1.0, dt * 1.8) if _tone != Color.BLACK else 1.0
 	_away = _away.lerp(far_, k)
 	RenderingServer.global_shader_parameter_set("hall_far", _away)
-	_hall_mat.set_shader_parameter("grime", 0.08 + 0.72 * smoothstep(0.05, 0.9, sim.dist / (sim.length * Sim.WALK)))
+	_hall_mat.set_shader_parameter("grime", 0.34 + 0.56 * smoothstep(0.05, 0.9, sim.dist / (sim.length * Sim.WALK)))
 	_tone = _tone.lerp(want, k)
 	_dusk = _dusk.lerp(night, k)
 	RenderingServer.global_shader_parameter_set("hall_light", _tone)
@@ -783,7 +783,7 @@ func _draw_hall(dt: float) -> void:
 		var one: Array = _pile.pop_back()
 		one[2].y = scroll
 		one[3].z += sim.dist - one[4]
-		if eased < 2 or one[0].y > 0.38: (litter if one[0].y > 0.38 else crumbs).add(one[0], one[1], one[2], one[3])      # the small ones have fewer sides
+		if eased < 2 or one[0].y > 0.52: (litter if one[0].y > 0.52 else crumbs).add(one[0], one[1], one[2], one[3])      # the small ones have fewer sides
 	if k0 != _k0 or absf(lamps_on - _halo_for) > 0.08: _halos(k0)
 
 
@@ -792,7 +792,7 @@ func _strew(k: int) -> void:
 	var far_ := clampf(k / float(Sim.BOSS_K), 0.0, 1.0)
 	var own: int = BIT.get(DB.hall[sim.hall_id].small, 0)
 	var hot: bool = absf(k * Sim.PIECE - 0.5 * (Sim.RUSH[0] + Sim.RUSH[1])) < 50.0 or k * Sim.PIECE > Sim.STRETCH - 30.0      # where the crowds are, the floor has seen the most
-	var many := int((36.0 + 130.0 * smoothstep(0.10, 0.70, far_) + (150.0 if hot else 0.0)) * (1.0 + 0.08 * mini(sim.hall_no - 1, 5)))
+	var many := int((84.0 + 86.0 * smoothstep(0.10, 0.70, far_) + (70.0 if hot else 0.0)) * (1.0 + 0.08 * mini(sim.hall_no - 1, 5)))
 	if eased > 0: many /= 2
 	var heap := randf_range(-3.0, 3.0)
 	for i in many:
@@ -801,7 +801,7 @@ func _strew(k: int) -> void:
 		if side < 0.45: px = (3.6 - absf(randfn(0.0, 0.7))) * (1.0 if randf() < 0.5 else -1.0)      # swept against the walls
 		elif side < 0.65: px = clampf(heap + randfn(0.0, 0.5), -3.5, 3.5)
 		var big := randf()
-		_pile.append([Vector3(clock - 5.0, 0.18 + (0.44 if hot else 0.36) * big * big, [0, 2, 8, own, own, 5][randi() % 6]), Vector3.ZERO,
+		_pile.append([Vector3(clock - 5.0, 0.20 + (0.56 if hot else 0.50) * pow(big, 1.6), [0, 2, 8, own, own, 5][randi() % 6]), Vector3.ZERO,
 			Vector3(randf_range(-40.0, 40.0), scroll, 0), Vector3(px, 0.06, sim.dist - k * Sim.PIECE - randf() * Sim.PIECE), sim.dist])
 	if k < 1: return
 	# heaps against the walls, higher the further in
@@ -1273,7 +1273,9 @@ func _draw_shots() -> void:
 			if dye_a == 0: dye_a = q[1]
 			else: dye_b = q[1]
 	if dye_b == 0: dye_b = dye_a
-	var lone := lerpf(1.25, 0.9, smoothstep(6.0, 40.0, float(m)))      # a single shot is a fat bright bolt, a storm of them is made of thin ones
+	var few := 1.0 - smoothstep(6.0, 30.0, float(m))
+	var lone := lerpf(0.85, 1.75, few)
+	shots.material_override.set_shader_parameter("few", few)      # a single shot is a fat bright bolt, a storm of them is made of thin ones
 	var pairs_ := mini(10, int(sim.stat("side")) + (int(sim.stat("flare_side")) if sim.flare_on > 0.0 else 0))
 	var gap := 2.0 * Sim.FAN_W[pairs_] / 20.0 / maxf(1.0, Sim.FAN[pairs_] - 1.0)      # how fast the shots of a fan draw apart
 	var covered := 0.0

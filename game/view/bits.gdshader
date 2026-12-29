@@ -52,11 +52,13 @@ void vertex() {
 	vec3 pal[14] = vec3[](vec3(0.50, 0.30, 0.22), vec3(1.0, 0.32, 0.04), vec3(0.62, 0.5, 0.32), vec3(0.9, 0.55, 0.08), vec3(0.3, 0.33, 0.4), vec3(0.40, 0.22, 0.13), vec3(0.55, 0.75, 0.95), vec3(0.45, 0.9, 0.3), vec3(0.78, 0.36, 0.14),
 		vec3(0.52, 0.10, 0.38), vec3(0.34, 0.52, 0.78), vec3(0.08, 0.34, 0.36), vec3(0.20, 0.13, 0.24), vec3(1.0, 0.66, 0.10));
 	col = pal[clamp(k, 0, 13)];
-	col *= (k == 1 || k == 13 ? 1.0 : 0.58) * (0.70 + 0.6 * fract(pick * 7.3));      // no two pieces quite the same
+	col *= (k == 1 || k == 13 ? 1.0 : 0.72) * (0.70 + 0.6 * fract(pick * 7.3));      // no two pieces quite the same
 	if (k == 1) col *= max(0.25, 1.6 - age * 0.9);
 	far = -at.z;
 	w_ = at + p;
 	light_ = moving_light(at, vec3(0.0, 1.0, 0.0)) * (0.45 + 0.65 * n.y) + mix(hall_night.rgb, hall_light.rgb * 0.8, lit) * (0.42 + 0.75 * n.y);
+	vec3 gq = (at - vec3(lamp_a.x, 0.0, lamp_a.z - 1.1)) * vec3(0.46, 0.42, 0.34);
+	light_ += vec3(1.0, 0.62, 0.24) * exp(-dot(gq, gq)) * gun_light * (0.7 + 0.8 * n.y);      // the gun lights the rubble too
 	light_ *= rest < 0.01 ? 1.0 : 0.68 + 0.6 * smoothstep(0.0, 0.8, rest);
 	light_ = max(light_, vec3(0.03)) * mix(0.30, 1.0, smoothstep(-0.02, size * 0.45, p.y));      // dark where it meets the floor
 	hot_ = k == 1 ? 1.0 : (k == 13 ? 0.6 : 0.0);
