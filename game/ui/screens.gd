@@ -35,6 +35,8 @@ func _sheet(n: String, dim := 0.86, low := false) -> VBoxContainer:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
+	if dim > 0.0:      # the hall he stands in, painted, behind every screen
+		_paint("res://textures/bg-%s.jpg" % (sim.hall_id if sim and sim.hall_id != "" else "crypt"), 1.12 - dim)
 	var s := ScrollContainer.new()
 	s.set_anchors_preset(Control.PRESET_FULL_RECT)
 	s.offset_top = top
@@ -59,6 +61,34 @@ func _sheet(n: String, dim := 0.86, low := false) -> VBoxContainer:
 	return _col
 
 
+func _paint(path: String, light := 1.0) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load(path)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	t.set_anchors_preset(Control.PRESET_FULL_RECT)
+	t.modulate = Color(light, light, light)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(t)
+	return t
+
+
+## The candle frame round the column in the middle.
+func _framed() -> void:
+	var f := Kit.Frame.new()
+	f.hold = _col
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	(_col.get_parent() as MarginContainer).add_theme_constant_override("margin_left", 40)
+	(_col.get_parent() as MarginContainer).add_theme_constant_override("margin_right", 40)
+	add_child(f)
+	move_child(f, _scroll.get_index())
+	f.room = Vector4(28, 66, 28, 34)
+	var gap := Control.new()      # the wax hangs down over the first line
+	gap.custom_minimum_size.y = 22
+	_col.add_child(gap)
+
+
 func _b(t: String, what: String, id := "", main := true, sz := 26) -> Button:
 	return Kit.button(t, func(): picked.emit(what, id), main, sz)
 
@@ -66,14 +96,14 @@ func _b(t: String, what: String, id := "", main := true, sz := 26) -> Button:
 ## A wide card: picture, name, one line, and what it costs.
 func _card(kind: String, what: String, id: String, name_: String, text: String, right := "", off := false, pic := "") -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(0, 78)
+	b.custom_minimum_size = Vector2(0, 82)
 	b.disabled = off
-	for st in ["normal", "hover", "focus"]: b.add_theme_stylebox_override(st, Kit.box(Kit.PANEL, Kit.BRONZE, 15, 3, 0))
-	b.add_theme_stylebox_override("pressed", Kit.box(Kit.PANEL.lightened(0.12), Kit.GOLD, 15, 4, 0))
-	b.add_theme_stylebox_override("disabled", Kit.box(Color("#241310"), Color("#4b2f22"), 15, 3, 0))
+	for st in ["normal", "hover", "focus"]: b.add_theme_stylebox_override(st, Kit.plate(Color(0.62, 0.50, 0.52), 0.0, 0))
+	b.add_theme_stylebox_override("pressed", Kit.plate(Color(0.9, 0.75, 0.7), 2.0, 0))
+	b.add_theme_stylebox_override("disabled", Kit.plate(Color(0.32, 0.28, 0.32), 0.0, 0))
 	var h := HBoxContainer.new()
 	h.set_anchors_preset(Control.PRESET_FULL_RECT)
-	h.offset_left = 10; h.offset_right = -14; h.offset_top = 6; h.offset_bottom = -6
+	h.offset_left = 14; h.offset_right = -26; h.offset_top = 6; h.offset_bottom = -6
 	h.add_theme_constant_override("separation", 11)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(h)
@@ -85,7 +115,7 @@ func _card(kind: String, what: String, id: String, name_: String, text: String, 
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(v)
 	v.add_child(Kit.label(name_, 21, Kit.INK, true, false))
-	v.add_child(Kit.label(text, 16, Kit.SOFT, false, false))
+	v.add_child(Kit.label(text, 15, Kit.SOFT, false, false))
 	if right != "":
 		var r := Kit.label(right, 21, Kit.GOLD if not off else Color("#8a6a58"), true)
 		r.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -130,7 +160,7 @@ func title(save: Dictionary, news := "") -> void:
 		var can: bool = int(save.embers) >= int(f.cost)
 		var b := _b("", "build", "", false, 20)      # only Play is solid orange
 		if can:
-			for st in ["normal", "hover", "focus"]: b.add_theme_stylebox_override(st, Kit.box(Color("#6a3a14"), Kit.GOLD, 16, 4, 8))
+			for st in ["normal", "hover", "focus"]: b.add_theme_stylebox_override(st, Kit.plate(Color(1.15, 1.0, 0.75)))
 		b.custom_minimum_size.y = 66
 		b.disabled = not can
 		var v := VBoxContainer.new()
@@ -145,10 +175,11 @@ func title(save: Dictionary, news := "") -> void:
 		b.add_child(v)
 		if not can:
 			var bar := ColorRect.new()
-			bar.color = Color(Kit.FIRE, 0.30)
+			bar.color = Color(Kit.FIRE, 0.95)
 			bar.set_anchors_preset(Control.PRESET_FULL_RECT)
 			bar.anchor_right = clampf(float(save.embers) / f.cost, 0.0, 1.0)
-			bar.offset_left = 4; bar.offset_top = 4; bar.offset_bottom = -4; bar.offset_right = -4
+			bar.anchor_top = 1.0
+			bar.offset_left = 22; bar.offset_top = -9; bar.offset_bottom = -5; bar.offset_right = -22 if bar.anchor_right > 0.9 else 0
 			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			bar.visible = bar.anchor_right > 0.03
 			b.add_child(bar)
@@ -170,6 +201,8 @@ func title(save: Dictionary, news := "") -> void:
 	for q in [["Keepers", "keepers"], ["Runes", "book"], ["Deeds", "deeds"]] + ([["Vows" + (" +%d%%" % (40 * save.vows.size()) if not save.vows.is_empty() else ""), "vows"]] if vows_open else []):
 		var b := _b(q[0], q[1], "", false, 17)
 		b.custom_minimum_size.y = 50
+		for st in ["normal", "hover", "focus", "pressed"]: b.add_theme_stylebox_override(st, Kit.plate(Color(0.62, 0.52, 0.55), 0.0, 0))
+		b.autowrap_mode = TextServer.AUTOWRAP_OFF
 		r.add_child(b)
 	c.add_child(r)
 	var snd := _b("Sound on" if save.sound else "Sound off", "sound", "", false, 14)
@@ -180,7 +213,7 @@ func title(save: Dictionary, news := "") -> void:
 
 
 func _head(big: String, small: String) -> VBoxContainer:
-	var c := _sheet(big, 0.95)
+	var c := _sheet(big, 0.80)
 	c.add_child(Kit.label(big, 42, Kit.INK, true))
 	c.add_child(Kit.label(small, 17, Kit.SOFT))
 	return c
@@ -331,7 +364,8 @@ func deeds(save: Dictionary) -> void:
 
 
 func pause(auto: bool, sound: bool, light := false) -> void:
-	var c := _sheet("pause")
+	var c := _sheet("pause", 0.62)
+	_framed()
 	c.add_child(Kit.label("Paused", 46, Kit.INK, true))
 	c.add_child(_build())
 	c.add_child(_b("Keep going", "resume"))
@@ -373,8 +407,29 @@ func _build() -> Control:
 	return v
 
 
+## From see-through to dark, between two heights of the screen.
+func _fade(from: float, to: float, at: int) -> void:
+	var fade := TextureRect.new()
+	var g := GradientTexture2D.new()
+	g.gradient = Gradient.new()
+	g.gradient.set_color(0, Color(0.07, 0.025, 0.02, 0.0)); g.gradient.set_color(1, Color(0.07, 0.025, 0.02, 0.96))
+	g.fill_from = Vector2(0, from); g.fill_to = Vector2(0, to)
+	fade.texture = g
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(fade)
+	move_child(fade, at)
+
+
 func spare() -> void:
-	var c := _sheet("spare", 0.6, true)
+	var c := _sheet("spare", 0.42, true)
+	var who := _paint("res://textures/boss-%s.png" % sim.boss_def.id)
+	who.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	who.anchor_bottom = 0.60
+	who.offset_top = top + 24
+	who.offset_left = 14; who.offset_right = -14
+	move_child(who, 2)
+	_fade(0.40, 0.70, 3)
 	c.add_child(Kit.label(sim.boss_def.name, 40, Kit.INK, true))
 	c.add_child(Kit.label("Its flame still burns in the wax.", 20, Kit.SOFT))
 	c.add_child(_b("Spare the flame", "spare", "1"))
@@ -384,7 +439,7 @@ func spare() -> void:
 
 
 func keep() -> void:
-	var c := _sheet("keep", 0.93)
+	var c := _sheet("keep", 0.72)
 	c.add_child(Kit.label("Keep one rune", 42, Kit.INK, true))
 	c.add_child(Kit.label("It comes with you. The others stay behind.", 18, Kit.SOFT))
 	for id in sim.runes:
@@ -405,7 +460,7 @@ func shop() -> void:
 		t.offset_bottom = maxf(size.x * 1.5, size.y * 0.62)
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(t)
-		move_child(t, 1)
+		move_child(t, 2)
 		var fade := TextureRect.new()
 		var g := GradientTexture2D.new()
 		g.gradient = Gradient.new()
@@ -415,7 +470,7 @@ func shop() -> void:
 		fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 		fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(fade)
-		move_child(fade, 2)
+		move_child(fade, 3)
 	c.add_child(Kit.label(names[DB.hall[sim.hall_id].shop], 38, Kit.INK, true))
 	c.add_child(Kit.label("%s gold%s     Health %s of %s" % [DB.short(sim.gold), "   %d seal%s" % [sim.seals, "" if sim.seals == 1 else "s"] if sim.seals else "", str(int(sim.hp)), str(int(sim.S.hp))], 19, Kit.GOLD))
 	for q in c.get_children():
@@ -434,7 +489,7 @@ func shop() -> void:
 
 
 func door() -> void:
-	var c := _sheet("door", 0.9)
+	var c := _sheet("door", 0.86)
 	c.add_child(Kit.label("Pick a door", 42, Kit.INK, true))
 	c.add_child(Kit.label("Next is hall %d. Monsters have twice the health." % (sim.hall_no + 1), 18, Kit.SOFT))
 	for id in sim.doors:
@@ -465,8 +520,9 @@ func door() -> void:
 
 
 func dead(new_best: bool, gain: int, fresh: Array, save: Dictionary) -> void:
-	var c := _sheet("dead", 0.92)
-	c.add_child(Kit.label("The light went out", 38, Kit.INK, true))
+	var c := _sheet("dead", 0.74)
+	_framed()
+	c.add_child(Kit.label("The light went out", 34, Kit.INK, true))
 	c.add_child(Kit.label("Hall %d, %s. %s kills.%s" % [sim.hall_no, "%d%% of the way" % int(minf(1.0, sim.t / sim.length) * 100) if sim.boss < 0 else "%s had %d%% left" % [sim.boss_def.name, ceili(sim.mhp[sim.boss] / sim.mmax[sim.boss] * 100.0)], DB.short(sim.kills), " New best!" if new_best else ""], 19, Kit.SOFT))
 	c.add_child(Kit.label("+%d embers for the tower" % gain, 28, Kit.GOLD, true))
 	if int(save.floors) < DB.tower.size():       # what the next floor brings, and how close it is

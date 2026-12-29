@@ -13,6 +13,65 @@ const RED := Color("#e5402b")
 const BLUE := Color("#4fb0ff")
 
 
+## The bronze plate from the art sheet as a box of any size. Its round ends keep their shape.
+class Plate extends StyleBox:
+	const M := Vector2(92, 60)      ## how much of each end keeps its shape, in points of the picture
+	var tex: Texture2D = preload("res://textures/ui_plate.png")
+	var tone := Color.WHITE
+	var press := 0.0
+
+	func _draw(to: RID, r: Rect2) -> void:
+		var t := tex.get_size()
+		var k := minf(r.size.y / t.y * 1.05, 0.44)
+		r = r.grow(-press)
+		var e := Vector2(minf(M.x * k, r.size.x * 0.5), minf(M.y * k, r.size.y * 0.5))
+		var xs := [0.0, e.x, r.size.x - e.x, r.size.x]
+		var ys := [0.0, e.y, r.size.y - e.y, r.size.y]
+		var us := [0.0, M.x, t.x - M.x, t.x]
+		var vs := [0.0, M.y, t.y - M.y, t.y]
+		for i in 3:
+			for j in 3:
+				var d := Rect2(r.position + Vector2(xs[i], ys[j]), Vector2(xs[i + 1] - xs[i], ys[j + 1] - ys[j]))
+				RenderingServer.canvas_item_add_texture_rect_region(to, d, tex.get_rid(), Rect2(us[i], vs[j], us[i + 1] - us[i], vs[j + 1] - vs[j]), tone)
+
+
+static func plate(tone: Color, press := 0.0, pad := 10) -> Plate:
+	var p := Plate.new()
+	p.tone = tone
+	p.press = press
+	p.set_content_margin_all(pad)
+	p.content_margin_left = pad + 8
+	p.content_margin_right = pad + 8
+	return p
+
+
+## The frame with the two candles, laid round whatever it is told to hold.
+class Frame extends Control:
+	var tex: Texture2D = preload("res://textures/ui_frame.png")
+	var hold: Control
+	var room := Vector4(12, 44, 12, 18)      ## how far it stands off: left, top, right, bottom
+
+	func _process(_d: float) -> void:
+		if hold and hold.is_inside_tree():
+			var r := hold.get_global_rect()
+			var w := Rect2(r.position - Vector2(room.x, room.y), r.size + Vector2(room.x + room.z, room.y + room.w))
+			if w != Rect2(position, size):
+				position = w.position
+				size = w.size
+				queue_redraw()
+
+	func _draw() -> void:
+		var t := tex.get_size()
+		var k := size.x / 566.0
+		draw_rect(Rect2(20 * k, 130 * k, size.x - 40 * k, size.y - 150 * k), Color(0.10, 0.035, 0.03, 0.90))
+		var up := 256.0      # rows of the picture that keep their shape
+		var down := 110.0
+		var x := -(t.x * k - size.x) * 0.5
+		draw_texture_rect_region(tex, Rect2(x, 0, t.x * k, up * k), Rect2(0, 0, t.x, up))
+		draw_texture_rect_region(tex, Rect2(x, up * k, t.x * k, size.y - (up + down) * k), Rect2(0, up, t.x, t.y - up - down))
+		draw_texture_rect_region(tex, Rect2(x, size.y - down * k, t.x * k, down * k), Rect2(0, t.y - down, t.x, down))
+
+
 static func box(bg: Color, edge := Color.TRANSPARENT, r := 14, w := 3, pad := 12) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
@@ -46,11 +105,13 @@ static func button(t: String, call_: Callable, main := true, size := 26) -> Butt
 	b.add_theme_font_override("font", TITLE)
 	b.add_theme_font_size_override("font_size", size)
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var c := FIRE if main else Color("#5a2d20")
-	for st in ["normal", "hover", "focus"]: b.add_theme_stylebox_override(st, box(c, Color("#ffd08a") if main else BRONZE, 16, 3, 8))
-	b.add_theme_stylebox_override("pressed", box(c.darkened(0.25), GOLD, 16, 3, 8))
-	b.add_theme_stylebox_override("disabled", box(Color("#35201b"), Color("#5b3a2c"), 16, 3, 8))
-	var ink := Color("#2a0d06") if main else INK
+	var c := Color(1.75, 1.45, 1.15) if main else Color(0.62, 0.52, 0.55)
+	for st in ["normal", "hover", "focus"]: b.add_theme_stylebox_override(st, plate(c))
+	b.add_theme_stylebox_override("pressed", plate(c * 0.8, 2.0))
+	b.add_theme_stylebox_override("disabled", plate(Color(0.34, 0.30, 0.34)))
+	var ink := Color("#fff6e0") if main else INK
+	b.add_theme_constant_override("outline_size", 9)
+	b.add_theme_color_override("font_outline_color", Color("#4a1604") if main else Color("#1d0a08"))
 	for st in ["font_color", "font_hover_color", "font_focus_color"]: b.add_theme_color_override(st, ink)
 	b.add_theme_color_override("font_pressed_color", ink)
 	b.add_theme_color_override("font_disabled_color", Color("#8a6a58"))
