@@ -1,0 +1,8 @@
+[
+  {"id": "candlemaker", "name": "The Candlemaker", "sheet": "11-candlemaker", "height": 4, "hp": 1, "moves": ["pour", "pour2", "crowd"], "line": "Pours burning wax down marked lanes"},
+  {"id": "organ", "name": "The Organ", "sheet": "18-organ", "height": 3.2, "hp": 1, "moves": ["squeeze", "pour", "crowd"], "line": "Water closes in from both walls"},
+  {"id": "gardeners", "name": "The Two Gardeners", "sheet": "22-big-gardener", "height": 3.5, "hp": 1, "moves": ["charge", "pour2", "mend"], "line": "One charges, the other mends"},
+  {"id": "warden", "name": "The Warden", "sheet": "27-warden", "height": 4.2, "hp": 1, "moves": ["drop", "pour2", "crowd"], "line": "Drops blocks of ice"},
+  {"id": "paymaster", "name": "The Paymaster", "sheet": "35-paymaster", "height": 3.8, "hp": 1, "moves": ["steal", "drop", "crowd"], "line": "Steals your gold until you break it"},
+  {"id": "silence", "name": "The Silence", "sheet": "31-silence", "height": 5, "hp": 1.2, "moves": ["swing", "pour2", "squeeze", "crowd"], "line": "A huge clapper swings in a rhythm"}
+]

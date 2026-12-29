@@ -1,0 +1,7 @@
+[
+  {"id": "damage", "name": "+2 damage", "mods": {"dmg": 2}, "color": "#e0382c"},
+  {"id": "rate", "name": "+6% fire rate", "mods": {"rate": 0.06}, "color": "#f0982a"},
+  {"id": "healing", "name": "+4 healing", "mods": {"regen": 4}, "color": "#54c24a"},
+  {"id": "armor", "name": "+6 armor", "mods": {"armor": 6}, "color": "#a9b0bd"},
+  {"id": "charge", "name": "Bell 4% faster", "mods": {"bell_cd": 0.04}, "color": "#f2cf4a"}
+]

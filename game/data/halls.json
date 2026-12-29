@@ -1,0 +1,8 @@
+[
+  {"id": "crypt", "name": "Ember Crypt", "sheet": "10-ember-crypt", "boss": "candlemaker", "special": "", "shop": "tallow", "wall": "#6b3a30", "floor": "#59332c", "light": "#ff9440", "fog": "#1a0806", "flame": "#ff9a2a"},
+  {"id": "choir", "name": "Drowned Choir", "sheet": "16-drowned-choir", "boss": "organ", "special": "singer", "shop": "bell", "wall": "#2f5f5c", "floor": "#254f50", "light": "#5fe0c8", "fog": "#04140f", "flame": "#46e8d0"},
+  {"id": "orangery", "name": "Thorn Orangery", "sheet": "20-thorn-orangery", "boss": "gardeners", "special": "briar", "shop": "coal", "wall": "#55406b", "floor": "#40513a", "light": "#d48cff", "fog": "#0e0816", "flame": "#c878ff"},
+  {"id": "vault", "name": "Frost Vault", "sheet": "25-frost-vault", "boss": "warden", "special": "lancer", "shop": "bone", "wall": "#3e5a7c", "floor": "#324a6c", "light": "#9fd4ff", "fog": "#060c18", "flame": "#a8dcff"},
+  {"id": "treasury", "name": "Gilded Treasury", "sheet": "33-gilded-treasury", "boss": "paymaster", "special": "mimic", "shop": "money", "wall": "#5c4322", "floor": "#44311c", "light": "#ffd05a", "fog": "#120b03", "flame": "#fff0b8"},
+  {"id": "belfry", "name": "The Belfry", "sheet": "29-belfry", "boss": "silence", "special": "shade", "shop": "seal", "wall": "#3a3d46", "floor": "#2c2f38", "light": "#d8e4f4", "fog": "#050609", "flame": "#ffffff"}
+]

@@ -1,0 +1,5 @@
+game/.godot/
+game/android/
+build/
+__pycache__/
+*.blend1

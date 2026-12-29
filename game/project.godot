@@ -1,0 +1,59 @@
+config_version=5
+
+[application]
+config/name="Hordehall"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+boot_splash/bg_color=Color(0.06, 0.02, 0.02, 1)
+boot_splash/show_image=false
+
+[display]
+window/size/viewport_width=390
+window/size/viewport_height=844
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=1
+
+[input_devices]
+pointing/emulate_touch_from_mouse=true
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.03, 0.01, 0.01, 1)
+anti_aliasing/quality/msaa_3d=1
+
+[physics]
+3d/run_on_separate_thread=false
+
+[shader_globals]
+beat={
+"type": "float",
+"value": 0.0
+}
+dance={
+"type": "float",
+"value": 0.0
+}
+clock={
+"type": "float",
+"value": 0.0
+}
+scroll={
+"type": "float",
+"value": 0.0
+}
+hall_light={
+"type": "color",
+"value": Color(1, 0.58, 0.25, 1)
+}
+hall_fog={
+"type": "color",
+"value": Color(0.1, 0.03, 0.02, 1)
+}
+heat={
+"type": "float",
+"value": 0.0
+}

@@ -1,0 +1,68 @@
+extends SceneTree
+## Saves pictures of the real game. xvfb-run godot --path game -s tests/shots.gd -- out=/tmp/s plan=walk:8,walk:20,rush:92,boss:112 seed=3
+var a := {"out": "/tmp/s", "plan": "8,20,34,60,92,112", "seed": "3", "size": "390x844", "runes": "", "hall": "crypt", "no": "1", "screen": ""}
+var main: Node
+var marks: Array = []
+var steps := 0
+func _init() -> void:
+	for s in OS.get_cmdline_user_args():
+		var q := s.split("=", true, 1)
+		a[q[0]] = q[1]
+	var z: PackedStringArray = a.size.split("x")
+	DisplayServer.window_set_size(Vector2i(int(z[0]), int(z[1])))
+	marks = Array(a.plan.split(",", false)).map(func(q): return float(q))
+	_go.call_deferred()
+
+
+func _go() -> void:
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	main.set_process(false)
+	main._start()
+	var g: Sim = main.sim
+	g.rng.seed = int(a.seed)
+	if a.hall != "crypt" or a.no != "1":
+		g.hall_no = int(a.no)
+		g.start_hall(a.hall)
+		main.view.enter_hall()
+	for r in a.runes.split(",", false):
+		var q: PackedStringArray = r.split(":")
+		g.add_rune(q[0], int(q[1]) if q.size() > 1 else 1)
+	var t := 0.0
+	for m in marks:
+		while t < m:
+			if steps % 5 == 0: Bot.steer(g)
+			if g.phase in ["spare", "keep", "shop", "door"] : break
+			if g.hp < g.S.hp * 0.4: g.hp = g.S.hp
+			g.step(1.0 / 60.0)
+			if g.phase == "dead": g.revive()
+			steps += 1
+			t += 1.0 / 60.0
+			main.audio.tick(1.0 / 60.0, 0, true)
+			if m - t < 1.5 or steps % 30 == 0: main.view.draw(1.0 / 60.0, main.audio.beat)
+			else: main.view.clock += 1.0 / 60.0; main.view.scroll += Sim.WALK / 60.0
+			main.hud.tick(1.0 / 60.0)
+			g.events.clear()
+		await _snap("%03d" % int(m))
+	for s in a.screen.split(",", false):
+		g.gold = 2400
+		if s == "shop": g.stock()
+		if s == "door": g.doors = ["choir", "orangery"]
+		if s == "spare": g.boss_def = DB.bosses[0]
+		main.screens.sim = g
+		match s:
+			"title": main.screens.title(3, 4)
+			"pause": main.screens.pause(true, true)
+			"dead": main.screens.dead(true)
+			_: main.screens.call(s)
+		await _snap(s)
+	quit()
+
+
+func _snap(n: String) -> void:
+	await process_frame
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s_%s.png" % [a.out, n])
+	print("saved ", n, " monsters ", main.sim.n, " shots ", main.sim.sn, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " hp ", int(main.sim.hp))
