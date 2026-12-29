@@ -5,7 +5,7 @@ from sdf import Clay, clay, lighten
 from bake import Part
 from paint import smooth, mix, ramp, noise
 from crowdkit import *
-SCALE = 6.71 / 682; FAR = 2600; TEX = 2048; F = -math.pi / 2
+SCALE = 6.71 / 682; FAR = 2600; TEX = 2048; GLOSS = 1024; F = -math.pi / 2
 B0 = [(112, -150, 150, -128, 118), (150, -166, 166, -142, 132), (220, -182, 182, -158, 148), (300, -184, 184, -160, 150), (380, -170, 170, -146, 136), (440, -140, 140, -116, 106), (462, -120, 120, -98, 88)]
 body = bodyform(B0, seg=26, lo_rows=9, n=2.1, hseg=520)
 hoopA = hoop(body, 262, 298, 9, 26, r=4); hoopB = hoop(body, 128, 166, 10, 26, r=4)

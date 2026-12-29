@@ -89,24 +89,25 @@ def wax(t, tones=WAX, glow=(232, 112, 20), hollow=(104, 44, 12), gloss=.8, soft=
     """Candle wax: light sits in it, hollows go deep orange, a wet shine on what bulges."""
     ao = soft + (1 - soft) * t.ao; nr = soft + (1 - soft) * t.near; big = noise(t.p, 60, t.seed + 1, 2); n = bump(t.n, t.p, lambda p: 1.2 * noise(p, 18, t.seed + 2, 1), .9, .7)[0]; b = np.clip(rel(t.broad), -1, 1); f = np.clip(rel(t.fine, 91), -1, 1)
     v = .06 + .70 * sun(n) ** 1.15 + blotch * (big - .5) + curve * b + .07 * f; v = v * (.22 + .78 * smooth(.10, .96, ao) ** 1.15); c = ramp(v, *zip((0, .30, .56, .88), tones)).astype(float)
-    c = mix(c, np.asarray(glow, float), smooth(.80, .30, nr) * .38); c = mix(c, np.asarray(hollow, float), np.clip(smooth(.15, 1.0, -b) * smooth(.75, .35, ao) * .65 + smooth(.40, .10, ao) * .6, 0, 1)); s = shine(n, 20) * smooth(.45, .8, ao) * (.45 + .55 * smooth(-.1, .8, b)); c = c + (s * gloss)[:, None] * np.array([80, 80, 74.]); return c, None, 0 * v, 0 * v, 0 * v
+    c = mix(c, np.asarray(glow, float), smooth(.80, .30, nr) * .38); c = mix(c, np.asarray(hollow, float), np.clip(smooth(.15, 1.0, -b) * smooth(.75, .35, ao) * .65 + smooth(.40, .10, ao) * .6, 0, 1)); s = shine(n, 20) * smooth(.45, .8, ao) * (.45 + .55 * smooth(-.1, .8, b)); c = c + (s * gloss)[:, None] * np.array([80, 80, 74.]); return c, None, .34 * smooth(.3, .8, ao), 0 * v, 0 * v
 def heavy(t, tones, edge=(150, 100, 90), dark=(18, 10, 14), warm=(196, 92, 40), fuzz=.10, k=1.0):
     """Heavy cloth for the crowd: calm between the folds, light on every ridge."""
     big = noise(t.p, 90, t.seed, 2); st = noise(t.p * [1, 1, .22], 9, t.seed + 5, 2); b = np.clip(rel(t.broad, 95.5), -1, 1); f = np.clip(rel(t.fine, 97), 0, 1); v = .10 + .66 * sun(t.n) ** 1.2 + .16 * (big - .5) + fuzz * (st - .5) + .10 * b; v = v * (.25 + .75 * smooth(.10, .96, t.ao) ** 1.15)
-    c = ramp(v, *zip((0, .32, .60, .95), tones)).astype(float); c = mix(c, np.asarray(dark, float), smooth(.42, .12, t.near) * .7); c = mix(c, np.asarray(edge, float), f * smooth(.4, .8, t.ao) * .42); return c * k, None, 0 * v, 0 * v, 0 * v
-def iron(t, tones, edge, dark, plate=30, gloss=.6, rust=.3):
+    c = ramp(v, *zip((0, .32, .60, .95), tones)).astype(float); c = mix(c, np.asarray(dark, float), smooth(.42, .12, t.near) * .7); c = mix(c, np.asarray(edge, float), f * smooth(.4, .8, t.ao) * .42); return c * k, None, .10 + .10 * f * smooth(.4, .8, t.ao), 0 * v, 0 * v
+def iron(t, tones, edge, dark, plate=30, gloss=.6, rust=.3, dent=1.0):
     """Worn metal for the crowd: broad soft light, bright rubbed rims, a few dents."""
     d1, d2, idn = cells(t.p, plate, t.seed, .9, .15); n = unit(t.n + .10 * np.stack([np.sin(idn * 917.3), np.sin(idn * 533.7), np.sin(idn * 1371.1)], 1)); big = noise(t.p, 50, t.seed + 1, 3); b = np.clip(rel(t.broad, 92), -1, 1); f = np.clip(rel(t.fine, 95), -1, 1)
     v = .04 + .70 * sun(n) ** 1.3 + rust * (big - .5) + .10 * (idn - .5); v = v * (.24 + .76 * smooth(.10, .95, t.ao)); c = ramp(v, *zip((0, .32, .60, .95), tones)).astype(float)
     c = mix(c, np.asarray(dark, float), np.clip(smooth(.2, .9, -f) * .6 + smooth(.45, .12, t.near) * .6, 0, 1)); e = smooth(.24, .74, np.maximum(f, b * .8) + .22 * (noise(t.p, 14, t.seed + 7, 2) - .5)) * smooth(.3, .7, t.ao) * (.45 + .55 * np.clip(n[:, 2] + .6, 0, 1)); c = mix(c, np.asarray(edge, float), e * .72)
-    s = shine(n, 18) * smooth(.4, .8, t.ao) * gloss; c = c + s[:, None] * np.array([110, 92, 70.]); return c, None, 0 * v, 0 * v, 0 * v
+    s = shine(n, 18) * smooth(.4, .8, t.ao) * gloss; c = c + s[:, None] * np.array([110, 92, 70.]); gl = np.clip((.50 + .35 * e + .25 * (big - .5)) * min(1, .35 + gloss * .6) * smooth(.15, .55, t.ao) * (1 - .5 * smooth(.2, .9, -f)), 0, 1); sd = t.seed
+    return c, (lambda p: dent * (7 * noise(p, 34, sd + 21, 1) + 2.6 * noise(p, 14, sd + 22, 1))), gl, 0 * v, 1 + 0 * v
 def stone(t, tones, edge, dark=(14, 12, 13), plate=70, crack=1.0, chip=26):
     """Carved stone: calm faces, pale worn edges, a few fine dark cracks."""
     n, d2, idn = facets(t, chip, .13); c1, e1, i1 = cells(t.p, plate, t.seed + 3, .95, .25); big = noise(t.p, 60, t.seed + 1, 3); f = np.clip(rel(t.fine, 95), -1, 1); b = np.clip(rel(t.broad, 92), -1, 1)
     v = .08 + .66 * sun(n) ** 1.25 + .24 * (big - .5) + .08 * (idn - .5); v = v * (.24 + .76 * smooth(.10, .95, t.ao)); c = ramp(v, *zip((0, .32, .60, .95), tones)).astype(float)
     on = smooth(.62, .74, noise(t.p, 60, t.seed + 8, 2)) * crack; ln = smooth(.022, .006, e1) * on; c = mix(c, np.asarray(dark, float), ln * .85); c = mix(c, np.asarray(edge, float), smooth(.030, .040, e1) * smooth(.062, .045, e1) * on * .22)
     c = mix(c, np.asarray(dark, float), np.clip(smooth(.2, .9, -f) * .6 + smooth(.42, .12, t.near) * .6, 0, 1)); e = smooth(.34, .85, np.maximum(f, b * .7) + .28 * (noise(t.p, 16, t.seed + 7, 2) - .5)) * smooth(.3, .7, t.ao) * (.40 + .60 * np.clip(n[:, 2] + .6, 0, 1)); c = mix(c, np.asarray(edge, float), e * .75)
-    c = c + (shine(n, 16) * smooth(.4, .8, t.ao) * .30)[:, None] * np.array([100, 98, 100.]); return c, None, 0 * v, 0 * v, 0 * v
+    c = c + (shine(n, 16) * smooth(.4, .8, t.ao) * .30)[:, None] * np.array([100, 98, 100.]); return c, None, .22 + .25 * e, 0 * v, 0 * v
 def planks(t, tones, edge, dark, axis=2, ring=7.0):
     """Old boards: long grain, deep seams, bright worn edges."""
     q = np.ones(3); q[axis] = .07; w = noise(t.p * q, ring, t.seed, 3); l = noise(t.p * q, ring * .45, t.seed + 1, 2); big = noise(t.p, 70, t.seed + 2, 2); f = np.clip(rel(t.fine, 95), -1, 1); v = .06 + .60 * sun(t.n) ** 1.2 + .42 * (w - .5) + .16 * (big - .5); v = v * (.25 + .75 * smooth(.10, .95, t.ao))

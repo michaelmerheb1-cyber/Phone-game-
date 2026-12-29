@@ -49,7 +49,10 @@ def main(name, size=1024, again=False, moves_only=False):
         else:
             M, G = bk.bake(mod.parts, size, ao_size=512); bk.tangents(M); pickle.dump((M, G), open(cf, "wb")); print("baked", round(time.time() - t0), "s, missed", {p.name: round(float(p.miss), 3) for p in mod.parts if getattr(p, "miss", 0) > .02}, "used", round(len(G["part"]) / size ** 2, 2))
         Co, N, g, e, me = make.painted(mod.parts, M, G, mod.PAINT); a = bk.picture(G, np.c_[np.clip(Co, 0, 255), 255 - np.clip(e, 0, 1) * 255]); im = Image.fromarray(np.clip(a + .5, 0, 255).astype(np.uint8)); im.save(f"{make.OUT}/{name}_big.png")
-        pics(name, im, getattr(mod, "TEX", 512)); pickle.dump(dict(V=M["V"], N=M["N"], T=M["T"], uv=M["uv"], pid=M["pid"], tan=M["tan"], sgn=M["sgn"], bones=mod.BONES, wi=make.weights(mod.parts, mod.BONES, M["V"], M["pid"]), scale=mod.SCALE), open(mf, "wb"))
+        pics(name, im, getattr(mod, "TEX", 512))
+        if getattr(mod, "GLOSS", 0):      # which way every spot faces in the rest pose, and how it shines
+            b = bk.picture(G, np.c_[(N @ C.T) * .5 + .5, np.clip(g * (1 - e), 0, 1)]); q = Image.fromarray((np.clip(b, 0, 1) * 255 + .5).astype(np.uint8)); k = mod.GLOSS; Image.merge('RGBA', [x.resize((k, k), Image.BOX) for x in q.split()]).save(f"{make.OUT}/{name}_gloss.png")
+        pickle.dump(dict(V=M["V"], N=M["N"], T=M["T"], uv=M["uv"], pid=M["pid"], tan=M["tan"], sgn=M["sgn"], bones=mod.BONES, wi=make.weights(mod.parts, mod.BONES, M["V"], M["pid"]), scale=mod.SCALE), open(mf, "wb"))
     m = pickle.load(open(mf, "rb")); mv = importlib.import_module(name + "_moves"); rig = Rig(mod.BONES); clips, extra = mv.clips(rig)
     r = write(f"{make.OUT}/{name}.bin", name, m, rig, clips, mod.FAR, extra); print(name, "tris near %d far %d, frames %d, bones %d" % r, round(time.time() - t0), "s")
 

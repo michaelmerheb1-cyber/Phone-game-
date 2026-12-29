@@ -33,11 +33,16 @@ func _go() -> void:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://view/crowd_plain.gdshader" if studio else "res://view/crowd.gdshader")
+	mat.shader = load("res://view/crowd_plain.gdshader" if studio else ("res://view/boss.gdshader" if a.look == "boss" else "res://view/crowd.gdshader"))
+	if a.look == "boss":
+		var gi := Image.load_from_file("%s/%s_gloss.png" % [a.dir, a.model])
+		gi.generate_mipmaps()
+		mat.set_shader_parameter("detail", ImageTexture.create_from_image(gi))
+		mat.set_shader_parameter("edge", 0.55)
 	mat.set_shader_parameter("bones", m.bones)
 	mat.set_shader_parameter("skin", ImageTexture.create_from_image(i))
-	mat.set_shader_parameter("calm", 1.0 if studio else 0.12)
-	mat.set_shader_parameter("thin", 0.0 if studio else 0.66)
+	mat.set_shader_parameter("calm", 1.0 if studio else (0.62 if a.look == "boss" else 0.12))
+	mat.set_shader_parameter("thin", 0.0 if studio else (0.22 if a.look == "boss" else 0.66))
 	node.material_override = mat
 	node.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
 	root.add_child(node)
