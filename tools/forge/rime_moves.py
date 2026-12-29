@@ -39,4 +39,4 @@ class Rime(Two):
         d, x = super().all(speed); d["die"] = (s.rig.bake(30, s.die, False, (), fps=30), 2); d["lunge"] = (s.rig.bake(16, s.lunge, False, s.sp, fps=22), 2); return d, x
 def clips(rig):
     sp = [dict(bone="chain", tip=(0, -4, -60), k=30, c=4, g=700, wind=.3, max=60, stop=(0, -1, 0))]
-    m = Rime(rig, H, stride=.62, foot=(56, -10, 0), hand=(.55, -.05, -.62), springs=sp, lift=.05, lean=8, aw=.8, squash=1.0); m.thick = .15; return m.all()
+    m = Rime(rig, H, stride=.62, foot=(56, -10, 0), hand=(.55, -.05, -.62), springs=sp, lift=.05, lean=8, aw=.8, squash=1.0); m.grow = 1.5; m.thick = .15; return m.all()

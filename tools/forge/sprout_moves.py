@@ -19,5 +19,5 @@ class Sprout(Two):
         return p
 def clips(rig):
     sp = [dict(bone="tip", tip=(0, 0, 130), k=150, c=9, g=0, wind=.5, max=30), dict(bone="fore_l", tip=(120, 0, -40), k=170, c=11, g=0, wind=.2, max=26), dict(bone="fore_r", tip=(-120, 0, -40), k=170, c=11, g=0, wind=.2, max=26)]
-    m = Sprout(rig, 640, stride=.56, foot=(66, -8, 0), hand=(.92, -.12, -.25), springs=sp, lift=.055, lean=6, aw=.75); c, e = m.all()
+    m = Sprout(rig, 640, stride=.56, foot=(66, -8, 0), hand=(.92, -.12, -.25), springs=sp, lift=.055, lean=6, aw=.75); m.grow = 1.45; c, e = m.all()
     c["lunge"] = (rig.bake(16, m.lunge, False, (), fps=22), 2); c["die"] = (rig.bake(24, m.die, False, (), fps=24), 2); return c, e

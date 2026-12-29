@@ -24,5 +24,5 @@ def clips(rig):
             G, T, _, _ = rig.solve(p)
             for sd in "lr": f = G[rig.i["leg_" + sd]] @ np.array([0, 0, -1.]); a = math.degrees(math.atan2(-f[1], -f[2])); p["hem_" + sd] = R(-a * .35)
         if n == "walk": p["head"] = p["head"] @ R(-6 + 3 * S(2 * TAU * t), 7 * S(TAU * t + .5), 0)      # sings as it goes
-    m = Singer(rig, H, stride=.50, foot=(70, 0, 0), hand=(.40, -.12, -.90), springs=sp, lift=.035, lean=6, extra=push, swing=.6, squash=.5, slide=.35, wide=.7, aw=.35); m.thick = .13
+    m = Singer(rig, H, stride=.50, foot=(70, 0, 0), hand=(.40, -.12, -.90), springs=sp, lift=.035, lean=6, extra=push, swing=.6, squash=.5, slide=.35, wide=.7, aw=.35); m.grow = 1.3; m.thick = .13
     c, x = m.all(1.6 / 2 * H); b = c["die"]; c["die"] = (rig.bake(26, m.die, False, [], fps=24), 2); c["lunge"] = (rig.bake(20, m.lunge, False, sp, fps=24), 2); x["deep"] = .55; return c, x

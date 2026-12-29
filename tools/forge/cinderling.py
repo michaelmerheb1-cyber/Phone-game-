@@ -69,6 +69,11 @@ def eye_paint(t): d = np.linalg.norm((t.p - EY[1 if t.p[0, 0] > 0 else -1]) * [1
 def flame_paint(t):
     z = (t.p[:, 2] - 508) / 210; ax = np.stack([np.interp(t.p[:, 2], [p[2] for p in FP], [p[0] for p in FP]), 0 * z], 1); a = np.arctan2(t.p[:, 1], t.p[:, 0] - ax[:, 0]); w = noise(np.c_[np.cos(a) * 60, np.sin(a) * 60, t.p[:, 2] * .22], 46, 4, 1) - .5
     c = ramp(z + .30 * w, (0, (255, 244, 140)), (.12, (255, 228, 84)), (.30, (255, 198, 32)), (.56, (255, 160, 12)), (.95, (255, 116, 2))).astype(float); return c, None, 0 * z, 1 + 0 * z, 0 * z
-PAINT = {"body": body_paint(CR_BODY), "head": body_paint(CR_HEAD), "eye_l": eye_paint, "eye_r": eye_paint, "flame": flame_paint, **{k: body_paint(None) for k in ("arm_l", "arm_r", "leg_l", "leg_r")}}
+def fist_paint(t):
+    """Coal to the wrist, and red hot fists: two lights beside the head when it throws its arms up."""
+    c, _, _, g, _ = body_paint(None)(t); q = np.abs(t.p[:, 0]) - 150; d = (q * .62 - (t.p[:, 2] - 192) * .78) / 60 + .55 * (noise(t.p, 26, 7, 2) - .5)      # 0 at the wrist, 1 at the knuckles
+    k = smooth(.02, .80, d); d1, d2, idn = __import__("paint").cells(t.p, 24, 5, .9, .2); gap = smooth(.14, .03, d2); hot = k * (.62 + .38 * gap)
+    c = mix(c, ramp(hot, (0, (120, 34, 14)), (.3, (206, 62, 8)), (.6, (244, 104, 14)), (.85, (255, 146, 28)), (1, (255, 196, 78))).astype(float), smooth(.02, .30, k)); return c, None, 0 * g, .85 * smooth(.10, .6, k) * (.7 + .3 * gap), 0 * g
+PAINT = {"body": body_paint(CR_BODY), "head": body_paint(CR_HEAD), "eye_l": eye_paint, "eye_r": eye_paint, "flame": flame_paint, **{k: body_paint(None) for k in ("leg_l", "leg_r")}, "arm_l": fist_paint, "arm_r": fist_paint}
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 110)), ("head", 1, (0, 0, 262)), ("flame", 2, (3, 0, 508)), ("tip", 3, (4, 0, 605)),
          ("arm_l", 1, (84, 0, 234)), ("fore_l", 5, (150, -4, 192)), ("arm_r", 1, (-84, 0, 234)), ("fore_r", 7, (-150, -4, 192)), ("leg_l", 0, (72, 2, 92)), ("leg_r", 0, (-72, 2, 92))]

@@ -44,5 +44,5 @@ class Shade(Two):
         for sd in "lr": s.arm(p, sd, slerp3((.5, .3, 1), (.85, .25, -.45), ease((t - .35) / .6)), slerp3((.2, .3, 1), (.35, .55, -.75), ease((t - .4) / .6))); p["arm_" + sd] = (p["arm_" + sd], np.array([0, 0, up(596) - up(440) - 156]))
         return p
 def clips(rig):
-    m = Shade(rig, H, stride=.62, foot=(40, 0, 0), hand=(.55, -.72, -.62), springs=[dict(bone="crest", tip=(20, 20, 90), k=130, c=8, g=0, wind=.5, max=34)], lift=0, lean=8, aw=.75, squash=1.0)
+    m = Shade(rig, H, stride=.62, foot=(40, 0, 0), hand=(.55, -.72, -.62), springs=[dict(bone="crest", tip=(20, 20, 90), k=130, c=8, g=0, wind=.5, max=34)], lift=0, lean=8, aw=.75, squash=1.0); m.grow = 1.3
     c, x = m.all(1.6 / 2 * H); c["walk"] = (rig.bake(28, m.walk, True, m.sp, speed=780, fps=30), 2); c["run"] = (rig.bake(16, m.run, True, m.sp, speed=1500, fps=36), 2); c["die"] = (rig.bake(28, m.die, False, [], fps=24), 2); c["lunge"] = (rig.bake(20, m.lunge, False, [], fps=24), 2); c["rise"] = (rig.bake(16, m.rise, False, [], fps=22), 2); x["deep"] = .0; return c, x

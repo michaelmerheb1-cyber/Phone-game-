@@ -24,5 +24,5 @@ def clips(rig):
         if n == "stomp":      # the bell hides most of the leg
             for sd in "lr": q = p["leg_" + sd]; p["leg_" + sd] = (q[0], q[1] * [1, .5, .35], q[2])
         if k and not isinstance(p["head"], tuple): p["head"] = (p["head"], np.zeros(3), (1 + .6 * k, 1 + .6 * k, 1 - k))
-    m = Drip(rig, H, stride=.50, foot=(58, 0, 0), hand=(.62, -.14, -.77), springs=sp, lift=.018, lean=5, aw=1.0, extra=slosh); m.thick = .15
+    m = Drip(rig, H, stride=.50, foot=(58, 0, 0), hand=(.62, -.14, -.77), springs=sp, lift=.018, lean=5, aw=1.0, extra=slosh); m.grow = 1.5; m.thick = .15
     c, x = m.all(); c["die"] = (rig.bake(24, m.die, False, [], fps=24), 2); c["lunge"] = (rig.bake(18, m.lunge, False, [], fps=24), 2); return c, x

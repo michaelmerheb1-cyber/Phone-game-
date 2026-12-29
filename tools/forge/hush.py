@@ -57,5 +57,6 @@ def lipp_(t): c, *r = cloth(t); L = (.4 + .7 * sun(t.n))[:, None]; return (mix(c
 def cloakp(t):
     c, *r = cloth(t); a = np.arctan2(t.p[:, 1], t.p[:, 0]); lo = smooth(300, 130, t.p[:, 2]); v = V_(a); c = c * (1 - .50 * smooth(.35, .0, v) * lo)[:, None]; L = (.4 + .7 * sun(t.n))[:, None]; c = mix(c, np.array([164., 154, 162]) * L, smooth(.80, .98, v) * lo * .45); return (c, *r)
 BRZ = lambda t: iron(t, [(48, 20, 8), (124, 62, 24), (190, 108, 48), (246, 172, 92)], (255, 214, 140), (24, 9, 3), plate=40, gloss=.9, rust=.2)
-PAINT = {"hood": cloth, "face": facep, "lip": lipp_, "eye_l": eyep, "eye_r": eyep, "scarf": scarfp, "knot": handp, "cloak": cloakp, "trim": BRZ, "arm_l": cloth, "arm_r": cloth, "hand_l": handp, "hand_r": handp, "leg_l": BRZ, "leg_r": BRZ}
+def glovep(t): c, r0, r1, g, r3 = handp(t); return np.clip(c * 1.22 + [10, 14, 26], 0, 255), r0, r1, 0 * np.asarray(t.ao) + .32, r3      # its hands catch the light of its eyes, so they show when it dances
+PAINT = {"hood": cloth, "face": facep, "lip": lipp_, "eye_l": eyep, "eye_r": eyep, "scarf": scarfp, "knot": handp, "cloak": cloakp, "trim": BRZ, "arm_l": cloth, "arm_r": cloth, "hand_l": glovep, "hand_r": glovep, "leg_l": BRZ, "leg_r": BRZ}
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 110)), ("head", 1, (0, 4, 300)), ("tip", 2, (-4, 66, 556)), ("knot", 2, (98, 62, 316)), ("arm_l", 1, (70, 0, 270)), ("fore_l", 5, (118, -8, 224)), ("arm_r", 1, (-70, 0, 270)), ("fore_r", 7, (-118, -8, 224)), ("leg_l", 0, (56, 4, 100)), ("leg_r", 0, (-56, 4, 100))]

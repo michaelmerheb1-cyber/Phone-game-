@@ -28,10 +28,31 @@ wisp, wsr = cv([(-60, 30, 590), (-112, 16, 604), (-142, 4, 636), (-140, -4, 662)
 back, bkr = cv([(40, 130, 640), (0, 160, 700), (-40, 160, 770), (-60, 120, 830)], [46, 50, 48, 40], 18)
 wv = [cv([(60, -10, 292), (92, -6, 320), (104, 4, 352), (92, 10, 374), (80, 8, 366)], [22, 15, 10, 6, 3], 14), cv([(-66, 20, 380), (-98, 34, 404), (-116, 40, 440), (-106, 36, 464), (-93, 32, 456)], [24, 17, 11, 6, 3], 14), cv([(20, 60, 200), (34, 84, 222), (30, 96, 252), (18, 92, 262)], [16, 11, 6, 3], 12), cv([(130, 60, 780), (166, 56, 800), (182, 50, 836), (170, 44, 862), (156, 40, 854)], [32, 22, 13, 7, 3], 14), cv([(-60, 140, 800), (-92, 172, 826), (-90, 190, 862), (-74, 188, 872)], [32, 22, 11, 4], 14)]
 LINES = [(s1, r1), (s2, r2), (crest_, crr), (curlR, clr), (curlL, cll), (lobeL, lbl), (wisp, wsr), (back, bkr)] + wv
+# the body is one thick lock of smoke: strands side by side that all swing the same way, so every view shows long S folds
+TAU_ = 2 * math.pi
+def pch(*v): return PchipInterpolator(*zip(*v))
+WID = pch((0, 3), (40, 9), (100, 21), (170, 38), (260, 56), (360, 66), (460, 66), (540, 66), (620, 92), (700, 122), (780, 128), (850, 106), (900, 70), (940, 34))
+AMP = pch((0, 0), (40, 8), (100, 28), (180, 44), (300, 50), (450, 44), (600, 34), (750, 28), (900, 30), (940, 28))
+PHA = pch((0, 0), (100, .62), (200, 1.12), (320, 1.62), (450, 2.12), (600, 2.68), (760, 3.22), (940, 3.80))
+MID = pch((0, 0), (300, 6), (480, 10), (620, 26), (740, 44), (860, 54), (940, 70))
+def mid(z): a = PHA(z) * TAU_; return np.stack([AMP(z) * np.sin(a), MID(z) + AMP(z) * .85 * np.cos(a), z], -1)
+NS = 8
+def lock(j):
+    z = np.linspace(0, 930 - 34 * (j % 3), 90); a = TAU_ * j / NS + .3 + 1.0 * z / 930 + .34 * np.sin(PHA(z) * TAU_ * 1.0 + j * 1.9) * smooth(300, 620, z); w = WID(z); o = .60 * w * (1 + .16 * np.sin(PHA(z) * TAU_ + j * 2.4) * smooth(400, 640, z))
+    r = np.maximum(w * (.46 + .05 * math.sin(j * 2.1)), 2.5) * smooth(-60, 40, z[-1] - z) ** .5; return mid(z) + np.stack([o * np.cos(a), o * .92 * np.sin(a), 0 * z], 1), r
+SN = [lock(j) for j in range(NS)]
+top = mid(np.array([900.]))[0]
+crest_, crr = cv([top + (-10, 10, -40), top + (4, 30, 6), top + (34, 48, 34), top + (44, 34, 62), top + (20, 0, 76), top + (-10, -26, 66), top + (-14, -30, 48), top + (0, -24, 44)], [54, 42, 27, 18, 13, 9, 6, 3], 34)
+curlR, clr = cv([(-84, 50, 660), (-136, 40, 690), (-160, 30, 740), (-156, 20, 786), (-134, 8, 808), (-114, -2, 802), (-112, -4, 786), (-120, -4, 782)], [40, 35, 29, 22, 13, 8, 5, 3])
+curlB, clb = cv([(70, 120, 700), (112, 146, 734), (124, 150, 784), (106, 146, 822), (84, 142, 818), (86, 142, 802)], [40, 34, 25, 14, 7, 3], 20)
+curlL, cll = cv([(84, 50, 850), (128, 46, 826), (140, 36, 780), (122, 26, 744), (102, 22, 752)], [44, 40, 32, 18, 6], 18)
+lobeL, lbl = cv([(100, 50, 740), (142, 36, 712), (134, 24, 664), (96, 20, 632)], [40, 38, 32, 20], 14)
+wisp, wsr = cv([(-60, 30, 590), (-108, 22, 604), (-136, 14, 636), (-134, 6, 662), (-122, 2, 660)], [34, 24, 15, 8, 3], 16)
+LINES = SN + [(crest_, crr), (curlR, clr), (curlB, clb), (curlL, cll), (lobeL, lbl), (wisp, wsr)]
 def smoke():
-    c = Clay(9)
+    c = Clay(3.5); z = np.linspace(20, 900, 40); c.line(mid(z), WID(z) * .62)
     for p, r in LINES: c.line(p, r)
-    c.ball((0, 56, 740), (112, 94, 128), k=10).cap((0, 14, 560), (0, 4, 440), 52, 30, k=8); c.box((0, 0, -30), (50, 50, 30), 0, k=1, cut=True); return clay(c, 3400, 2.6, 1)
+    c.box((0, 0, -30), (50, 50, 30), 0, k=1, cut=True); return clay(c, 3900, 2.4, 1)
 # the mask: four pieces of a pointed bronze oval, one of them gone
 def sx(q): return np.array([(x - 303, 1000 - r) for x, r in q], float)
 PC = [sx([(212, 261), (221, 230), (243, 200), (272, 180), (304, 172), (336, 175), (332, 191), (311, 203), (319, 231), (300, 253), (280, 276), (252, 266), (232, 267)]),
@@ -60,7 +81,7 @@ parts = [Part("smoke", smoke(), "smoke", low, 1.0, reach=26), Part("mask", mask,
 def fine(p, r, n=1600):
     from scipy.ndimage import gaussian_filter1d; u = np.linspace(0, 1, n); o = np.linspace(0, 1, len(p)); q = gaussian_filter1d(CubicSpline(o, p)(u), 14, axis=0, mode="nearest"); return cKDTree(q), q, np.interp(u, o, r)
 TREE = [fine(p, r) for p, r in LINES]
-TON = [(8, 6, 9), (26, 20, 24), (54, 41, 42), (108, 82, 72)]
+TON = [(10, 7, 12), (38, 28, 34), (84, 62, 62), (132, 106, 108)]
 def smk(t, flow=None):
     """Smoke: dark in the folds, long soft streaks along each strand, a warm light where it turns over."""
     n = len(t.p); best = np.full(n, 1e9); s = np.zeros(n); q = np.zeros((n, 3)); T = np.zeros((n, 3)); k_ = np.zeros(n)
@@ -68,7 +89,11 @@ def smk(t, flow=None):
         d, i = tr.query(t.p); e = d - r[i]; w = e < best; best = np.where(w, e, best); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; s = np.where(w, L[i], s); k_ = np.where(w, j, k_); q[w] = (t.p - P[i])[w]; g = unit(np.gradient(P, axis=0)); T[w] = g[i][w]
     q = q - T * (q * T).sum(1)[:, None]; u = np.cross(T, np.broadcast_to([0, 0, 1.], T.shape)); u = unit(u + 1e-6); v = np.cross(u, T); a = np.arctan2((q * v).sum(1), (q * u).sum(1)); f = np.stack([np.cos(a) * 60, np.sin(a) * 60, s * .11 + k_ * 300], 1)
     st = noise(f, 30, t.seed, 1); s2_ = noise(f, 15, t.seed + 1, 1); b = np.clip(rel(t.broad, 94), -1, 1); vv = .06 + .60 * sun(t.n) ** 1.3 + .50 * (st - .5) + .14 * (s2_ - .5) + .16 * b; vv = vv * (.20 + .80 * smooth(.12, .92, t.ao)); c = ramp(vv, *zip((0, .28, .58, .95), TON)).astype(float)
-    e = smooth(.06, .015, np.abs(st - .64)) * smooth(.3, .75, sun(t.n)) * smooth(.4, .8, t.ao); c = mix(c, np.array([176., 122, 92]), e * .34); c = mix(c, np.array([8., 6, 8]), smooth(.5, .1, t.near) * .7); r_ = smooth(.45, .95, t.n[:, 2]) * smooth(.5, .9, t.ao) * smooth(.35, .6, st); c = mix(c, np.array([176., 122, 92]), r_ * .26); return c, None, 0 * vv, 0 * vv, 0 * vv
+    e = smooth(.06, .015, np.abs(st - .64)) * smooth(.3, .75, sun(t.n)) * smooth(.4, .8, t.ao); c = mix(c, np.array([176., 122, 92]), e * .34); c = mix(c, np.array([8., 6, 8]), smooth(.5, .1, t.near) * .7); r_ = smooth(.45, .95, t.n[:, 2]) * smooth(.5, .9, t.ao) * smooth(.35, .6, st); c = mix(c, np.array([176., 122, 92]), r_ * .26)
+    # the light it carries: a pale hot edge along the outside of every fold, so it shows on a dark floor
+    out = t.p - mid(np.clip(t.p[:, 2], 0, 930)) if flow is None else np.broadcast_to([0, -.5, .8], t.p.shape); lead = unit(unit(out * [1, 1, .2]) + np.array([0, 0, .55])); lead = unit(lead - T * (lead * T).sum(1)[:, None]); ang = np.arccos(np.clip((unit(q) * lead).sum(1), -1, 1)); wd = ang * np.linalg.norm(q, axis=1)
+    br = smooth(.30, .52, noise(np.stack([s * .5, k_ * 90, 0 * s], 1), 40, 5, 1)); tip = smooth(.05, .25, t.ao); w_ = .6 + 5.0 * br * noise(np.stack([s, k_ * 50, 0 * s], 1), 26, 9, 1); edge = smooth(w_ * 2.2 + 4.0, 0, wd) ** 1.7 * br * tip * (flow is None); wide = smooth(26, 4, wd) * tip * (1 if flow is None else .5)
+    c = mix(c, np.array([150., 122, 128]), wide * .50); c = mix(c, np.array([240., 220, 214]), edge * .9); return c, None, 0 * vv, .62 * edge + .12 * wide, 0 * vv
 AP = np.array([(70, 14, 600), (104, 6, 560), (112, -6, 526), (166, -46, 484), (192, -84, 432), (200, -108, 380), (204, -120, 320), (200, -124, 240)], float); AF = [(cKDTree(curve(AP, 4)), curve(AP, 4), np.full(len(curve(AP, 4)), 20.))]
 AFR = [(cKDTree(AF[0][1] * [-1, 1, 1]), AF[0][1] * [-1, 1, 1], AF[0][2])]
 def armp(fl):
@@ -79,6 +104,6 @@ def maskp(t):
     d1, d2, idn = __import__("paint").cells(t.p, 26, t.seed, .9, .2); c = c * (.90 + .24 * idn)[:, None]      # hammered facets
     for P in PC: q = np.stack([P[:, 0], 0 * P[:, 0], P[:, 1]], 1); q = np.concatenate([q, q[:1]]); d = np.minimum(d, line_dist(np.stack([x, 0 * x, h], 1), q)[0])
     fr = t.n[:, 1] < -.35; c = mix(c, np.array([246., 184, 106]) * L, smooth(2.8, 1.0, d) * fr * (.55 + .45 * smooth(.35, .6, noise(t.p, 18, 5, 1)))); c = mix(c, np.array([70., 26, 8]), smooth(3, 5, d) * smooth(10, 6.5, d) * fr * .40)
-    c = mix(c, np.array([88., 36, 12]), (~fr) * .55); rr = np.sqrt((x / 96) ** 2 + ((h - 716) / 116) ** 2); c = mix(c, np.array([84., 32, 10]), smooth(.035, .015, np.abs(rr - .84)) * fr * .6); c = mix(c, np.array([255., 206, 130]) * L, smooth(.03, .012, np.abs(rr - .885)) * fr * .4); return c, z[0], z[1], .30 * fr * smooth(.2, .6, t.ao), z[3]
+    c = mix(c, np.array([88., 36, 12]), (~fr) * .55); rr = np.sqrt((x / 96) ** 2 + ((h - 716) / 116) ** 2); c = mix(c, np.array([84., 32, 10]), smooth(.035, .015, np.abs(rr - .84)) * fr * .6); c = mix(c, np.array([255., 206, 130]) * L, smooth(.03, .012, np.abs(rr - .885)) * fr * .4); return c, z[0], z[1], .55 * fr * smooth(.2, .6, t.ao), z[3]
 PAINT = {"smoke": smk, "mask": maskp, "arm_l": armp(AF), "arm_r": armp(AFR)}
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 6, 440)), ("head", 1, (0, 20, 600)), ("crest", 2, (20, 90, 900)), ("mask", 2, (0, -120, 716)), ("tail1", 1, (0, 4, 360)), ("tail2", 5, (0, 0, 170)), ("arm_l", 1, (74, 12, 596)), ("fore_l", 7, (116, -8, 522)), ("arm_r", 1, (-74, 12, 596)), ("fore_r", 9, (-116, -8, 522))]

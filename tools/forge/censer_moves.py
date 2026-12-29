@@ -33,5 +33,5 @@ def clips(rig):
         if n in ("walk", "sway", "stomp", "bang", "pull"):
             G, T, _, _ = rig.solve(p)
             for sd in "lr": f = G[rig.i["leg_" + sd]] @ np.array([0, 0, -1.]); a = math.degrees(math.atan2(-f[1], -f[2])); p["hem_" + sd] = R(-a * .30)
-    m = Monk(rig, H, stride=.50, foot=(62, 0, 0), hand=(.35, -.12, -.95), springs=sp, lift=.03, lean=7, hold={"r": carry_}, extra=push, swing=.6, squash=.5, slide=.35, wide=.7, aw=.45); m.thick = .13
+    m = Monk(rig, H, stride=.50, foot=(62, 0, 0), hand=(.35, -.12, -.95), springs=sp, lift=.03, lean=7, hold={"r": carry_}, extra=push, swing=.6, squash=.5, slide=.35, wide=.7, aw=.45); m.grow = 1.25; m.thick = .13
     c, x = m.all(1.6 / 2.4 * H); c["lunge"] = (rig.bake(20, m.lunge, False, sp[1:], fps=24), 2); c["die"] = (rig.bake(28, m.die, False, [], fps=24), 2); x["deep"] = .40; return c, x

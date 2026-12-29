@@ -30,7 +30,7 @@ def clips(rig):
     for q in ("fl", "fr", "bl", "br"):
         x, y = (1 if q[1] == "l" else -1), (-1 if q[0] == "f" else 1); o = tuple(unit(np.array([x, y, 0.])))
         sp += [dict(bone="m_" + q, tip=(x * 22, y * 18, -210), k=62, c=4.6, g=160, wind=.10, max=24, stop=o), dict(bone="t_" + q, tip=(x * 14, y * 12, -150), k=44, c=3.6, g=160, wind=.10, max=34, stop=o)]
-    m = Thin(rig, H, stride=.46, hand=(.30, -.05, -.92), springs=sp, lift=.060, lean=6, heavy=.35, swing=.42, aw=.55, slide=.5, wide=1.1, squash=.25); m.thick = .085; m.hip = .36
+    m = Thin(rig, H, stride=.46, hand=(.30, -.05, -.92), springs=sp, lift=.060, lean=6, heavy=.35, swing=.42, aw=.55, slide=.5, wide=1.1, squash=.25); m.grow = 1.12; m.thick = .085; m.hip = .36
     c, ex = Two.all(m, .5 * H); b = lambda fr, fn, loop, beats, fps=30: (rig.bake(fr, fn, loop, sp, speed=0, fps=fps), beats)
     c["walk"] = (rig.bake(28, m.walk, True, sp, speed=.4 * H, fps=24), 2)
     c.update({"idle": b(36, m.idle, True, 4, 19), "dance": b(40, m.dance, True, 4, 22), "rave": b(40, m.rave, True, 4, 22), "enter": b(56, m.enter, False, 6, 19), "roar": b(32, m.roar, False, 2, 22), "hurt": b(14, m.hurt, False, 1, 28), "mend": b(48, m.mend, True, 4, 24)})

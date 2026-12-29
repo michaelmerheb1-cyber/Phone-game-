@@ -62,37 +62,53 @@ class Two:
         s.armrest(p, "l", -C(a - .15) * s.swing, bend=.45 + .2 * max(0, -C(a))); s.armrest(p, "r", C(a - .15) * s.swing, bend=.45 + .2 * max(0, C(a))); s.feet(p, (0, -fl, hl), (0, -fr, hr), (pl, pr)); return s._x(p, "walk", t)
     def _x(s, p, n, t):
         if s.extra: s.extra(p, n, t)
+        if n in ("sway", "pull", "star", "bang", "stomp"): s.reach_(p)
         return p
+    grow = 1.0         # in a dance the arms are this much bigger, so raised hands show beside the head from far down the hall
+    def reach_(s, p):
+        q = s.grow
+        if q == 1: return
+        for sd in "lr":
+            if s.hold.get(sd) is not None: continue
+            a = "arm_" + sd; m = p.get(a)
+            if m is None or isinstance(m, tuple): continue
+            p[a] = (m, np.zeros(3), (q, q, q)); names = list(s.i); todo = [s.i[a]]
+            while todo:      # all that hangs on the arm moves out with it
+                k = todo.pop()
+                for n in names:
+                    c = s.i[n]
+                    if c != k and s.rig.par[c] == k:
+                        o = p.get(n, np.eye(3)); o = o if isinstance(o, tuple) else (o, np.zeros(3)); sc = np.array(o[2] if len(o) > 2 else (1, 1, 1), float); p[n] = (o[0], np.asarray(o[1], float) + (s.at[c] - s.at[k]) * (q - 1), tuple(sc * q)); todo.append(c)
     def sway(s, t):
-        """Four beats. Both arms up, everybody leans the same way together, a dip on each beat."""
-        b = t * 4; a = math.pi * b; side = math.tanh(2.2 * C(a)) / math.tanh(2.2); dip = snap(b, .30); u = s.armup; big = 1.0 if b % 4 < 2 else .85
-        p = s.base(z=-.045 * dip, x=.045 * side, lean=3 - 3 * dip, roll=11 * side * big, yaw=6 * side, sq=.05 * dip); p["head"] = R(-6 + 9 * dip, 9 * side, 5 * side); wv = S(a - .5)
-        for sd, g in (("l", 1), ("r", -1)): k = side * g; s.arm(p, sd, (.50 + .28 * k, .10, .92 * u + .10 * k - .10 * dip), (.10 + .55 * k + .12 * wv * g, .12 - .10 * dip, 1.0 * u))
-        tl, tr = max(0, -C(a)), max(0, C(a)); s.feet(p, (-.025 * tl, 0, .030 * tl ** 2), (.025 * tr, 0, .030 * tr ** 2), (12 * tl, 12 * tr), (8, -8)); return s._x(p, "sway", t)
+        """Four beats. Both arms straight up, the whole body leans one way and then the other with everybody else, a dip on each beat."""
+        b = t * 4; a = math.pi * b; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); dip = snap(b, .30); u = s.armup; hv = 1 - .35 * s.heavy
+        p = s.base(z=-.055 * dip, x=-.02 * side, lean=2 - 2 * dip, roll=19 * side * hv, yaw=7 * side, sq=.07 * dip); p["head"] = R(-8 + 10 * dip, 5 * side, 6 * side); wv = S(a - .5)
+        for sd, g in (("l", 1), ("r", -1)): k = side * g; s.arm(p, sd, (.52 + .16 * k, .05, 1.0 * u + .06 * k - .12 * dip), (.16 + .34 * k + .16 * wv * g, .06 - .06 * dip, 1.1 * u))
+        tl, tr = max(0, -C(a)), max(0, C(a)); s.feet(p, (.012 - .02 * tl, 0, .045 * tl ** 2), (-.012 + .02 * tr, 0, .045 * tr ** 2), (14 * tl, 14 * tr), (10, -10)); return s._x(p, "sway", t)
     def pull(s, t):
-        """Two beats. One fist drives up while the other pulls down, hips against shoulders."""
+        """Two beats. One fist drives straight up while the other pulls down, hips against shoulders."""
         b = t * 2; q = b % 1; first = b < 1; e = ease(q / .24); k = (2 * e - 1) * (1 if first else -1); dip = snap(q, .26); u = s.armup
-        p = s.base(z=-.040 * dip, x=-.035 * k, lean=6 + 3 * dip, roll=-7 * k, yaw=16 * k, sq=.045 * dip); p["head"] = R(-2 + 10 * dip, 6 * k, -10 * k)
-        for sd, g in (("l", 1), ("r", -1)): h = .5 + .5 * k * -g; s.arm(p, sd, slerp3((.95, .15, -.35), (.45, .25, .95 * u), h), slerp3((.15, .95, .55), (.05, .15, 1.0 * u), h))
-        l, r = max(0, k), max(0, -k); s.feet(p, (.01, -.02 * l, .035 * l * dip), (-.01, -.02 * r, .035 * r * dip), (10 * l * dip, 10 * r * dip), (10, -10)); return s._x(p, "pull", t)
+        p = s.base(z=-.050 * dip, x=-.02 * k, lean=4 + 3 * dip, roll=-13 * k, yaw=18 * k, sq=.06 * dip); p["head"] = R(-4 + 10 * dip, 6 * k, -10 * k)
+        for sd, g in (("l", 1), ("r", -1)): h = .5 + .5 * k * -g; s.arm(p, sd, slerp3((1.0, .10, -.25), (.36, .10, 1.05 * u), h), slerp3((.45, .85, .55), (.0, .05, 1.1 * u), h))
+        l, r = max(0, k), max(0, -k); s.feet(p, (.01, -.02 * l, .045 * l * dip), (-.01, -.02 * r, .045 * r * dip), (12 * l * dip, 12 * r * dip), (12, -12)); return s._x(p, "pull", t)
     def star(s, t):
-        """Four beats, one jump on each: down on the beat, arms and legs flung wide between. The game holds it at the top."""
-        b = t * 4; q = b % 1; o = math.sin(math.pi * min(1, q / 1.0)) ** .8; alt = 1 if int(b) % 2 == 0 else -1; low = 1 - o; u = s.armup; h = .15 * o * (1 - .45 * s.heavy)
-        p = s.base(z=h - .06 * low, lean=8 * low - 4 * o, roll=5 * alt * o, yaw=8 * alt * o, sq=.08 * low - .05 * o); p["head"] = R(8 * low - 12 * o, 4 * alt * o, 0)
-        for sd in "lr": s.arm(p, sd, slerp3((.8, .3, -.75), (.72, .10, .78 * u), o), slerp3((.25, .8, -.15), (.45, .05, 1.0 * u), o))
-        w = .055 * s.wide; s.feet(p, (w * o, .01 * o, h * .82), (-w * o, .01 * o, h * .82), (14 * o, 14 * o), (14 * o, -14 * o)); return s._x(p, "star", t)
+        """Four beats: crouched with the arms in on the beat, then arms and legs flung wide. It stretches up on its toes and hardly leaves the floor. The game holds it at the top."""
+        b = t * 4; q = b % 1; o = math.sin(math.pi * min(1, q / 1.0)) ** .8; alt = 1 if int(b) % 2 == 0 else -1; low = 1 - o; u = s.armup; h = .045 * o * (1 - .45 * s.heavy)
+        p = s.base(z=h - .095 * low, lean=10 * low - 5 * o, roll=9 * alt * o, yaw=9 * alt * o, sq=.12 * low - .08 * o); p["head"] = R(10 * low - 12 * o, 4 * alt * o, 0)
+        for sd in "lr": s.arm(p, sd, slerp3((.8, .3, -.75), (.78, .02, .92 * u), o), slerp3((.25, .8, -.15), (.42, .0, 1.1 * u), o))
+        w = .060 * s.wide; s.feet(p, (w * o, .01 * o, h * .55), (-w * o, .01 * o, h * .55), (12 * o, 12 * o), (16 * o, -16 * o)); return s._x(p, "star", t)
     def bang(s, t):
-        """Two beats, heads thrown down on each."""
-        b = t * 2; q = b % 1; d = snap(q, .22); side = 1 if b < 1 else -1; m = S(math.pi * b)
-        p = s.base(z=-.05 * d, y=.02 * d, lean=4 + 17 * d, roll=4 * m, yaw=5 * m, sq=.05 * d); p["head"] = R(-16 + 34 * d, 0, 6 * m)
-        for sd, g in (("l", 1), ("r", -1)): s.arm(p, sd, slerp3((.85, .35, -.30), (.75, .55, -.05), 1 - d), slerp3((.05, .9, .15), (.05, .75, .85), 1 - d))
+        """Two beats, both arms up between them, head and fists thrown down on each."""
+        b = t * 2; q = b % 1; d = snap(q, .22); side = 1 if b < 1 else -1; m = S(math.pi * b); u = s.armup
+        p = s.base(z=-.065 * d, y=.02 * d, lean=-4 + 26 * d, roll=6 * m, yaw=6 * m, sq=.07 * d); p["head"] = R(-16 + 34 * d, 0, 6 * m)
+        for sd, g in (("l", 1), ("r", -1)): s.arm(p, sd, slerp3((.85, .45, -.10), (.60, .10, .95 * u), 1 - d), slerp3((.20, .95, .10), (.22, .15, 1.1 * u), 1 - d))
         s.feet(p, (.03, -.03, 0), (-.03, .03, 0), (0, 0), (12, -12)); return s._x(p, "bang", t)
     def stomp(s, t):
-        """Four beats. A knee high, then the foot comes down with weight, arms swinging across."""
-        b = t * 4; q = b % 1; left = int(b) % 2 == 0; up = math.sin(math.pi * min(1, q / .92)) ** .9 if q < .92 else 0; land = snap(b, .16) * (1 if q < .5 else 1) * (1 - up) ; g0 = 1 if left else -1
-        p = s.base(z=.012 * up - .035 * (1 - up), x=-.035 * g0 * up, lean=5, roll=-9 * g0 * up, yaw=10 * g0 * up, sq=.05 * (1 - up)); p["head"] = R(-4 + 8 * (1 - up), 6 * g0 * up, 0)
-        for sd, g in (("l", 1), ("r", -1)): h = up if g != g0 else 0; j = up if g == g0 else 0; s.arm(p, sd, slerp3((.85, .2, -.55), (.6, .5, .55), h) if not j else slerp3((.85, .2, -.55), (.9, -.45, -.35), j), slerp3((.3, .8, .0), (.15, .4, 1.0), h) if not j else slerp3((.3, .8, 0), (.7, .1, -.5), j))
-        hi = .11 * up; s.feet(p, (.015, -.05 * up * left, hi * left), (-.015, -.05 * up * (not left), hi * (not left)), (-10 * up * left, -10 * up * (not left)), (10, -10)); return s._x(p, "stomp", t)
+        """Four beats. A knee high and the other arm punched up, then the foot comes down with weight."""
+        b = t * 4; q = b % 1; left = int(b) % 2 == 0; up = math.sin(math.pi * min(1, q / .92)) ** .9 if q < .92 else 0; g0 = 1 if left else -1; u = s.armup
+        p = s.base(z=.012 * up - .050 * (1 - up), x=-.025 * g0 * up, lean=4, roll=-14 * g0 * up, yaw=11 * g0 * up, sq=.07 * (1 - up)); p["head"] = R(-4 + 8 * (1 - up), 6 * g0 * up, 0)
+        for sd, g in (("l", 1), ("r", -1)): h = up if g != g0 else 0; j = up if g == g0 else 0; s.arm(p, sd, slerp3((.85, .2, -.40), (.40, .10, 1.05 * u), h) if not j else slerp3((.85, .2, -.40), (1.0, -.10, .30), j), slerp3((.45, .7, .25), (.02, .05, 1.1 * u), h) if not j else slerp3((.45, .7, .25), (.75, .1, .55), j))
+        hi = .13 * up; s.feet(p, (.015, -.05 * up * left, hi * left), (-.015, -.05 * up * (not left), hi * (not left)), (-10 * up * left, -10 * up * (not left)), (10, -10)); return s._x(p, "stomp", t)
     def lunge(s, t):
         """Coils, then throws itself forward with both arms."""
         c = key(t, (0, 0.), (.40, 1.), (.62, 0.)); f = key(t, (.36, 0.), (.66, 1.), (1, .85)); p = s.base(z=-.07 * c + .02 * f, y=.05 * c - .16 * f, lean=-14 * c + 34 * f, sq=.10 * c - .05 * f); p["head"] = R(10 * c - 26 * f)

@@ -28,5 +28,5 @@ class Hush(Two):
         return p
 def clips(rig):
     sp = [dict(bone="tip", tip=(-14, 100, 40), k=120, c=7, g=0, wind=.5, max=36), dict(bone="knot", tip=(24, 34, -90), k=90, c=6, g=200, wind=.6, max=40, stop=(1, 1, 0))]
-    m = Hush(rig, H, stride=.42, foot=(56, 0, 0), hand=(.62, -.34, -.70), springs=sp, lift=.030, lean=6, aw=1.0, swing=.8); m.thick = .15; c, x = m.all()
+    m = Hush(rig, H, stride=.42, foot=(56, 0, 0), hand=(.62, -.34, -.70), springs=sp, lift=.030, lean=6, aw=1.0, swing=.8); m.grow = 1.4; m.thick = .15; c, x = m.all()
     c["die"] = (rig.bake(24, m.die, False, [], fps=24), 2); c["lunge"] = (rig.bake(18, m.lunge, False, [], fps=24), 2); return c, x

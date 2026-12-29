@@ -23,5 +23,5 @@ class Penny(Two):
             s.arm(p, sd, (.8, .2, .2), (.6, .3, .6)); p["arm_" + sd] = (p["arm_" + sd], np.array([-120 * g * k, 0, 0]), (q, q, q)); p["fore_" + sd] = (p["fore_" + sd], np.array([-60 * g * k, 0, 0]), (q, q, q)); p["leg_" + sd] = (np.eye(3), np.array([-30 * g * k, 0, 190 * k]), (q, q, q))
         return p
 def clips(rig):
-    m = Penny(rig, 608, stride=.60, foot=(80, -4, 0), hand=(-.12, -.58, -.80), lift=.055, lean=4, aw=.75); A, x = m.all()
+    m = Penny(rig, 608, stride=.60, foot=(80, -4, 0), hand=(-.12, -.58, -.80), lift=.055, lean=4, aw=.75); m.grow = 1.45; A, x = m.all()
     A["run"] = (rig.bake(16, m.run, True, (), fps=40), 2); A["die"] = (rig.bake(30, m.die, False, (), fps=26), 2); A["lunge"] = (rig.bake(16, m.lunge, False, (), fps=22), 2); return A, x

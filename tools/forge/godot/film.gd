@@ -52,6 +52,11 @@ func _go() -> void:
 		if sweep and t > from - 0.2: g.tx = 2.6 * signf(sin((t - from) * PI / 0.9 + 0.001))
 		if a.has("kill") and t > float(a.kill) and g.boss >= 0: g.mhp[g.boss] = minf(g.mhp[g.boss], 1.0); g.mstun[g.boss] = 0.0
 		if a.has("dieat") and t > float(a.dieat) and g.phase != "dead": g.hp = 0.0; g.phase = "dead"; main.view._ring_t = 0.0
+		for k in ["hitat", "ringat"]:
+			if a.has(k) and t > float(a[k]):
+				a.erase(k)
+				if k == "hitat": g.safe = 0.0; g.hurt(12.0)
+				else: g.bell = 1.0; g.ring(true)
 		if g.phase in ["spare", "keep", "shop", "door"]: break
 		if g.hp < g.S.hp * 0.4 or a.has("jump"): g.hp = g.S.hp
 		if g.phase != "dead": g.step(1.0 / 60.0)

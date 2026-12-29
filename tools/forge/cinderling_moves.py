@@ -15,5 +15,5 @@ class Imp(Two):
         return p
 def clips(rig):
     fire = [dict(bone="flame", tip=(0, 0, 90), k=210, c=13, g=0, wind=.9, max=26), dict(bone="tip", tip=(0, 0, 80), k=150, c=10, g=0, wind=1.4, max=40)]
-    m = Imp(rig, 716, stride=.66, foot=(72, 0, 0), hand=(.45, -.10, -.75), springs=fire, lift=.045, lean=6, aw=1.0); m.thick = .15
+    m = Imp(rig, 716, stride=.66, foot=(72, 0, 0), hand=(.45, -.10, -.75), springs=fire, lift=.045, lean=6, aw=.55); m.grow = 1.7; m.thick = .15
     c, x = m.all(); c["die"] = (rig.bake(24, m.die, False, [], fps=24), 2); c["lunge"] = (rig.bake(18, m.lunge, False, fire, fps=24), 2); return c, x

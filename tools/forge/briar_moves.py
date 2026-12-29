@@ -42,5 +42,5 @@ class Briar(Two):
             else: p[f"pet{i}"] = wilt
         return p
 def clips(rig):
-    m = Briar(rig, H, stride=.52, foot=(88, -8, 0), hand=(.10, -.10, -.85), lift=.05, lean=5, heavy=.35, aw=.5); c, e = m.all()
+    m = Briar(rig, H, stride=.52, foot=(88, -8, 0), hand=(.10, -.10, -.85), lift=.05, lean=5, heavy=.35, aw=.5); m.grow = 1.4; c, e = m.all()
     c["lunge"] = (rig.bake(20, m.lunge, False, (), fps=26), 2); c["die"] = (rig.bake(34, m.die, False, (), fps=26), 2); return c, e
