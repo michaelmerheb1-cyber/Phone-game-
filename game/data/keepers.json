@@ -1,0 +1,7 @@
+[
+  {"id": "bell", "name": "The Bellkeeper", "gun": "chain", "text": "Steady gun, loud bell", "mods": {}, "coat": "#ffffff00"},
+  {"id": "grinder", "name": "The Grinder", "gun": "rapid", "text": "Fires almost twice as fast, hits softer", "mods": {"rate": 0.75, "dmg_mul": -0.36}, "coat": "#b83a2aa8"},
+  {"id": "cantor", "name": "The Cantor", "gun": "fan", "text": "Three horns at once, slower", "mods": {"side": 1, "rate_mul": -0.26}, "coat": "#2f8f78a8"},
+  {"id": "sexton", "name": "The Sexton", "gun": "heavy", "text": "Huge slow shots, 300 more health", "mods": {"dmg_mul": 1.5, "rate_mul": -0.5, "radius": 0.6, "hp": 300, "move": -0.12}, "coat": "#3a3d4cc8"},
+  {"id": "glazier", "name": "The Glazier", "gun": "lens", "text": "Shots go through 2 more. 250 less health", "mods": {"pierce": 2, "hp": -250, "move": 0.15}, "coat": "#e8dcc0a8"}
+]

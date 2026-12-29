@@ -7,6 +7,7 @@ uniform sampler2D bones : filter_nearest, repeat_disable;
 uniform sampler2D skin : source_color, filter_linear_mipmap, repeat_disable;
 uniform float tall = 1.2;
 uniform float bright = 1.0;
+uniform float thin = 0.66;           // how much of the haze reaches it
 varying vec3 v_w;
 varying vec3 v_n;
 varying vec3 v_move;
@@ -63,7 +64,7 @@ void fragment() {
 	vec3 hot = c * vec3(1.55, 1.3, 1.05) * (1.0 + 0.35 * beat_pulse() * dance);
 	o = mix(o, hot, own);
 	if (v_state > 0.5) o = mix(o, v_state < 1.5 ? vec3(1.0, 0.42, 0.08) : (v_state < 2.5 ? vec3(0.4, 0.95, 0.25) : vec3(0.45, 0.7, 1.0)), 0.38);
-	o = mix(o, vec3(1.0, 0.93, 0.8), v_hit * 0.7);
-	float f = haze_amount(dist) * 0.66;
+	o = mix(o, vec3(1.0, 0.93, 0.8), v_hit * 0.5);
+	float f = haze_amount(dist) * thin;
 	ALBEDO = mix(o, haze, f * (1.0 - own * 0.7));
 }

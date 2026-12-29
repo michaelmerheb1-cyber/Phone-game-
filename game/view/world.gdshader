@@ -4,6 +4,7 @@ render_mode unshaded, cull_back, shadows_disabled;
 // CUSTOM0.x = kind: 0 stone, 1 keeps its color, 3 swings, 4 flame, 5 glass.   INSTANCE_CUSTOM.x = are this piece's lamps burning
 #include "common.gdshaderinc"
 uniform sampler2D skin : source_color, filter_linear_mipmap, repeat_disable;
+uniform float thin = 1.0;           // how much of the haze reaches it
 uniform vec4 stone : source_color = vec4(1.0);
 varying vec4 v_light;
 varying vec3 v_w;
@@ -38,7 +39,7 @@ void fragment() {
 	vec3 to = bent(v_w) - CAMERA_POSITION_WORLD;
 	float dist = length(to);
 	vec3 haze = haze_color(to / dist);
-	float f = haze_amount(dist);
+	float f = haze_amount(dist) * thin;
 	if (v_kind > 3.5 && v_kind < 4.5) {
 		if (1.0 - paint.a < 0.35 || v_on < 0.02) discard;
 		ALBEDO = mix(paint.rgb * vec3(1.35, 1.15, 0.9), haze, f * 0.4);

@@ -1,0 +1,5 @@
+[
+  {"id": "dark", "name": "Dark Hall", "text": "Light starts low and fades twice as fast"},
+  {"id": "full", "name": "Full House", "text": "Far more monsters"},
+  {"id": "still", "name": "Still Bell", "text": "The bell fills half as fast"}
+]

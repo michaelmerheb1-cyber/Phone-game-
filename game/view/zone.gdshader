@@ -15,7 +15,7 @@ void fragment() {
 	float on = step(UV.y, fill);
 	vec3 c = mix(vec3(1.0, 0.16, 0.10), vec3(1.0, 0.62, 0.14), on * 0.7);
 	float a = rim * 0.95 + (0.16 + 0.20 * chev) * (0.6 + on) ;
-	if (hit > 0.0) { c = vec3(1.0, 0.72, 0.28) * (1.0 + hit); a = hit * (0.7 + 0.3 * sin(m.y * 9.0 + clock * 30.0)); }
+	if (hit > 0.0) { float lick = 0.5 + 0.5 * sin(m.y * 5.0 + clock * 26.0 + sin(m.x * 6.0 + clock * 11.0)); c = mix(vec3(1.0, 0.28, 0.05), vec3(1.0, 0.78, 0.35), lick * hit); a = hit * (0.75 + 0.25 * lick); }
 	ALBEDO = c;
 	ALPHA = clamp(a, 0.0, 0.95) * smoothstep(0.0, 0.06, UV.y) * smoothstep(1.0, 0.95, UV.y);
 }

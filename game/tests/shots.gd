@@ -19,6 +19,7 @@ func _go() -> void:
 	root.add_child(main)
 	await process_frame
 	main.set_process(false)
+	main.save.keeper = a.get("keeper", "bell")
 	main._start()
 	var g: Sim = main.sim
 	g.rng.seed = int(a.seed)
@@ -42,7 +43,7 @@ func _go() -> void:
 			main.audio.tick(1.0 / 60.0, 0, true)
 			if m - t < 1.5 or steps % 30 == 0 or g.events.any(func(e): return e[0] in ["boss", "won"]): main.view.draw(1.0 / 60.0, main.audio.beat)
 			else: main.view.clock += 1.0 / 60.0; pass
-			main.hud.tick(1.0 / 60.0)
+			main.hud.beat = main.audio.beat; main.hud.hero_px = main.view.cam.unproject_position(Vector3(g.x, 2.7, 0)); main.hud.tick(1.0 / 60.0)
 			g.events.clear()
 		await _snap(str(snappedf(m, 0.01)).replace(".", "_"))
 	for s in a.screen.split(",", false):
@@ -52,9 +53,13 @@ func _go() -> void:
 		if s == "spare": g.boss_def = DB.bosses[0]
 		main.screens.sim = g
 		match s:
-			"title": main.screens.title(3, 4)
+			"title":
+				main.save.merge({"floors": int(a.get("floors", "3")), "embers": 30, "deeds": ["ring3"], "best": 1}, true)
+				main._demo()
+				for q in 90: main.audio.tick(1.0 / 30.0, 0, true); main.view.draw(1.0 / 30.0, main.audio.beat)
+				if a.has("wait"): await create_timer(0.1).timeout
 			"pause": main.screens.pause(true, true)
-			"dead": main.screens.dead(true)
+			"dead": main.screens.dead(true, 14, [DB.deeds[0]])
 			_: main.screens.call(s)
 		await _snap(s)
 	quit()

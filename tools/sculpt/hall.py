@@ -280,6 +280,79 @@ def apse(s):
     for i in range(24): a = T * (i + .5) / 24; c, d = math.cos(a), math.sin(a); s.stone((c * 7.0, 12.5 + d * 7.0, -33.3), (.55, 7.0 * math.pi / 24 - .02, .5), "fbl", None, .1, M=np.array([[c, -d, 0], [d, c, 0], [0, 0, 1]]))
 
 
+# ---- the bell tower on the home screen: a base, floors that stack, a ruined end and the finished top
+def turned(q): a = q * T / 4; return np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
+
+
+def tower_wall(s, y0, rows, rh, w, window=True, door=False, broken=None):
+    """Four sides of dressed stone round a square of half width w."""
+    for q in range(4):
+        M = turned(q); P = lambda x, y, z: M @ np.array([x, y, z], float)
+        for r in range(rows):
+            y = y0 + (r + .5) * rh; n = 4; off = .5 if r % 2 else 0
+            for i in range(n + (r % 2)):
+                a, b = max(-w, -w + (i - off) * 2 * w / n), min(w, -w + (i + 1 - off) * 2 * w / n); x = (a + b) / 2
+                if b - a < .2 or (broken and y - y0 > broken(q, x)): continue
+                if window and abs(x) < .62 and .12 * rows * rh < y - y0 < .86 * rows * rh: continue
+                if door and q == 0 and abs(x) < 1.0 and y - y0 < 2.4: continue
+                s.stone(P(x, y, w), ((b - a) / 2 - .012, rh / 2 - .012, .24), "ftlr" if broken else "f", None, .05, rnd.uniform(.72, 1.0), M=M)
+        if window and not (broken and broken(q, 0) < rows * rh):
+            h0, h1 = y0 + .16 * rows * rh, y0 + .86 * rows * rh; s.face([P(-.55, h0, w - .05), P(.55, h0, w - .05), P(.55, h1, w - .05), P(-.55, h1, w - .05)], s.uvq("lancet"), 5, 1.0)
+            for x in (-.66, .66): s.stone(P(x, (h0 + h1) / 2, w + .14), (.11, (h1 - h0) / 2, .16), "flr", 1, .04, M=M)
+            s.stone(P(0, h0 - .1, w + .18), (.85, .09, .24), "ftlrd", 2, .04, M=M); s.stone(P(0, h1 + .08, w + .16), (.80, .11, .20), "ftlrd", 4, .04, M=M)
+        for r in range(int(rows * rh / .8)):        # corner buttress
+            y = y0 + (r + .5) * .8
+            if broken and y - y0 > broken(q, w): continue
+            s.stone(P(w, y, w), (.42 - .02 * (r % 2), .39, .42), "flrtb", None, .06, M=M)
+
+
+def tower_floor(s):
+    H_ = 3.2; tower_wall(s, 0, 4, .7, 2.3)
+    for q in range(4):
+        M = turned(q); P = lambda x, y, z: M @ np.array([x, y, z], float)
+        s.stone(P(0, 2.98, 2.42), (2.75, .20, .36), "ftd", 2, .06, M=M, sub=3); s.stone(P(2.3, 2.98, 2.3), (.58, .24, .58), "flrtbd", 4, .06, M=M)
+        s.stone(P(2.75, 2.70, 2.75), (.07, .07, .55), "flrtd", "iron", .02, .9, kind=1, M=M @ turned(.5)); c = P(3.05, 2.70, 3.05); s.lantern(*c, .85)
+
+
+def tower_base(s):
+    for i, (r, y) in enumerate(((5.6, .14), (4.8, .42), (4.1, .70))):
+        for q in range(4):
+            M = turned(q)
+            for k in range(5): s.stone(M @ np.array([-r + (k + .5) * 2 * r / 5, y, r - .5]), (r / 5 - .015, .16, .52), "ft" + ("l" if k == 0 else "") + ("r" if k == 4 else ""), None, .05, M=M)
+    s.face([(-60, -.02, 60), (60, -.02, 60), (60, -.02, -60), (-60, -.02, -60)], s.uvq(0), 0, 0, .55)
+    tower_wall(s, .84, 5, .72, 2.9, window=False, door=True); z = 2.9
+    s.face([(-.95, .86, z), (.95, .86, z), (.95, 3.1, z), (-.95, 3.1, z)], s.uvq("wood"), 1); s.stone((0, 3.28, z + .1), (1.4, .2, .4), "ftlrd", 4, .06)
+    for x in (-1.12, 1.12): s.stone((x, 2.0, z + .1), (.17, 1.2, .34), "flrt", 1, .05)
+    for q in range(4): M = turned(q); s.stone(M @ np.array([0, 4.55, 2.95]), (3.3, .22, .42), "ftd", 2, .06, M=M, sub=3)
+    for x in (-3.6, 3.6):
+        s.stone((x, 1.35, 3.9), (.42, .55, .42), "fblrt", None, .07); s.candle(x - .12, 1.9, 3.95, .7, .17); s.candle(x + .2, 1.9, 3.8, .42, .13)
+    for x, z, h in ((-1.9, 4.9, .4), (1.7, 5.1, .55), (2.3, 4.8, .3), (-2.5, 5.2, .3)): s.candle(x, .30, z, h, .12)
+
+
+def tower_ruin(s):
+    """Where the building stopped: broken courses, poles and a hoist with a small bell."""
+    e = [np.random.default_rng(q + 3).uniform(.2, 2.6, 7) for q in range(4)]; tower_wall(s, 0, 4, .7, 2.3, window=False, broken=lambda q, x: float(np.interp(x, np.linspace(-2.3, 2.3, 7), e[q])))
+    for q in range(4):
+        M = turned(q); P = lambda x, y, z: M @ np.array([x, y, z], float)
+        for x in (-2.9, 0.4): s.stone(P(x, 1.5, 3.15), (.07, 2.3, .07), "flrb", "wood", .02, .9, kind=1, M=M)
+        for y in (.9, 2.6): s.stone(P(-.2, y, 3.15), (3.4, .06, .06), "ftdb", "wood", .02, .9, kind=1, M=M)
+        s.stone(P(-1.2, 1.0, 2.95), (1.7, .04, .30), "ftdb", "wood", .02, .8, kind=1, M=M)
+    s.stone((1.6, 3.6, 1.6), (.12, 2.6, .12), "fblr", "wood", .02, .9, kind=1); s.stone((2.6, 6.0, 1.6), (2.0, .10, .10), "fbtdlr", "wood", .02, .9, kind=1); s.chain(4.3, 1.6, 3.7, 6.0, .06); s.lathe((4.3, 2.7, 1.6), [(0, .62), (.06, .60), (.3, .46), (.7, .34), (.9, .2), (1.0, .02)], "bell", 10)
+    s.lantern(4.3 - 1.6, 5.9, 1.6, .9)
+
+
+def tower_top(s):
+    for q in range(4):
+        M = turned(q); P = lambda x, y, z: M @ np.array([x, y, z], float)
+        for r in range(5): s.stone(P(2.15, .45 + r * .86, 2.15), (.46, .42, .46), "flrb", None, .06, M=M)
+        s.stone(P(0, 4.5, 2.3), (2.9, .30, .45), "ftdb", 2, .06, M=M, sub=3); s.stone(P(0, .30, 2.35), (2.1, .28, .14), "ftb", 3, .05, M=M, sub=2)
+        n = 5
+        for r in range(n):       # steep roof in courses
+            a, b = 2.95 * (1 - r / n), 2.95 * (1 - (r + 1) / n); y, y2 = 4.8 + r * .95, 4.8 + (r + 1) * .95; s.face([P(-a, y, a), P(a, y, a), P(b, y2 + .06, b), P(-b, y2 + .06, b)], s.uvq(r % 6), 0, 0, .55 + .1 * (r % 2))
+    s.lathe((0, .95, 0), [(0, 1.62), (.14, 1.58), (.5, 1.28), (1.3, 1.02), (2.0, .84), (2.4, .55), (2.55, .03)], "bell", 16, kind=3); s.lathe((0, .55, 0), [(0, .02), (.12, .26), (.36, .30), (.6, .06)], "brass2", 8, kind=3); s.chain(0, 0, 3.5, 4.6, .08)
+    s.lathe((0, 9.5, 0), [(0, .10), (.3, .22), (.6, .10), (1.3, .02)], "brass", 8); s.lantern(0, 4.5, 2.0, .7); s.lamps.append((0, 3.0, 0, 3.4))
+
+
 if __name__ == "__main__":
     atlas(); only = sys.argv[2:]
     def make(name, fn, **k):
@@ -293,3 +366,8 @@ if __name__ == "__main__":
     make("gallery", lambda s: (floor(s, ragged=(0, 1)), wallside(s, -1), openside(s, 1), abyss(s, 1, True)), moon=[((-5.8, 5, -4), .7), ((12, 10, -4), 1.8)])
     make("portal", portal, period=False, moon=[((0, 9, 14), 2.0)])
     make("apse", apse, period=False, moon=[((0, 12.5, -31), 3.2), ((-14, 12, -10), 1.6), ((14, 12, -10), 1.6)])
+    N4 = [((9, 12, 9), 2.4)]
+    make("tower_floor", tower_floor, period=False, moon=N4)
+    make("tower_base", tower_base, period=False, moon=[((9, 14, 9), 3.0)])
+    make("tower_ruin", tower_ruin, period=False, moon=N4)
+    make("tower_top", tower_top, period=False, moon=N4)

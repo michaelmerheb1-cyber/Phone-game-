@@ -17,11 +17,31 @@ var clock := 0.0
 const ORB := preload("res://textures/15-orb.png")
 const PLATE := preload("res://textures/15-plate.png")
 var fps_text := ""
+var beat := 0.0
+var hero_px := Vector2.ZERO
+var lesson := 9            ## which hint comes next, 9 = none
+var _ring_word := ""
+var _ring_t := 0.0
+var _ring_good := 0
+var _dark := GradientTexture2D.new()
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pass
+	_dark.gradient = Gradient.new()
+	_dark.gradient.set_color(0, Color(0.03, 0.01, 0.05, 0.0))
+	_dark.gradient.set_color(1, Color(0.03, 0.01, 0.05, 0.62))
+	_dark.gradient.set_offset(0, 0.45)
+	_dark.fill = GradientTexture2D.FILL_RADIAL
+	_dark.fill_from = Vector2(0.5, 0.45)
+	_dark.fill_to = Vector2(1.08, 1.0)
+
+
+## How well the bell was timed.
+func rang(how: String, chain: int) -> void:
+	_ring_good = {"weak": 0, "good": 1, "perfect": 2}[how]
+	_ring_word = ["Off the beat", "Good", "On the beat!" if chain < 2 else "On the beat x%d" % chain][_ring_good]
+	_ring_t = 0.9
 
 
 func say(big: String, small := "", t := 1.8) -> void:
@@ -40,12 +60,23 @@ func tick(dt: float) -> void:
 	clock += dt
 	note_t -= dt
 	toast_t -= dt
+	_ring_t -= dt
+	_teach()
 	_hurt = maxf(0.0, _hurt - dt * 2.5)
 	_gold = lerpf(_gold, sim.gold, minf(1.0, dt * 10.0))
 	var h: float = sim.hp / sim.S.hp
 	if h < _hp - 0.004: _hurt = 1.0
 	_hp = h
 	queue_redraw()
+
+
+## The first two runs explain themselves, one line at a time.
+func _teach() -> void:
+	if sim == null or lesson >= 9 or note_t > 0.0: return
+	if lesson == 0 and sim.t > 2.0: lesson = 1; say("", "Drag anywhere to walk. The gun fires by itself.", 3.5)
+	elif lesson == 1 and sim.bell >= 1.0 and sim.t > 6.0: lesson = 2; say("", "Tap when the ring closes on the bell", 4.0)
+	elif lesson == 2 and sim.t > 16.0: lesson = 3; say("", "Walk under a banner to take it", 3.0)
+	elif lesson == 3 and sim.light < 0.15: lesson = 9; say("", "Monsters that slip past put out the lamps", 3.5)
 
 
 func _text(at: Vector2, t: String, fs: int, c: Color, align := 0, f: Font = Kit.TITLE, edge := 6) -> void:
@@ -66,6 +97,7 @@ func _draw() -> void:
 	if sim == null: return
 	var w := size.x
 	var h := size.y
+	draw_texture_rect(_dark, Rect2(0, 0, w, h), false)
 	# red edge when hurt or low
 	var low := 0.35 * (0.6 + 0.4 * sin(clock * 6.0)) if _hp < 0.3 and sim.phase != "dead" else 0.0
 	var red := maxf(_hurt * 0.55, low)
@@ -102,20 +134,31 @@ func _draw() -> void:
 		_bar(r, sim.mhp[sim.boss] / sim.mmax[sim.boss], Kit.RED)
 		_text(Vector2(w * 0.5, r.end.y - 4), DB.short(sim.mhp[sim.boss]), 16, Color.WHITE, 1, Kit.TITLE, 4)
 	elif sim.phase in ["walk", "rush"]:
-		var r := Rect2(92, top + 20, maxf(60.0, w - 92 - 150), 10)
-		_bar(r, sim.t / sim.length, Kit.FIRE)
-		_text(Vector2(r.position.x, top + 50), "Hall %d" % sim.hall_no, 16, Kit.SOFT, 0, Kit.TEXT, 4)
+		var r := Rect2(92, top + 14, maxf(60.0, w - 92 - 150), 9)
+		_bar(r, sim.t / sim.length, Color("#c9a27a"))
+	# how much of the hall burns. Empty means the dark bites
+	if sim.phase in ["walk", "rush", "boss"]:
+		var r := Rect2(110, top + 38, maxf(60.0, w - 92 - 168), 15)
+		var burning := sim.flare_on > 0.0
+		var lv: float = sim.flare_on / maxf(0.1, sim.S.flare_len) if burning else sim.light
+		var low_ := lv < 0.14 and not burning
+		_bar(r, lv, (Color("#fff0a0") if fposmod(clock, 0.24) < 0.12 else Kit.GOLD) if burning else (Color("#5a7dff") if low_ and fposmod(clock, 0.5) < 0.25 else Kit.FIRE))
+		var fc := Vector2(100, top + 45)
+		var fs := 1.0 + 0.12 * exp(-4.5 * fposmod(beat, 1.0))
+		_flame(fc + Vector2(0, 2), 13.0 * fs, Color("#ff7a26") if not low_ else Color("#4a62c8"))
+		_flame(fc + Vector2(0, 5), 7.0 * fs, Color("#ffe27a") if not low_ else Color("#a8b8ff"))
+		if low_: _text(Vector2(r.position.x + 6, top + 72), "The dark bites", 15, Color("#a8b8ff"), 0, Kit.TEXT, 4)
 	# what the next gates give, big enough to read with one glance
 	for g in sim.gates:
-		if g.used or g.z < -44.0: continue
-		var show := clampf((g.z + 44.0) / 5.0, 0.0, 1.0)
+		if g.used or g.z < -40.0: continue
+		var show := clampf((g.z + 40.0) / 4.0, 0.0, 1.0)
 		var left := sim.x < 0.0
 		for s in 2:
 			var o = g.l if s == 0 else g.r
 			var info := HallView.gate_info(g.kind, o)
 			var on := left == (s == 0)
 			var cw := (w - 28.0) * 0.5
-			var r := Rect2(10 + s * (cw + 8), top + 104 - (1.0 - show) * 30.0, cw, 86 if g.kind == "rune" else 56)
+			var r := Rect2(10 + s * (cw + 8), top + 104 - (1.0 - show) * 30.0, cw, 88 if g.kind == "rune" else 52)
 			draw_style_box(Kit.box(Color(info.color.darkened(0.45), 0.93 * show), Kit.GOLD if on else Color(Kit.BRONZE, 0.8), 13, 4 if on else 2, 0), r)
 			var tx := r.position.x + 10
 			var room := cw - 16
@@ -135,20 +178,27 @@ func _draw() -> void:
 					_lines(Vector2(tx, ty + 17), info.text, 14, room, Color("#ffeeda"))
 					var have: int = sim.runes.get(o, 0)
 					if have > 0: _text(Vector2(r.position.x + 30, r.end.y - 3), "x%d" % (have + 1), 16, Kit.GOLD, 1)
+					var e := sim.evolution_with(o)
+					var heavy: float = DB.rune[o].mods.get("weight", 0.0)
+					if not e.is_empty(): _text(Vector2(tx, r.end.y - 7), "= " + e.name, 14, Color("#ffe27a"), 0, Kit.TITLE, 4)
+					elif heavy >= 18.0: _text(Vector2(tx, r.end.y - 7), "gun %d%% slower" % int(roundf(100.0 - 100.0 * (100.0 + sim.S.weight_now * 0.62) / (100.0 + (sim.S.weight_now + heavy) * 0.62))), 13, Color("#ff9d8a"), 0, Kit.TEXT, 3)
 		break
-	# bell and flare, bottom right, under the thumb's reach
+	# the bell. When it is ready a ring closes in on it with every beat: tap when they meet
 	var b := Vector2(w - 56, h - 92)
-	draw_texture_rect(PLATE, Rect2(b - Vector2(44, 44), Vector2(88, 88)), false, Color.WHITE if sim.bell >= 1.0 else Color(0.62, 0.58, 0.56))
-	draw_arc(b, 39, -PI * 0.5, -PI * 0.5 + TAU * sim.bell, 40, Color("#ffe27a") if sim.bell >= 1.0 else Kit.FIRE, 7, true)
-	var k := 1.0 + (0.08 * sin(clock * 9.0) if sim.bell >= 1.0 else 0.0)
+	var on_beat := sim.off_beat() <= 0.17
+	draw_texture_rect(PLATE, Rect2(b - Vector2(44, 44), Vector2(88, 88)), false, Color.WHITE if sim.bell >= 1.0 else Color(0.55, 0.50, 0.52))
+	if sim.bell < 1.0: draw_arc(b, 39, -PI * 0.5, -PI * 0.5 + TAU * sim.bell, 40, Kit.FIRE, 7, true)
+	else:
+		var f := fposmod(beat, 1.0)
+		draw_arc(b, 43, 0, TAU, 48, Color("#fff6c8") if on_beat else Color("#d89a3a"), 7 if on_beat else 4, true)
+		draw_arc(b, 43.0 + 44.0 * (1.0 - f), 0, TAU, 48, Color(1.0, 0.89, 0.48, 0.25 + 0.75 * f), 4, true)
+	var k := 1.0 + (0.14 * exp(-5.0 * fposmod(beat, 1.0)) if sim.bell >= 1.0 else 0.0)
 	_bell(b + Vector2(0, 2), 21.0 * k, Color("#3a160c"))
-	_bell(b, 20.0 * k, Color("#ffe39a") if sim.bell >= 1.0 else Color("#d8ab78"))
-	var f := Vector2(w - 56, h - 158)
-	if sim.light > 0.02 or sim.flare_on > 0.0:
-		draw_circle(f, 18, Color("#1d0d0bcc"))
-		var fl: float = sim.flare_on / maxf(0.1, sim.S.flare_len) if sim.flare_on > 0.0 else sim.light
-		draw_arc(f, 15, -PI * 0.5, -PI * 0.5 + TAU * clampf(fl, 0.0, 1.0), 26, Color("#ffe14a") if sim.flare_on > 0.0 else Kit.FIRE, 6, true)
-		draw_circle(f, 6 + (2.0 * sin(clock * 20.0) if sim.flare_on > 0.0 else 0.0), Kit.FIRE)
+	_bell(b, 20.0 * k, Color("#ffe39a") if sim.bell >= 1.0 else Color("#a88058"))
+	if _ring_t > 0.0:
+		var a := clampf(_ring_t * 4.0, 0.0, 1.0)
+		var up := (0.9 - _ring_t) * 26.0
+		_text(hero_px + Vector2(0, -18.0 - up), _ring_word, [18, 24, 32][_ring_good], Color([Color("#b8a8b8"), Color("#ffd98a"), Color("#fff2a0")][_ring_good], a), 1, Kit.TITLE, int(9 * a))
 	# surge
 	if sim.surge_t > 0.0:
 		var p := 1.0 + 0.08 * sin(clock * 22.0)
@@ -161,17 +211,20 @@ func _draw() -> void:
 		var fs := 54
 		while fs > 26 and Kit.TITLE.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40: fs -= 2
 		_text(Vector2(w * 0.5, ny), note, fs, Color(1, 0.9, 0.72, a), 1, Kit.TITLE, int(12 * a))
-		if note_small != "": _text(Vector2(w * 0.5, ny + 28), note_small, 20, Color(1, 0.85, 0.65, a), 1, Kit.TEXT, int(7 * a))
+		if note_small != "": _text(Vector2(w * 0.5, ny + 28), note_small, 20 if Kit.TEXT.get_string_size(note_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x < w - 24 else 16, Color(1, 0.85, 0.65, a), 1, Kit.TEXT, int(7 * a))
 	if toast_t > 0.0:
 		var a := clampf(toast_t * 3.0, 0.0, 1.0)
-		var tw := Kit.TITLE.get_string_size(toast, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-		var y0 := h - 168.0 - 10.0 * clampf(toast_t - 1.3, 0.0, 1.0)
-		var x0 := w * 0.5 - (22 if not toast_icon.is_empty() else 0) * 0.0
-		if not toast_icon.is_empty():
-			var i: Dictionary = toast_icon[0]
-			Icon.paint(self, Rect2(x0 - tw * 0.5 - 50, y0 - 30, 42, 42), i, toast_icon[1], i.name.left(1))
-		_text(Vector2(x0, y0), toast, 24, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
+		var age := 1.6 - toast_t
+		if not toast_icon.is_empty() and age < 0.62:       # what you took, big, over the hero
+			var z := 78.0 * (0.55 + 0.45 * minf(1.0, age * 9.0)) * (1.0 + 0.25 * maxf(0.0, 0.16 - age))
+			Icon.paint(self, Rect2(hero_px + Vector2(-z * 0.5, -z - 8.0 - age * 26.0), Vector2(z, z)), toast_icon[0], toast_icon[1], toast_icon[0].name.left(1))
+		_text(Vector2(w * 0.5, h - 176.0), toast, 23, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
 	if show_fps: _text(Vector2(8, h - 12), fps_text, 13, Color("#b9ffb0"), 0, Kit.TEXT, 4)
+
+
+func _flame(c: Vector2, r: float, col: Color) -> void:
+	draw_circle(c, r * 0.62, col)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.58, -r * 0.2), c + Vector2(0.12 * r * sin(clock * 9.0), -r * 1.35), c + Vector2(r * 0.58, -r * 0.2)]), col)
 
 
 func _bell(c: Vector2, r: float, col: Color) -> void:

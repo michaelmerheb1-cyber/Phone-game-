@@ -14,7 +14,10 @@ var bell_b := Button.new()
 var die_b := Button.new()
 var pause_b := Button.new()
 var state := "title"            ## title, play, pause, menu, test
-var save := {"best": 0, "embers": 0, "auto": true, "sound": true}
+var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0}
+var tower := Tower.new()
+var gain := 0                  ## embers the last run brought home
+var _down := {}                ## where and when each finger landed
 var left_over := 0.0
 var drag := -1
 var bot_plays := false
@@ -30,6 +33,10 @@ func _ready() -> void:
 	_load()
 	add_child(audio)
 	add_child(view)
+	view.add_child(tower)
+	tower.landed.connect(func():
+		audio.play("tower")
+		audio.play("hey"))
 	add_child(layer)
 	layer.add_child(hud)
 	for b in [[bell_b, _on_bell], [die_b, _on_die], [pause_b, _on_pause]]:
@@ -84,28 +91,50 @@ func _fit() -> void:
 
 # ------------------------------------------------------------------ runs
 
-## Behind the title screen the computer plays.
 func _demo() -> void:
-	sim = Sim.new()
-	sim.embers = save.embers
+	if sim == null: sim = Sim.new()
 	_attach()
-	bot_plays = true
 	state = "title"
-	screens.title(save.best, save.embers)
+	view.home(tower)
+	tower.stand(int(save.floors))
+	_dress()
+	screens.title(save)
+	audio.cue("menu")
 	_buttons()
+
+
+func _dress() -> void:
+	var k: Dictionary = DB.keeper[save.keeper]
+	tower.wear(k.gun, Color(k.coat))
+
+
+## Which keepers, runes and vows the tower has opened so far.
+static func opened(what: String, floors: int) -> Array:
+	var out: Array = ["bell"] if what == "keeper" else []
+	for i in floors:
+		var f: Dictionary = DB.tower[i]
+		if f.has(what): out.append_array(f[what] if f[what] is Array else [f[what]])
+	return out
 
 
 func _start() -> void:
 	sim = Sim.new()
-	sim.embers = int(save.embers)
+	sim.keeper = save.keeper
+	sim.perks = {"keeper": DB.keeper[save.keeper].mods}
+	sim.more_runes = opened("runes", int(save.floors))
+	sim.vows = save.vows.duplicate()
 	sim.calc()
 	sim.hp = sim.S.hp
+	sim.light = 0.12 if "dark" in sim.vows else 0.35
 	sim.auto_bell = save.auto
 	bot_plays = false
+	save.runs = int(save.runs) + 1
+	view.home(null)
 	_attach()
 	state = "play"
 	screens.close()
-	hud.say("Hall 1", DB.hall[sim.hall_id].name)
+	hud.say(DB.hall[sim.hall_id].name, "Kills light the hall")
+	hud.lesson = 0 if save.runs <= 2 else 9
 	_buttons()
 
 
@@ -126,7 +155,7 @@ func _buttons() -> void:
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
 	_watch_speed(dt)
-	var running := state in ["title", "play", "test"]
+	var running := state in ["play", "test"]
 	if running:
 		left_over = minf(left_over + dt, 0.07)
 		while left_over >= STEP:
@@ -137,17 +166,28 @@ func _process(dt: float) -> void:
 			sim.beat_now = audio.beat
 			sim.step(STEP)
 			if state == "test": _test_step()
-	audio.tick(dt, sim.dance() if state != "title" else 0.35, state in ["pause", "menu"])
-	view.draw(dt if running or sim.phase == "won" else 0.0, audio.beat)
+	if state in ["play", "pause", "test"]:
+		audio.cue({"rush": "rush", "boss": "boss", "won": "boss"}.get(sim.phase, "hall"))
+		if sim.phase == "walk" and sim.t > sim.length * 0.7: audio.soon("rush")
+		if sim.phase == "rush": audio.soon("boss")
+	audio.tick(dt, _loud(), state in ["pause", "menu"])
+	view.draw(dt if running or state == "title" else 0.0, audio.beat)
+	hud.beat = audio.beat
+	hud.hero_px = view.cam.unproject_position(Vector3(sim.x, 2.7, 0.0))
 	sim.events.clear()
 	hud.tick(dt)
 	var g := sim.gates.filter(func(q): return not q.used and q.kind != "surge" and q.z > -44.0 and q.z < -3.0)
 	die_b.visible = state == "play" and sim.dice > 0 and not g.is_empty()
 	die_b.text = "Reroll\n%d left" % sim.dice
 	if state == "play": _between()
-	elif state == "title" and not (sim.phase in ["walk", "rush", "boss", "won"]):
-		if sim.phase == "dead": _demo()
-		else: Bot.between(sim)
+
+
+## The music fills up as the hall lights up and the boss gets angry.
+func _loud() -> float:
+	if state == "title": return 1.0
+	if sim.boss >= 0: return 1.0 - sim.mhp[sim.boss] / maxf(1.0, sim.mmax[sim.boss]) * 0.85
+	if sim.flare_on > 0.0: return 1.0
+	return clampf(sim.light * 0.75 + sim.t / sim.length * 0.45, 0.0, 1.0)
 
 
 ## Opens the right screen when a hall ends.
@@ -160,12 +200,40 @@ func _between() -> void:
 		"dead":
 			var best := sim.hall_no > int(save.best)
 			save.best = maxi(int(save.best), sim.hall_no)
-			save.embers = maxi(int(save.embers), sim.embers)
-			_store()
-			screens.dead(best)
+			if sim.revived or gain == 0: pass
+			_bank()
+			screens.dead(best, gain, _new_deeds)
 		_: return
 	state = "menu"
 	_buttons()
+
+
+var _new_deeds: Array = []
+var _banked := 0
+
+
+## Brings this run's embers home. Called again after a revive, it only adds what is new.
+func _bank() -> void:
+	if _run_of != sim:
+		_run_of = sim
+		_banked = 0
+		_new_deeds = []
+	sim.tally.kills = sim.kills
+	sim.tally.wins = sim.wins
+	var got := sim.earned()
+	for d in DB.deeds:
+		if d.id in save.deeds: continue
+		if sim.tally.get(d.count, 0) >= d.need:
+			save.deeds.append(d.id)
+			_new_deeds.append(d)
+	for d in _new_deeds: got += int(d.embers)
+	gain = got
+	save.embers = int(save.embers) + got - _banked
+	_banked = got
+	_store()
+
+
+var _run_of: Sim
 
 
 func _picked(what: String, id: String) -> void:
@@ -174,6 +242,27 @@ func _picked(what: String, id: String) -> void:
 	match what:
 		"play": _start()
 		"home": _demo()
+		"build":
+			var f: Dictionary = DB.tower[int(save.floors)]
+			if int(save.embers) >= int(f.cost):
+				save.embers = int(save.embers) - int(f.cost)
+				save.floors = int(save.floors) + 1
+				_store()
+				tower.stand(int(save.floors), true)
+				audio.play("unlock")
+				screens.title(save, f.text)
+		"keeper":
+			var own := opened("keeper", int(save.floors))
+			save.keeper = own[(own.find(save.keeper) + 1) % own.size()]
+			_store()
+			_dress()
+			screens.title(save)
+		"vow":
+			if id in save.vows: save.vows.erase(id)
+			else: save.vows.append(id)
+			_store()
+			screens.title(save)
+		"deeds": screens.deeds(save.deeds)
 		"resume":
 			state = "play"
 			screens.close()
@@ -187,7 +276,7 @@ func _picked(what: String, id: String) -> void:
 			audio.on = save.sound
 			_store()
 			if state == "pause": screens.pause(save.auto, save.sound)
-			else: hud.tell("")
+			else: screens.title(save)
 		"quit":
 			sim.hp = 0.0
 			sim.revived = true
@@ -207,7 +296,6 @@ func _picked(what: String, id: String) -> void:
 			screens.shop()
 		"leave":
 			sim.leave_shop()
-			save.embers = maxi(int(save.embers), sim.embers)
 			_store()
 			state = "play"
 		"door":
@@ -231,7 +319,14 @@ func _pretend_ad() -> void:
 
 
 func _on_bell() -> void:
-	if state == "play": sim.ring()
+	if state == "play": _ring()
+
+
+func _ring() -> void:
+	if sim.bell < 1.0: return
+	sim.beat_now = audio.beat
+	sim.ring()
+	hud.rang(sim.rung, sim.toll)
 
 
 func _on_die() -> void:
@@ -253,13 +348,18 @@ func _notification(what: int) -> void:
 func _input(e: InputEvent) -> void:
 	if state != "play": return
 	if e is InputEventScreenTouch:
+		if e.pressed: _down[e.index] = [e.position, Time.get_ticks_msec(), false]
+		elif _down.has(e.index):       # a short tap anywhere rings the bell too
+			var d: Array = _down[e.index]
+			if Time.get_ticks_msec() - d[1] < 190 and e.position.distance_to(d[0]) < 14.0 and e.position.y > 170.0 and not bell_b.get_global_rect().has_point(e.position) and not (die_b.visible and die_b.get_global_rect().has_point(e.position)): _ring()
+			_down.erase(e.index)
 		if e.pressed and drag < 0 and e.position.y > 170.0 and not bell_b.get_global_rect().has_point(e.position) and not (die_b.visible and die_b.get_global_rect().has_point(e.position)): drag = e.index
 		elif not e.pressed and e.index == drag: drag = -1
 	elif e is InputEventScreenDrag and e.index == drag:
 		var w: float = minf(get_viewport().get_visible_rect().size.x, 460.0)
 		sim.tx = clampf(sim.tx + e.relative.x * Sim.HALF * 2.0 / (w * 0.62), -Sim.HALF, Sim.HALF)
 	elif e is InputEventKey:
-		if e.pressed and e.keycode == KEY_SPACE: sim.ring()
+		if e.pressed and not e.echo and e.keycode == KEY_SPACE: _ring()
 		elif e.keycode in [KEY_LEFT, KEY_A]: sim.tx = -Sim.HALF if e.pressed else sim.x
 		elif e.keycode in [KEY_RIGHT, KEY_D]: sim.tx = Sim.HALF if e.pressed else sim.x
 
@@ -278,9 +378,14 @@ func _heard(what: String, amount: float) -> void:
 			for e in sim.events:
 				if e[0] == "boon": hud.tell(e[4])
 		"seal": hud.tell("Seal, +10 health")
-		"ember": hud.tell("Ember, +10 health for good")
+		"ember": hud.tell("Ember for the tower")
+		"evolve":
+			for e in sim.events:
+				if e[0] == "evolve": hud.say(DB.evolve[e[4]].name, DB.evolve[e[4]].text, 2.4)
+		"break": hud.say("Swing broken!", "")
+		"flare": hud.say("Ablaze!", "The whole hall burns for you")
 		"rush": hud.say("Rush!", "Gold is doubled")
-		"boss": hud.say(sim.boss_def.name, "Stay out of the red")
+		"boss": hud.say(sim.boss_def.name, "Ring on the beat to break its swing")
 		"won": hud.say("It falls", "")
 		"steal": hud.tell("It took some of your gold")
 

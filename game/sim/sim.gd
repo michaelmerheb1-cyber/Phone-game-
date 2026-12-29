@@ -51,7 +51,12 @@ var dice := 1
 var revived := false
 var time := 0.0
 var beat_now := -1.0       ## the music's beat, set by the game. Tests leave it alone.
-var perks := {}            ## what the chosen keeper and the tower give
+var perks := {}            ## what the chosen keeper gives
+var keeper := "bell"
+var more_runes: Array = [] ## runes the tower has opened
+var vows: Array = []       ## promises that make a run harder and pay more
+var tally := {}            ## what this run did, for deeds
+var clean := 0.0           ## seconds since the last hit
 var S := {}                ## the numbers that come out of runes, gems and items
 
 # ---- hall
@@ -220,7 +225,7 @@ func calc() -> void:
 	S = m
 	S.weight_now = weight
 	S.armor_now = armor
-	S.hp = maxf(60.0, roundf((1000.0 + g.call("hp") + embers * 10.0 + seals_ever * (10.0 + g.call("seal_hp"))) * maxf(0.2, 1.0 + g.call("hp_mul"))))
+	S.hp = maxf(60.0, roundf((1000.0 + g.call("hp") + seals_ever * (10.0 + g.call("seal_hp"))) * maxf(0.2, 1.0 + g.call("hp_mul"))))
 	S.regen_now = (2.0 + g.call("regen") + g.call("rich_regen") * rich) * (1.0 + g.call("regen_mul"))
 	S.damage = (15.0 + g.call("dmg") + g.call("rich_dmg") * rich + weight * g.call("weight_dmg") + trade) * (1.0 + g.call("dmg_mul"))
 	S.firerate = BASE_RATE * (1.0 + g.call("rate") + g.call("rich_rate") * rich) * (1.0 + g.call("rate_mul")) * slow
@@ -229,7 +234,7 @@ func calc() -> void:
 	S.shot_r = 0.16 * (1.0 + g.call("radius"))
 	S.shot_v = SHOT_SPEED * (1.0 + g.call("shot_speed")) * (0.55 if g.call("halo") > 0.0 else 1.0)
 	S.scatter = maxf(0.0, g.call("noise"))
-	S.bell_time_now = 3.9 / (1.0 + g.call("bell_cd"))
+	S.bell_time_now = (3.9 if not ("still" in vows) else 7.8) / (1.0 + g.call("bell_cd"))
 	S.bell_len = 2.5 + g.call("bell_time")
 	S.bell_hit = (10.0 + 1.5 * S.damage) * (1.0 + g.call("bell_dmg")) * (1.0 + g.call("toll"))
 	S.bell_far = 11.0 + 25.0 * minf(1.0, g.call("toll"))
@@ -258,6 +263,16 @@ func add_rune(id: String, count := 1) -> void:
 func add_gem(id: String) -> void:
 	gems[id] = gems.get(id, 0) + 1
 	_recalc_keep()
+
+
+func count(what: String) -> void:
+	tally[what] = tally.get(what, 0) + 1
+
+
+## Embers this run brings home for the tower.
+func earned() -> int:
+	var far := (hall_no - 1) + minf(1.0, t / length)
+	return int(roundf((far * 9.0 + kills / 220.0 + embers + wins * 14.0) * (1.0 + 0.4 * vows.size())))
 
 
 ## Two runes that belong together turn into one new thing the moment you hold both.
@@ -298,7 +313,7 @@ func start_hall(id: String) -> void:
 	tx = 0.0
 	gates.clear(); drops.clear(); zones.clear(); pools.clear(); rows.clear(); burst_q.clear()
 	bell = 0.35
-	light = 0.35 + stat("start_light")
+	light = (0.35 if not ("dark" in vows) else 0.12) + stat("start_light")
 	toll = 0
 	dist = 0.0
 	bell_on = 0.0
@@ -370,7 +385,7 @@ func _spawn_row(z: float) -> void:
 	for i in 9:
 		var ch := r[i]
 		# empty places fill up as the hall goes on
-		if ch == "." and rng.randf() < FILL + FILL2 * t / length + 0.05 * (hall_no - 1): ch = "c"
+		if ch == "." and rng.randf() < FILL + (0.22 if "full" in vows else 0.0) + FILL2 * t / length + 0.05 * (hall_no - 1): ch = "c"
 		if ch == ".": continue
 		var id: String = LETTER.get(ch, "")
 		if ch == "s":
@@ -465,7 +480,7 @@ func _fill_gate(g: Dictionary) -> void:
 func rune_pool() -> Array:
 	var out: Array = []
 	for r in DB.runes:
-		if r.hall in visited: out.append(r.id)
+		if r.hall in visited or r.id in more_runes: out.append(r.id)
 	return out
 
 
@@ -494,7 +509,9 @@ func _take(g: Dictionary) -> void:
 		if not e.is_empty(): evolved[e.id] = true
 		add_rune(o)
 		ev("rune", x, 0.0, 0.0, o)
-		if not e.is_empty(): ev("evolve", x, 0.0, 0.0, e.id)
+		if not e.is_empty():
+			count("evolve")
+			ev("evolve", x, 0.0, 0.0, e.id)
 
 
 # ------------------------------------------------------------------ hurting
@@ -605,6 +622,7 @@ func _brighten(v: float) -> void:
 	if light >= 1.0:
 		flare_on = minf(flare_on + S.flare_len, S.flare_len * (1.0 + stat("flare_stack")))
 		cool = 0.0
+		count("blaze")
 		ev("flare")
 
 
@@ -631,6 +649,7 @@ func hurt(raw: float, why := "") -> void:
 	var d := maxf(raw * 0.25, raw - a)
 	if stat("debt") > 0.0: debt += minf(raw, a) * 0.4 * stat("debt") * 4.0
 	hp -= d
+	clean = 0.0
 	ev("hurt", d, 0.0, 0.0, why)
 	if stat("grudge") > 0.0: _strike_tough(raw * 1.5 * stat("grudge") + S.damage * 6.0, 14.0 + 10.0 * stat("grudge_reach"))
 	if stat("spite") > 0.0:
@@ -688,6 +707,7 @@ func ring(by_itself := false) -> void:
 	var off := off_beat()
 	rung = "weak" if by_itself or off > 0.30 else ("perfect" if off <= 0.17 else "good")
 	toll = toll + 1 if rung == "perfect" else (toll if rung == "good" else 0)
+	tally.toll = maxi(tally.get("toll", 0), toll)
 	_ring_now()
 	if stat("bell_twice") > 0.0: bell_again = 0.5
 
@@ -716,6 +736,7 @@ func _ring_now() -> void:
 			mt[boss] = 0.0
 			mstun[boss] = 2.0
 			zones.clear()
+			count("break")
 			ev("break")
 	if stat("loaded") > 0.0:
 		_shot(x, 0.0, S.damage * 45.0 * stat("loaded"), 1.1, 6 + int(stat("loaded_pierce")) * 2, HIT_GIANT)
@@ -913,6 +934,7 @@ func _boss_think(dt: float) -> void:
 func _boss_down() -> void:
 	boss = -1
 	wins += 1
+	if not vows.is_empty(): count("vowwin")
 	phase = "won"
 	t = length
 	won_t = 0.0
@@ -1028,6 +1050,8 @@ func step(dt: float) -> void:
 	_tick += 1
 	safe = maxf(0.0, safe - dt)
 	stun = maxf(0.0, stun - dt)
+	clean += dt
+	if clean > tally.get("clean", 0.0): tally.clean = clean
 	heal(S.regen_now * dt)
 	if phase == "won":
 		won_t += dt
@@ -1073,7 +1097,7 @@ func _timers(dt: float) -> void:
 	if flare_on > 0.0:
 		flare_on = maxf(0.0, flare_on - dt)
 		light = 1.0 if flare_on > 0.0 else 0.6
-	else: light = maxf(0.0, light - dt * 0.012)
+	else: light = maxf(0.0, light - dt * (0.012 if not ("dark" in vows) else 0.026))
 	if light <= 0.0 and phase != "won":       # in the dark, the dark bites
 		dark_t -= dt
 		if dark_t <= 0.0:
@@ -1493,8 +1517,7 @@ func _things(dt: float) -> void:
 					_recalc_keep()
 					ev("seal")
 				"ember":
-					embers = mini(30, embers + 1)
-					_recalc_keep()
+					embers += 1
 					ev("ember")
 		elif d.z > 3.0: drops.remove_at(i)
 		i -= 1

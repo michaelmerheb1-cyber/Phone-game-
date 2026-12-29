@@ -90,23 +90,107 @@ func _card(kind: String, what: String, id: String, name_: String, text: String, 
 	return b
 
 
-func title(best: int, embers: int) -> void:
-	var c := _sheet("title", 0.35, true)
-	var t := Kit.label("Hordehall", 66, Kit.INK, true)
+## Home: the tower stands behind this, so the middle stays empty.
+func title(save: Dictionary, news := "") -> void:
+	var c := _sheet("title", 0.0, true)
+	var shade := TextureRect.new()
+	var g := GradientTexture2D.new()
+	g.gradient = Gradient.new()
+	g.gradient.set_color(0, Color(0.05, 0.02, 0.05, 0.0)); g.gradient.set_color(1, Color(0.05, 0.02, 0.05, 0.94))
+	g.fill_from = Vector2(0, 0.56); g.fill_to = Vector2(0, 0.80)
+	shade.texture = g
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+	move_child(shade, 1)
+	var t := Kit.label("Hordehall", 60, Kit.INK, true)
 	t.add_theme_constant_override("outline_size", 16)
-	t.add_theme_color_override("font_outline_color", Color("#2a0a05"))
-	c.add_child(t)
-	c.add_child(Kit.label("Drag your thumb to walk. The gun fires by itself.", 19, Kit.SOFT))
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 150
-	c.add_child(gap)
+	t.add_theme_color_override("font_outline_color", Color("#1a0a1c"))
+	t.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	t.offset_top = top + 34
+	add_child(t)
+	var line := news if news != "" else ("Best: hall %d" % int(save.best) if int(save.best) > 0 else "Ring the light back into the dark")
+	var u := Kit.label(line, 18, Kit.GOLD if news != "" else Kit.SOFT)
+	u.add_theme_constant_override("outline_size", 8)
+	u.add_theme_color_override("font_outline_color", Color("#1a0a1c"))
+	u.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	u.offset_top = top + 98; u.offset_left = 20; u.offset_right = -20
+	add_child(u)
+	c.add_theme_constant_override("separation", 8)
+	# the next floor
+	var n := int(save.floors)
+	if n < DB.tower.size():
+		var f: Dictionary = DB.tower[n]
+		var can: bool = int(save.embers) >= int(f.cost)
+		var b := _b("", "build", "", can, 20)
+		b.custom_minimum_size.y = 66
+		b.disabled = not can
+		var v := VBoxContainer.new()
+		v.set_anchors_preset(Control.PRESET_FULL_RECT)
+		v.offset_left = 12; v.offset_right = -12
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_theme_constant_override("separation", -4)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ink := Color("#2a0d06") if can else Kit.INK
+		v.add_child(Kit.label("%s: %s" % ["Build floor %d" % (n + 1) if can else "Floor %d" % (n + 1), f.name], 21, ink, true))
+		v.add_child(Kit.label("%d of %d embers.  %s" % [mini(int(save.embers), int(f.cost)), int(f.cost), f.text], 14, ink.lerp(Color("#7a3a1a") if can else Kit.SOFT, 0.35)))
+		b.add_child(v)
+		if not can:
+			var bar := ColorRect.new()
+			bar.color = Color(Kit.FIRE, 0.30)
+			bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+			bar.anchor_right = clampf(float(save.embers) / f.cost, 0.0, 1.0)
+			bar.offset_left = 4; bar.offset_top = 4; bar.offset_bottom = -4; bar.offset_right = -4
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bar.visible = bar.anchor_right > 0.03
+			b.add_child(bar)
+			b.move_child(bar, 0)
+		c.add_child(b)
 	c.add_child(_b("Play", "play", "", true, 34))
-	if best > 0: c.add_child(Kit.label("Best: hall %d%s" % [best, "    Embers: %d" % embers if embers else ""], 17, Kit.SOFT))
+	var own := 1
+	var vows: Array = []
+	for i in n:
+		if DB.tower[i].has("keeper"): own += 1
+		if DB.tower[i].has("vow"): vows.append(DB.tower[i].vow)
+	if own > 1:
+		var k: Dictionary = DB.keeper[save.keeper]
+		c.add_child(_b("%s  >\n%s" % [k.name, k.text], "keeper", "", false, 16))
+	if not vows.is_empty():
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		for w in DB.vows:
+			if not (w.id in vows): continue
+			var on: bool = w.id in save.vows
+			var q := _b(w.name + ("\n+40% embers" if on else ""), "vow", w.id, on, 14)
+			q.custom_minimum_size.y = 46
+			h.add_child(q)
+		c.add_child(h)
 	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 10)
-	r.add_child(_b("Sound", "sound", "", false, 20))
-	r.add_child(_b("Speed test", "test", "", false, 20))
+	r.add_theme_constant_override("separation", 8)
+	for q in [["Deeds %d/%d" % [save.deeds.size(), DB.deeds.size()], "deeds"], ["Sound %s" % ("on" if save.sound else "off"), "sound"], ["Speed test", "test"]]:
+		var b := _b(q[0], q[1], "", false, 15)
+		b.custom_minimum_size.y = 42
+		r.add_child(b)
 	c.add_child(r)
+
+
+func deeds(done: Array) -> void:
+	var c := _sheet("deeds", 0.93)
+	c.add_child(Kit.label("Deeds", 42, Kit.INK, true))
+	c.add_child(Kit.label("Each one pays embers for the tower, once.", 17, Kit.SOFT))
+	for d in DB.deeds:
+		var on: bool = d.id in done
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", Kit.box(Kit.PANEL if not on else Color("#5a3414"), Kit.GOLD if on else Kit.BRONZE, 12, 2, 8))
+		var h := HBoxContainer.new()
+		h.add_child(Kit.label(d.text, 16, Kit.INK, false, false))
+		var l := Kit.label("Done" if on else "%d embers" % d.embers, 16, Kit.GOLD, true)
+		l.size_flags_horizontal = Control.SIZE_SHRINK_END
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		h.add_child(l)
+		p.add_child(h)
+		c.add_child(p)
+	c.add_child(_b("Back", "home", "", true, 24))
 
 
 func pause(auto: bool, sound: bool) -> void:
@@ -136,6 +220,7 @@ func _build() -> Control:
 		var l := Kit.label(DB.rune[id].name + ("  x%d" % sim.runes[id] if sim.runes[id] > 1 else ""), 13, Kit.INK)
 		h.add_child(l)
 		f.add_child(h)
+	for e in sim.evolved: v.add_child(Kit.label("%s: %s" % [DB.evolve[e].name, DB.evolve[e].text], 16, Color("#ffe27a"), true))
 	if sim.runes.is_empty(): v.add_child(Kit.label("No runes yet", 18, Kit.SOFT))
 	else: v.add_child(f)
 	if not sim.items.is_empty():
@@ -152,7 +237,7 @@ func spare() -> void:
 	c.add_child(Kit.label("It kneels in front of you.", 20, Kit.SOFT))
 	c.add_child(_b("Spare it", "spare", "1"))
 	c.add_child(Kit.label("Get a wick. Five wicks open another ending. You have %d." % sim.wicks, 16, Kit.SOFT))
-	c.add_child(_b("Snuff it out", "spare", "0", false))
+	c.add_child(_b("Break it", "spare", "0", false))
 	c.add_child(Kit.label("Get %s gold." % DB.short(250.0 * sim.hall_no), 16, Kit.SOFT))
 
 
@@ -210,16 +295,18 @@ func door() -> void:
 		c.add_child(Kit.label("%s. %s." % [boss.name, boss.line], 17, Kit.SOFT))
 
 
-func dead(new_best: bool) -> void:
-	var c := _sheet("dead", 0.72)
+func dead(new_best: bool, gain: int, fresh: Array) -> void:
+	var c := _sheet("dead", 0.78)
 	c.add_child(Kit.label("The light went out", 38, Kit.INK, true))
-	c.add_child(Kit.label("Hall %d, %s. %s kills.%s" % [sim.hall_no, DB.hall[sim.hall_id].name, DB.short(sim.kills), " Your best yet!" if new_best else ""], 20, Kit.SOFT))
+	c.add_child(Kit.label("Hall %d, %d%% of the way. %s kills.%s" % [sim.hall_no, int(minf(1.0, sim.t / sim.length) * 100), DB.short(sim.kills), " Your best yet!" if new_best else ""], 19, Kit.SOFT))
+	c.add_child(Kit.label("+%d embers for the tower" % gain, 28, Kit.GOLD, true))
+	for d in fresh: c.add_child(Kit.label("Deed done: %s" % d.text, 16, Color("#ffd98a")))
 	c.add_child(_build())
 	if not sim.revived:
-		c.add_child(_b("Watch an ad to get back up", "revive", "", true, 24))
-		c.add_child(Kit.label("Pretend ad for now. Once a run.", 15, Kit.SOFT))
-	c.add_child(_b("Run again", "play", "", sim.revived, 28))
-	c.add_child(_b("Home", "home", "", false, 20))
+		c.add_child(_b("Watch an ad to get back up", "revive", "", false, 21))
+		c.add_child(Kit.label("Pretend ad for now. Once a run.", 14, Kit.SOFT))
+	c.add_child(_b("Go to the tower", "home", "", true, 28))
+	c.add_child(_b("Run again", "play", "", false, 22))
 
 
 func words(big: String, small: String) -> void:

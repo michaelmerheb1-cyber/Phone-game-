@@ -38,6 +38,7 @@ var bend := Vector4.ZERO
 var gun_kind := "chain"
 var gun_size := 1.0
 var calm := false                  ## setting: no shaking
+var _home: Tower
 signal heard(what: String, amount: float)
 
 var _hall_mat: ShaderMaterial
@@ -188,7 +189,7 @@ func _ready() -> void:
 	add_child(gun)
 	set_gun("chain")
 	boss = Actor.new()
-	boss.setup("candlemaker", 1.15)
+	boss.setup("candlemaker", 1.25)
 	boss.visible = false
 	add_child(boss)
 	bits.setup(_rock(), preload("res://view/bits.gdshader"), 420)
@@ -354,6 +355,15 @@ func _make_shots() -> void:
 	_sbuf.fill(0.0)
 
 
+## The home screen shows the tower instead of the hall.
+func home(t: Tower) -> void:
+	_home = t
+	for c in get_children():
+		if c is Tower: c.visible = t != null
+		elif c is GeometryInstance3D or c is MultiMeshInstance3D: c.visible = t == null or c == sky
+	if t == null: boss.visible = false
+
+
 func watch(s: Sim) -> void:
 	sim = s
 	enter_hall()
@@ -396,6 +406,9 @@ func bent(p: Vector3) -> Vector3:
 func draw(dt: float, beats: float) -> void:
 	clock += dt
 	beat = beats
+	if _home:
+		_at_home(dt)
+		return
 	var was := scroll
 	scroll = 1000.0 + sim.dist
 	if absf(scroll - was) > 3.0: scroll = 1000.0 + sim.dist
@@ -419,6 +432,13 @@ func draw(dt: float, beats: float) -> void:
 	_draw_things(dt)
 	_lights(dt)
 	_camera(dt)
+
+
+func _at_home(dt: float) -> void:
+	var g := RenderingServer
+	lit = 0.10 + 0.55 * _home.built / float(Tower.FLOORS)
+	for q in [["clock", clock], ["scroll", 1000.0], ["beat", beat], ["dance", 0.8], ["lit", lit], ["party", 0.0], ["bend", Vector4.ZERO], ["lamp_a", Vector4.ZERO], ["lamp_b", Vector4.ZERO], ["lamp_c", Vector4.ZERO]]: g.global_shader_parameter_set(q[0], q[1])
+	_home.draw(dt, beat, cam, _fov)
 
 
 func _bend(_dt: float) -> void:
@@ -737,7 +757,8 @@ func _draw_shots() -> void:
 
 ## The gun wears what you picked: evolved runes first, then whatever you have most of.
 func look_at_build() -> void:
-	var want := "chain"
+	var want: String = DB.keeper[sim.keeper].gun
+	hero.multimesh.set_instance_color(0, Color(DB.keeper[sim.keeper].coat))
 	var best := 1
 	for q in [["fan", ["side", "triple"]], ["rapid", ["crank", "wild"]], ["heavy", ["heavy", "bore", "fourth", "cannon"]], ["lens", ["ahead", "drill", "arc"]]]:
 		var have := 0
@@ -791,7 +812,7 @@ func muzzle() -> Vector3:
 func _draw_boss(dt: float) -> void:
 	if sim.boss >= 0:
 		var i := sim.boss
-		var at := Transform3D(Basis.from_scale(Vector3.ONE * 1.0), Vector3(sim.mx[i], 0, sim.mz[i]))
+		var at := Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(sim.mx[i], 0, sim.mz[i]))
 		boss.hit = clampf(sim.mhit[i], 0.0, 1.0) * 0.30
 		_roar = maxf(0.0, _roar - dt)
 		if sim.mstun[i] > 0.0: boss.pose("stun", beat * 0.5, at)
@@ -807,7 +828,7 @@ func _draw_boss(dt: float) -> void:
 		else: boss.pose("dance", beat * 0.25, at)
 	elif _boss_t >= 0.0:
 		_boss_t += dt
-		boss.pose("die", _boss_t / 1.5, Transform3D(Basis(), Vector3(boss.position.x + _boss_x, -maxf(0.0, _boss_t - 1.7) * 2.2, -15.0)))
+		boss.pose("die", _boss_t / 1.5, Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(_boss_x, -maxf(0.0, _boss_t - 1.7) * 2.2, -15.0)))
 		if int(_boss_t * 12.0) != int((_boss_t - dt) * 12.0) and _boss_t < 1.8:
 			var p := Vector3(_boss_x + randf_range(-1.8, 1.8), randf_range(0.6, 5.0), -13.8)
 			burst(p, 2.0, randi() % 2)
@@ -816,6 +837,7 @@ func _draw_boss(dt: float) -> void:
 		if _boss_t > 3.4: boss.visible = false
 
 
+const BIG := 1.25         ## the boss fills the end of the hall
 var _boss_x := 0.0
 
 
@@ -1096,8 +1118,8 @@ func _events() -> void:
 				var good: bool = e[4] == "perfect"
 				var many := 4 if good else (3 if e[4] == "good" else 1)
 				for q in many: flash.add(Vector3(clock + q * 0.09, 0.8 if good else 0.55, 1), Vector3(minf(26.0, e[1]) * (1.0 - q * 0.17), 0, 0), Vector3(1 if good else 0, scroll, 0.2), Vector3(sim.x, 0.15, 0))
-				burst(Vector3(sim.x, 1.4, 0.2), 3.4 if good else 1.6, 1, 0.35)
-				light_up(Vector3(sim.x, 1.5, -3.0), 7.0 if good else 2.5)
+				burst(Vector3(sim.x, 1.4, -0.6), 1.9 if good else 1.2, 1, 0.22)
+				light_up(Vector3(sim.x, 1.8, -4.0), 5.0 if good else 2.0)
 				shake = minf(1.0, shake + (0.85 if good else 0.3))
 				heard.emit("bell_perfect" if good else ("bell" if e[4] == "good" else "bell_weak"), 1.0)
 				if good: heard.emit("hey", 1.0)
