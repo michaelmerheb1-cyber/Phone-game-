@@ -167,7 +167,7 @@ func title(save: Dictionary, news := "") -> void:
 		c.add_child(h)
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 8)
-	for q in [["Deeds %d/%d" % [save.deeds.size(), DB.deeds.size()], "deeds"], ["Sound %s" % ("on" if save.sound else "off"), "sound"], ["Speed test", "test"]]:
+	for q in [["Deeds %d/%d" % [save.deeds.size(), DB.deeds.size()], "deeds"], ["Sound %s" % ("on" if save.sound else "off"), "sound"]]:
 		var b := _b(q[0], q[1], "", false, 15)
 		b.custom_minimum_size.y = 42
 		r.add_child(b)
@@ -203,7 +203,11 @@ func pause(auto: bool, sound: bool) -> void:
 	r.add_child(_b("Bell: %s" % ("by itself" if auto else "you tap"), "auto", "", false, 19))
 	r.add_child(_b("Sound: %s" % ("on" if sound else "off"), "sound", "", false, 19))
 	c.add_child(r)
-	c.add_child(_b("End this run", "quit", "", false, 20))
+	var last := HBoxContainer.new()
+	last.add_theme_constant_override("separation", 10)
+	last.add_child(_b("End this run", "quit", "", false, 18))
+	last.add_child(_b("Speed test", "test", "", false, 18))
+	c.add_child(last)
 
 
 ## What the run is made of right now.
@@ -296,7 +300,7 @@ func door() -> void:
 
 
 func dead(new_best: bool, gain: int, fresh: Array) -> void:
-	var c := _sheet("dead", 0.78)
+	var c := _sheet("dead", 0.92)
 	c.add_child(Kit.label("The light went out", 38, Kit.INK, true))
 	c.add_child(Kit.label("Hall %d, %d%% of the way. %s kills.%s" % [sim.hall_no, int(minf(1.0, sim.t / sim.length) * 100), DB.short(sim.kills), " Your best yet!" if new_best else ""], 19, Kit.SOFT))
 	c.add_child(Kit.label("+%d embers for the tower" % gain, 28, Kit.GOLD, true))

@@ -16,11 +16,15 @@ func setup(mesh: Mesh, shader: Shader, count: int, custom := false) -> ShaderMat
 	mm.use_custom_data = custom
 	mm.mesh = mesh
 	mm.instance_count = count
-	for i in count: mm.set_instance_transform(i, Transform3D(Basis(Vector3(-99, 0.01, 0), Vector3.ZERO, Vector3.ZERO), Vector3(0, -50, 0)))
 	multimesh = mm
+	clear()
 	material_override = mat
 	custom_aabb = AABB(Vector3(-30, -5, -70), Vector3(60, 40, 90))
 	return mat
+
+
+func clear() -> void:
+	for i in _size: multimesh.set_instance_transform(i, Transform3D(Basis(Vector3(-99, 0.01, 0), Vector3.ZERO, Vector3.ZERO), Vector3(0, -50, 0)))
 
 
 func add(a: Vector3, b: Vector3, c: Vector3, at: Vector3, custom := Color.BLACK) -> void:

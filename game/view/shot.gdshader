@@ -13,7 +13,7 @@ void vertex() {
 	vec3 dir = normalize(vec3(a.z, 0.0, -1.0));
 	vec3 p = bent(at + dir * VERTEX.y * grown);
 	vec3 side = normalize(cross(dir, p - CAMERA_POSITION_WORLD));
-	float keep = 1.0 + 0.030 * length(p - CAMERA_POSITION_WORLD);
+	float keep = 1.0 + 0.034 * length(p - CAMERA_POSITION_WORLD);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p + side * VERTEX.x * wide * keep, 1.0);
 }
 void fragment() {

@@ -7,12 +7,14 @@ uniform sampler2D bones : filter_nearest, repeat_disable;
 uniform sampler2D skin : source_color, filter_linear_mipmap, repeat_disable;
 uniform float tall = 1.2;
 uniform float bright = 1.0;
+uniform float calm = 0.0;           // 1: keeps its own colors in the orange light
 uniform float thin = 0.66;           // how much of the haze reaches it
 varying vec3 v_w;
 varying vec3 v_n;
 varying vec3 v_move;
 varying float v_hit;
 varying float v_state;
+varying float v_wave;
 varying flat vec4 v_tint;          // COLOR: another coat for the same body, a = how much
 
 mat4 bone(int row, int b) {
@@ -38,6 +40,8 @@ void vertex() {
 	p.y *= 1.0 - v_hit * 0.13;
 	p.xz *= 1.0 + v_hit * 0.13;
 	vec3 w = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
+	v_wave = bell_wave(w);
+	w.y += v_wave * 0.35 * (1.0 - calm);
 	v_w = w;
 	v_n = normalize(mat3(MODEL_MATRIX) * n);
 	v_move = moving_light(w, v_n);
@@ -58,7 +62,8 @@ void fragment() {
 	float rim = pow(1.0 - max(0.0, dot(n, -dir)), 2.4);
 	float sky = 0.55 + 0.45 * n.y;
 	vec3 l = hall_night.rgb * (0.95 + 1.1 * sky) * mix(1.25, 0.7, lit) + hall_light.rgb * (0.45 + 0.75 * sky) * (0.18 + 0.95 * lit);
-	l += v_move * 1.1;
+	l += v_move * 1.1 + hall_light.rgb * v_wave * 0.9;
+	l = mix(l, vec3(dot(l, vec3(0.42, 0.42, 0.16))) * vec3(1.02, 0.98, 1.06), calm);
 	vec3 o = c * l * bright;
 	o += rim * (haze * 0.85 + hall_light.rgb * 0.16 * lit) * (0.35 + 0.65 * sky);
 	vec3 hot = c * vec3(1.55, 1.3, 1.05) * (1.0 + 0.35 * beat_pulse() * dance);

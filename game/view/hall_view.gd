@@ -19,6 +19,7 @@ var shots: MultiMeshInstance3D
 var halo: MultiMeshInstance3D
 var hero: Actor
 var gun: Actor
+var gear: Gear
 var boss: Actor
 var pieces := {}
 var portal: MultiMeshInstance3D
@@ -57,11 +58,34 @@ var _boss_t := -1.0
 var _roar := 0.0
 var _arcs := 0
 var _pops := 0
+var _num_t := 0.0
+var _wave := Vector4.ZERO
 var _k0 := -99
 var _halo_for := -1.0
 var _cam_mode := 0.0
 var _fov := 44.0
 var _font: Font = preload("res://fonts/lilita-one.woff2")
+
+
+## What makes one keeper look different from another: something on the head and on the back.
+class Gear extends MeshInstance3D:
+	var who := ""
+
+	func _init() -> void:
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://view/world.gdshader")
+		m.set_shader_parameter("skin", load("res://textures/hall.png"))
+		m.set_shader_parameter("worn", 1.0)
+		material_override = m
+		custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
+
+	func wear(id: String) -> void:
+		if id == who: return
+		who = id
+		mesh = Model.hall("gear_" + id).mesh if id != "bell" else null
+
+	func follow(at: Transform3D, body: Actor) -> void:
+		if mesh: transform = at * body.model.bone_at(body.frame, "body")
 
 
 ## Many of one model in one or two draws: a full one close by, a light one far away.
@@ -184,6 +208,9 @@ func _ready() -> void:
 	_make_shots()
 	hero = Actor.new()
 	hero.setup("bellkeeper", 1.25)
+	hero.mat.set_shader_parameter("calm", 0.42)
+	gear = Gear.new()
+	add_child(gear)
 	add_child(hero)
 	gun = Actor.new()
 	add_child(gun)
@@ -389,6 +416,9 @@ func end_show() -> void:
 	pickup_nodes.clear()
 	for z in zone_nodes: z.visible = false
 	boss.visible = false
+	flash.clear()
+	bits.clear()
+	pops.clear()
 
 
 func watch(s: Sim) -> void:
@@ -471,8 +501,8 @@ func _at_home(dt: float) -> void:
 func _bend(_dt: float) -> void:
 	var d := sim.dist
 	var end := clampf((sim.length * Sim.WALK - d - 20.0) / 60.0, 0.0, 1.0)
-	var k := (sin(d * 0.021 + 0.4) * 0.0042 + sin(d * 0.0087) * 0.0030) * end
-	var h := (0.0010 + sin(d * 0.0155 + 2.0) * 0.0016) * end
+	var k := (sin(d * 0.021 + 0.4) * 0.0066 + sin(d * 0.0087) * 0.0042) * end
+	var h := (0.0008 + sin(d * 0.0155 + 2.0) * 0.0028) * end
 	bend = Vector4(k, h, k * 42.0, 0.0)
 
 
@@ -595,7 +625,7 @@ func _halos(k0: int) -> void:
 			mm.set_instance_transform(j, Transform3D(Basis(Vector3(randf_range(0.05, 0.12), 1, 1.0), Vector3(0, 0.01, 0), Vector3(randf(), 0, 0.01)), Vector3(randf_range(-6, 6), randf() * 8.0, -randf() * 38.0)))
 
 
-const DANCES := ["pull", "sway", "star", "pull", "sway", "walk", "star", "sway"]
+const DANCES := ["pull", "sway", "star", "sway", "pull", "sway", "star", "pull"]
 const NONE := Color(1, 1, 1, 0)
 
 
@@ -607,8 +637,6 @@ func _draw_crowd(dt: float) -> void:
 	# the whole hall changes move every two bars
 	var bar := int(floorf(beat / 8.0))
 	var move: String = DANCES[posmod(bar, 8)]
-	if dn < 0.3 and move != "pull": move = "walk" if posmod(bar, 2) == 0 else "sway"
-	if sim.phase == "rush" and move == "walk": move = "pull"
 	if sim.flare_on > 0.0: move = "star" if posmod(bar, 2) == 0 else "sway"
 	for i in sim.n:
 		var pz := sim.mz[i]
@@ -643,20 +671,19 @@ func _draw_crowd(dt: float) -> void:
 		else:
 			var b := beat * (2.0 if st == Sim.S_CHARGE else 1.0)
 			if id == "walk": b += 1.0 if sim.mseed[i] > 0.5 else 0.0
-			elif id == "star": b += 0.18 * absf(px)
 			var f: float = fposmod(b / cl[3], 1.0) * cl[1]
 			f0 = int(f)
 			f1 = (f0 + 1) % int(cl[1])
 			t = f - f0
 		var status := 2.0 if sim.mrott[i] > 0.0 else (1.0 if sim.mburnt[i] > 0.0 else 0.0)
-		c.add(px, 0.0, pz, 0.94 + 0.12 * sim.mseed[i], (sim.mseed[i] - 0.5) * 0.35, cl[0] + f0, cl[0] + f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
+		c.add(px, 0.0, pz, (0.94 + 0.12 * sim.mseed[i]) * (0.8 if kd[2] > 3.0 else 1.0), (sim.mseed[i] - 0.5) * 0.12, cl[0] + f0, cl[0] + f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
 		# only the big ones wear their health
 		if kd[2] >= 1.7 and hn < 60 and pz > -34.0 and sim.mhp[i] > 0.0:
 			var h := hn * 16
 			hn += 1
 			_hbuf[h] = 0.62
 			_hbuf[h + 3] = px
-			_hbuf[h + 7] = kd[2] * 1.08 + 0.25
+			_hbuf[h + 7] = kd[2] * (0.88 if kd[2] > 3.0 else 1.08) + 0.25
 			_hbuf[h + 11] = pz
 			if st == Sim.S_SHIELD: _letters(_hbuf, h + 12, sim.mshield[i], 2.0)
 			else: _letters(_hbuf, h + 12, ceilf(sim.mhp[i]), 1.0)
@@ -764,8 +791,8 @@ func _draw_shots() -> void:
 	for i in m:
 		var b := i * 16
 		var r := sim.sr[i]
-		_sbuf[b] = 0.16 + r * 1.25                 # width
-		_sbuf[b + 1] = 1.0 + r * 1.3               # length
+		_sbuf[b] = 0.34 + r * 1.35                 # width
+		_sbuf[b + 1] = 1.5 + r * 1.4               # length
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
 		_sbuf[b + 3] = sim.sx[i]
 		_sbuf[b + 5] = 1.0
@@ -786,6 +813,7 @@ func _draw_shots() -> void:
 func look_at_build() -> void:
 	var want: String = DB.keeper[sim.keeper].gun
 	hero.multimesh.set_instance_color(0, Color(DB.keeper[sim.keeper].coat))
+	gear.wear(sim.keeper)
 	var best := 1
 	for q in [["fan", ["side", "triple"]], ["rapid", ["crank", "wild"]], ["heavy", ["heavy", "bore", "fourth", "cannon"]], ["lens", ["ahead", "drill", "arc"]]]:
 		var have := 0
@@ -803,11 +831,15 @@ func look_at_build() -> void:
 func set_gun(k: String) -> void:
 	gun_kind = k
 	gun.setup("gun_" + k, 1.3)
+	gun.mat.set_shader_parameter("calm", 0.25)
 
 
 func _draw_hero(dt: float) -> void:
 	var want := clampf((sim.tx - sim.x) * 0.5, -1.0, 1.0)
 	_lean = lerpf(_lean, want, minf(1.0, dt * 14.0))
+	_wave.x += dt * 34.0
+	if _wave.x > _wave.w: _wave.y = maxf(0.0, _wave.y - dt * 5.0)
+	RenderingServer.global_shader_parameter_set("wave", _wave)
 	_hurt = maxf(0.0, _hurt - dt * 2.8)
 	_ring_t += dt
 	hero.hit = _hurt * 0.75 if _hurt > 0.0 else (0.35 * (0.5 + 0.5 * sin(clock * 30.0)) if sim.safe > 0.0 else 0.0)
@@ -821,6 +853,7 @@ func _draw_hero(dt: float) -> void:
 	elif _hurt > 0.55: hero.pose("hurt", (1.0 - _hurt) / 0.45, at)
 	elif sim.phase == "boss" and absf(sim.tx - sim.x) < 0.05: hero.pose("idle", beat * 0.25, at)
 	else: hero.pose("walk", beat * 0.5, at)
+	gear.follow(at, hero)
 	# the gun hangs on his right arm and always looks up the hall
 	var arm := at * hero.model.bone_at(hero.frame, "arm_l") * hero.model.pivot("fore_l")
 	_spin += dt * minf(40.0, 5.0 + sim.fire_rate() * 1.2)
@@ -833,7 +866,7 @@ func _draw_hero(dt: float) -> void:
 
 
 func muzzle() -> Vector3:
-	return Vector3(sim.x + 0.56, 1.28, -1.25 * gun_size)
+	return Vector3(sim.x + 0.60, 1.30, -1.55 * gun_size)
 
 
 func _draw_boss(dt: float) -> void:
@@ -952,13 +985,13 @@ static func parts(path: String) -> Dictionary:
 
 
 func _pickup(d: Dictionary) -> Node3D:
-	if _pick.is_empty(): _pick = parts("res://models/pickups.glb")
+	if _pick.is_empty(): _pick = {"gem": [Model.hall("drop_gem").mesh], "seal": [Model.hall("drop_seal").mesh], "ember": [Model.hall("drop_ember").mesh]}
 	var m := MeshInstance3D.new()
 	m.mesh = _pick[d.kind][0]
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://view/brass.gdshader")
-	mat.set_shader_parameter("color", Color(DB.gem[d.id].color) if d.kind == "gem" else (Color("#b9c2d2") if d.kind == "seal" else Color("#ff8a2a")))
-	mat.set_shader_parameter("glow", 0.0 if d.kind == "seal" else 0.6)
+	mat.set_shader_parameter("color", Color(DB.gem[d.id].color) if d.kind == "gem" else (Color("#c4342c") if d.kind == "seal" else Color("#ff8a2a")))
+	mat.set_shader_parameter("glow", 0.25 if d.kind == "seal" else 0.7)
 	m.material_override = mat
 	m.scale = Vector3.ONE * 1.35
 	add_child(m)
@@ -1116,8 +1149,9 @@ func _events() -> void:
 					heard.emit("die_big", 1.0)
 			"num":
 				# only what stands out gets a number
-				if e[2] > -21.0 and e[3] > sim.crowd_hp() * 2.6 and (e[4] != Sim.HIT_BELL or randf() < 0.25):
+				if clock - _num_t > 0.11 and e[2] > -15.0 and e[2] < -2.0 and e[3] > sim.crowd_hp() * 2.6 and (e[4] != Sim.HIT_BELL or randf() < 0.25):
 					_pops += 1
+					_num_t = clock
 					if _pops <= 3: _num(e[1], 1.7, e[2], e[3], e[4], 0.5 + 0.12 * clampf(e[3] / maxf(1.0, sim.crowd_hp()) * 0.3, 0.0, 3.0))
 			"spark":
 				_pops += 1
@@ -1143,8 +1177,8 @@ func _events() -> void:
 			"bell":
 				_ring_t = 0.0
 				var good: bool = e[4] == "perfect"
-				var many := 3 if good else (2 if e[4] == "good" else 1)
-				for q in many: flash.add(Vector3(clock + q * 0.09, 0.8 if good else 0.55, 1), Vector3(minf(26.0, e[1]) * (1.0 - q * 0.17), 0, 0), Vector3(0, scroll, 0.2), Vector3(sim.x, 0.15, 0))
+				_wave = Vector4(0.0, 1.0 if good else (0.62 if e[4] == "good" else 0.28), sim.x, minf(60.0 if good else 26.0, e[1] * (3.0 if good else 1.6)))
+				ring(Vector3(sim.x, 0.15, 0), 7.0, 0, 0.35)
 				burst(Vector3(sim.x, 1.4, -0.6), 1.9 if good else 1.2, 1, 0.22)
 				light_up(Vector3(sim.x, 1.8, -4.0), 3.0 if good else 1.4)
 				shake = minf(1.0, shake + (0.85 if good else 0.3))
@@ -1155,13 +1189,20 @@ func _events() -> void:
 				scatter(Vector3(sim.mx[sim.boss], 3.5, -13.5), 14, 0.5, 3)
 				light_up(Vector3(sim.mx[sim.boss], 3.5, -12.5), 6.0)
 				heard.emit("break", 1.0)
+			"rage":
+				_roar = 1.6
+				shake = 1.0
+				ring(Vector3(sim.mx[sim.boss], 0.2, -12.0), 12.0, 3, 0.8)
+				for q in 5: burst(Vector3(sim.mx[sim.boss] + randf_range(-1.5, 1.5), randf_range(1.0, 4.5), -12.0), 1.6, 3, 0.4)
+				heard.emit("boss", 1.0)
+				heard.emit("rage", 1.0)
 			"flare":
 				ring(Vector3(sim.x, 0.2, -1), 9.0, 0, 0.6)
 				burst(Vector3(sim.x, 1.4, 0), 3.0, 0, 0.4)
 				light_up(Vector3(sim.x, 3.0, -8.0), 4.0)
 				shake = minf(1.0, shake + 0.5)
 				heard.emit("flare", 1.0)
-			"snuff": burst(Vector3(e[1], 0.8, 1.2), 0.9, 5, 0.3); heard.emit("snuff", 1.0)
+			"snuff": burst(Vector3(clampf(e[1], -3.4, 3.4), 0.5, 0.6), 0.34, 8, 0.25); heard.emit("snuff", 1.0)
 			"spite": ring(Vector3(sim.x, 0.2, 0), 9.0, 6, 0.45)
 			"hurt":
 				_hurt = 1.0
@@ -1217,5 +1258,5 @@ func _events() -> void:
 	if sim.fired > 0:
 		_kick = 1.0
 		var m := muzzle()
-		flash.add(Vector3(clock, 0.07, 0), Vector3(0.62 * gun_size + 0.12 * randf(), 0, 0), Vector3(0 if randf() < 0.5 else 1, scroll, randf()), m)
+		flash.add(Vector3(clock, 0.07, 0), Vector3(0.40 * gun_size + 0.10 * randf(), 0, 0), Vector3(0 if randf() < 0.5 else 1, scroll, randf()), m)
 		heard.emit("shot", float(sim.fired))

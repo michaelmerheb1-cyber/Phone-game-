@@ -73,10 +73,17 @@ func tick(dt: float) -> void:
 ## The first two runs explain themselves, one line at a time.
 func _teach() -> void:
 	if sim == null or lesson >= 9 or note_t > 0.0: return
-	if lesson == 0 and sim.t > 2.0: lesson = 1; say("", "Drag anywhere to walk. The gun fires by itself.", 3.5)
-	elif lesson == 1 and sim.bell >= 1.0 and sim.t > 6.0: lesson = 2; say("", "Tap when the ring closes on the bell", 4.0)
+	if lesson == 0 and sim.t > 0.4: lesson = 1; say("", "Drag anywhere to walk. The gun fires by itself.", 3.0)
+	elif lesson == 1 and sim.bell >= 1.0: lesson = 2; say("", "Tap when the ring closes on the bell", 5.0)
 	elif lesson == 2 and sim.t > 16.0: lesson = 3; say("", "Walk under a banner to take it", 3.0)
 	elif lesson == 3 and sim.light < 0.15: lesson = 9; say("", "Monsters that slip past put out the lamps", 3.5)
+
+
+## One short shout over the hero, where nothing else is written.
+func shout(t: String) -> void:
+	_ring_word = t
+	_ring_good = 2
+	_ring_t = 1.0
 
 
 func _text(at: Vector2, t: String, fs: int, c: Color, align := 0, f: Font = Kit.TITLE, edge := 6) -> void:
@@ -126,7 +133,7 @@ func _draw() -> void:
 	draw_circle(Vector2(w - 66 - Kit.TITLE.get_string_size(DB.short(_gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x - 14, top + 24), 8, Kit.GOLD)
 	var sx := sim.streak_x()
 	if sx > 1.0: _text(Vector2(w - 66, top + 56), "gold x%s" % str(sx).trim_suffix(".0"), 17, Color("#ffe39a"), 2)
-	if sim.seals > 0: _text(Vector2(w - 66, top + 78), "%d seal%s" % [sim.seals, "" if sim.seals == 1 else "s"], 15, Color("#c9d3e6"), 2, Kit.TEXT)
+	if sim.seals > 0: _text(Vector2(w - 66, top + 80), "%d seal%s" % [sim.seals, "" if sim.seals == 1 else "s"], 17, Color("#c9d3e6"), 2, Kit.TEXT)
 	# way to the boss
 	if sim.boss >= 0:
 		var r := Rect2(70, top + 118, w - 140, 24)
@@ -148,41 +155,37 @@ func _draw() -> void:
 		_flame(fc + Vector2(0, 2), 13.0 * fs, Color("#ff7a26") if not low_ else Color("#4a62c8"))
 		_flame(fc + Vector2(0, 5), 7.0 * fs, Color("#ffe27a") if not low_ else Color("#a8b8ff"))
 		if low_: _text(Vector2(r.position.x + 6, top + 72), "The dark bites", 15, Color("#a8b8ff"), 0, Kit.TEXT, 4)
-	# what the next gates give, big enough to read with one glance
+	# the banner you would walk under now, in one line of plain words
 	for g in sim.gates:
 		if g.used or g.z < -40.0: continue
-		var show := clampf((g.z + 40.0) / 4.0, 0.0, 1.0) * clampf((-9.5 - g.z) / 3.0, 0.0, 1.0)    # once the banner can be read, it speaks for itself
-		if show <= 0.0: continue
-		var left := sim.x < 0.0
-		for s in 2:
-			var o = g.l if s == 0 else g.r
-			var info := HallView.gate_info(g.kind, o)
-			var on := left == (s == 0)
-			var cw := (w - 28.0) * 0.5
-			var r := Rect2(10 + s * (cw + 8), top + 104 - (1.0 - show) * 30.0, cw, 88 if g.kind == "rune" else (62 if g.kind == "surge" else 48))
-			draw_style_box(Kit.box(Color(info.color.darkened(0.45), 0.93 * show), Kit.GOLD if on else Color(Kit.BRONZE, 0.8), 13, 4 if on else 2, 0), r)
-			var tx := r.position.x + 10
-			var room := cw - 16
-			if g.kind == "rune":
-				Icon.paint(self, Rect2(r.position + Vector2(7, 17), Vector2(46, 46)), DB.rune[o], HallView.rune_color(o), DB.rune[o].name.left(1) + (DB.rune[o].name.split(" ")[1].left(1) if DB.rune[o].name.contains(" ") else DB.rune[o].name.substr(1, 1)))
-				tx += 48
-				room -= 48
-			var ts := 20
-			while ts > 12 and Kit.TITLE.get_string_size(info.title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > room: ts -= 1
-			if g.kind == "surge":
-				_text(Vector2(r.get_center().x, r.position.y + 36), info.title, 34, Color.WHITE, 1)
-				_text(Vector2(r.get_center().x, r.position.y + 51), info.text, 14, Color("#d8ecff"), 1, Kit.TEXT, 0)
-			else:
-				var ty := r.position.y + (24 if g.kind == "rune" else 34)
-				_text(Vector2(tx, ty), info.title, ts, Color.WHITE, 0, Kit.TITLE, 5)
-				if g.kind == "rune":
-					_lines(Vector2(tx, ty + 17), info.text, 14, room, Color("#ffeeda"))
-					var have: int = sim.runes.get(o, 0)
-					if have > 0: _text(Vector2(r.position.x + 30, r.end.y - 3), "x%d" % (have + 1), 16, Kit.GOLD, 1)
-					var e := sim.evolution_with(o)
-					var heavy: float = DB.rune[o].mods.get("weight", 0.0)
-					if not e.is_empty(): _text(Vector2(tx, r.end.y - 7), "= " + e.name, 14, Color("#ffe27a"), 0, Kit.TITLE, 4)
-					elif heavy >= 18.0: _text(Vector2(tx, r.end.y - 7), "gun %d%% slower" % int(roundf(100.0 - 100.0 * (100.0 + sim.S.weight_now * 0.62) / (100.0 + (sim.S.weight_now + heavy) * 0.62))), 13, Color("#ff9d8a"), 0, Kit.TEXT, 3)
+		var show := clampf((g.z + 40.0) / 4.0, 0.0, 1.0)
+		var s := 0 if sim.x < 0.0 else 1
+		var o = g.l if s == 0 else g.r
+		var info := HallView.gate_info(g.kind, o)
+		var line: String = info.text if g.kind != "gem" else ""
+		var under := ""
+		var ucol := Color("#ffe27a")
+		if g.kind == "rune":
+			var e := sim.evolution_with(o)
+			var heavy: float = DB.rune[o].mods.get("weight", 0.0)
+			if not e.is_empty(): under = "Becomes %s: %s" % [e.name, e.text]
+			elif heavy >= 18.0:
+				under = "Heavy: gun %d%% slower" % int(roundf(100.0 - 100.0 * (100.0 + sim.S.weight_now * 0.62) / (100.0 + (sim.S.weight_now + heavy) * 0.62)))
+				ucol = Color("#ff9d8a")
+		var r := Rect2(14, h - 192.0 - (24.0 if under != "" else 0.0), w - 28.0, 46.0 + (24.0 if under != "" else 0.0))
+		if g.kind == "gem": r = Rect2(14, h - 182.0, w - 28.0, 36.0)
+		draw_style_box(Kit.box(Color(info.color.darkened(0.55), 0.90 * show), Color(info.color.lightened(0.25), show), 13, 2, 0), r)
+		var tip := 9.0 * (1.0 if s == 1 else -1.0)
+		var mid := Vector2(r.position.x + 18 if s == 0 else r.end.x - 18, r.position.y + (23 if g.kind != "gem" else 18))
+		draw_colored_polygon(PackedVector2Array([mid + Vector2(tip, 0), mid + Vector2(-tip * 0.6, -9), mid + Vector2(-tip * 0.6, 9)]), Color(1, 0.9, 0.7, show))
+		var words: String = info.title if line == "" else info.title + ": " + line
+		var ts := 21
+		while ts > 14 and Kit.TITLE.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > r.size.x - 66: ts -= 1
+		_text(Vector2(w * 0.5, r.position.y + (30 if g.kind != "gem" else 25)), words, ts, Color(1, 1, 1, show), 1, Kit.TITLE, 4)
+		if under != "":
+			ts = 17
+			while ts > 13 and Kit.TEXT.get_string_size(under, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > r.size.x - 24: ts -= 1
+			_text(Vector2(w * 0.5, r.position.y + 54), under, ts, Color(ucol, show), 1, Kit.TEXT, 3)
 		break
 	# the bell. When it is ready a ring closes in on it with every beat: tap when they meet
 	var b := Vector2(w - 56, h - 92)
@@ -208,18 +211,22 @@ func _draw() -> void:
 	# words
 	if note_t > 0.0:
 		var ny := h * (0.27 if sim.surge_t > 0.0 else 0.36)
+		if note == "":       # a hint: down by the thumb, on its own plate
+			ny = top + 74.0
+			var hw := minf(w - 20.0, Kit.TEXT.get_string_size(note_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 30.0)
+			draw_style_box(Kit.box(Color(0.08, 0.03, 0.05, 0.86 * clampf(note_t * 3.0, 0.0, 1.0)), Kit.BRONZE, 12, 2, 0), Rect2(w * 0.5 - hw * 0.5, ny + 6, hw, 32))
 		var a := clampf(note_t * 3.0, 0.0, 1.0)
 		var fs := 46
 		while fs > 26 and Kit.TITLE.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40: fs -= 2
 		_text(Vector2(w * 0.5, ny), note, fs, Color(1, 0.9, 0.72, a), 1, Kit.TITLE, int(12 * a))
-		if note_small != "": _text(Vector2(w * 0.5, ny + 28), note_small, 20 if Kit.TEXT.get_string_size(note_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x < w - 24 else 16, Color(1, 0.85, 0.65, a), 1, Kit.TEXT, int(7 * a))
+		if note_small != "": _text(Vector2(w * 0.5, ny + 28), note_small, 18 if Kit.TEXT.get_string_size(note_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x < w - 44 else 15, Color(1, 0.85, 0.65, a), 1, Kit.TEXT, int(7 * a))
 	if toast_t > 0.0:
 		var a := clampf(toast_t * 3.0, 0.0, 1.0)
 		var age := 1.6 - toast_t
 		if not toast_icon.is_empty() and age < 0.62:       # what you took, big, over the hero
 			var z := 78.0 * (0.55 + 0.45 * minf(1.0, age * 9.0)) * (1.0 + 0.25 * maxf(0.0, 0.16 - age))
 			Icon.paint(self, Rect2(hero_px + Vector2(-z * 0.5, -z - 8.0 - age * 26.0), Vector2(z, z)), toast_icon[0], toast_icon[1], toast_icon[0].name.left(1))
-		_text(Vector2(w * 0.5, h - 176.0), toast, 23, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
+		_text(Vector2((w - 110.0) * 0.5, h - 96.0), toast, 21, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
 	if show_fps: _text(Vector2(8, h - 12), fps_text, 13, Color("#b9ffb0"), 0, Kit.TEXT, 4)
 
 

@@ -16,14 +16,14 @@ const SHOT_SPEED := 40.0
 const BPM := 120.0
 const PIECE := 8.0         ## the hall is laid in pieces this long
 const BOSS_K := 55         ## the piece where the boss waits
-const GOLD := 0.28
-static var RAMP := 32.0
+const GOLD := 0.12
+static var RAMP := 38.0
 static var FILL := 0.14      ## share of empty places that hold one anyway, at the door
 static var FILL2 := 0.80     ## and what is added on the way to the boss
-static var BOSS := 60.0
-static var BOSS2 := 30.0
+static var BOSS := 100.0
+static var BOSS2 := 58.0
 static var FIRST := 16.0
-static var HURT := 1.25
+static var HURT := 1.35
 const GX := 9
 const GZ := 64
 
@@ -56,6 +56,7 @@ var keeper := "bell"
 var more_runes: Array = [] ## runes the tower has opened
 var vows: Array = []       ## promises that make a run harder and pay more
 var tally := {}            ## what this run did, for deeds
+var press := 0.0           ## how hard the crowd runs to fill an empty floor
 var clean := 0.0           ## seconds since the last hit
 var S := {}                ## the numbers that come out of runes, gems and items
 
@@ -89,7 +90,7 @@ var bell := 0.0            ## 0..1
 var bell_on := 0.0         ## seconds left of ringing
 var bell_again := 0.0
 var auto_bell := true
-var light := 0.35          ## how much of the hall is lit. Kills raise it, monsters that get past put it out
+var light := 0.16          ## how much of the hall is lit. Kills raise it, monsters that get past put it out
 var toll := 0              ## bells in a row rung right on the beat
 var rung := ""             ## how well the last ring was timed: weak, good, perfect
 var flare_on := 0.0
@@ -144,6 +145,7 @@ var boss_step := 0
 var boss_crowd := 2.0
 var boss_wind := 0.0       ## seconds left of a swing you can still break
 var boss_move := ""
+var boss_mad := false
 
 # ---- shots
 var sn := 0
@@ -272,7 +274,7 @@ func count(what: String) -> void:
 ## Embers this run brings home for the tower.
 func earned() -> int:
 	var far := (hall_no - 1) + minf(1.0, t / length)
-	return int(roundf((far * 9.0 + kills / 220.0 + embers + wins * 14.0) * (1.0 + 0.4 * vows.size())))
+	return int(roundf((3.0 + far * 15.0 + kills / 220.0 + embers + wins * 14.0) * (1.0 + 0.4 * vows.size())))
 
 
 ## Two runes that belong together turn into one new thing the moment you hold both.
@@ -296,7 +298,7 @@ func _recalc_keep() -> void:
 func crowd_hp() -> float:
 	var h := FIRST * pow(2.0, mini(hall_no, 6) - 1)
 	if hall_no > 6: h *= pow(3.0, hall_no - 6)
-	return h * (1.0 + RAMP * pow(minf(1.0, t / length), 1.35))
+	return h * (1.0 + RAMP * pow(minf(1.0, t / length), 1.35)) * (0.62 + 0.38 * smoothstep(8.0, 26.0, t + (hall_no - 1) * 30.0))
 
 
 # ------------------------------------------------------------------ hall
@@ -312,8 +314,8 @@ func start_hall(id: String) -> void:
 	x = 0.0
 	tx = 0.0
 	gates.clear(); drops.clear(); zones.clear(); pools.clear(); rows.clear(); burst_q.clear()
-	bell = 0.35
-	light = (0.35 if not ("dark" in vows) else 0.12) + stat("start_light")
+	bell = 0.7
+	light = (0.16 if not ("dark" in vows) else 0.06) + stat("start_light")
 	toll = 0
 	dist = 0.0
 	bell_on = 0.0
@@ -385,6 +387,8 @@ func _spawn_row(z: float) -> void:
 	for i in 9:
 		var ch := r[i]
 		# empty places fill up as the hall goes on
+		# the door is kinder: the first rows are thinner
+		if ch == "c" and hall_no == 1 and t < 20.0 and rng.randf() < 0.42 - t * 0.021: ch = "."
 		if ch == "." and rng.randf() < FILL + (0.22 if "full" in vows else 0.0) + FILL2 * t / length + 0.05 * (hall_no - 1): ch = "c"
 		if ch == ".": continue
 		var id: String = LETTER.get(ch, "")
@@ -705,7 +709,7 @@ func ring(by_itself := false) -> void:
 	if bell < 1.0 or phase in ["won", "dead"]: return
 	bell = 0.0
 	var off := off_beat()
-	rung = "weak" if by_itself or off > 0.30 else ("perfect" if off <= 0.17 else "good")
+	rung = "good" if by_itself else "weak" if off > 0.30 else ("perfect" if off <= 0.17 else "good")
 	toll = toll + 1 if rung == "perfect" else (toll if rung == "good" else 0)
 	tally.toll = maxi(tally.get("toll", 0), toll)
 	_ring_now()
@@ -860,6 +864,7 @@ func _start_boss() -> void:
 	ms[i] = S_BOSS
 	boss_t = 3.0
 	boss_step = 0
+	boss_mad = false
 	boss_crowd = 1.5
 	ev("boss")
 
@@ -884,15 +889,20 @@ func _boss_think(dt: float) -> void:
 	mx[boss] += clampf(sin(t * 0.7) * 1.5 - mx[boss], -dt * 1.6, dt * 1.6)
 	boss_crowd -= dt
 	if boss_crowd <= 0.0:
-		boss_crowd = 3.4 if not angry else 2.6
-		for q in 9 + 2 * hall_no:
+		# they keep coming in rows, faster once it is furious
+		boss_crowd = 1.5 if not angry else 1.0
+		for q in 8 + hall_no:
 			var side := -1.0 if q % 2 == 0 else 1.0
-			var i := spawn(0, side * rng.randf_range(1.4, HALF - 0.2), -16.0 - rng.randf() * 6.0, 0.7)
+			var i := spawn(0, side * (0.45 + 0.8 * (q / 2)) if q < 8 else rng.randf_range(-3.0, 3.0), -17.5 - (q % 2) * 1.1 - rng.randf() * 0.4)
 			if i >= 0 and rng.randf() < 0.05: mk[i] = DB.kind["gilt"]
-		if rng.randf() < 0.35: spawn(DB.kind["censer"], rng.randf_range(-2.6, 2.6), -18.0)
+		if rng.randf() < 0.22: spawn(DB.kind[["censer", "doorman", "ramhorn"][rng.randi() % 3]], rng.randf_range(-2.6, 2.6), -19.5)
 	boss_t -= dt
 	if boss_t > 0.0: return
-	var moves: Array = boss_def.moves
+	var moves: Array = boss_def.moves if not angry else boss_def.get("angry", boss_def.moves)
+	if angry and not boss_mad:      # half its health gone: the second half is another fight
+		boss_mad = true
+		boss_step = 0
+		ev("rage")
 	var mv_: String = moves[boss_step % moves.size()]
 	boss_step += 1
 	boss_t = 2.4 if angry else 3.2
@@ -923,9 +933,9 @@ func _boss_think(dt: float) -> void:
 			gold = floorf(gold * 0.93)
 			ev("steal")
 			_zone(x, 1.8, warn)
-		"swing":
+		"swing":      # fire rolls across the floor. One lane stays safe: run through behind it
 			var s := -1.0 if rng.randf() < 0.5 else 1.0
-			for q in 4: _zone(s * (-2.7 + q * 1.8), 1.8, warn, "lane", q * 0.42)
+			for q in 4: _zone(s * (-2.7 + q * 1.8), 1.8, warn, "lane", q * 0.5)
 		"crowd":
 			boss_crowd = 0.0
 			boss_t *= 0.6
@@ -989,7 +999,7 @@ func stock() -> void:
 
 func price(p: float, in_seals: bool) -> int:
 	if in_seals: return int(p)
-	return int(roundf(p * (1.0 + 0.45 * (hall_no - 1)) / 10.0) * 10.0)
+	return int(roundf(p * 1.4 * (1.0 + 0.45 * (hall_no - 1)) / 10.0) * 10.0)
 
 
 func buy(i: int) -> bool:
@@ -1251,6 +1261,7 @@ func _shots(dt: float) -> void:
 								_hit(m, (60.0 + d * 3.0) * marks * (1.0 + 1.5 * stat("marks_big")), HIT_STRIKE)
 						if knock > 0.0 and m != boss: mpush[m] = maxf(mpush[m], 5.0 * knock)
 						var bang := boomer and sk[i] == HIT_GIANT
+						if m != boss and ms[m] != S_SHIELD: mpush[m] = maxf(mpush[m], 3.2)
 						_hit(m, d, sk[i])
 						if bang:
 							ev("boom", px, mz[m], 1.9)
@@ -1302,6 +1313,10 @@ func _monsters(dt: float) -> void:
 	for g in gates:
 		if g.z > -48.0 and g.z < 3.5: splits.append(g.z)
 	var walk := WALK if phase != "boss" else 0.0
+	var lead := -52.0
+	for j in n:
+		if mz[j] > lead and mz[j] < 0.0 and j != boss: lead = mz[j]
+	press = move_toward(press, clampf((-lead - 10.0) * 0.75, 0.0, 9.0) if phase in ["walk", "rush"] else 0.0, dt * 9.0)
 	var body: float = S.body
 	var i := 0
 	while i < n:
@@ -1354,6 +1369,7 @@ func _monsters(dt: float) -> void:
 			continue
 		var kind := mk[i]
 		var v := mv[i] * (pulse if ms[i] == S_WALK else 1.0) + walk
+		if mz[i] < -10.0: v += press * smoothstep(-10.0, -18.0, mz[i])      # nobody in front of them: they come running
 		if kind > 2: v = _act(i, v, dt)
 		mage[i] += dt
 		if mage[i] < 0.6: v = walk

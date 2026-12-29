@@ -125,7 +125,7 @@ func _demo() -> void:
 
 func _dress() -> void:
 	var k: Dictionary = DB.keeper[save.keeper]
-	tower.wear(k.gun, Color(k.coat))
+	tower.wear(k.gun, Color(k.coat), save.keeper)
 
 
 ## Which keepers, runes and vows the tower has opened so far.
@@ -145,7 +145,7 @@ func _start() -> void:
 	sim.vows = save.vows.duplicate()
 	sim.calc()
 	sim.hp = sim.S.hp
-	sim.light = 0.12 if "dark" in sim.vows else 0.35
+	sim.light = 0.06 if "dark" in sim.vows else 0.16
 	sim.auto_bell = save.auto
 	bot_plays = false
 	save.runs = int(save.runs) + 1
@@ -406,8 +406,9 @@ func _heard(what: String, amount: float) -> void:
 		"evolve":
 			for e in sim.events:
 				if e[0] == "evolve": hud.say(DB.evolve[e[4]].name, DB.evolve[e[4]].text, 2.4)
-		"break": hud.say("Swing broken!", "", 1.1)
-		"flare": hud.say("Ablaze!", "", 1.1)
+		"break": hud.shout("Swing broken!")
+		"rage": hud.shout("It is furious!")
+		"flare": hud.shout("Ablaze!")
 		"rush": hud.say("Rush!", "Gold is doubled")
 		"boss": hud.say(sim.boss_def.name, "Ring on the beat to break its swing")
 		"won": hud.say("It falls", "")

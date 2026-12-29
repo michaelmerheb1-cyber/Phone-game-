@@ -52,6 +52,10 @@ lit={
 "type": "float",
 "value": 0.4
 }
+wave={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 party={
 "type": "float",
 "value": 0.0

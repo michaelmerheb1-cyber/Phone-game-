@@ -4,6 +4,7 @@ render_mode unshaded, cull_back, shadows_disabled;
 // CUSTOM0.x = kind: 0 stone, 1 keeps its color, 3 swings, 4 flame, 5 glass.   INSTANCE_CUSTOM.x = are this piece's lamps burning
 #include "common.gdshaderinc"
 uniform sampler2D skin : source_color, filter_linear_mipmap, repeat_disable;
+uniform float worn = 0.0;           // 1: worn by a keeper, lit like them
 uniform float thin = 1.0;           // how much of the haze reaches it
 uniform vec4 stone : source_color = vec4(1.0);
 varying vec4 v_light;
@@ -12,6 +13,7 @@ varying vec3 v_n;
 varying float v_kind;
 varying float v_on;
 varying vec3 v_move;
+varying float v_wave;
 
 void vertex() {
 	v_kind = CUSTOM0.x;
@@ -28,9 +30,10 @@ void vertex() {
 	}
 	vec3 w = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
 	v_w = w;
-	v_n = NORMAL * vec3(sign(MODEL_MATRIX[0].x), 1.0, 1.0);
+	v_n = worn > 0.5 ? normalize(mat3(MODEL_MATRIX) * NORMAL) : NORMAL * vec3(sign(MODEL_MATRIX[0].x), 1.0, 1.0);
 	v_light = COLOR;
 	v_move = moving_light(w, v_n);
+	v_wave = bell_wave(w);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(bent(w), 1.0);
 }
 
@@ -40,19 +43,29 @@ void fragment() {
 	float dist = length(to);
 	vec3 haze = haze_color(to / dist);
 	float f = haze_amount(dist) * thin;
-	if (v_kind > 3.5 && v_kind < 4.5) {
+	if (worn > 0.5) {
+		if (v_kind > 3.5 && 1.0 - paint.a < 0.35) discard;
+		vec3 n = normalize(v_n);
+		vec3 l2 = mix(hall_night.rgb * 1.6, vec3(0.62, 0.52, 0.50), lit) * (0.75 + 0.6 * n.y) + v_move * vec3(1.0, 0.95, 0.95);
+		float own2 = max(1.0 - paint.a, v_light.a * 0.9);
+		ALBEDO = mix(paint.rgb * l2 * 1.25 + pow(1.0 - abs(dot(n, to / dist)), 3.0) * haze * 0.6, paint.rgb * vec3(1.35, 1.15, 0.95), own2);
+	} else if (v_kind > 3.5 && v_kind < 4.5) {
 		if (1.0 - paint.a < 0.35 || v_on < 0.02) discard;
 		ALBEDO = mix(paint.rgb * vec3(1.35, 1.15, 0.9), haze, f * 0.4);
 	} else {
 		vec3 c = paint.rgb * mix(stone.rgb, vec3(1.0), step(0.5, v_kind));
-		float own = 1.0 - paint.a;
+		float own = max(1.0 - paint.a, v_light.a * step(v_kind, 1.5));
 		float air = v_light.g * v_light.g;
 		vec3 night = hall_night.rgb * mix(1.0, 0.75, lit);
 		vec3 l = night * (0.28 + 0.62 * air) + night * vec3(1.1, 1.35, 1.7) * v_light.b * 1.15;
 		float glowing = v_on * (1.0 + 0.22 * beat_pulse() * (0.3 + dance) + 0.5 * party * beat_pulse());
-		l += hall_light.rgb * (v_light.r * 2.1 * glowing + air * 0.16 * lit);
+		l += hall_light.rgb * (v_light.r * 2.5 * glowing + air * 0.16 * lit);
 		l += v_move * (0.3 + 0.5 * v_light.g);
 		c = c * c * (1.4 - 0.4 * c) * 1.15;      // deeper paint, so light has something to do
+		// the floor is darker and redder than the walls, so the crowd and the lamps stand out on it
+		float ground = smoothstep(0.7, 0.95, v_n.y) * smoothstep(0.15, 0.0, v_w.y) * step(v_kind, 0.5);
+		c *= mix(vec3(1.0), vec3(0.66, 0.50, 0.46), ground);
+		l += hall_light.rgb * vec3(1.0, 0.85, 0.6) * v_wave * 1.7;
 		c *= l;
 		c = c / (1.0 + 0.32 * c);
 		if (v_kind > 4.5) c = paint.rgb * own * mix(vec3(0.9, 1.0, 1.25), vec3(1.0), lit) * (0.85 + 0.5 * party * beat_pulse());
