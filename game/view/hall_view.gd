@@ -607,10 +607,14 @@ func _camera(dt: float) -> void:
 	cam.rotate_object_local(Vector3.FORWARD, _lean * 0.012)
 
 
+var _fire := 0.0      ## how long the gun has been going: it lights the floor around him
+
+
 func _lights(dt: float) -> void:
 	_kick = maxf(0.0, _kick - dt * 9.0)
 	var muzzle := bent(Vector3(sim.x + 0.55, 1.5, -1.6))
-	_lamp[0] = Vector4(muzzle.x, muzzle.y, muzzle.z, _kick * 3.0)
+	_fire = lerpf(_fire, 1.0 if _kick > 0.0 else 0.0, minf(1.0, dt * 4.0))
+	_lamp[0] = Vector4(muzzle.x, muzzle.y, muzzle.z - 1.2 * _fire, 1.5 * _fire + _kick * 3.2)
 	for i in [1, 2]: _lamp[i].w = maxf(0.0, _lamp[i].w - dt * (_lamp[i].w * 5.0 + 1.0))
 	if sim.boss >= 0 and _lamp[2].w < 1.5:      # its furnace lights the floor between them
 		var fire := bent(Vector3(sim.mx[sim.boss], 2.6, sim.mz[sim.boss] + 3.4))
@@ -762,7 +766,7 @@ func _draw_crowd(dt: float) -> void:
 		_shadow(dark, px, pz, sim.mr[i] * (2.7 if i != sim.boss else 7.5))
 		dark += 1
 		if i == sim.boss: continue
-		var leave := smoothstep(0.9, 1.9, pz) if kinds[sim.mk[i]][2] > 1.6 else 0.0      # what got past him sinks away, so nothing big covers the buttons
+		var leave := smoothstep(0.9, 1.9, pz) if kinds[sim.mk[i]][2] > 1.6 else smoothstep(1.5, 2.9, pz)      # what got past him sinks away, so nothing big covers the buttons
 		if leave > 0.95: continue
 		var kd: Array = kinds[sim.mk[i]]
 		var c: Crowd = kd[0] if kd[0] != null else _crowd(sim.mk[i])

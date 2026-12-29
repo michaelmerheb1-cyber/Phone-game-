@@ -18,10 +18,10 @@ void fragment() {
 	float rim = smoothstep(0.16, 0.05, side) + smoothstep(0.03, 0.0, abs(side - 0.26)) * 0.6;
 	float chev = step(0.5, fract(m.y * 0.55 - abs(m.x - size.x * 0.5) * 0.5 - clock * 2.2));
 	float on = step(UV.y, fill);
-	vec3 c = mix(vec3(1.0, 0.16, 0.10), vec3(1.0, 0.62, 0.14), on * 0.7);
-	c = mix(c, mix(vec3(0.55, 0.12, 1.0), vec3(0.80, 0.55, 1.0), on), iron);
-	float a = rim * 0.95 + (0.16 + 0.20 * chev) * (0.6 + on) ;
-	c = mix(c, paint.rgb * mix(0.9, 1.5, on), 0.45);
+	vec3 c = mix(vec3(1.0, 0.56, 0.08), vec3(1.0, 0.84, 0.38), on);
+	c = mix(c, mix(vec3(0.62, 0.22, 1.0), vec3(0.88, 0.62, 1.0), on), iron);
+	float a = rim * 0.95 + mix(0.22 + 0.12 * chev, 0.42 + 0.22 * chev, on);
+	c = mix(c, paint.rgb * mix(0.9, 1.5, on), mix(0.16, 0.09, iron));
 	if (hit > 0.0) { float lick = n_(m * vec2(2.2, 1.5) + vec2(0.0, clock * 3.0)) * 0.6 + n_(m * vec2(5.0, 3.2) - vec2(clock, clock * 5.0)) * 0.4;
 		float edge = smoothstep(0.0, 0.34, side + 0.16 * lick - 0.05);
 		c = mix(paint.rgb * 0.55, mix(paint.rgb, vec3(1.0, 0.92, 0.66), 0.75), smoothstep(0.35, 0.72, lick));

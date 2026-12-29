@@ -36,6 +36,7 @@ void vertex() {
 	if (lies) r = 1.5708;                        // it comes to rest on its side
 	vec3 p = VERTEX;
 	p.xz *= mix(1.0, tip, p.y + 0.5);
+	size *= mix(1.0, 0.62, smoothstep(-5.0, 0.5, at.z));      // only crumbs close to him
 	p *= form * size;
 	vec3 n = normalize(NORMAL / form);
 	float c1 = cos(r), s1 = sin(r), c2 = cos(yaw), s2 = sin(yaw);
@@ -63,5 +64,5 @@ void vertex() {
 void fragment() {
 	vec3 to = bent(w_) - CAMERA_POSITION_WORLD;
 	float d = length(to);
-	ALBEDO = mix(one_hue(col * mix(light_ * 3.3 * mix(1.0, 0.42, smoothstep(-5.0, 1.5, w_.z)), vec3(0.75 + 0.6 * max(0.0, up_)), hot_), 0.55 * (1.0 - hot_)), haze_color(to / d), haze_amount(d));
+	ALBEDO = mix(one_hue(col * mix(light_ * 3.3 * mix(1.0, 0.30, smoothstep(-6.0, 1.0, w_.z)), vec3(0.75 + 0.6 * max(0.0, up_)), hot_), 0.55 * (1.0 - hot_)), haze_color(to / d), haze_amount(d));
 }

@@ -637,8 +637,8 @@ func dead(new_best: bool, gain: int, fresh: Array, save: Dictionary) -> void:
 	c.add_child(more)
 	if not sim.revived:
 		c.add_child(_b("Get back up, once a run", "revive", "", false, 21))
-	c.add_child(_b("Go to the tower", "home", "", true, 28))
-	c.add_child(_b("Run again", "play", "", false, 28))
+	c.add_child(_b("Run again", "play", "", true, 28))
+	c.add_child(_b("Go to the tower", "home", "", false, 28))
 
 
 func words(big: String, small: String) -> void:
