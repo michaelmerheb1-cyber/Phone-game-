@@ -2015,7 +2015,7 @@ func _shots(dt: float) -> void:
 						var d := sd[i]
 						if ahead > 0.0 and absf(mx[m] - x) < 0.6: d += ahead
 						var had := mhp[m]
-						if had > d * 0.5 and (sn < 14 or randf() < 0.35 or (m == boss and door > 0.5)): ev("spark", px, mz[m], r, mk[m])
+						if had > d * 0.5 and (sn < 14 or randf() < 0.35 or (m == boss and door > 0.5)): ev("spark", px, mz[m], r, mk[m], mid[m])
 						if echo > 0.0:
 							mecho[m] += d * echo
 							if mechot[m] <= 0.0: mechot[m] = 0.8 if stat("echo_fast") <= 0.0 else 0.4

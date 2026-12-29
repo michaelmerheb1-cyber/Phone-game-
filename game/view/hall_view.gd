@@ -79,6 +79,7 @@ var _stack := {}      ## column in the hall -> [when it was last hit, how many n
 var _pops := 0
 var _num_t := 0.0
 var _boom_t := -1.0
+var _boss_spark := -1.0
 var _wave := Vector4.ZERO
 var _k0 := -99
 var _halo_for := -1.0
@@ -560,8 +561,25 @@ func enter_hall() -> void:
 	gate_nodes.clear()
 	for p in pickup_nodes.values(): p.queue_free()
 	pickup_nodes.clear()
-	boss.visible = false
-	_boss_t = -1.0
+	# A checkpoint has no one-shot entrance or defeat events. Restore their
+	# visible state directly without replaying the sound, shake or reward.
+	var fighting := sim.boss >= 0
+	var won := sim.phase == "won"
+	_boss_t = sim.won_t if won else -1.0
+	_boss_x = sin(sim.t * 0.7) * 1.5 if won else 0.0
+	boss.visible = fighting or (won and _boss_t <= 2.6)
+	boss.position = Vector3.ZERO
+	boss.clip = ""
+	boss.frame = -1.0
+	boss._mix = 1.0
+	_enter = maxf(0.0, 3.0 - sim.fight) if fighting else 0.0
+	_cam_mode = 2.0 if fighting or won else (1.0 if sim.phase == "rush" else 0.0)
+	_cam_x = sim.x
+	_flinch = 0.0
+	_roar = 0.0
+	_blow = -9.0
+	_swing = 0.0
+	_worn = [0.0, 0.05, 0.18, 0.80][clampi(sim.boss_worn, 0, 3)] if fighting or won else 0.0
 	_boss_sum = 0.0
 	_boss_num = -1.0
 	_stack.clear()
@@ -1463,16 +1481,21 @@ func _draw_boss(dt: float) -> void:
 		var next := 99.0      # seconds to its next blow
 		for z in sim.zones:
 			if z.t > 0.0: next = minf(next, z.t + maxf(0.0, z.wait))
-		if _enter > 0.0 and sim.mt[i] <= 0.0: boss.pose("enter", 1.0 - _enter / 3.0, at)
-		elif sim.mstun[i] > 0.0 or _flinch > 0.35: boss.pose("stun", beat * 0.5, at)
-		elif sim.boss_def.id == "paymaster" and sim.door > 0.02:
+		var safe: bool = sim.boss_def.id == "paymaster"
+		if safe and sim.door > 0.0:
 			# with the door open he throws his whole body into every blow: back for the last half second, down as it lands
 			var back_ := smoothstep(0.55, 0.12, next) if next < 9.0 else 0.0
 			var down := smoothstep(0.45, 0.05, clock - _blow)
 			var tilt := lerpf(-0.13 * back_, 0.26, down) if down > 0.0 else -0.13 * back_
 			at = Transform3D(Basis(Vector3.RIGHT, tilt) * at.basis, at.origin + Vector3(0, 0, 1.1 * down - 0.5 * back_ * (1.0 - down)))
-			boss.pose("roar", lerpf(0.29, 0.58 + 0.10 * sin(beat * PI * 0.5), sim.door), at)      # the door stands open: now shots bite
-		elif _roar > 0.0: boss.pose("roar", 1.0 - _roar / 1.6, at)
+			# The hinge moves over frames 29–38 of roar. Hold the open pose while vulnerable.
+			var hinge := lerpf(0.32, 0.43, sim.door)
+			boss.pose("roar", lerpf(hinge, 0.58 + 0.10 * sin(beat * PI * 0.5), smoothstep(0.8, 1.0, sim.door)), at)
+		elif _enter > 0.0 and sim.mt[i] <= 0.0:
+			# The final third of the safe entrance shows gold behind a closed hitbox.
+			boss.pose("enter", (0.67 if safe else 1.0) * (1.0 - _enter / 3.0), at)
+		elif sim.mstun[i] > 0.0 or _flinch > 0.35: boss.pose("stun", beat * 0.5, at)
+		elif _roar > 0.0 and not safe: boss.pose("roar", 1.0 - _roar / 1.6, at)
 		elif sim.mt[i] > 0.0 or next < 1.2 or clock - _blow < 0.35:
 			# every blow has its own swing: the ladle comes down exactly when the wax lands, and goes up again for the next one
 			var land_ := 0.64 if sim.boss_move != "crowd" else 0.4
@@ -1481,11 +1504,11 @@ func _draw_boss(dt: float) -> void:
 			if since < 0.12 or since < 0.35 and next >= 1.2: f = land_ + (1.0 - land_) * since / 0.35
 			elif next >= 99.0 and sim.boss_wind <= 0.0: f = land_ + (1.0 - land_) * (1.0 - clampf(sim.mt[i] / 0.35, 0.0, 1.0))
 			_swing = maxf(f, _swing - dt * 5.0) if since < 0.6 else f
-			boss.pose("roar" if sim.boss_move == "crowd" else ("pour" if sim.boss_move == "pour2" else "slam"), _swing, at)
+			boss.pose("roar" if sim.boss_move == "crowd" and not safe else ("pour" if sim.boss_move == "pour2" else "slam"), _swing, at)
 		else:      # he stomps with the music and leans at you
 			at.origin.z += 0.7 * pow(absf(sin(beat * PI * 0.25)), 3.0)
 			at.origin.y -= 0.10 * (1.0 - absf(sin(beat * PI * 0.5)))
-			boss.pose("rave" if sim.boss_mad and boss.model.clip.has("rave") else "dance", beat * 0.25, at)
+			boss.pose("rave" if not safe and sim.boss_mad and boss.model.clip.has("rave") else "dance", beat * 0.25, at)
 	elif sim.phase in ["walk", "rush"]:
 		# three tolls before it gets up
 		var left := sim.length - sim.t
@@ -1937,17 +1960,19 @@ func _events() -> void:
 					if _pops <= 3: _num(e[1], 1.7, e[2], e[3], e[4], 0.5 + 0.12 * clampf(e[3] / maxf(1.0, sim.crowd_hp()) * 0.3, 0.0, 3.0))
 			"spark":
 				_pops += 1
-				var on_boss: bool = sim.boss >= 0 and e[2] < -8.0 and absf(e[1] - sim.mx[sim.boss]) < sim.mr[sim.boss] + 0.5
+				var on_boss: bool = sim.boss >= 0 and e[5] == sim.mid[sim.boss]
 				if on_boss:
-					if _pops < 5:
+					# One visual impact per short interval, independent of render rate.
+					if clock - _boss_spark >= 0.075:
+						_boss_spark = clock
 						var hit_at := Vector3(e[1] + randf_range(-0.7, 0.7), randf_range(2.2, 4.0), e[2] + 1.0)
 						if _safe_open():      # the gold takes it, and coins fly
 							hit_at = Vector3(sim.mx[sim.boss] + randf_range(-0.8, 0.8), SAFE_Y + randf_range(-0.7, 0.7), e[2] + 1.6)
-							burst(hit_at, 1.1, 1, 0.16)
+							splinter(hit_at, 0.68)
 							for q in 2: bits.add(Vector3(clock, randf_range(0.22, 0.36), 13), Vector3(randf_range(-4.5, 4.5), randf_range(2.0, 7.0), randf_range(3.0, 9.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), hit_at)
-							if _pops == 1: light_up(hit_at, 3.0)
+							light_up(hit_at, 0.85)
 						else:
-							burst(hit_at, 0.75, 1, 0.12)
+							splinter(hit_at, 0.64)
 							if _pops < 3: scatter(hit_at, 1, 0.3, 1)
 				elif _pops < 14 - int(9.0 * _thick):
 					if _thick < 0.12 and _pops < 4:      # while there are few shots every single one tells: chips fly off

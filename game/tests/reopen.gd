@@ -45,7 +45,26 @@ func run() -> void:
 	m.sim.phase = "dead"
 	m._between()
 	assert(m.save.embers == paid and not m._recover())
+	# Saving the correct simulation is insufficient if the model stays hidden.
+	for hall in DB.hall:
+		m._start()
+		m.sim.start_hall(hall)
+		m.sim.plan.clear()
+		m.sim._start_boss()
+		m.sim.events.clear()
+		m._checkpoint()
+		assert(m._recover())
+		m._picked("resume", "")
+		for i in 30: m._process(1.0 / 60)
+		assert(m.view.boss.is_visible_in_tree() and m.view.boss.who == DB.hall[hall].boss)
+		assert(m.view.boss.frame >= 0 and m.view._cam_mode == 2.0)
+		m.sim._boss_down()
+		m.sim.events.clear()
+		m._checkpoint()
+		assert(m._recover())
+		m.view.draw(1.0 / 60, 0.0)
+		assert(m.view.boss.visible and m.view.boss.clip == "die")
 	m.queue_free()
 	await create_timer(0.6).timeout
-	print("PASS reopen, focus, interrupted writes, revive and single payout")
+	print("PASS reopen, focus, interrupted writes, revive, single payout and six visible bosses")
 	quit()
