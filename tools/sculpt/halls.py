@@ -181,16 +181,42 @@ def pillar(s, g, z, name):
     s.stone((X(4.42), .34, z + .06), (.50, .40, .50), "fbt" + inw, None, .07); s.stone((X(4.46), .98, z + .06), (.40, .30, .40), "fbt" + inw, None, .07); candles(s, X(4.42), 1.28, z + .08, g)
 
 
+def buttress(s, g, z):
+    """A heavy support that leans on the wall: broad at its foot, thin at the top, with a sloping shoulder half way. No lights on it."""
+    X = lambda x: g * x; inw = "l" if g > 0 else "r"; lean = .10; c, e = math.cos(lean), g * math.sin(lean); M = np.array([[c, e, 0], [-e, c, 0], [0, 0, 1]])
+    s.stone((X(4.72), .30, z), (.80, .34, .84), "fbt" + inw, 3, .10)
+    for i in range(6):
+        k = 1 - .055 * i; y = .55 + i * 1.18; big = i < 3
+        s.stone((X(4.66 + y * .10), y + .59, z), ((.66 if big else .50) * k, .585, (.68 if big else .52) * k), "fb" + ("t" if i == 2 else "") + inw, None, .07, rnd.uniform(.88, 1.06), M=M)
+    s.stone((X(5.0), 7.76, z), (.80, .20, .74), "fbd" + inw, 4, .08)
+
+
+def niche(s, g, z, deep=6.55, half=1.02, spring=3.3, top=9.2):
+    """A deep pointed recess in the wall between two supports."""
+    X = lambda x: g * x; inw = "l" if g > 0 else "r"; f = 5.45; R = 2 * half; tip = spring + math.sqrt(R * R - half * half); arc = lambda q: spring + math.sqrt(max(0, R * R - (abs(q) + half) ** 2)); n = 8
+    side(s, [(X(deep), 0, z - half), (X(deep), 0, z + half), (X(deep), tip, z + half), (X(deep), tip, z - half)], (-g, 0, 0), "dark", .7)
+    for k in (-1, 1):
+        for r in range(3): s.stone((X((f + deep) / 2), .55 + r * 1.1, z + k * (half + .22)), ((deep - f) / 2, .54, .22), "fb" + inw, None, .06, rnd.uniform(.85, 1.05))
+        for r in range(8): s.stone((X(f + .22), .6 + r * 1.2, z + k * (half + .44 + .26)), (.2, .59, .26), inw, None, .05, rnd.uniform(.6, .8))
+    Q = [-half + 2 * half * i / n for i in range(n + 1)]
+    for a, b in zip(Q, Q[1:]):      # the pointed arch, its thickness and the wall above it
+        side(s, [(X(f), arc(a), z + a), (X(f), arc(b), z + b), (X(f), arc(b) + .36, z + b * 1.24), (X(f), arc(a) + .36, z + a * 1.24)], (-g, 0, 0), int(rnd.integers(6)), rnd.uniform(1.0, 1.2))
+        side(s, [(X(f), arc(a), z + a), (X(f), arc(b), z + b), (X(deep), arc(b), z + b), (X(deep), arc(a), z + a)], (0, -1, 0), 2, .8)
+        side(s, [(X(f + .06), arc(a) + .3, z + a * 1.24), (X(f + .06), arc(b) + .3, z + b * 1.24), (X(f + .06), top, z + b * 1.24), (X(f + .06), top, z + a * 1.24)], (-g, 0, 0), int(rnd.integers(6)), .7)
+
+
 def bays(s, name, alt):
     """What stands between the pillars, 4 m apart."""
     for g in (-1, 1):
         X = lambda x: g * x; inw = "l" if g > 0 else "r"; out = (-g, 0, 0)
         s.stone((X(4.5), .05, -L / 2), (.42, .12, L / 2), "t" + inw, 3, .05, sub=4)
         for z0 in (-1.0, -5.0):
-            pillar(s, g, z0, name)
-            if (z0 == -1.0) or alt: bracket(s, g, 4.36, 5.3, z0)
+            lamp = (z0 == -1.0) == (g > 0)      # lights and heavy supports take turns, and never stand across from each other
+            if lamp: pillar(s, g, z0, name); bracket(s, g, 4.36, 5.3, z0)
+            else: buttress(s, g, z0)
             zc = z0 - 2.0      # the middle of the bay
-            if name != "orangery":
+            if name in ("crypt", "choir", "belfry"): niche(s, g, zc)
+            elif name != "orangery":
                 for r in range(7):
                     y = .7 + r * 1.3; o = .5 if r % 2 else -.3
                     for a, b in ((-1.55, o * .6), (o * .6, 1.55)): s.stone((X(6.0), y, zc - (a + b) / 2), (.2, .64, (b - a) / 2 - .01), inw, None, .05, rnd.uniform(.55, .75))
@@ -201,9 +227,7 @@ def bay_crypt(s, g, z, alt, z0):
     """Stone coffins between the pillars, and in every second stretch a tall window behind them."""
     X = lambda x: g * x; inw = "l" if g > 0 else "r"
     if alt:
-        p = [(X(5.76), 2.0, z - .8), (X(5.76), 2.0, z + .8), (X(5.76), 8.0, z + .8), (X(5.76), 8.0, z - .8)]; side(s, p, (-g, 0, 0), "lancet", 1.0, 5, s.uvq("lancet"))
-        for k in (-.92, .92): s.stone((X(5.68), 4.8, z + k), (.16, 3.0, .13), "fb" + inw, 1, .04)
-        s.stone((X(5.64), 1.86, z), (.24, .14, 1.1), "tfb" + inw, 2, .04)
+        p = [(X(6.4), 1.5, z - .8), (X(6.4), 1.5, z + .8), (X(6.4), 5.2, z + .8), (X(6.4), 5.2, z - .8)]; side(s, p, (-g, 0, 0), "lancet", 1.0, 5, s.uvq("lancet"))
     if (z0 == -1.0) == (g > 0) or alt: s.stone((X(5.25), .42, z), (.46, .44, 1.18), "fbt" + inw, 1, .07, 1.0, sub=2); s.stone((X(5.25), .98, z + .05), (.54, .13, 1.28), "fbtd" + inw, 0, .07, 1.15, sub=2); s.stone((X(5.25), 1.16, z + .05), (.16, .07, .9), "fbt" + inw, 2, .05, 1.2); s.stone((X(5.25), 1.16, z - .30), (.36, .07, .15), "fbt" + inw, 2, .05, 1.2)
     else:
         for q in range(7): w = rnd.uniform(.16, .36); s.stone((X(5.3 + rnd.uniform(-.35, .3)), w * .7, z + rnd.uniform(-1.2, 1.2)), (w, w * .7, w * rnd.uniform(.7, 1.2)), "fbt" + inw, None, .06, rnd.uniform(.8, 1.1))
@@ -287,9 +311,10 @@ def bay_treasury(s, g, z, alt, z0):
 def bay_belfry(s, g, z, alt, z0):
     X = lambda x: g * x; inw = "l" if g > 0 else "r"
     # the bell rope, its clamp and the winch it runs over
-    tube(s, [(X(4.98), y, z + .1) for y in (.9, 3.0, 5.2, 7.4, 10.5)], .13, "rope", 8, 0, 1.15, 1); s.stone((X(5.05), 3.4, z + .1), (.24, .16, .24), "fbtd" + inw, "steel", .04, 1.0); s.stone((X(5.05), 6.7, z + .1), (.24, .16, .24), "fbtd" + inw, "steel", .04, 1.0)
-    for k in (-1, 1): s.stone((X(5.0), .62, z + .1 + k * .42), (.50, .50, .07), "fbt" + inw, "steel", .12, .9); s.stone((X(5.0), .12, z + .1 + k * .42), (.6, .14, .14), "fbt" + inw, "steel", .04, .8)
-    for q in (-.24, -.08, .08, .24): M = 10; ring = [(X(5.0) + .40 * math.cos(T * i / M), .68 + .40 * math.sin(T * i / M), z + .1 + q) for i in range(M + 1)]; tube(s, ring, .10, "rope", 5, 0, 1.1, .5)
+    if (z0 == -1.0) == (g > 0):
+        tube(s, [(X(4.98), y, z + .1) for y in (.9, 3.0, 5.2, 7.4, 10.5)], .13, "rope", 8, 0, 1.15, 1); s.stone((X(5.05), 3.4, z + .1), (.24, .16, .24), "fbtd" + inw, "steel", .04, 1.0); s.stone((X(5.05), 6.7, z + .1), (.24, .16, .24), "fbtd" + inw, "steel", .04, 1.0)
+        for k in (-1, 1): s.stone((X(5.0), .62, z + .1 + k * .42), (.50, .50, .07), "fbt" + inw, "steel", .12, .9); s.stone((X(5.0), .12, z + .1 + k * .42), (.6, .14, .14), "fbt" + inw, "steel", .04, .8)
+        for q in (-.24, -.08, .08, .24): M = 8; ring = [(X(5.0) + .40 * math.cos(T * i / M), .68 + .40 * math.sin(T * i / M), z + .1 + q) for i in range(M + 1)]; tube(s, ring, .10, "rope", 5, 0, 1.1, .5)
     # side bells on their beams
     if (z0 == -1.0) == (g > 0) or alt: s.stone((X(4.9), 7.0, z), (.75, .12, .12), "fbd" + inw, "steel", .03, 1.0); bell(s, (X(4.35), 5.35, z), .62)
     s.stone((X(5.75), 4.6, z - 1.1), (.10, 4.4, .16), "fb" + inw, "steel", .03, .8)

@@ -93,9 +93,9 @@ void fragment() {
 		own *= 1.0 - ground;
 		float air = v_light.g * v_light.g;
 		vec3 night = mix(hall_night.rgb, vec3(0.19, 0.12, 0.42), lit);
-		vec3 l = night * (0.28 + 0.62 * air + (1.0 - ground) * (0.42 + 0.34 * v_light.g)) + night * vec3(1.1, 1.35, 1.7) * v_light.b * 1.15;
+		vec3 l = night * (0.36 + 0.70 * air + (1.0 - ground) * (0.42 + 0.34 * v_light.g)) + night * vec3(1.1, 1.35, 1.7) * v_light.b * 1.15;
 		float glowing = v_on * (1.0 + 0.22 * beat_pulse() * (0.3 + dance) + 0.5 * party * beat_pulse());
-		l += hall_light.rgb * (v_light.r * 2.5 * glowing + air * 0.16 * lit);
+		l += hall_light.rgb * (v_light.r * 3.3 * glowing + air * 0.16 * lit);
 		l += v_move * (0.3 + 0.5 * v_light.g);
 		c = c * c * (1.4 - 0.4 * c) * 1.15;      // deeper paint, so light has something to do
 		// the floor is darker and redder than the walls, so the crowd and the lamps stand out on it

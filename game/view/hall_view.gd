@@ -772,14 +772,14 @@ func _draw_crowd(dt: float) -> void:
 	var held := _held()
 	_heads()
 	_boxes(dt)
-	Crowd.full = 5.5 * smoothstep(110.0, 200.0, float(sim.n))
+	Crowd.full = 7.0 * smoothstep(110.0, 220.0, float(sim.n))
 	for i in sim.n:
 		var pz := sim.mz[i]
 		var px := sim.mx[i]
 		_shadow(dark, px, pz, sim.mr[i] * (2.7 if i != sim.boss else 7.5))
 		dark += 1
 		if i == sim.boss: continue
-		var leave := smoothstep(0.9, 1.9, pz) if kinds[sim.mk[i]][2] > 1.6 else smoothstep(1.5, 2.9, pz)      # what got past him sinks away, so nothing big covers the buttons
+		var leave := smoothstep(0.9, 1.9, pz) if kinds[sim.mk[i]][2] > 1.6 else smoothstep(0.9, 2.1, pz)      # what got past him sinks away, so nothing big covers the buttons
 		if leave > 0.95: continue
 		var kd: Array = kinds[sim.mk[i]]
 		var c: Crowd = kd[0] if kd[0] != null else _crowd(sim.mk[i])
@@ -1691,6 +1691,10 @@ func _events() -> void:
 				scatter(at, many * 2 if small else many * 2, 0.27 + tall * 0.075, BIT.get(d.id, 0))
 				if died < 5: burst(at, 0.55 + tall * 0.32, 0 if small else 1, 0.2)
 				if not small:
+					for q in 16:      # what is left of a big one stays behind as a low heap
+						var a := randf() * TAU
+						var out := sqrt(randf())
+						bits.add(Vector3(clock, randf_range(0.26, 0.44), BIT.get(d.id, 0)), Vector3(cos(a) * out * 0.9, randf_range(1.0, 3.0), sin(a) * out * 0.7), Vector3(randf_range(-9.0, 9.0), scroll, 0.02 + 0.34 * (1.0 - out)), at)
 					light_up(at, 1.6)
 					heard.emit("die_big", 1.0)
 			"num":
