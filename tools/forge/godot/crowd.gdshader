@@ -10,6 +10,7 @@ uniform float bright = 1.0;
 uniform float deep = 0.0;           // darker, richer paint
 uniform float hero = 0.0;
 uniform float calm = 0.0;           // 1: keeps its own colors in the orange light
+uniform float dye = 0.0;            // 1: the glow takes the coat's color too, for the carriers
 uniform float edge = 0.0;           // a cold line of light round it, for the boss
 uniform float worn = 0.0;           // cracks that glow, for the boss as it breaks
 uniform float thin = 0.66;           // how much of the haze reaches it
@@ -57,7 +58,7 @@ void fragment() {
 	vec4 paint = texture(skin, UV);
 	float own = 1.0 - paint.a;
 	vec3 c = paint.rgb;
-	c = mix(c, v_tint.rgb * (0.3 + 1.5 * dot(c, vec3(0.5, 0.4, 0.1))), v_tint.a * (1.0 - own * 0.8));
+	c = mix(c, v_tint.rgb * (0.3 + 1.5 * dot(c, vec3(0.5, 0.4, 0.1))), v_tint.a * (1.0 - own * 0.8 * (1.0 - dye)));
 	c = mix(c, c * c * 1.7, deep);
 	c *= mix(vec3(0.92, 0.84, 0.90), vec3(1.0), max(max(own, hero), smoothstep(0.1, 0.4, calm)));      // coal, not clay
 	vec3 n = normalize(v_n);
@@ -78,7 +79,7 @@ void fragment() {
 	o *= 1.0 / (1.0 + 0.42 * (1.0 - hero) * smoothstep(0.2, 0.6, calm) * max(o.r, o.g));      // big ones keep their paint under strong light
 	o += pow(1.0 - max(0.0, dot(n, -dir)), 3.0) * vec3(0.42, 0.46, 1.0) * edge;
 	float edge_on = pow(1.0 - max(0.0, dot(n, -dir)), 1.3);
-	vec3 hot = mix(c * vec3(1.6, 1.35, 1.1) + vec3(0.12, 0.06, 0.0), vec3(1.0, 0.34, 0.05), clamp(edge_on * 0.95 - 0.22, 0.0, 0.70) * (1.0 - hero)) * (1.0 + 0.35 * beat_pulse() * dance);
+	vec3 hot = mix(c * vec3(1.6, 1.35, 1.1) + vec3(0.12, 0.06, 0.0), mix(vec3(1.0, 0.34, 0.05), v_tint.rgb * 0.7, dye), clamp(edge_on * 0.95 - 0.22, 0.0, 0.70) * (1.0 - hero)) * (1.0 + 0.35 * beat_pulse() * dance);
 	o = mix(o, hot, own);
 	if (v_state > 0.5) {      // burning, rotting or dazed: a colored edge and only a breath of it on the body
 		vec3 st = v_state < 1.5 ? vec3(1.0, 0.42, 0.08) : (v_state < 2.5 ? vec3(0.4, 0.95, 0.25) : vec3(0.45, 0.7, 1.0));

@@ -60,7 +60,7 @@ c[0].push(lambda V, N: -1.0 * smooth(.70, .92, pt.noise(V, 24, 5)) * (np.hypot(V
 # ------------------------------------------------------------------ coat
 body = bodyform([(Z(284), -50, 50, -46, 58), (Z(300), -84, 84, -62, 80), (Z(325), -106, 106, -74, 98), (Z(360), -114, 114, -86, 108), (Z(410), -118, 118, -104, 112), (Z(470), -117, 117, -118, 108), (Z(520), -119, 119, -122, 102), (Z(552), -121, 121, -122, 100)], lo_rows=9, seg=20, n=2.35)
 def folds(V, N):
-    a = np.arctan2(V[:, 1], V[:, 0]); return 2.2 * np.sin(a * 9 + V[:, 2] * .035 + 3 * pt.noise(V, 70, 8)) * smooth(300, 380, V[:, 2]) * .6 + 1.4 * (pt.noise(V, 38, 9) - .5) * 2
+    a = np.arctan2(V[:, 1], V[:, 0]); return 2.6 * np.sin(a * 7 + 1.2 * np.sin(V[:, 2] * .02)) * smooth(330, 400, V[:, 2]) * .7 + 1.2 * (pt.noise(V, 60, 9, 1) - .5)
 body[0].push(folds); add("coat", body, "coat", lambda V: (lambda w: [("hips", 1 - w), ("chest", w)])(smooth(225, 300, V[:, 2])), res=.8)
 # the skirt: four flaps with slits front and back, a ragged hem and heavy folds
 wx = PchipInterpolator([Z(655), Z(640), Z(600), Z(545), Z(520)], [167, 168, 157, 130, 118]); wf = PchipInterpolator([Z(655), Z(640), Z(600), Z(545), Z(520)], [128, 130, 129, 124, 120]); wb = PchipInterpolator([Z(655), Z(640), Z(600), Z(545), Z(520)], [104, 103, 101, 97, 96])
@@ -68,21 +68,30 @@ def notch(a, spots):
     r = np.zeros_like(a)
     for c0, w, d in spots: r += d * np.maximum(0, 1 - np.abs(a - c0) / w) ** .8
     return r
+CUTS = [(.20, .022, 15), (.43, .018, 10), (.68, .022, 15), (.87, .017, 11)]
+def hemz(a): return Z(656) + 7 * np.sin(a * 3.1) ** 2 + 5 * smooth(.08, 0, a) * -1 + notch(a, CUTS) + 1.0 * np.sin(a * 23)
+def flapat(V):
+    """Where on the skirt a point is: round the body (0 front slit, 1 back slit), above the hem, down from the belt 0..1."""
+    zz = np.clip(V[:, 2], Z(655), Z(520)); y = V[:, 1]; th = np.arctan2(y / np.where(y < 0, wf(zz), wb(zz)), np.abs(V[:, 0]) / wx(zz)); a = np.clip(th / math.pi + .5, 0, 1); return a, V[:, 2] - hemz(a), np.clip((Z(528) - V[:, 2]) / 128, 0, 1)
 def flap(sgn):
     # a = 0 front slit, 1 back slit
     def fn(u, v):
-        a = u; lift = notch(a, [(.20, .030, 17), (.43, .024, 11), (.68, .030, 17), (.87, .022, 12)]); top = Z(528); hem = Z(656) + 7 * np.sin(a * 3.1) ** 2 + 5 * smooth(.08, 0, a) * -1 + lift + 1.5 * np.sin(a * 23)
-        z = top + (hem - top) * v; th = -math.pi / 2 + (.001 + .998 * a) * math.pi + .022 * v ** 2.2 * smooth(.22, 0, np.minimum(a, 1 - a)) * np.sign(.5 - a)
+        a = u; top = Z(528); hem = hemz(a)
+        z = top + (hem - top) * v; ov = .06 if sgn > 0 else -.004; q = np.minimum(a, 1 - a); th = -math.pi / 2 + a * math.pi + ov * (smooth(.10, 0, 1 - a) - smooth(.10, 0, a)) + (.022 if sgn < 0 else .010) * v ** 2.2 * smooth(.22, 0, np.minimum(a, 1 - a)) * np.sign(.5 - a)
         c, s = np.cos(th), np.sin(th); k = (np.abs(c) ** 2.4 + np.abs(s) ** 2.4) ** (-1 / 2.4); zz = np.clip(z, Z(655), Z(520))
-        fold = v ** 1.3 * (4.8 * np.sin(a * math.tau * 3.5 + 1.0) + 2.4 * np.sin(a * math.tau * 7.3 + .4)) + 3.5 * v * smooth(.05, 0, np.minimum(a, 1 - a))
-        x = (wx(zz) + fold) * c * k; y = np.where(s < 0, wf(zz), wb(zz)); y = (y + fold) * s * k
-        return np.stack([sgn * (x + .5), y, z], -1)
+        fold = v ** 1.4 * (4.2 * np.sin(a * math.tau * 2.6 + 1.0) + 1.6 * np.sin(a * math.tau * 5.3 + .4)) + 3.5 * v * smooth(.05, 0, np.minimum(a, 1 - a))
+        fold = fold - (7.5 * smooth(.05, .012, q) if sgn > 0 else 0); x = (wx(zz) + fold) * c * k; y = np.where(s < 0, wf(zz), wb(zz)); y = (y + fold) * s * k
+        return np.stack([sgn * (x + (.5 if sgn < 0 else 0)), y, z], -1)
     return fn
 def skirtbone(V):
     a = np.arctan2(V[:, 0], -V[:, 1]); t = smooth(Z(535), Z(590), V[:, 2]); w = np.array([np.maximum(0, np.cos(a - c)) ** 3 for c in np.radians([28, 90, 150, -150, -90, -28])]); w /= w.sum(0)
     return [("hips", 1 - t)] + [(n, t * w[i]) for i, n in enumerate(("sk_fl", "sk_l", "sk_bl", "sk_br", "sk_r", "sk_fr"))]
+def skirtsculpt(V, N):
+    a, h, v = flapat(V); o = np.zeros(len(V))
+    for c_, w_, d_ in CUTS: o -= 2.6 * np.exp(-((a - c_ - .012 * np.sin(v * 5)) / (.009 + .012 * v)) ** 2) * smooth(.30, .95, v) - 1.3 * np.exp(-((np.abs(a - c_ - .012 * np.sin(v * 5)) - .035) / .016) ** 2) * smooth(.30, .95, v)
+    out = (V[:, 0] * N[:, 0] + V[:, 1] * N[:, 1]) > 0; edge = np.minimum(h, np.minimum(a, 1 - a) * 400); return (o + 1.5 * smooth(14, 11.5, edge) - 1.2 * np.exp(-((edge - 13.5) / 1.6) ** 2)) * out + .8 * (pt.noise(V, 45, 11, 1) - .5)
 for s_, n_ in ((1, "l"), (-1, "r")):
-    f = shell(flap(s_), 27, 8, 6.5, hi_n=(330, 90)); f[0].push(lambda V, N: 1.1 * (pt.noise(V, 22, 11) - .5)); add("skirt_" + n_, f, "coat", skirtbone, res=.8, sheet=50)
+    f = shell(flap(s_), 27, 8, 6.5, hi_n=(420, 120)); f[0].push(skirtsculpt); add("skirt_" + n_, f, "coat", skirtbone, res=.8, sheet=50)
 lin = bodyform([(Z(664), -146, 146, -108, 88), (Z(640), -148, 148, -112, 90), (Z(590), -138, 138, -108, 90), (Z(545), -120, 120, -100, 85)], lo_rows=4, seg=18, n=2.4, caps=(True, False)); add("lining", lin, "lining", skirtbone, res=.35)
 # the patch with its stitches
 def onskirt(ang, z, e=0):
@@ -123,7 +132,7 @@ for m_ in pl: dv = dents(m_.V, None); m_.V = m_.V - np.stack([m_.V[:, 0] / 134, 
 add("breast", pl, "bronze", lambda V: (lambda w: [("hips", 1 - w), ("chest", w)])(smooth(215, 290, V[:, 2])), res=.95, sheet=50)
 CH = lambda V: (lambda w: [("hips", 1 - w), ("chest", w)])(smooth(215, 290, V[:, 2]))
 trim = [(-11, -5), (11, -5), (11, 4), (8, 7), (-8, 7), (-11, 4)]; tr = [1, 1, 3.2, 3.2, 3.2, 3.2]
-def nick(seed, amt=1.6, sc=13): return lambda V, N: -amt * .5 * smooth(.70, .92, pt.noise(V, sc * 1.8, seed)) + .9 * (pt.noise(V, 34, seed + 1) - .5)
+def nick(seed, amt=1.6, sc=13): return lambda V, N: -amt * .5 * smooth(.92, .99, pt.noise(V, sc * 1.6, seed, 3)) + .4 * (pt.noise(V, 44, seed + 1, 1) - .5)
 def outn(p): return unit((p - [0, BY, 0]) * [1 / 130 ** 2, 1 / 135 ** 2, 0] + [0, 0, 1e-6])
 for s_ in (1, -1):
     zz = np.linspace(Z(512), Z(350), 12); pth = np.array([chest(np.array(side(z) - .06), z, 7) for z in zz]); pth[0] *= [.84, .84, 1]; pth[1] *= [.95, .95, 1]
@@ -165,22 +174,22 @@ two("side_loop", link(15, 23, 5.5, frame(unit((.75, .65, 0)), (0, 0, 1)), P(398,
 # ------------------------------------------------------------------ shoulders
 def pad(u, v):
     """u: front to back, v: from the neck out and down."""
-    f_ = (u - .5) * 2; ph = f_ * math.radians(88); x0 = 70 + 22 * np.abs(f_) ** 2.2; x1 = 163 - 32 * np.abs(f_) ** 2.4; t = v; x = x0 + (x1 - x0) * np.sin(t * math.pi / 2) ** .92
+    f_ = (u - .5) * 2; ph = f_ * math.radians(88) * (1 - .20 * smooth(.55, 1, v) * np.abs(f_) ** 2); x0 = 70 + 22 * np.abs(f_) ** 2.2; x1 = 163 - 32 * np.abs(f_) ** 2.4; t = v; x = x0 + (x1 - x0) * np.sin(t * math.pi / 2) ** .92
     k = np.clip((x - 58) / 113, 0, 1); rho = 82 * np.sqrt(np.maximum(1 - k ** 2.3, .0)) * .95 + 6; rho = rho * (1 + .05 * np.cos(ph) ** 2)
     return np.stack([x, Y(716) + rho * np.sin(ph) * .92, 384 + rho * np.cos(ph)], -1)
 pd = shell(pad, 11, 8, 6, hi_n=(170, 110))
-pd[0].push(lambda V, N: -(2.6 * g3(V, (112, -30, 455), (7, 9, 9)) + 2.4 * g3(V, (128, 38, 448), (10, 8, 8)) + 2 * g3(V, (96, 58, 446), (9, 6, 7))) + 1.1 * (pt.noise(V, 26, 61) - .5)); two("pad", pd, "bronze", "pad_l", res=1.15, sheet=50)
+pd[0].push(lambda V, N: -(2.6 * g3(V, (112, -30, 455), (7, 9, 9)) + 2.4 * g3(V, (128, 38, 448), (10, 8, 8)) + 2 * g3(V, (96, 58, 446), (9, 6, 7))) - 2.0 * g3(V, (134, -12, 430), (8, 8, 7)) + .7 * (pt.noise(V, 40, 61, 1) - .5)); two("pad", pd, "bronze", "pad_l", res=1.15, sheet=50)
 rm = [pad(np.array(u), np.array(v)) + 3.2 * unit((pad(np.array(u), np.array(v)) - [70, Y(716), 384]) * [.75, 1, 1]) for u, v in [(t, 0) for t in np.linspace(0, 1, 13)] + [(1, t) for t in (.35, .7)] + [(t, 1) for t in np.linspace(1, 0, 15)] + [(0, t) for t in (.7, .35)]]
 rmn = lambda p: unit((p - [70, Y(716), 384]) * [.75, 1, 1])
-rr = sweep(rm, [(-8.5, -8), (8.5, -8), (8.5, 3.5), (5.5, 7), (-5.5, 7), (-8.5, 3.5)], [1, 1, 3, 3.5, 3.5, 3], up=rmn, closed=True, lo=28, arc=1); rr[0].push(nick(62, 1.5, 11)); two("pad_rim", rr, "trim", "pad_l", res=1.1)
+rr = sweep(rm, [(-10.5, -8), (10.5, -8), (10.5, 4.5), (7.5, 8), (-7.5, 8), (-10.5, 4.5)], [1, 1, 2, 2.2, 2.2, 2], up=rmn, closed=True, lo=30, arc=1); rr[0].push(nick(62, 1.5, 11)); two("pad_rim", rr, "trim", "pad_l", res=1.1)
 
 # ------------------------------------------------------------------ arms
 S_, E_, W_ = np.array(J["sho_l"], float), np.array(J["elb_l"], float), np.array(J["wri_l"], float)
 arm = limb([S_ - [14, 0, -10], S_ + (E_ - S_) * .35 + [6, 0, 5], E_ + [2, 0, 3], E_ + (W_ - E_) * .45], [(52, 48), (53, 52), (47, 47), (40, 40)], lo=9, seg=12, sect_n=2.15)
 ad = unit(W_ - S_)
 def rolls(V, N):
-    t = (V - S_) @ ad; w = pt.noise(V, 46, 71) * 9; k = lambda c, s: np.exp(-((t + w - 5 + .16 * V[:, 1] - c) / s) ** 2)
-    return 5.5 * k(66, 9) + 5 * k(44, 8) + 3 * k(22, 8) - 4.5 * k(55, 4.2) - 4 * k(33, 4.2) - 2.5 * k(77, 3.5) + 1.2 * (pt.noise(V, 24, 72) - .5)
+    t = (V - S_) @ ad; w = pt.noise(V, 70, 71, 1) * 10; q = t + w - 5 + .20 * V[:, 1]; k = lambda c, s: np.exp(-((q - c) / s) ** 2)
+    return 4.6 * k(70, 9) + 4.0 * k(47, 9) + 2.6 * k(23, 9) - 2.6 * k(58.5, 3.0) - 2.2 * k(35, 3.0) - 1.4 * k(10, 3.4)
 arm[0].push(rolls); two("sleeve", arm, "coat", blend("uarm_l", "farm_l", E_, W_ - S_, 26), res=.85)
 CU = E_ + (W_ - E_) * .55; cd = unit(W_ - E_ + [2, 0, 0])
 cu = turned([(34, -15), (45, -16), (49, -13), (49, -7), (46.5, -5), (46.5, 7), (49.5, 9), (49.5, 15), (45, 18), (34, 17)], [1, 2.5, 2, 2, 1, 1, 2, 2, 2.5, 1], CU, cd, seg=20, ring=True, arc=1); cu[0].push(nick(75, 1.7, 12)); two("cuff", cu, "trim", "farm_l", res=1.05)
@@ -193,26 +202,30 @@ for i, k0 in enumerate(kn):
     L = (28, 32, 31, 25)[i]; p1 = k0 + hd * L * .75 + [3, 0, 0]; p2 = p1 + hd * L * .62 + [-10, 0, 0]; p3 = p2 + hd * L * .10 + [-17, 0, 0]; c.line([k0, p1], [14.2, 13.2], k=6); c.line([p1, p2, p3], [13.2, 12.4, 11], k=4)
 th0 = H0 + hd * 18 + fr * 28 + [-6, 0, 0]; c.line([th0, th0 + hd * 20 + fr * 13 + [-6, 0, 0], th0 + hd * 40 + fr * 13 + [-10, 0, 0]], [15, 14, 12], k=10)
 gl = clay(c, 760, 2.2)
-gl[0].push(lambda V, N: -1.6 * np.exp(-(((V - H0) @ hd - 2) / 2.2) ** 2) - 1.4 * np.exp(-(((V - H0) @ hd + 8) / 2.0) ** 2) + 1.0 * (pt.noise(V, 14, 76) - .5))
+gl[0].push(lambda V, N: -1.6 * np.exp(-(((V - H0) @ hd - 2) / 2.2) ** 2) - .6 * np.exp(-(((V - H0) @ hd + 8) / 3.0) ** 2) + 2.0 * np.exp(-(((V - H0) @ hd - 47) / 5) ** 2) * ((V - H0) @ hs * 0 + 1) - 1.6 * np.exp(-(((V - H0) @ hd - 39) / 2.0) ** 2) + .5 * (pt.noise(V, 24, 76, 1) - .5))
 two("glove", gl, "glove", lambda V: (lambda w, u: [("farm_l", (1 - w)), ("hand_l", w * (1 - u)), ("fing_l", w * u)])(smooth(-6, 8, (V - W_) @ hd), smooth(-5, 9, (V - hand_split) @ hd)), res=1.0)
 
 # ------------------------------------------------------------------ legs
-two("leg", limb([(74, 4, 215), (80, 4, 160), (88, 4, 108), (89, 6, 92)], [(52, 52), (52, 54), (47, 52), (45, 50)], lo=7, seg=11), "coat", blend("thigh_l", "shin_l", (88, 0, 122), (0, 0, -1), 22), res=.45)
-sh = bodyform([(24, 50, 144, -40, 80), (48, 47, 142, -42, 80), (66, 41, 140, -42, 80), (84, 38, 138, -46, 79), (100, 36, 139, -48, 81)], lo_rows=5, seg=18, n=2.5, caps=(False, True)); sh[0].push(lambda V, N: 1.2 * (pt.noise(V, 40, 81) - .5)); two("shaft", sh, "boot", blend("shin_l", "foot_l", (0, 0, 60), (0, 0, -1), 10), res=.9)
-bt = turned([(40, -10), (52, -11), (56, -7), (56, 5), (52, 9), (40, 9)], [0, 2.5, 2.5, 2.5, 2.5, 0], (87, 17, 99), (0, 0, 1), seg=20, squash=(1.0, 1.21), ring=True, arc=1); bt[0].push(nick(82, 1.5, 12)); two("boot_top", bt, "trim2", "shin_l", res=.95)
-c = Clay(10); c.ball((98, -46, 30), (56, 50, 41)); c.ball((98, 10, 34), (51, 52, 36)); c.ball((96, 40, 36), (49, 42, 40))
-c.also(lambda V, d: np.maximum(d, 16 - V[:, 2]))
-ft = clay(c, 620, 2.2, 1)
+two("leg", limb([(74, 4, 215), (80, 4, 160), (88, 4, 108), (89, 6, 92)], [(52, 52), (52, 54), (42, 44), (37, 38)], lo=7, seg=11), "coat", blend("thigh_l", "shin_l", (88, 0, 122), (0, 0, -1), 22), res=.45)
+bt = turned([(0, -9), (52, -9), (56, -6), (56, 6), (52.5, 9), (46, 9), (43, 4), (0, 3)], [0, 2, 2, 2.5, 2, 2, 1, 0], (91, 19, 101), (0, 0, 1), seg=20, squash=(1.0, 1.22), arc=1); bt[0].push(nick(82, 1.0, 14)); two("boot_top", bt, "trim2", "shin_l", res=.95)
+# one smooth boot: a shaft, a round toe cap, an instep plate and a heel plate, cut apart by clean seams
+c = Clay(16); c.box((91, 19, 90), (47, 57, 76), 45); c.ball((98, -46, 28), (56, 52, 43)); c.box((97, 26, 40), (50, 60, 30), 28); c.also(lambda V, d: np.maximum(d, np.maximum(16 - V[:, 2], V[:, 2] - 98)))
+ft = clay(c, 760, 2.0, 1)
+PLATES = [[(-46, 72), (-31, 63), (-21, 54), (-13, 40), (-9, 22)], [(-44, 73), (-12, 66), (11, 57), (24, 42), (29, 22)], [(4, 61), (40, 61), (92, 62)], [(50, 60), (43, 44), (37, 22)], [(32, 104), (32, 61)]]
+def bootplates(V):
+    """Distance to the nearest seam between the plates, drawn on the side view of the sheet."""
+    q = np.c_[V[:, 1:], np.zeros(len(V))]; return np.min([pt.line_dist(q, [(*p, 0) for p in (curve(l, 3) if len(l) > 2 else l)])[0] for l in PLATES], 0)
 def seams(V, N):
-    toe = np.abs(np.linalg.norm((V - [98, -60, 14]) * [.8, 1, .8], axis=1) - 62); s = np.exp(-(toe / 2.4) ** 2) * 2.6; heel = np.exp(-((V[:, 1] - 34 - .25 * (V[:, 2] - 40)) / 2.2) ** 2) * 2.2 * (V[:, 2] < 66)
-    return -(s + heel) + 1.8 * smooth(0, 6, 62 - np.linalg.norm((V - [98, -60, 14]) * [.8, 1, .8], axis=1)) + 1.4 * (pt.noise(V, 22, 83) - .5)
-ft[0].push(seams); ar = turned([(40, -9), (50, -9), (54, -5), (54, 5), (50, 9), (40, 9)], [0, 3, 3, 3, 3, 0], (92, 17, 66), (0, 0, 1), seg=22, squash=(1.0, 1.22), ring=True, arc=1); ar[0].push(nick(85)); two("ankle", ar, "trim2", "foot_l", res=.8)
-two("foot", ft, "boot", blend("foot_l", "toe_l", (98, -40, 20), (0, -1, 0), 14), res=1.0)
+    d = bootplates(V); return -3.2 * np.exp(-(d / 2.1) ** 2) + .8 * smooth(2, 7, d) - 2.4 * g3(V, (62, -70, 52), (8, 9, 6)) - 1.8 * g3(V, (138, 30, 46), (8, 9, 9)) + .7 * (pt.noise(V, 34, 83, 1) - .5)
+ft[0].push(seams)
+def bootbone(V):
+    w = smooth(52, 74, V[:, 2]); u = smooth(-14, 14, (V - [98, -40, 20]) @ np.array([0, -1., 0])); return [("shin_l", w), ("foot_l", (1 - w) * (1 - u)), ("toe_l", (1 - w) * u)]
+two("foot", ft, "boot", bootbone, res=1.05)
 def sole(hi):
     n = 260 if hi else 22; a = np.arange(n) / n * math.tau; c_, s_ = np.cos(a), np.sin(a); k = (np.abs(c_) ** 2.7 + np.abs(s_) ** 2.7) ** (-1 / 2.7); rows = []
     for e, z in outline([(-60, 0), (-2.5, 0), (0, 3), (0, 20), (-1, 23), (-4, 26), (-60, 26)], [0, 2, 2, 1.5, 1.5, 2, 0], False, hi, arc=None if hi else 1): rows.append(np.stack([98 + (66 + e) * c_ * k * (1 + .04 * s_ * -1), -5 + (95 + e) * s_ * k, np.full(n, z)], -1))
     return outward(skin(np.array(rows), cap=(True, True)))
-so = pair(sole); so[0].push(nick(84, 2.2, 14)); two("sole", so, "trim2", blend("foot_l", "toe_l", (98, -40, 20), (0, -1, 0), 14), res=.8)
+so = pair(sole); so[0].push(lambda V, N: -3.4 * smooth(.80, .90, pt.noise(V * [1, 1, .4], 20, 84, 1)) * smooth(16, 26, np.abs(V[:, 2] - 13) + 13) + .5 * (pt.noise(V, 30, 85, 1) - .5)); two("sole", so, "boot", blend("foot_l", "toe_l", (98, -40, 20), (0, -1, 0), 14), res=.8)
 
 # ------------------------------------------------------------------ the bell
 BA = math.radians(29); AX = unit((0, math.sin(BA), -math.cos(BA))); MO = np.array(P(290, 553, 886)); L_ = 192; CRN = MO - AX * L_; UPB = np.array([0, math.cos(BA), math.sin(BA)])
@@ -228,9 +241,12 @@ def crackdist(V):
 def bellsculpt(V, N):
     out = (N @ -AX > -.6) & ((((V - CRN) - np.outer((V - CRN) @ AX, AX)) * N).sum(1) > 0); d = crackdist(V)
     lip = smooth(178, 196, (V - CRN) @ AX) * 1.6 * smooth(.68, .9, pt.noise(V, 22, 93)); hollow = 2.4 * g3(V, bellpt(1290, 440) + [0, 150, 0], (12, 60, 14)) + 2.2 * g3(V, bellpt(1130, 420) + [0, 150, 0], (10, 60, 12))
-    return np.where(out, -3.0 * smooth(1.2, -1.2, d) + .3 * smooth(5, 1.5, d) * smooth(-.5, 1.5, d) - hollow + 1.6 * (pt.noise(V, 40, 92) - .5), 0) - lip
-bl[0].push(bellsculpt); add("bell", bl, "bell", "bell", res=1.35)
-KC = MO + AX * 4 + UPB * 6; ck = turned([(0, -40), (36 * .72, -30), (40, -8), (40, 8), (26, 34), (0, 40)], [0, 22, 20, 20, 22, 0], KC, AX, UPB, seg=20, arc=3); ck[0].push(lambda V, N: 1.4 * (pt.noise(V, 26, 97) - .5) - 1.8 * g3(V, KC + UPB * 38, (9, 14, 9))); add("clapper", ck, "trim", "clap", res=1.0); add("clap_rod", turned([(0, -150), (11, -150), (11, -30), (0, -30)], [0, 3, 3, 0], KC, AX, UPB, seg=8, arc=1), "dark", "clap", res=.5)
+    return np.where(out, -3.0 * smooth(1.2, -1.2, d) + .3 * smooth(5, 1.5, d) * smooth(-.5, 1.5, d) - hollow + .9 * (pt.noise(V, 55, 92, 1) - .5), 0) - lip
+bl[0].push(bellsculpt); # the inside is unwrapped by itself, so its paint never lands on the lip
+_c = bl[1].V[bl[1].F].mean(1) - CRN; _n = unit(np.cross(bl[1].V[bl[1].F[:, 1]] - bl[1].V[bl[1].F[:, 0]], bl[1].V[bl[1].F[:, 2]] - bl[1].V[bl[1].F[:, 0]])); _in = (_n * unit(_c - np.outer(_c @ AX, AX))).sum(1) < -.35; _in |= (_c @ AX < 60) & (_n @ AX > .3)
+def _take(m, q): u, i = np.unique(m.F[q], return_inverse=True); return Mesh(m.V[u], i.reshape(-1, 3))
+add("bell", (bl[0], _take(bl[1], ~_in)), "bell", "bell", res=1.35, reach=5); add("bell_in", (bl[0], _take(bl[1], _in)), "bell", "bell", res=.8, reach=5, noao=True)
+KC = MO + AX * 4 + UPB * 6; ck = turned([(0, -40), (36 * .72, -30), (40, -8), (40, 8), (26, 34), (0, 40)], [0, 22, 20, 20, 22, 0], KC, AX, UPB, seg=20, arc=3); ck[0].push(lambda V, N: 1.4 * (pt.noise(V, 26, 97) - .5) - 1.8 * g3(V, KC + UPB * 38, (9, 14, 9))); add("clapper", ck, "bell", "clap", res=1.0); add("clap_rod", turned([(0, -150), (11, -150), (11, -30), (0, -30)], [0, 3, 3, 0], KC, AX, UPB, seg=8, arc=1), "dark", "clap", res=.5)
 
 # ------------------------------------------------------------------ ropes
 two("strap_b", sweep([P(330, 338, 838), P(350, 332, 822), P(360, 328, 806), P(366, 330, 784)], strap, tr, up=lambda p: unit(p * [.5, 1, 0] + [0, 0, 60]), lo=5, arc=1), "trim", "chest")
@@ -252,11 +268,17 @@ _i = {b[0]: i for i, b in enumerate(_b)}; BONES = [(n, _i[p] if p else -1, at) f
 import mats
 def bellpaint(t):
     c, h, g, e, m = mats.MATS["bell"](t); d = crackdist(t.p); inside = (((t.p - CRN) - np.outer((t.p - CRN) @ AX, AX)) * t.n).sum(1) < 0
-    base = np.array([200., 114, 56]); c = mats.mix(c, base * (.9 + .15 * t.n[:, 2:]), mats.smooth(7, 3, d)); c = mats.mix(c, np.array([255., 186, 108]), mats.smooth(3.4, 2.0, d) * mats.smooth(1.1, 1.8, d) * (d < 50) * .45); c = mats.mix(c, np.array([30., 12, 7]), mats.smooth(1.9, .8, d)); c = mats.mix(c, c * .42, inside * 1.0); return c, h, g * np.where(inside, .3, 1) * mats.smooth(-1, 2, d), e, m
+    ax = (t.p - CRN) @ AX; c = c * (.86 + .22 * mats.smooth(20, 190, ax))[:, None]; lp = mats.smooth(182, 189, ax) * mats.smooth(.25, .6, t.ao); c = mats.mix(c, np.array([246., 158, 80]), lp * .60); c = mats.mix(c, np.array([240., 150, 76]), np.exp(-((ax - 118) / 3.2) ** 2) * .55); c = mats.mix(c, c * .45, np.exp(-((ax - 125.5) / 2.6) ** 2) * .8); base = np.array([168., 94, 48]); c = mats.mix(c, base * (.9 + .15 * t.n[:, 2:]), mats.smooth(7, 3, d)); c = mats.mix(c, np.array([255., 186, 108]), mats.smooth(3.4, 2.0, d) * mats.smooth(1.1, 1.8, d) * (d < 50) * .45); c = mats.mix(c, np.array([30., 12, 7]), mats.smooth(1.9, .8, d)); c = mats.mix(c, c * .24, inside * 1.0); return c, h, g * np.where(inside, .3, 1) * mats.smooth(-1, 2, d), e, m
 def breastpaint(t):
     c, h, g, e, m = mats.MATS["bronze"](t); v = (t.p - np.array([X(332), -126, Z(446)])) * [1, .4, 1.05]; d = np.linalg.norm(v, axis=1) + 5 * (pt.noise(t.p, 16, 21) - .5); f = t.n[:, 1] < 0
     inn = mats.smooth(30, 16, d) * f; up = v[:, 2] * .8 + v[:, 0] * -.6; c = mats.mix(c, c * .34, inn * mats.smooth(-10, 14, up)); c = mats.mix(c, np.array([232., 142, 72]), inn * mats.smooth(-4, -22, up) * .55); c = mats.mix(c, np.array([255., 176, 98]), np.exp(-((d - 31) / 2.6) ** 2) * mats.smooth(4, -14, up) * f * .75); return c, h, g, e, m
-PAINT = {"breast": breastpaint, "bell": bellpaint, "visor_glass": lambda t: mats.glass(t, VC, VD, 26)}
+def skirtpaint(t):
+    c, h, g, e, m = mats.MATS["coat"](t); a, z, v = flapat(t.p); edge = np.minimum(z, np.minimum(a, 1 - a) * 400); out = mats.smooth(-.1, .3, (t.p[:, 0] * t.n[:, 0] + t.p[:, 1] * t.n[:, 1]) / np.hypot(t.p[:, 0], t.p[:, 1]))
+    for c_, w_, d_ in CUTS: q = (a - c_ - .012 * np.sin(v * 5)); c = mats.mix(c, c * .52, np.exp(-(q / (.008 + .014 * v)) ** 2) * mats.smooth(.25, .95, v) * .85); c = mats.mix(c, np.array([88., 80, 106]), np.exp(-((np.abs(q) - .036) / .017) ** 2) * mats.smooth(.30, 1, v) * .28)
+    c = mats.mix(c, c * .45, np.exp(-((edge - 13.5) / 1.7) ** 2) * out * .8); c = mats.mix(c, np.array([98., 87, 106]), mats.smooth(3.2, .8, edge) * out * .40); s = np.where(z < np.minimum(a, 1 - a) * 400, a * 480, t.p[:, 2]); dash = mats.smooth(.30, .20, np.abs((s / 13) % 1 - .5)); c = mats.mix(c, np.array([128., 112, 124]), dash * np.exp(-((edge - 8.5) / 1.2) ** 2) * out * .35); return c, h, g, e, m
+def solepaint(t):
+    c, h, g, e, m = mats.MATS["boot"](t); z = t.p[:, 2]; w = pt.noise(t.p, 12, 5, 2) * 3; c = mats.mix(c, np.array([240., 150, 76]), mats.smooth(17, 21, z + w * .6) * mats.smooth(.2, .5, t.ao) * .42); c = mats.mix(c, c * .5, mats.smooth(9, 2, z + w)); return c, h, g, e, m
+PAINT = {"sole_l": solepaint, "sole_r": solepaint, "skirt_l": skirtpaint, "skirt_r": skirtpaint, "breast": breastpaint, "bell": bellpaint, "bell_in": bellpaint, "visor_glass": lambda t: mats.glass(t, VC, VD, 26)}
 
 def CLIPS():
     import bellkeeper_moves as m; return m.clips(BONES)

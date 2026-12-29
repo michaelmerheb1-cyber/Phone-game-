@@ -1,3 +1,52 @@
 from crowdmoves import *
+FT = {"leg_l": "hoof_l", "leg_r": "hoof_r", "back_l": "heel_l", "back_r": "heel_r"}
+class Ram(Four):
+    """Hooves have a joint of their own and stay flat on the floor; the head carries a ton of iron, so everything starts from the horn."""
+    def set(s, p, sh, pit={}, ride=0.0, flat=1.0):
+        Four.set(s, p, sh, pit)
+        for b in s.legs: s.sole(p, b, pit.get(b, 0), flat)
+    def sole(s, p, b, pitch, flat=1.0):
+        W, t, q = p[b]; h = s.i[FT[b]]; v = s.at[h] - s.at[s.i[b]]; p[FT[b]] = (W.T @ R(pitch) if flat else np.eye(3), v * np.asarray(q) - v)
+    def ride(s, p, b, bend=0.0, hoof=0.0, tuck=1.0):
+        """This leg hangs from the body instead of standing."""
+        G, T, _, _ = s.rig.solve({n: v for n, v in p.items() if n in ("root", "body")}); B = s.i["body"]; k = s.i[b]; hip = T[B] + G[B] @ (s.at[k] - s.at[B]); W = G[B] @ R(bend); g = G[0]; p[b] = (g.T @ W, g.T @ (hip - T[0]) - (s.at[k] - s.at[0]), (1, 1, tuck)); v = s.at[s.i[FT[b]]] - s.at[k]; p[FT[b]] = (R(hoof), v * [1, 1, tuck] - v)
+    def _blend(s, p, a, k):
+        """k = 1 rides, 0 stands: used to lift the front end off the floor without a jump in the picture."""
+        for n in a:
+            for m in (n, FT[n]):
+                A, B = p[m], a[n][m]; q = [np.asarray(x, float) for x in (A[1], B[1])]; from scipy.spatial.transform import Rotation as Ro, Slerp
+                W = Slerp([0, 1], Ro.from_matrix(np.array([A[0], B[0]])))(k).as_matrix(); sa = np.asarray(A[2] if len(A) > 2 else (1, 1, 1), float); sb = np.asarray(B[2] if len(B) > 2 else (1, 1, 1), float); p[m] = (W, q[0] * (1 - k) + q[1] * k, tuple(sa * (1 - k) + sb * k)) if len(A) > 2 or len(B) > 2 else (W, q[0] * (1 - k) + q[1] * k)
+    def rear(s, p, o, l=(-30, 40), r=(-46, 55)):
+        a = {}
+        for b, (be, ho) in (("leg_l", l), ("leg_r", r)): z = dict(p); s.ride(z, b, be, ho, .90); a[b] = {b: z[b], FT[b]: z[FT[b]]}
+        s._blend(p, a, ease(o))
+    def walk(s, t, run=False):
+        if not run: p = Four.walk(s, t); p["head"] = R(4) @ p["head"]; return p
+        # the charge: a heavy gallop, head down, horn first
+        D = s.D / s.H; duty = .46; ph = {"back_l": 0, "back_r": .10, "leg_l": .46, "leg_r": .56}; sh, pt = {}, {}
+        for b, o in ph.items():
+            u = (t + o) % 1
+            if u < duty: k = u / duty; sh[b] = (0, -D * duty * (.5 - k), 0); pt[b] = 11 * ease((k - .65) / .35)
+            else: k = (u - duty) / (1 - duty); sh[b] = (0, -D * duty * (-.5 + (k * .35 + .65 * ease5(k))), .115 * math.sin(math.pi * k ** .85)); pt[b] = 11 * (1 - ease(k / .35)) - 9 * ease((k - .5) / .4) + 9 * ease((k - .86) / .14)
+        a = TAU * (t + .06); p = s.b0(z=-.020 + .018 * S(a), y=-.05, lean=5 + 5.5 * C(a), roll=1.6 * S(a), sq=.03 * C(a)); p["head"] = R(12 - 6 * C(a - .5), 0, 2 * S(a)); p["tail"] = R(-34 + 14 * C(a)); s.set(p, sh, pt); return p
+    def star(s, t):
+        """Rears up on every beat and lands with its whole weight."""
+        b = t * 4; q = b % 1; o = math.sin(math.pi * q) ** .85; g = 1 if int(b) % 2 else -1; lo = 1 - o; a = -27 * o; p = s.b0(z=.115 * o - .03 * lo, y=.03 * o, lean=a, roll=4 * o * g, yaw=5 * g * o, sq=.05 * lo); p["head"] = R(14 * lo + 9 * o, 0, -6 * g * o); p["tail"] = R(-10 - 26 * o)
+        s.set(p, {"back_l": (.01, 0, 0), "back_r": (-.01, 0, 0)}); s.rear(p, min(1, o * 1.6), *(((-34, 44), (-58, 66)) if g > 0 else ((-58, 66), (-34, 44)))); return p
+    def bang(s, t): p = Four.bang(s, t); return p
+    def lunge(s, t):
+        """The charge: sinks back on its haunches, horn aimed at the floor, one hoof tearing at it; then everything goes forward at once and the horn comes up through you."""
+        c = key(t, (0, 0.), (.30, 1.), (.44, 1.08), (.58, 0.)); f = key(t, (.42, 0.), (.64, 1.), (1, .86)); hook = key(t, (.54, 0.), (.70, 1.), (1, .55)); paw = math.sin(TAU * np.clip(t / .42, 0, 1) * 2 - 1.2) * (1 if .05 < t < .42 else 0) * ease(t / .1) * (1 - ease((t - .34) / .08)); sk = c * math.sin(t * 95) * .4
+        p = s.b0(z=-.045 * c - .01 * f, y=.17 * c - .30 * f, lean=8 * c - 10 * f * (1 - hook) - 13 * hook, roll=sk, yaw=-4 * c, sq=.09 * c - .03 * f); p["head"] = R((21 * c + 16 * f * (1 - hook) - 26 * hook) * s.hr, 0, -6 * c * (1 - f)); p["tail"] = R(-52 * c - 20 * f, 0, 10 * sk)
+        s.set(p, {"leg_l": (.02 * c, .06 * c - .34 * f, .06 * math.sin(math.pi * np.clip((t - .42) / .22, 0, 1))), "leg_r": (-.02 * c, (.05 + .08 * paw) * c - .28 * f, max(0, -paw) * .05 * c + .04 * math.sin(math.pi * np.clip((t - .44) / .22, 0, 1))), "back_l": (.02 * c, .03 * c - .04 * f, 0), "back_r": (-.02 * c, .02 * c - .12 * f, 0)}, {"leg_r": 16 * max(0, -paw) * c, "back_l": 14 * f, "back_r": 18 * f}); return p
+    def die(s, t):
+        """The front legs go first: it ploughs down on its horn, rolls onto its side, settles, and the fire in its eyes goes out."""
+        kn = key(t, (0, 0.), (.06, .12), (.26, 1.)); k = key(t, (.22, 0.), (.60, 1.), e=lambda u: u ** 1.7 if u > 0 else 0); b = math.sin(math.pi * np.clip((t - .60) / .16, 0, 1)); b2 = math.sin(math.pi * np.clip((t - .76) / .12, 0, 1)); H = s.H; dn = kn * (1 - k); an = 90 * k - 9 * b - 3 * b2; wob = S(t * 60) * (1 - t) * 1.2
+        w = .43; p = {"root": (R(0, an, 10 * k), np.array([.30 * k, -.10 * kn, w * math.sin(math.radians(min(an, 90))) + .02 * b]) * H), "body": (R(12 * dn - 3 * k, 0, 0), np.array([0, -.03 * dn, -.06 * dn]) * H, (1 + .03 * b, 1, 1 - .05 * dn - .03 * b)), "head": R(5 * dn + key(t, (.3, 0.), (.60, -12.), (.72, 16.), (1, 9.)), 0, 14 * k - 16 * b), "tail": R(key(t, (0, 0.), (.4, 40.), (.8, 0.), (1, -20.)), 0, 34 * k)}
+        for n, o, q in (("leg_l", .03, 1), ("leg_r", .0, -1), ("back_l", .06, 1), ("back_r", .09, -1)):
+            u = t - o; fr = n.startswith("leg"); z = key(u, (0, 0.), (.20, 1.), (.44, .5), (.60, 1.), (.72, .35), (.86, .55), (1, .25)); p[n] = (R((-34 if fr else 22) * dn * (1 if fr else .3) + (30 if q > 0 else -24) * z * k), np.array([0, 0, .06 * dn * fr]) * H, (1, 1, 1 - .26 * dn * fr)); p[FT[n]] = R((34 if fr else -18) * z * max(dn, k))
+        off = key(t, (.62, 0.), (.70, .7), (.74, .2), (.86, 1.)); p["eyes"] = (np.eye(3), np.array([0, 26 * off, 0]), (1, 1, max(.04, 1 - off))); return p
+    def rise(s, t):
+        p = Four.rise(s, t); k = ease((t - .30) / .30); p["eyes"] = (np.eye(3), np.array([0, 22 * (1 - k), 0]), (1, 1, max(.05, k))); return p
 def clips(rig):
-    f = {"leg_l": (128, -160, 0), "leg_r": (-128, -160, 0), "back_l": (112, 168, 0), "back_r": (-112, 168, 0)}; m = Four(rig, 460, .72, f, heavy=.8, lift=.09); m.half = .40; return m.all(1.9 / 1.8 * 460)
+    f = {"leg_l": (130, -124, 0), "leg_r": (-130, -124, 0), "back_l": (110, 176, 0), "back_r": (-110, 176, 0)}; m = Ram(rig, 460, .72, f, heavy=.8, lift=.085); m.L = 300; m.hr = .74; c, e = m.all(1.9 / 1.8 * 460); return c, {**e, "deep": .62}

@@ -6,7 +6,7 @@ parts = []
 def add(name, pair_, mat, bone, **k): parts.append(Part(name, pair_, mat, bone, **k)); return pair_
 J = dict(gun=(0, 0, 0), barrels=(0, -120, 0), crank=(-58, -22, 4), belt1=(40, -58, -26), belt2=(62, -52, -62), belt3=(40, -44, -98))
 A = lambda a, x=0, z=0: np.array([x, -a, z], float); FW = (0, -1, 0)
-def nick(seed, amt=1.5, sc=13): return lambda V, N: -amt * .5 * smooth(.70, .92, pt.noise(V, sc * 1.8, seed)) + .9 * (pt.noise(V, 34, seed + 1) - .5)
+def nick(seed, amt=1.5, sc=13): return lambda V, N: -amt * .5 * smooth(.92, .99, pt.noise(V, sc * 1.6, seed, 3)) + .4 * (pt.noise(V, 44, seed + 1, 1) - .5)
 def tube(a0, a1, r, ri=None, at=(0, 0), seg=16, rnd=2.5, lip=0):
     p = [(ri or 0, a0), (r, a0), (r, a1), (ri or 0, a1)]
     return turned(p, [0, rnd, rnd, 0] if not ri else rnd, A(0, *at), FW, seg=seg, ring=bool(ri), arc=1)

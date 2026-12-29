@@ -82,7 +82,8 @@ void fragment() {
 	float dist = length(to);
 	vec3 dir = to / dist;
 	vec3 haze = haze_color(dir);
-	float rim = pow(1.0 - max(0.0, dot(n, -dir)), 2.4);
+	float body = smoothstep(0.004, 0.05, dot(c, vec3(0.4, 0.4, 0.2)));
+	float rim = body * pow(1.0 - max(0.0, dot(n, -dir)), 2.4);
 	float sky = 0.55 + 0.45 * n.y;
 	vec3 l = hall_night.rgb * (0.95 + 1.1 * sky) * mix(1.25, 0.7, lit) + hall_light.rgb * (0.45 + 0.75 * sky) * (0.18 + 0.95 * lit);
 	l += v_move * 1.1 + hall_light.rgb * v_wave * mix(0.22, 0.7, hero);
@@ -90,7 +91,7 @@ void fragment() {
 	vec3 o = c * l * bright;
 	o += rim * hall_light.rgb * v_wave * 1.3 * (1.0 - hero);
 	o += rim * (haze * 0.55 + hall_light.rgb * 0.16 * lit + hall_night.rgb * 0.9 * (1.0 - hero)) * (0.35 + 0.65 * sky);
-	o += pow(1.0 - max(0.0, dot(n, -dir)), 2.0) * smoothstep(-0.2, 0.9, n.y) * hall_light.rgb * vec3(1.0, 0.72, 0.6) * (0.16 + 0.34 * lit) * (1.0 - hero);      // firelight along the top edges, as on the sheets
+	o += pow(1.0 - max(0.0, dot(n, -dir)), 2.0) * smoothstep(-0.2, 0.9, n.y) * hall_light.rgb * vec3(1.0, 0.72, 0.6) * (0.16 + 0.34 * lit) * (1.0 - hero) * body;      // firelight along the top edges, as on the sheets
 	{      // lamps on both walls, the window behind and the hero's own fire, mirrored in polished metal
 		vec3 v = -dir;
 		vec3 metal = mix(vec3(1.0), c * 2.8, 0.80);
@@ -102,7 +103,7 @@ void fragment() {
 	}
 	o *= 1.0 / (1.0 + 0.22 * hero * max(o.r, o.g));
 	o *= 1.0 / (1.0 + 0.42 * (1.0 - hero) * smoothstep(0.2, 0.6, calm) * max(o.r, o.g));      // big ones keep their paint under strong light
-	o += pow(1.0 - max(0.0, dot(n, -dir)), 3.5) * vec3(0.34, 0.38, 0.80) * edge;
+	o += pow(1.0 - max(0.0, dot(n, -dir)), 3.5) * vec3(0.34, 0.38, 0.80) * edge * body;
 	float edge_on = pow(1.0 - max(0.0, dot(normalize(v_n), -dir)), 1.3);
 	vec3 hot = mix(c * vec3(1.6, 1.35, 1.1) + vec3(0.12, 0.06, 0.0), vec3(1.0, 0.34, 0.05), clamp(edge_on * 0.95 - 0.22, 0.0, 0.70) * (1.0 - hero)) * (1.0 + 0.35 * beat_pulse() * dance);
 	o = mix(o, hot, own);
@@ -127,7 +128,7 @@ void fragment() {
 		}
 		float line = d2 - d1;
 		o *= 1.0 - 0.75 * smoothstep(0.10 + 0.30 * worn, 0.0, line) * worn;      // burnt lips
-		float crack = smoothstep(0.03 + 0.17 * worn, 0.01, line) * smoothstep(0.0, 0.3, worn);
+		float crack = smoothstep(0.03 + 0.17 * worn, 0.01, line) * smoothstep(0.0, 0.3, worn) * mix(0.0, 1.0, body);
 		o = mix(o, vec3(1.0, 0.50, 0.10) * (1.1 + 0.4 * beat_pulse()), crack);
 	}
 	float f = haze_amount(dist) * thin;
