@@ -512,7 +512,7 @@ func _ring() -> void:
 
 
 func _on_die() -> void:
-	if state == "play": sim.reroll()
+	if state == "play" and sim.reroll(): _checkpoint()
 
 
 var _from := "pause"

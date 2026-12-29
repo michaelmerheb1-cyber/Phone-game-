@@ -366,12 +366,9 @@ func _stats(w: float, foot: float) -> void:
 ## nothing is picked before he is under it. Then the one he took stays a moment and the other goes.
 func _offer(w: float, foot: float) -> void:
 	for g in sim.gates:
-		if g.z > 3.0 or g.z < -33.0: continue      # nine seconds to read it
-		# from the second hall on, what he has picked before needs no card until he is close: the banner says it all
-		var from_ := -33.0
-		if g.kind != "rune" and sim.hall_no > 1 and known.has(_name_of(g.kind, g.l)) and known.has(_name_of(g.kind, g.r)): from_ = -15.0
-		if g.z < from_: break
-		var show := smoothstep(from_, from_ + 2.0, g.z)
+		# Both choices must be readable whenever the reroll button can be used.
+		if g.z > 3.0 or g.z < -38.0: continue
+		var show := smoothstep(-38.0, -36.0, g.z)
 		if g.used and g.has("took"): known[_name_of(g.kind, g.l if g.took == 0 else g.r)] = true
 		if g.used: show = 1.0 - smoothstep(1.4, 3.0, g.z)
 		var tall_ := 106.0 if g.kind == "rune" else 64.0      # only as tall as its words need, so the floor stays in sight

@@ -36,6 +36,19 @@ func _init() -> void:
 	for j in 500:
 		assert(s.reroll())
 		assert("shadow" not in [gate.l, gate.r])
+	assert(s.rune_gates == 1)
+	for kind in ["rune", "gem"]:
+		for distance in [120.0, 300.0]:
+			var trial := Sim.new(3)
+			trial._gate(kind, distance)
+			var offer: Dictionary = trial.gates[0]
+			offer.z = -10.0
+			trial.dice = 100
+			for roll in 100:
+				var previous := [offer.l, offer.r]
+				assert(trial.reroll())
+				assert(offer.l != offer.r and offer.l not in previous and offer.r not in previous)
+			assert(trial.rune_gates == (1 if kind == "rune" else 0))
 	s.seals = 20
 	s.offers = []
 	for id in ["broken", "lucky", "clean"]:

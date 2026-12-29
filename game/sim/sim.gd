@@ -723,7 +723,7 @@ func _gate(kind: String, at: float) -> void:
 const KIN := {"damage": 0, "wild_damage": 0, "rate": 1, "wild_rate": 1, "healing": 2, "wild_health": 2, "armor": 3, "charge": 4, "wild_bell": 4}
 
 
-func _fill_gate(g: Dictionary) -> void:
+func _fill_gate(g: Dictionary, previous: Array = []) -> void:
 	if g.kind == "surge":
 		# long and gentle against short and huge, or something the bell and the lamps do
 		var pair := [{"m": 5.0, "s": 9.0}, {"m": 10.0, "s": 5.0}] if g.at < STRETCH else [{"m": 20.0, "s": 5.0}, {"m": 50.0, "s": 2.4}]
@@ -734,9 +734,10 @@ func _fill_gate(g: Dictionary) -> void:
 	var pool: Array = []
 	if g.kind == "gem":
 		# one side is safe, the other gives more and takes something
-		g.l = ["damage", "rate", "healing", "armor", "charge"][rng.randi() % 5]
+		var safe_picks := ["damage", "rate", "healing", "armor", "charge"].filter(func(q): return q not in previous)
+		g.l = safe_picks[rng.randi() % safe_picks.size()]
 		var other: Array = ["wild_damage", "wild_rate", "wild_bell", "wild_health"] if hall_no > 1 or g.at > 200.0 else ["damage", "rate", "healing", "armor", "charge"]
-		other = other.filter(func(q): return KIN[q] != KIN[g.l])      # never the same thing twice, small and large
+		other = other.filter(func(q): return q not in previous and KIN[q] != KIN[g.l])      # never the same thing twice, small and large
 		g.r = other[rng.randi() % other.size()]
 		if rng.randf() < 0.5:
 			var q = g.l
@@ -744,13 +745,13 @@ func _fill_gate(g: Dictionary) -> void:
 			g.r = q
 		return
 	else:
-		pool = rune_pool()
-		if hall_no == 1 and rune_gates < 2:      # a run starts weak: nothing joins before the first rush is over
+		pool = rune_pool().filter(func(q): return q not in previous)
+		if previous.is_empty(): rune_gates += 1
+		if hall_no == 1 and rune_gates <= 2:      # a run starts weak: nothing joins before the first rush is over
 			var plain := pool.filter(func(q): return evolution_with(q).is_empty())
-			if plain.size() > 1: pool = plain
+			if not plain.is_empty() and plain.any(func(q): return q != plain[0]): pool = plain
 	g.l = pool[rng.randi() % pool.size()]
 	# now and then one side finishes something you already carry
-	if g.kind == "rune": rune_gates += 1
 	if g.kind == "rune" and rng.randf() < (0.4 if rune_gates < 4 or (shown_evolve and rune_gates != 5) else 1.0):
 		var done: Array = pool.filter(func(q): return not evolution_with(q).is_empty())
 		if not done.is_empty():
@@ -830,7 +831,8 @@ func reroll() -> bool:
 	for g in gates:
 		if g.kind != "surge" and not g.used and g.z < -3.0:
 			dice -= 1
-			_fill_gate(g)
+			var previous := [g.l, g.r] if g.has("l") and g.has("r") else []
+			_fill_gate(g, previous)
 			ev("dice")
 			return true
 	return false
