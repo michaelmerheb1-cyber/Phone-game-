@@ -152,6 +152,14 @@ func title(save: Dictionary, news := "") -> void:
 			b.add_child(bar)
 			b.move_child(bar, 0)
 		c.add_child(b)
+	else:      # the tower stands: the next thing is what a keeper can still learn
+		for k in DB.keepers:
+			var r_ := int(save.ranks.get(k.id, 0))
+			if r_ < 3:
+				var b := _b("Teach %s\n%d of %d embers" % [k.name, mini(int(save.embers), [15, 40, 90][r_]), [15, 40, 90][r_]], "keepers", "", int(save.embers) >= [15, 40, 90][r_], 19)
+				b.custom_minimum_size.y = 62
+				c.add_child(b)
+				break
 	c.add_child(_b("Play", "play", "", true, 34))
 	var vows_open := false
 	for q in n: vows_open = vows_open or DB.tower[q].has("vow")
@@ -248,7 +256,7 @@ func keepers(save: Dictionary, own: Array) -> void:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
 		if save.keeper != k.id: h.add_child(_b("Choose", "wear", k.id, true, 17))
-		var b := _b(next + ("\n%d embers" % [15, 40, 90][rank] if rank < 3 else ""), "rank", k.id, false, 14)
+		var b := _b(next + ("\n%d embers" % [15, 40, 90][rank] if rank < 3 else ""), "rank", k.id, false, 16)
 		b.disabled = rank >= 3 or int(save.embers) < [15, 40, 90, 0][rank]
 		h.add_child(b)
 		for q in h.get_children(): q.custom_minimum_size.y = 48
@@ -462,7 +470,12 @@ func dead(new_best: bool, gain: int, fresh: Array, save: Dictionary) -> void:
 		var near: bool = int(save.embers) >= int(f.cost)
 		c.add_child(_row("Floor %d: %s" % [int(save.floors) + 1, f.name], f.text, "Ready to build" if near else "%d / %d" % [int(save.embers), int(f.cost)], float(save.embers) / f.cost, near))
 	for d in fresh: c.add_child(Kit.label("Deed done: %s" % d.text, 16, Color("#ffd98a")))
-	c.add_child(_build())
+	var more := _build()      # what the run was made of waits behind a tap
+	more.visible = false
+	var peek := Kit.button("What I carried", func(): more.visible = not more.visible, false, 18)
+	peek.custom_minimum_size.y = 46
+	c.add_child(peek)
+	c.add_child(more)
 	if not sim.revived:
 		c.add_child(_b("Get back up, once a run", "revive", "", false, 21))
 	c.add_child(_b("Go to the tower", "home", "", true, 28))

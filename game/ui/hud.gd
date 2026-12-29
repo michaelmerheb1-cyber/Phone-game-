@@ -82,9 +82,9 @@ func _teach() -> void:
 
 ## One short shout over the hero, where nothing else is written.
 func shout(t: String) -> void:
-	_ring_word = t
-	_ring_good = 2
-	_ring_t = 1.0
+	toast = t
+	toast_icon = []
+	toast_t = 1.2
 
 
 func _text(at: Vector2, t: String, fs: int, c: Color, align := 0, f: Font = Kit.TITLE, edge := 6) -> void:
@@ -125,7 +125,8 @@ func _draw() -> void:
 		var a := lerpf(PI - a0, TAU + a0, i / 20.0)
 		pts.append(c + Vector2(cos(a), sin(a)) * 27.0)
 	if q < 0.98: draw_colored_polygon(pts, Color(0.09, 0.02, 0.02, 0.86))       # the empty part of the glass
-	_text(c + Vector2(0, 8), DB.short(maxf(1.0, ceilf(sim.hp)) if sim.phase != "dead" else 0.0), 21, Color.WHITE, 1)
+	var hpv := maxf(1.0, ceilf(sim.hp)) if sim.phase != "dead" else 0.0
+	_text(c + Vector2(0, 8), str(int(hpv)) if hpv < 10000.0 else DB.short(hpv), 21 if hpv < 1000.0 else 19, Color.WHITE, 1)
 	var ar := sim.armor()
 	if ar > 0.0:
 		draw_style_box(Kit.box(Color("#1d0d0bdd"), Color("#9aa3b5"), 9, 2, 0), Rect2(c.x - 27, top + 72, 54, 20))
@@ -179,7 +180,15 @@ func _draw() -> void:
 			elif heavy >= 18.0:
 				under = "Heavy: gun %d%% slower" % int(roundf(100.0 - 100.0 * (100.0 + sim.S.weight_now * 0.62) / (100.0 + (sim.S.weight_now + heavy) * 0.62)))
 				ucol = Color("#ff9d8a")
+			if e.is_empty() and g.has("next"):
+				var what: String = {"big": "big ones", "swarm": "a swarm", "doors": "shield doors"}[g.next]
+				if o in Sim.GOOD[g.next]:
+					under = "Next: %s. This fits" % what
+					ucol = Color("#b9ff9a")
+				elif under == "": under = "Next: %s" % what
 		# beside the bell, so it never lies over the hero
+		if g.kind == "gem" and sim.bell > 0.75 and g.z > -26.0:
+			under = "Ring on the beat here: take it twice"
 		var r := Rect2(12, foot - 150.0, w - 126.0, 76.0)
 		draw_style_box(Kit.box(Color(info.color.darkened(0.55), 0.90 * show), Color(info.color.lightened(0.25), show), 13, 2, 0), r)
 		var tip := 9.0 * (1.0 if s == 1 else -1.0)
@@ -211,22 +220,24 @@ func _draw() -> void:
 	if _ring_t > 0.0:
 		var a := clampf(_ring_t * 4.0, 0.0, 1.0)
 		var up := (0.9 - _ring_t) * 26.0
-		var rw := Kit.TITLE.get_string_size(_ring_word, HORIZONTAL_ALIGNMENT_LEFT, -1, [18, 24, 32][_ring_good]).x * 0.5 + 12.0
-		_text(Vector2(clampf(hero_px.x, rw, w - rw), hero_px.y - 18.0 - up), _ring_word, [18, 24, 32][_ring_good], Color([Color("#b8a8b8"), Color("#ffd98a"), Color("#fff2a0")][_ring_good], a), 1, Kit.TITLE, int(9 * a))
+		# how well it was rung stands over the bell itself
+		_text(Vector2(w - 12.0, foot - 160.0 - up * 0.5), _ring_word, [18, 21, 26][_ring_good], Color([Color("#b8a8b8"), Color("#ffd98a"), Color("#fff2a0")][_ring_good], a), 2, Kit.TITLE, int(9 * a))
 	# surge
-	if sim.surge_t > 0.0:
+	# one line of news at a time, always in the same place under the bars
+	var slot := top + (128.0 if sim.boss < 0 else 196.0)
+	if sim.surge_t > 0.0 and note_t <= 0.0:
 		var p := 1.0 + 0.08 * sin(clock * 22.0)
-		_text(Vector2(w * 0.5, h * 0.5 - 60), "x%d" % int(sim.surge), int(74 * p), Kit.BLUE, 1, Kit.TITLE, 14)
-		_bar(Rect2(w * 0.5 - 60, h * 0.5 - 48, 120, 12), sim.surge_t / 6.0, Kit.BLUE)
+		_text(Vector2(w * 0.5, slot + 14.0), "x%d" % int(sim.surge), int(54 * p), Kit.BLUE, 1, Kit.TITLE, 14)
+		_bar(Rect2(w * 0.5 - 50, slot + 24.0, 100, 11), sim.surge_t / 6.0, Kit.BLUE)
 	# words
 	if note_t > 0.0:
-		var ny := h * (0.27 if sim.surge_t > 0.0 else 0.36)
+		var ny := slot + 8.0
 		if note == "":       # a hint: down by the thumb, on its own plate
 			ny = top + (98.0 if sim.boss < 0 else 172.0)
 			var hw := minf(w - 20.0, Kit.TEXT.get_string_size(note_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 30.0)
 			draw_style_box(Kit.box(Color(0.08, 0.03, 0.05, 0.96 * clampf(note_t * 3.0, 0.0, 1.0)), Color(Kit.BRONZE, clampf(note_t * 3.0, 0.0, 1.0)), 12, 2, 0), Rect2(w * 0.5 - hw * 0.5, ny + 6, hw, 32))
 		var a := clampf(note_t * 3.0, 0.0, 1.0)
-		var fs := 46
+		var fs := 38
 		while fs > 26 and Kit.TITLE.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40: fs -= 2
 		_text(Vector2(w * 0.5, ny), note, fs, Color(1, 0.9, 0.72, a), 1, Kit.TITLE, int(12 * a))
 		if note_small != "": _text(Vector2(w * 0.5, ny + 28), note_small, 18 if Kit.TEXT.get_string_size(note_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x < w - 44 else 15, Color(1, 0.85, 0.65, a), 1, Kit.TEXT, int(7 * a))
@@ -236,8 +247,8 @@ func _draw() -> void:
 		if not toast_icon.is_empty() and age < 0.62:       # what you took, big, over the hero
 			var z := 78.0 * (0.55 + 0.45 * minf(1.0, age * 9.0)) * (1.0 + 0.25 * maxf(0.0, 0.16 - age))
 			Icon.paint(self, Rect2(hero_px + Vector2(-z * 0.5, -z - 8.0 - age * 26.0), Vector2(z, z)), toast_icon[0], toast_icon[1], toast_icon[0].name.left(1))
-		var tx := clampf(hero_px.x, 90.0, w - 90.0)
-		_text(Vector2(tx, hero_px.y - (14.0 if toast_icon.is_empty() or age >= 0.62 else -12.0) - (66.0 if _ring_t > 0.0 else 0.0) - age * 8.0), toast, 21, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
+		var quiet := note_t > 0.0 or sim.surge_t > 0.0
+		if not quiet: _text(Vector2(w * 0.5, slot), toast, 23, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
 	if show_fps: _text(Vector2(8, foot - 12), fps_text, 13, Color("#b9ffb0"), 0, Kit.TEXT, 4)
 
 

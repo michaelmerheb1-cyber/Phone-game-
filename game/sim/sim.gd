@@ -18,12 +18,12 @@ const BPM := 120.0
 const PIECE := 8.0         ## the hall is laid in pieces this long
 const BOSS_K := 55         ## the piece where the boss waits
 const GOLD := 0.12
-static var RAMP := 22.0
+static var RAMP := 36.0
 static var BEND := 1.8          ## above 1: the hall starts gentle and turns hard later
 static var FILL := 0.30      ## share of empty places that hold one anyway, at the door
 static var FILL2 := 0.58     ## and what is added on the way to the boss
-static var BOSS := 45.0
-static var BOSS2 := 70.0
+static var BOSS := 80.0
+static var BOSS2 := 40.0
 static var FIRST := 16.0
 static var HURT := 1.0
 const GX := 9
@@ -93,6 +93,7 @@ var bell_on := 0.0         ## seconds left of ringing
 var bell_again := 0.0
 var auto_bell := true
 var light := 0.16          ## how much of the hall is lit. Kills raise it, monsters that get past put it out
+var last_perfect := -9.0
 var toll := 0              ## bells in a row rung right on the beat
 var rung := ""             ## how well the last ring was timed: weak, good, perfect
 var flare_on := 0.0
@@ -148,6 +149,7 @@ var boss_crowd := 2.0
 var boss_wind := 0.0       ## seconds left of a swing you can still break
 var boss_move := ""
 var boss_mad := false
+var boss_side := 0
 var boss_near := 0.0       ## seconds it stays close after it marched up
 var boss_worn := 0         ## how broken it looks, 0 to 3
 var _boss_room := 0.0      ## how much more it can lose right now. Beyond that the wax holds
@@ -342,6 +344,8 @@ func start_hall(id: String) -> void:
 	stun = 0.0
 	dice += 1 + int(stat("dice"))
 	hp = minf(S.hp, hp + S.hp * 0.35)
+	_behind = []
+	_hard = 0
 	gust_n = 0
 	gust_t = 0.0
 	_lay_course()
@@ -400,13 +404,23 @@ const LETTER := {"c": "cinderling", "g": "gilt", "l": "lead", "p": "censer", "r"
 
 
 var _odd := false
+var _behind: Array = []      ## when the wave behind the last gate sets out, and which
+var _hard := 0              ## how many of its rows are still to come
 var _big := ""
 var _big_t := -9.0
 
 
 func _spawn_row(z: float) -> void:
 	_odd = not _odd
+	if not _behind.is_empty() and t >= _behind[0] and phase == "walk":
+		_hard = WAVE[_behind[1]].size()
+		var first: Array = WAVE[_behind[1]].duplicate()
+		first.append_array(rows)
+		rows = first
+		_behind = []
 	if rows.is_empty(): _queue_wave()
+	var tough := HARD if _hard > 0 else 1.0      # it is stronger than the rest: the rune that fits makes up for it
+	_hard = maxi(0, _hard - 1)
 	var r: String = rows.pop_front()
 	for i in 9:
 		var ch := r[i]
@@ -427,7 +441,7 @@ func _spawn_row(z: float) -> void:
 			else:
 				_big = id
 				_big_t = t
-		var j := spawn(DB.kind[id], (i - 4) * COL + rng.randf_range(-0.07, 0.07), z + rng.randf_range(-0.1, 0.1))
+		var j := spawn(DB.kind[id], (i - 4) * COL + rng.randf_range(-0.07, 0.07), z + rng.randf_range(-0.1, 0.1), tough)
 		# deeper in, some can not wait: they break out of the row and run
 		if j >= 0 and id == "cinderling" and rng.randf() < RUNNERS * smoothstep(40.0, 85.0, t + (hall_no - 1) * 60.0): mv[j] += rng.randf_range(2.0, 4.0)
 
@@ -476,6 +490,9 @@ func _remove(i: int) -> void:
 
 func _gate(kind: String, at: float) -> void:
 	var g := {"kind": kind, "at": at, "z": dist - at, "used": false}
+	if kind == "rune" and rune_gates > 0:      # what comes right behind this gate, so the choice has a reason
+		g.next = ["big", "swarm", "doors"][rng.randi() % 3]
+		_behind = [t + 6.6, g.next]
 	_fill_gate(g)
 	gates.append(g)
 	ev("gate")
@@ -517,10 +534,28 @@ func _fill_gate(g: Dictionary) -> void:
 	g.r = g.l
 	while g.r == g.l:
 		g.r = pool[rng.randi() % pool.size()]
+	if g.has("next"):      # one side always fits what comes, the other never does
+		var fits: Array = pool.filter(func(q): return q in GOOD[g.next] and q != g.l)
+		if not (g.l in GOOD[g.next]):
+			if not fits.is_empty(): g.r = fits[rng.randi() % fits.size()]
+		elif g.r in GOOD[g.next]:
+			var not_: Array = pool.filter(func(q): return not (q in GOOD[g.next]) and q != g.l)
+			if not not_.is_empty(): g.r = not_[rng.randi() % not_.size()]
 	if rng.randf() < 0.5:
 		var q = g.l
 		g.l = g.r
 		g.r = q
+
+
+## The wave behind a gate, and what helps against it.
+const WAVE := {
+	"big": ["..r...r..", ".........", "...b.....", ".c.c.c.c.", "r.......r", ".........", ".....b..."],
+	"swarm": ["ccccccccc", "ccccccccc", "ccccccccc", "ccccccccc", "ccccccccc", "ccccccccc", "ccccccccc", "ccccccccc"],
+	"doors": ["ddd...ddd", "ccccccccc", "...ddd...", "ccccccccc", "dd.....dd", "ccccccccc"]}
+const GOOD := {
+	"big": ["heavy", "bore", "fourth", "drill", "ahead", "marks", "burn", "cannon", "echo", "rot"],
+	"swarm": ["side", "arc", "triple", "crank", "shadow", "wild", "doors", "halo", "drill"],
+	"doors": ["light", "loaded", "fever", "shoulder", "toll", "big", "moth"]}
 
 
 ## Runes you can see leaving the gun. Every second gate has one.
@@ -565,6 +600,10 @@ func _take(g: Dictionary) -> void:
 				ev("surge", o.m)
 	elif g.kind == "gem":
 		add_gem(o)
+		if time - last_perfect < 1.8:      # rung on the beat right under it: take it twice
+			add_gem(o)
+			count("double")
+			ev("double")
 		match o:      # the safe side also helps right now
 			"damage": surge = 5.0; surge_t = 3.0; ev("surge", 5.0)
 			"rate": fire_t = maxf(fire_t, 6.0)
@@ -576,6 +615,7 @@ func _take(g: Dictionary) -> void:
 		var e := evolution_with(o)
 		if not e.is_empty(): evolved[e.id] = true
 		add_rune(o)
+		if g.has("next") and o in GOOD[g.next]: match_t = 9.0
 		ev("rune", x, 0.0, 0.0, o)
 		if not e.is_empty():
 			count("evolve")
@@ -696,8 +736,10 @@ static var GLOW := 0.003      ## light from one small kill
 static var DIM := 0.024        ## light lost when a small one gets past
 static var LATE := 2.2         ## how much harder they hit at the end of a hall
 static var SWARM := 0.40       ## how many more come when the hall burns bright
+static var HARD := 1.8
+static var FIT := 2.2          ## how much harder the gun hits for a while after a rune that fits the next wave
 static var RUNNERS := 0.13     ## share of the crowd that runs, late in a hall
-static var BAND := 0.5         ## how far the crowd toughens up when the gun is ahead of the hall
+static var BAND := 0.25        ## how far the crowd toughens up when the gun is ahead of the hall
 static var SOFT := 0.32        ## how weak the crowd is at the door of the first hall
 
 
@@ -796,6 +838,7 @@ func ring(by_itself := false) -> void:
 	rung = "good" if by_itself else "weak" if off > 0.30 else ("perfect" if off <= 0.17 else "good")
 	toll = toll + 1 if rung == "perfect" else (toll if rung == "good" else 0)
 	tally.toll = maxi(tally.get("toll", 0), toll)
+	if rung == "perfect": last_perfect = time
 	_ring_now()
 	if stat("bell_twice") > 0.0: bell_again = 0.5
 
@@ -859,6 +902,7 @@ func shot_damage() -> float:
 	if hp < S.hp * 0.5: d *= 1.0 + stat("low_dmg")
 	if stat("full_dmg") > 0.0 and hp >= S.hp * 0.98: d *= 1.0 + stat("full_dmg")
 	d *= 0.75 + 0.5 * light
+	if match_t > 0.0: d *= FIT
 	if stat("wall") > 0.0:
 		d *= 1.0 + 0.9 * stat("wall") * maxf(stat("wall_mid"), clampf((absf(x) - 1.2) / 2.0, 0.0, 1.0))
 	return d
@@ -948,6 +992,14 @@ func _volley(pack: float, fans: int, pairs: int) -> void:
 func _start_boss() -> void:
 	phase = "boss"
 	boss_def = DB.boss[DB.hall[hall_id].boss]
+	for j in n:      # it lands so hard that nothing in front of it stays standing
+		if mhp[j] > 0.0:
+			ev("die", mx[j], mz[j], mr[j], mk[j])
+			gold += DB.monsters[mk[j]].gold * GOLD * S.goldx
+	kills += n
+	n = 0
+	rows.clear()
+	ev("land")
 	var i := spawn(0, 0.0, -30.0)
 	if i < 0:
 		n -= 1
@@ -1001,9 +1053,16 @@ func _boss_think(dt: float) -> void:
 		# they keep coming in rows, faster once it is furious
 		boss_crowd = 1.25 if not angry else 0.85
 		_odd = not _odd
-		for q in 8 + hall_no:
+		boss_side += 1
+		if boss_side % 2 == 0:      # and a pack from the side, close by
+			var sd_ := -1.0 if boss_side % 4 == 0 else 1.0
+			for q in 9:
+				var j := spawn(0, sd_ * (HALF - 0.1 - 0.75 * (q % 3)), -7.5 - 1.0 * (q / 3) - rng.randf() * 0.3, 2.4)
+				if j >= 0: mage[j] = -0.08 * q
+			ev("climb", sd_ * HALF, -8.0)
+		for q in 9 + hall_no:
 			var side := -1.0 if q % 2 == 0 else 1.0
-			var i := spawn(0, side * (0.45 + 0.8 * (q / 2)) if q < 8 else rng.randf_range(-3.0, 3.0), -17.5 - (q % 2) * 1.1 - rng.randf() * 0.4, 2.0)
+			var i := spawn(0, side * (0.45 + 0.8 * (q / 2)) if q < 8 else rng.randf_range(-3.0, 3.0), -17.5 - (q % 2) * 1.1 - rng.randf() * 0.4, 3.0)
 			if i >= 0 and rng.randf() < 0.05: mk[i] = DB.kind["gilt"]
 		if rng.randf() < 0.22: spawn(DB.kind[["censer", "doorman", "ramhorn"][rng.randi() % 3]], rng.randf_range(-2.6, 2.6), -19.5)
 	boss_t -= dt
@@ -1246,6 +1305,7 @@ func _timers(dt: float) -> void:
 			hurt(S.hp * 0.03 / (1.0 - minf(0.9, stat("tough"))), "dark")
 			if phase == "dead": return
 	_gusts(dt)
+	match_t = maxf(0.0, match_t - dt)
 	fire_t = maxf(0.0, fire_t - dt)
 	speed_t = maxf(0.0, speed_t - dt)
 	if surge_t > 0.0:
@@ -1305,6 +1365,7 @@ func _timers(dt: float) -> void:
 
 ## Twice in every hall a cold wind blows the lamps out. A bell on time brings the light back at once.
 const GUSTS: Array[float] = [36.0, 71.0]
+var match_t := 0.0         ## seconds left of the push a well chosen rune gives
 var gust_n := 0
 var gust_t := 0.0          ## seconds left to answer it
 var _gust_was := 0.0

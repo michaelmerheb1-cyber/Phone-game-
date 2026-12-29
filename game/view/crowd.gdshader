@@ -67,17 +67,23 @@ void fragment() {
 	float rim = pow(1.0 - max(0.0, dot(n, -dir)), 2.4);
 	float sky = 0.55 + 0.45 * n.y;
 	vec3 l = hall_night.rgb * (0.95 + 1.1 * sky) * mix(1.25, 0.7, lit) + hall_light.rgb * (0.45 + 0.75 * sky) * (0.18 + 0.95 * lit);
-	l += v_move * 1.1 + hall_light.rgb * v_wave * 0.9;
+	l += v_move * 1.1 + hall_light.rgb * v_wave * mix(0.22, 0.7, hero);
 	l = mix(l, vec3(dot(l, vec3(0.42, 0.42, 0.16))) * vec3(1.02, 0.98, 1.06), calm);
 	vec3 o = c * l * bright;
+	o += rim * hall_light.rgb * v_wave * 1.3 * (1.0 - hero);
 	o += rim * (haze * 0.85 + hall_light.rgb * 0.16 * lit) * (0.35 + 0.65 * sky);
 	o *= 1.0 / (1.0 + 0.42 * (1.0 - hero) * smoothstep(0.2, 0.6, calm) * max(o.r, o.g));      // big ones keep their paint under strong light
 	o += pow(1.0 - max(0.0, dot(n, -dir)), 3.0) * vec3(0.42, 0.46, 1.0) * edge;
 	float edge_on = pow(1.0 - max(0.0, dot(n, -dir)), 1.3);
 	vec3 hot = mix(c * vec3(1.6, 1.35, 1.1) + vec3(0.12, 0.06, 0.0), vec3(1.0, 0.34, 0.05), clamp(edge_on * 1.15 - 0.12, 0.0, 0.85) * (1.0 - hero)) * (1.0 + 0.35 * beat_pulse() * dance);
 	o = mix(o, hot, own);
-	if (v_state > 0.5) o = mix(o, v_state < 1.5 ? vec3(1.0, 0.42, 0.08) : (v_state < 2.5 ? vec3(0.4, 0.95, 0.25) : vec3(0.45, 0.7, 1.0)), 0.38);
-	o = mix(o, mix(vec3(1.0, 0.80, 0.50), vec3(1.0, 0.25, 0.12), hero), v_hit * mix(mix(0.42, 0.16, smoothstep(0.15, 0.4, calm)), 0.40, hero));
+	if (v_state > 0.5) {      // burning, rotting or dazed: a colored edge and only a breath of it on the body
+		vec3 st = v_state < 1.5 ? vec3(1.0, 0.42, 0.08) : (v_state < 2.5 ? vec3(0.4, 0.95, 0.25) : vec3(0.45, 0.7, 1.0));
+		o = mix(o, st, 0.12) + st * pow(1.0 - max(0.0, dot(n, -dir)), 1.8) * (0.55 + 0.25 * sin(clock * 14.0 + v_w.y * 6.0));
+	}
+	// a hit lights the edges, the body keeps its own paint
+	o += v_hit * (1.0 - hero) * (o * 0.35 + pow(1.0 - max(0.0, dot(n, -dir)), 1.6) * vec3(1.0, 0.72, 0.42) * 0.9);
+	o = mix(o, mix(vec3(1.0, 0.80, 0.50), vec3(1.0, 0.25, 0.12), hero), v_hit * mix(0.07, 0.40, hero));
 	if (worn > 0.01) {
 		vec2 q = v_w.xy * 1.7 + vec2(UV.x * 9.0, UV.y * 7.0);
 		q += 0.55 * sin(q.yx * 2.3 + vec2(0.0, 1.7));

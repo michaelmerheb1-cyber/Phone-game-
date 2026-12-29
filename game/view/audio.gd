@@ -11,7 +11,7 @@ var on := true:
 		on = v
 		if _js: _js.mute(not v)
 		AudioServer.set_bus_mute(0, not v)
-const ALSO := {"rage": "boss", "break": "die_big", "snuff": "flame", "spite": "flame", "gust": "windup", "relight": "flare"}
+const ALSO := {"rage": "boss", "break": "die_big", "snuff": "flame", "spite": "flame", "gust": "windup", "relight": "flare", "double": "seal"}
 var _def: Dictionary
 var _music: Dictionary
 var _players := {}

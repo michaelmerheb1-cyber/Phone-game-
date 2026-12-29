@@ -52,7 +52,10 @@ func _go() -> void:
 			else: main.view.clock += 1.0 / 60.0; pass
 			main.hud.beat = main.audio.beat; main.hud.hero_px = main.view.cam.unproject_position(Vector3(g.x, 2.7, 0)); main.hud.tick(1.0 / 60.0)
 			g.events.clear()
+		main.die_b.text = "Reroll (%d)" % g.dice
+		main.die_b.visible = g.dice > 0 and g.gates.any(func(q): return not q.used and q.kind != "surge" and q.z > -44.0 and q.z < -3.0)
 		await _snap(str(snappedf(m, 0.01)).replace(".", "_"))
+	main.die_b.visible = false
 	for s in a.screen.split(",", false):
 		g.gold = 2400
 		if s == "shop": g.stock()

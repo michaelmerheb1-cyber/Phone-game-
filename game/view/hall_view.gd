@@ -123,7 +123,7 @@ class Crowd:
 		mat.set_shader_parameter("skin", skin)
 		mat.set_shader_parameter("tall", tall)
 		mat.set_shader_parameter("calm", 0.72 if tall > 1.3 else 0.12)
-		mat.set_shader_parameter("deep", {1.8: 0.85, 3.4: 0.35, 2.6: 0.3, 2.4: 0.3}.get(tall, 0.0))
+		mat.set_shader_parameter("deep", {1.8: 0.85, 3.4: 0.8, 2.6: 0.3, 2.4: 0.3}.get(tall, 0.0))
 		node.material_override = mat
 		node.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
 
@@ -646,6 +646,7 @@ func _draw_crowd(dt: float) -> void:
 	var bar := int(floorf(beat / 8.0))
 	var move: String = DANCES[posmod(bar, 8)]
 	if sim.flare_on > 0.0: move = "star" if posmod(bar, 2) == 0 else "sway"
+	var other: String = DANCES[posmod(bar + 1, 8)] if sim.flare_on <= 0.0 else ("sway" if move == "star" else "star")
 	var hopping := pow(absf(sin(beat * PI)), 0.8) * (0.35 + 0.65 * dn)
 	for i in sim.n:
 		var pz := sim.mz[i]
@@ -653,13 +654,13 @@ func _draw_crowd(dt: float) -> void:
 		_shadow(dark, px, pz, sim.mr[i] * (2.7 if i != sim.boss else 5.0))
 		dark += 1
 		if i == sim.boss: continue
-		var leave := smoothstep(0.9, 1.9, pz)      # what got past him sinks away, so nothing big covers the buttons
+		var leave := smoothstep(0.9, 1.9, pz) if kinds[sim.mk[i]][2] > 1.6 else 0.0      # what got past him sinks away, so nothing big covers the buttons
 		if leave > 0.95: continue
 		var kd: Array = kinds[sim.mk[i]]
 		var c: Crowd = kd[0]
 		var clips: Dictionary = c.model.clip
 		var st := sim.ms[i]
-		var id := move
+		var id := move if sim.mseed[i] < 0.5 else other      # every second row does another move
 		var q := 0.0
 		var one := false
 		var hop := 0.0
@@ -691,10 +692,10 @@ func _draw_crowd(dt: float) -> void:
 		var status := 2.0 if sim.mrott[i] > 0.0 else (1.0 if sim.mburnt[i] > 0.0 else 0.0)
 		c.add(px, hop, pz, (0.94 + 0.12 * sim.mseed[i]) * (0.8 if kd[2] > 3.0 else 1.0) * (1.0 - leave), (sim.mseed[i] - 0.5) * 0.12, cl[0] + f0, cl[0] + f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
 		# only the big ones wear their health
-		if kd[2] >= 1.7 and hn < 60 and pz > -34.0 and sim.mhp[i] > 0.0 and (st == Sim.S_SHIELD or sim.mhp[i] < sim.mmax[i] * 0.995):
+		if kd[2] >= 1.7 and hn < 14 and pz > -20.0 and pz < -1.5 and sim.mhp[i] > 0.0 and (st == Sim.S_SHIELD or sim.mhp[i] < sim.mmax[i] * 0.995):
 			var h := hn * 16
 			hn += 1
-			_hbuf[h] = 0.62
+			_hbuf[h] = 0.46
 			_hbuf[h + 3] = px
 			_hbuf[h + 7] = kd[2] * (0.88 if kd[2] > 3.0 else 1.08) + 0.25
 			_hbuf[h + 11] = pz
@@ -758,11 +759,11 @@ func _fans(move: String, _dn: float) -> void:
 	# round the boss they stand in a half ring and cheer for whoever is winning
 	var az := sim.dist - Sim.BOSS_K * Sim.PIECE
 	if az > -30.0:
-		for e in 34:
-			var w := (e % 17 - 8) * 0.185
-			var r := 8.7 + 1.15 * (e / 17)
-			var x := sin(w) * r * (1.0 if e < 17 else 1.02)
-			c.add(x, 0.05 + 0.22 * beat_hop() + 0.35 * (e / 17), az - 19.0 - cos(w) * r, 1.0, -w * 0.9, cl[0] + a, cl[0] + b, f - a, 0.0, Color(0.42, 0.30, 0.42, 0.35))
+		for e in 63:
+			var w := (e % 21 - 10) * 0.15
+			var r := 7.6 + 1.05 * (e / 21)
+			var x := sin(w) * r
+			c.add(x, 0.05 + 0.22 * beat_hop() + 0.35 * (e / 21), az - 19.0 - cos(w) * r, 1.0, -w * 0.9, cl[0] + a, cl[0] + b, f - a, 0.0, Color(0.42, 0.30, 0.42, 0.35))
 
 
 func beat_hop() -> float:
@@ -837,7 +838,7 @@ func _draw_shots() -> void:
 		_sbuf[b + 15] = -0.9 - sim.sz[i]
 	shots.visible = m > 0
 	_thick = lerpf(_thick, smoothstep(50.0, 260.0, m), 0.1)      # many shots: each one thinner and dimmer, so the crowd behind stays in sight
-	shots.material_override.set_shader_parameter("dim", lerpf(1.0, 0.42, _thick))
+	shots.material_override.set_shader_parameter("dim", lerpf(1.0, 0.30, _thick))
 	if m > 0:
 		shots.multimesh.buffer = _sbuf
 		shots.multimesh.visible_instance_count = m
@@ -858,7 +859,7 @@ func look_at_build() -> void:
 	for e in sim.evolved: want = DB.evolve[e].gun
 	var all := 0
 	for r in sim.runes.values(): all += r
-	gun_size = 0.95 + 0.06 * minf(8.0, all) + 0.12 * sim.evolved.size()
+	gun_size = 1.22 + 0.06 * minf(8.0, all) + 0.12 * sim.evolved.size()
 	if want != gun_kind: set_gun(want)
 
 
@@ -867,6 +868,10 @@ func set_gun(k: String) -> void:
 	gun.setup("gun_" + k, 1.3)
 	gun.mat.set_shader_parameter("calm", 0.25)
 	gun.mat.set_shader_parameter("hero", 1.0)
+	gun.mat.set_shader_parameter("deep", 0.65)
+
+
+const BUILD := {"glazier": Vector3(0.84, 1.10, 0.86), "sexton": Vector3(1.13, 0.93, 1.10), "cantor": Vector3(0.96, 1.06, 0.96)}      ## not everyone is built like the Bellkeeper
 
 
 func _draw_hero(dt: float) -> void:
@@ -879,7 +884,7 @@ func _draw_hero(dt: float) -> void:
 	_ring_t += dt
 	hero.hit = clampf((_hurt - 0.72) * 3.6, 0.0, 1.0) if _hurt > 0.0 else (0.35 * (0.5 + 0.5 * sin(clock * 30.0)) if sim.safe > 0.0 else 0.0)
 	var size: float = 0.92 + (sim.S.body / 0.55 - 1.0) * 0.6
-	var basis_ := Basis.from_euler(Vector3(0, PI + _lean * -0.32, 0)).scaled(Vector3.ONE * size)
+	var basis_ := Basis.from_euler(Vector3(0, PI + _lean * -0.32, 0)).scaled(Vector3.ONE * size) * Basis.from_scale(BUILD.get(sim.keeper, Vector3.ONE))
 	basis_ = Basis(Vector3.FORWARD, _lean * 0.13) * basis_
 	var at := Transform3D(basis_, Vector3(sim.x, 0, 0))
 	if sim.phase == "dead": hero.pose("fall", minf(1.0, _ring_t * 1.2), at)
@@ -893,7 +898,7 @@ func _draw_hero(dt: float) -> void:
 	var arm := at * hero.model.bone_at(hero.frame, "arm_l") * hero.model.pivot("fore_l")
 	_spin += dt * minf(40.0, 5.0 + sim.fire_rate() * 1.2)
 	var recoil := _kick * 0.10
-	var gb := Basis.from_euler(Vector3(0.04 + _kick * 0.05, -PI * 0.5 + _lean * 0.05, 0)) * Basis(Vector3.RIGHT, 0.0)
+	var gb := Basis.from_euler(Vector3(0.04 + _kick * 0.05, -PI * 0.5 - 0.20 + _lean * 0.05, 0)) * Basis(Vector3.RIGHT, 0.0)
 	var k := gun_size * 0.98
 	gun.hit = 0.0
 	gun.visible = sim.phase != "dead"
@@ -1098,16 +1103,15 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		rod.custom_aabb = m.custom_aabb
 		root.add_child(rod)
 		var big: bool = g.kind == "surge"
-		var t := _word(info.title, 210 if big and info.title.length() < 5 else ((80 if g.kind == "surge" else 92) if g.kind == "gem" or info.title.length() > 4 else 74), px, 4.4 if big or g.kind == "gem" else 2.75)
-		root.add_child(t)
-		words.append(t)
-		if g.kind == "rune":
-			var e := sim.evolution_with(o)
-			if not e.is_empty():
-				var w := _word("becomes\n" + e.name, 58, px, 6.6)
-				w.modulate = Color("#ffe27a")
-				root.add_child(w)
-				words.append(w)
+		var many: Array = []      # [words, size, height]: big enough to read from far away
+		if g.kind == "gem": many = [[info.sign[0], 190 if info.sign[0].length() < 4 else 150, 4.75], [info.sign[1], 88, 3.75]]
+		elif big: many = [[info.get("sign", info.title), 210 if info.title.length() < 5 else 120, 4.4]]
+		else: many = [[info.title, 74, 2.75]]
+		for q in many:
+			var t := _word(q[0], q[1], px, q[2])
+			root.add_child(t)
+			words.append(t)
+		if g.kind == "rune" and not sim.evolution_with(o).is_empty(): mat.set_shader_parameter("gold", 1.0)      # finishes a pair you carry: it shines
 	root.set_meta("cloth", cloths)
 	root.set_meta("words", words)
 	add_child(root)
@@ -1123,7 +1127,7 @@ func _word(s: String, fs: int, px: float, y: float) -> Label3D:
 	t.outline_size = 26
 	t.modulate = Color("#fff3df")
 	t.outline_modulate = Color(0.1, 0.02, 0.04)
-	t.width = 400.0
+	t.width = 400.0 if fs < 100 else 1200.0
 	t.line_spacing = -14.0
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.set_meta("x", px)
@@ -1144,9 +1148,9 @@ func _plain() -> ShaderMaterial:
 
 
 static func gate_info(kind: String, o) -> Dictionary:
-	if kind == "surge" and o.has("do"): return {"title": "Light all lamps" if o.do == "blaze" else "Five bells", "text": "the whole hall burns for %d seconds" % int(o.s) if o.do == "blaze" else "the bell tolls by itself, five beats in a row", "color": Color("#d07a18") if o.do == "blaze" else Color("#1f8f8a")}
+	if kind == "surge" and o.has("do"): return {"sign": "All lamps" if o.do == "blaze" else "5 bells", "title": "Light all lamps" if o.do == "blaze" else "Five bells", "text": "the whole hall burns for %d seconds" % int(o.s) if o.do == "blaze" else "the bell tolls by itself, five beats in a row", "color": Color("#d07a18") if o.do == "blaze" else Color("#1f8f8a")}
 	if kind == "surge": return {"title": "x%d" % int(o.m), "text": "gun power for %s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), "color": Color("#5a3fd0")}
-	if kind == "gem": return {"title": DB.gem[o].name, "text": DB.gem[o].get("but", ""), "color": Color(DB.gem[o].color).lerp(Color("#3a2030"), 0.25)}
+	if kind == "gem": return {"sign": DB.gem[o].sign, "title": DB.gem[o].name, "text": DB.gem[o].get("but", ""), "color": Color(DB.gem[o].color).lerp(Color("#3a2030"), 0.25)}
 	var r: Dictionary = DB.rune[o]
 	return {"title": r.name, "text": r.text, "color": rune_color(o)}
 
@@ -1219,11 +1223,11 @@ func _events() -> void:
 					if _pops <= 3: _num(e[1], 1.7, e[2], e[3], e[4], 0.5 + 0.12 * clampf(e[3] / maxf(1.0, sim.crowd_hp()) * 0.3, 0.0, 3.0))
 			"spark":
 				_pops += 1
-				if _pops < 26: burst(Vector3(e[1], 0.8, e[2] + 0.3), 0.26 + e[3] * 0.5, 1, 0.12)
+				if _pops < 26 - int(12.0 * _thick): burst(Vector3(e[1], 0.8, e[2] + 0.3), (0.26 + e[3] * 0.5) * (1.0 - 0.45 * _thick), 1, 0.12)
 				heard.emit("hit", 1.0)
 			"arc":
 				_arcs += 1
-				if _arcs <= 14: flash.add(Vector3(clock, 0.16, 2), Vector3(0.7, e[3], e[4]), Vector3(2, scroll, randf()), Vector3(e[1], 0.7, e[2]))
+				if _arcs <= 7: flash.add(Vector3(clock, 0.14, 2), Vector3(0.45, e[3], e[4]), Vector3(2, scroll, randf()), Vector3(e[1], 0.7, e[2]))
 				if _arcs == 1: heard.emit("zap", 1.0)
 			"boom":
 				var at := Vector3(e[1], 1.0, e[2])
@@ -1262,6 +1266,13 @@ func _events() -> void:
 				light_up(at, 6.0)
 				shake = minf(1.0, shake + 0.7)
 				heard.emit("break", 0.0)
+			"land":
+				ring(Vector3(0, 0.2, -10.0), 13.0, 3, 0.8)
+				shake = 1.0
+				heard.emit("boom", 1.0)
+			"double":
+				burst(Vector3(sim.x, 2.0, -0.6), 1.5, 1, 0.4)
+				heard.emit("double", 1.0)
 			"gust":
 				shake = minf(1.0, shake + 0.35)
 				for q in 14: flash.add(Vector3(clock + q * 0.03, 0.5, 0), Vector3(randf_range(0.5, 1.1), 0, 0), Vector3(8, scroll, randf()), Vector3(randf_range(-4.5, 4.5), randf_range(0.6, 3.6), -2.0 - q * 1.6))
@@ -1333,7 +1344,6 @@ func _events() -> void:
 				look_at_build()
 				for q in 2: flash.add(Vector3(clock + q * 0.16, 0.5, 0), Vector3(1.7 - q * 0.6, 0, 0), Vector3(1, scroll, randf()), Vector3(sim.x + 0.4, 1.5, -0.6))
 				ring(Vector3(sim.x, 0.2, 0), 6.0, 1, 0.8)
-				flash.add(Vector3(clock, 0.7, 4), Vector3(0.7, 0, 0), Vector3(1, scroll, 0.3), Vector3(sim.x, 0, 0))
 				light_up(Vector3(sim.x, 2.0, -1.5), 2.2)
 				shake = minf(1.0, shake + 0.6)
 				heard.emit("evolve", 1.0)

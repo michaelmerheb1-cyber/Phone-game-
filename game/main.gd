@@ -255,7 +255,7 @@ func _process(dt: float) -> void:
 func _loud() -> float:
 	if state == "title": return 1.0
 	if sim.boss >= 0: return 1.0 - sim.mhp[sim.boss] / maxf(1.0, sim.mmax[sim.boss]) * 0.85
-	if sim.flare_on > 0.0: return 1.0
+	if sim.flare_on > 0.0: return 1.0 if sim.t > sim.length * 0.6 else 0.69      # the last voices are kept for the end
 	return clampf(sim.light * 0.70 + minf(1.0, sim.t / 45.0) * 0.22 + sim.t / sim.length * 0.18, 0.0, 1.0)
 
 
@@ -480,6 +480,7 @@ func _heard(what: String, amount: float) -> void:
 			else: hud.shout("It cracks!")
 		"gust": hud.say("", "The lamps are out! Ring the bell", 2.6)
 		"relight": hud.shout("Light!")
+		"double": hud.shout("Taken twice!")
 		"rage": hud.shout("It is furious!")
 		"flare": hud.shout("Ablaze!")
 		"rush": hud.say("Rush!", "Gold is doubled")

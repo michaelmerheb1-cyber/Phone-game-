@@ -5,7 +5,7 @@ func _init() -> void:
 	for s in OS.get_cmdline_user_args():
 		var q := s.split("=")
 		a[q[0]] = float(q[1])
-	Sim.RAMP = a.get("ramp", Sim.RAMP); Sim.FILL = a.get("fill", Sim.FILL); Sim.BOSS = a.get("boss", Sim.BOSS); Sim.BOSS2 = a.get("boss2", Sim.BOSS2); Sim.FILL2 = a.get("fill2", Sim.FILL2); Sim.FIRST = a.get("first", Sim.FIRST); Sim.HURT = a.get("hurt", Sim.HURT); Sim.GLOW = a.get("glow", Sim.GLOW); Sim.DIM = a.get("dim", Sim.DIM); Sim.LATE = a.get("late", Sim.LATE); Sim.BAND = a.get("band", Sim.BAND); Sim.REACH = a.get("reach", Sim.REACH); Sim.BEND = a.get("bend", Sim.BEND); Sim.RUNNERS = a.get("runners", Sim.RUNNERS); Sim.SWARM = a.get("swarm", Sim.SWARM); Sim.SOFT = a.get("soft", Sim.SOFT)
+	Sim.RAMP = a.get("ramp", Sim.RAMP); Sim.FILL = a.get("fill", Sim.FILL); Sim.BOSS = a.get("boss", Sim.BOSS); Sim.BOSS2 = a.get("boss2", Sim.BOSS2); Sim.FILL2 = a.get("fill2", Sim.FILL2); Sim.FIRST = a.get("first", Sim.FIRST); Sim.HURT = a.get("hurt", Sim.HURT); Sim.GLOW = a.get("glow", Sim.GLOW); Sim.DIM = a.get("dim", Sim.DIM); Sim.LATE = a.get("late", Sim.LATE); Sim.FIT = a.get("fit", Sim.FIT); Sim.HARD = a.get("hard", Sim.HARD); Bot.RANDOM = a.get("random", 0.0) > 0.0; Sim.BAND = a.get("band", Sim.BAND); Sim.REACH = a.get("reach", Sim.REACH); Sim.BEND = a.get("bend", Sim.BEND); Sim.RUNNERS = a.get("runners", Sim.RUNNERS); Sim.SWARM = a.get("swarm", Sim.SWARM); Sim.SOFT = a.get("soft", Sim.SOFT)
 	var fell := {}
 	var secs := 0.0
 	var by := {}
@@ -13,12 +13,13 @@ func _init() -> void:
 	var t0 := Time.get_ticks_usec()
 	for r in int(a.runs):
 		var boss_at := 0.0
-		var g := Sim.new(1000 + r)
+		var g := Sim.new(1000 + r + int(a.get("from", 0.0)))
 		g.auto_bell = false
 		var near := 0.0
 		var close := 0
 		var shots := 0
 		var pw := ""
+		var had := {}
 		var pt := 0
 		var looks := 0
 		var lo := 1.0
@@ -33,6 +34,7 @@ func _init() -> void:
 				continue
 			if steps % 6 == 0: Bot.steer(g, a.skill)
 			g.step(1.0 / 60.0)
+			if g.phase != "won": had = g.runes
 			if int(g.t / 25.0) > pt:
 				pt += 1
 				pw += "%d," % int(g.power())
@@ -53,7 +55,7 @@ func _init() -> void:
 			steps += 1
 		fell[g.hall_no] = fell.get(g.hall_no, 0) + 1
 		secs += g.time
-		if r < int(a.get("show", 6)): print(log_line, " end H%d %s hpend=%d close=%d shots=%d t=%d kills=%d nearest=%.1f dark=%.2f ablaze=%d pw=%s runes=%s %s" % [g.hall_no, g.phase, int(g.hp / g.S.hp * 100), close / maxi(1, looks), shots / maxi(1, looks), int(g.t), g.kills, near / maxf(1, looks), lo, ablaze, pw, str(g.runes), str(g.evolved.keys())])
+		if r < int(a.get("show", 6)): print(log_line, " end H%d %s hpend=%d close=%d shots=%d t=%d kills=%d nearest=%.1f dark=%.2f ablaze=%d pw=%s runes=%s %s" % [g.hall_no, g.phase, int(g.hp / g.S.hp * 100), close / maxi(1, looks), shots / maxi(1, looks), int(g.t), g.kills, near / maxf(1, looks), lo, ablaze, pw, str(had), str(g.evolved.keys())])
 	print("cleared hall 1: ", int(a.runs) - fell.get(1, 0), " of ", int(a.runs))
 	print("ended in hall ", fell, "  avg run ", int(secs / a.runs), "s   step ", snappedf((Time.get_ticks_usec() - t0) / 1000.0 / steps, 0.001), " ms")
 	if OS.get_cmdline_user_args().has("why=1"): print("hurt by ", by)

@@ -65,7 +65,8 @@ void fragment() {
 		// the floor is darker and redder than the walls, so the crowd and the lamps stand out on it
 		float ground = smoothstep(0.7, 0.95, v_n.y) * smoothstep(0.15, 0.0, v_w.y) * step(v_kind, 0.5);
 		c *= mix(vec3(1.0), vec3(0.50, 0.38, 0.38), ground);
-		l += hall_light.rgb * vec3(1.0, 0.85, 0.6) * v_wave * 1.7;
+		c *= mix(1.0, 0.50, ground * smoothstep(-4.5, 3.0, v_w.z));      // darker toward us, the fight is further up
+		l += hall_light.rgb * vec3(1.0, 0.85, 0.6) * v_wave * 1.2;
 		c *= l;
 		c = c / (1.0 + 0.32 * c);
 		if (v_kind > 4.5) c = paint.rgb * own * mix(vec3(0.9, 1.0, 1.25), vec3(1.0), lit) * (0.85 + 0.5 * party * beat_pulse());

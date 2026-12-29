@@ -1,7 +1,7 @@
 class_name Bot
 ## A simple computer player. skill 0 wanders, 1 plays sensibly.
 
-const WORTH := {"side": 9, "crank": 8, "heavy": 9, "arc": 9, "drill": 7, "triple": 8, "bore": 7, "fourth": 7, "ahead": 6, "big": 4, "echo": 9, "burn": 8}
+const WORTH := {"side": 7, "crank": 7, "heavy": 9, "arc": 7, "drill": 10, "triple": 8, "bore": 8, "fourth": 9, "ahead": 7, "big": 6, "echo": 9, "burn": 6, "marks": 8, "shadow": 7, "light": 6, "moth": 5}
 
 
 static func steer(g: Sim, skill := 1.0) -> void:
@@ -63,9 +63,16 @@ static func steer(g: Sim, skill := 1.0) -> void:
 	g.tx = best
 
 
+static var RANDOM := false
+
+
 static func _worth(g: Sim, gate: Dictionary, o) -> float:
+	if RANDOM: return float(hash([gate.at, str(o)]) % 1000)
 	if gate.kind == "surge": return o.m * o.s if o.m > 0.0 else 62.0
-	if gate.kind == "rune" and not g.evolution_with(o).is_empty(): return 20.0
+	if gate.kind == "rune":
+		var fit: float = 6.0 if gate.has("next") and o in Sim.GOOD[gate.next] else 0.0
+		if not g.evolution_with(o).is_empty(): return 14.0 + fit
+		return WORTH.get(o, 5) + g.runes.get(o, 0) + fit
 	if gate.kind == "gem": return {"damage": 5, "rate": 5, "armor": 3, "healing": 2, "charge": 1, "wild_damage": 6, "wild_rate": 5.5, "wild_health": 3, "wild_bell": 2}.get(o, 1)
 	return WORTH.get(o, 5) + g.runes.get(o, 0)
 

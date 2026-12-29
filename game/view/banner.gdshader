@@ -8,6 +8,7 @@ uniform vec4 cell = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec4 color : source_color = vec4(0.7, 0.1, 0.1, 1.0);
 uniform float gone = 0.0;            // 0..1 burnt
 uniform float dim = 1.0;
+uniform float gold = 0.0;
 uniform float seed = 0.0;
 varying vec3 w_;
 varying float fold;
@@ -45,6 +46,7 @@ void fragment() {
 	float d = length(to);
 	float shine = 0.75 + 0.55 * exp(-dot(w_.xy - hero_at.xy, w_.xy - hero_at.xy) * 0.03) + 0.2 * beat_pulse();
 	c *= shine * dim;
+	c = mix(c, vec3(1.0, 0.78, 0.30) * (0.55 + 0.6 * cl.r) * (0.9 + 0.5 * beat_pulse()), gold * smoothstep(0.62, 0.66, r) * 0.75);
 	if (gone > 0.0) c = mix(vec3(1.8, 0.8, 0.2), c, smoothstep(0.0, 0.16, n - b));
 	ALBEDO = mix(c, haze_color(to / d), haze_amount(d) * 0.55);
 }

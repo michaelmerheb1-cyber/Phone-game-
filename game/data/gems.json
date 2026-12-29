@@ -1,11 +1,11 @@
 [
-  {"id": "damage", "name": "+6 damage", "mods": {"dmg": 6}, "color": "#e0382c", "but": "and x5 power for 3 seconds"},
-  {"id": "rate", "name": "+15% fire rate", "mods": {"rate": 0.15}, "color": "#f0982a", "but": "and fire shots for 6 seconds"},
-  {"id": "healing", "name": "+10 healing", "mods": {"regen": 10}, "color": "#54c24a", "but": "and a third of your health now"},
-  {"id": "armor", "name": "+14 armor", "mods": {"armor": 14}, "color": "#a9b0bd", "but": "and nothing hurts for 3 seconds"},
-  {"id": "charge", "name": "Bell 15% faster", "mods": {"bell_cd": 0.15}, "color": "#f2cf4a", "but": "and three free bells now"},
-  {"id": "wild_damage", "name": "+18 damage", "mods": {"dmg": 18, "hp": -160}, "color": "#8e1220", "risky": 1, "but": "but 160 less health"},
-  {"id": "wild_rate", "name": "+45% fire rate", "mods": {"rate": 0.45, "noise": 1.1}, "color": "#a8480c", "risky": 1, "but": "but the gun aims wild"},
-  {"id": "wild_bell", "name": "Bell 50% faster", "mods": {"bell_cd": 0.5, "armor": -12}, "color": "#94700c", "risky": 1, "but": "but 12 less armor"},
-  {"id": "wild_health", "name": "+350 health", "mods": {"hp": 350, "weight": 35}, "color": "#2c6e2a", "risky": 1, "but": "but the gun is slower"}
+  {"id": "damage", "sign": ["+6", "damage"], "name": "+6 damage", "mods": {"dmg": 6}, "color": "#e0382c", "but": "and x5 power for 3 seconds"},
+  {"id": "rate", "sign": ["+15%", "fire rate"], "name": "+15% fire rate", "mods": {"rate": 0.15}, "color": "#f0982a", "but": "and fire shots for 6 seconds"},
+  {"id": "healing", "sign": ["+10", "healing"], "name": "+10 healing", "mods": {"regen": 10}, "color": "#54c24a", "but": "and a third of your health now"},
+  {"id": "armor", "sign": ["+14", "armor"], "name": "+14 armor", "mods": {"armor": 14}, "color": "#a9b0bd", "but": "and nothing hurts for 3 seconds"},
+  {"id": "charge", "sign": ["+15%", "bell"], "name": "Bell 15% faster", "mods": {"bell_cd": 0.15}, "color": "#f2cf4a", "but": "and three free bells now"},
+  {"id": "wild_damage", "sign": ["+18", "damage"], "name": "+18 damage", "mods": {"dmg": 18, "hp": -160}, "color": "#8e1220", "risky": 1, "but": "but 160 less health"},
+  {"id": "wild_rate", "sign": ["+45%", "fire rate"], "name": "+45% fire rate", "mods": {"rate": 0.45, "noise": 1.1}, "color": "#a8480c", "risky": 1, "but": "but the gun aims wild"},
+  {"id": "wild_bell", "sign": ["+50%", "bell"], "name": "Bell 50% faster", "mods": {"bell_cd": 0.5, "armor": -12}, "color": "#94700c", "risky": 1, "but": "but 12 less armor"},
+  {"id": "wild_health", "sign": ["+350", "health"], "name": "+350 health", "mods": {"hp": 350, "weight": 35}, "color": "#2c6e2a", "risky": 1, "but": "but the gun is slower"}
 ]
