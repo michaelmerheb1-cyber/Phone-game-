@@ -52,7 +52,12 @@ var hall_id := "crypt"
 var visited: Array = []
 var wins := 0
 var endless := false
-var gold := 0.0
+var gold := 0.0:
+	set(value):
+		var crossed := floori(gold / 500.0) != floori(value / 500.0)
+		gold = value
+		if crossed and (S.has("rich_armor") or S.has("rich_dmg") or S.has("rich_rate") or S.has("rich_regen")):
+			calc()
 var seals := 0
 var embers := 0
 var wicks := 0
@@ -242,6 +247,7 @@ func calc() -> void:
 	for id in runes:
 		_add(m, DB.rune[id].mods, runes[id])
 	for id in rune_gems:
+		if not runes.has(id): continue
 		_add(m, DB.rune[id].gem_mods, 1)
 	for id in gems:
 		_add(m, DB.gem[id].mods, gems[id])
@@ -847,6 +853,7 @@ func _take(g: Dictionary) -> void:
 	banners += 1
 	var o = g.l if side() == 0 else g.r
 	if g.kind == "surge":
+		calc() # This banner oils the gun too.
 		match o.get("do", ""):
 			"blaze":
 				light = 1.0
@@ -965,6 +972,7 @@ func _killed(i: int, kind: int) -> void:
 		_die(1)
 		seals += 1
 		seals_ever += 1
+		_recalc_keep()
 		zones.clear()
 		gold += 60.0 * hall_no * S.goldx
 		for q in 3: drops.append({"kind": "gem", "id": DB.gems[rng.randi() % 5].id, "x": (q - 1) * 1.2, "z": pz})

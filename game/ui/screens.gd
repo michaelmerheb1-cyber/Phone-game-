@@ -26,7 +26,7 @@ func open() -> bool:
 	return _name != ""
 
 
-func _sheet(n: String, dim := 0.86, low := false) -> VBoxContainer:
+func _sheet(n: String, dim := 0.86, bottom_aligned := false) -> VBoxContainer:
 	close()
 	_name = n
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -56,7 +56,7 @@ func _sheet(n: String, dim := 0.86, low := false) -> VBoxContainer:
 	s.add_child(m)
 	_col = VBoxContainer.new()
 	_col.add_theme_constant_override("separation", 10)
-	_col.alignment = BoxContainer.ALIGNMENT_END if low else BoxContainer.ALIGNMENT_CENTER
+	_col.alignment = BoxContainer.ALIGNMENT_END if bottom_aligned else BoxContainer.ALIGNMENT_CENTER
 	m.add_child(_col)
 	return _col
 
@@ -528,6 +528,10 @@ func _build() -> Control:
 		f.free()
 		v.add_child(Kit.label("No runes yet", 18, Kit.SOFT))
 	else: v.add_child(f)
+	for id in sim.rune_gems:
+		var active := sim.runes.has(id)
+		var effect: String = DB.rune[id].gem_text if active else "Find this rune to reactivate"
+		v.add_child(Kit.label("%s gem • %s" % [DB.rune[id].name, effect], 16, Kit.GOLD if active else Kit.SOFT))
 	if not sim.items.is_empty():
 		var names: Array = []
 		for id in sim.items: names.append(DB.item[id].name + (" x%d" % sim.items[id] if sim.items[id] > 1 else ""))
@@ -611,9 +615,13 @@ func ending() -> void:
 func keep() -> void:
 	var c := _sheet("keep", 0.72)
 	c.add_child(Kit.label("Keep one rune", 42, Kit.INK, true))
-	c.add_child(Kit.label("Keep one copy. Evolutions, items and gems stay with you.", 18, Kit.SOFT))
+	c.add_child(Kit.label("Keep one copy. Items and evolutions stay. Rune gems work while you carry their rune.", 18, Kit.SOFT))
 	for id in sim.runes:
-		c.add_child(_card("rune", "keep", id, DB.rune[id].name, DB.rune[id].text))
+		var card := _card("rune", "keep", id, DB.rune[id].name, DB.rune[id].text)
+		if sim.rune_gems.has(id):
+			card.custom_minimum_size.y = 110
+			card.get_child(0).get_child(1).add_child(Kit.label("Gem • " + DB.rune[id].gem_text, 15, Kit.GOLD, false, false))
+		c.add_child(card)
 	if sim.runes.is_empty(): c.add_child(_b("Go on", "keep", ""))
 
 

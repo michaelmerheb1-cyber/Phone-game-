@@ -24,6 +24,31 @@ func _init() -> void:
 			assert(before == encounter_health(hall, rate - 0.01, true))
 			assert(after.x >= before.x and after.x < before.x * 1.01)
 			assert(after.y >= before.y and after.y < before.y * 1.01)
+	var money := Sim.new(77)
+	for id in ["rich_armor", "rich_rounds", "rich_crank", "rich_blood", "gold_rope", "rib"]:
+		money.items[id] = 1
+	money.gold = 455
+	money.calc()
+	money.bell = 1
+	money.ring()
+	assert(money.gold == 515 and money.S.armor_now == 8 and money.S.regen_now == 7)
+	assert(money.S.damage == Sim.BASE_DMG + 2 and is_equal_approx(money.S.firerate, Sim.BASE_RATE * 1.05))
+	money.gold = 499
+	assert(money.S.armor_now == 0 and money.S.regen_now == 3)
+	assert(money.S.damage == Sim.BASE_DMG and money.S.firerate == Sim.BASE_RATE)
+	money._send_captain()
+	money._killed(money.n - 1, 0)
+	assert(money.S.hp == 1015 and money.hp == 1015)
+	for rune in DB.runes:
+		var trial := Sim.new(8)
+		trial.add_rune(rune.id)
+		trial.rune_gems[rune.id] = true
+		trial.calc()
+		var original := trial.S
+		trial.keep("")
+		assert(trial.S == Sim.new(8).S)
+		trial.add_rune(rune.id)
+		assert(trial.S == original)
 	var samples := []
 	for i in 19: samples.append(0.016)
 	samples.append(0.096)
