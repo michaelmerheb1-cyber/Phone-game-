@@ -139,7 +139,8 @@ func _draw() -> void:
 		var r := Rect2(70, top + 118, w - 140, 24)
 		_text(Vector2(w * 0.5, top + 112), sim.boss_def.name, 21, Color("#ffd9a8"), 1)
 		_bar(r, sim.mhp[sim.boss] / sim.mmax[sim.boss], Kit.RED)
-		_text(Vector2(w * 0.5, r.end.y - 4), DB.short(sim.mhp[sim.boss]), 16, Color.WHITE, 1, Kit.TITLE, 4)
+		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "Too strong for the bell: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
+		elif sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "Ring on the beat to stop it", 17, Color("#ffe27a"), 1, Kit.TEXT, 5)
 	elif sim.phase in ["walk", "rush"]:
 		var r := Rect2(92, top + 14, maxf(60.0, w - 92 - 150), 9)
 		_bar(r, sim.t / sim.length, Color("#c9a27a"))
@@ -162,7 +163,7 @@ func _draw() -> void:
 		var s := 0 if sim.x < 0.0 else 1
 		var o = g.l if s == 0 else g.r
 		var info := HallView.gate_info(g.kind, o)
-		var line: String = info.text if g.kind != "gem" else ""
+		var line: String = info.text
 		var under := ""
 		var ucol := Color("#ffe27a")
 		if g.kind == "rune":
@@ -173,15 +174,14 @@ func _draw() -> void:
 				under = "Heavy: gun %d%% slower" % int(roundf(100.0 - 100.0 * (100.0 + sim.S.weight_now * 0.62) / (100.0 + (sim.S.weight_now + heavy) * 0.62)))
 				ucol = Color("#ff9d8a")
 		var r := Rect2(14, h - 192.0 - (24.0 if under != "" else 0.0), w - 28.0, 46.0 + (24.0 if under != "" else 0.0))
-		if g.kind == "gem": r = Rect2(14, h - 182.0, w - 28.0, 36.0)
 		draw_style_box(Kit.box(Color(info.color.darkened(0.55), 0.90 * show), Color(info.color.lightened(0.25), show), 13, 2, 0), r)
 		var tip := 9.0 * (1.0 if s == 1 else -1.0)
-		var mid := Vector2(r.position.x + 18 if s == 0 else r.end.x - 18, r.position.y + (23 if g.kind != "gem" else 18))
+		var mid := Vector2(r.position.x + 18 if s == 0 else r.end.x - 18, r.position.y + 23)
 		draw_colored_polygon(PackedVector2Array([mid + Vector2(tip, 0), mid + Vector2(-tip * 0.6, -9), mid + Vector2(-tip * 0.6, 9)]), Color(1, 0.9, 0.7, show))
-		var words: String = info.title if line == "" else info.title + ": " + line
+		var words: String = info.title if line == "" else info.title + (", " if g.kind == "gem" else ": ") + line
 		var ts := 21
 		while ts > 14 and Kit.TITLE.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > r.size.x - 66: ts -= 1
-		_text(Vector2(w * 0.5, r.position.y + (30 if g.kind != "gem" else 25)), words, ts, Color(1, 1, 1, show), 1, Kit.TITLE, 4)
+		_text(Vector2(w * 0.5, r.position.y + 30), words, ts, Color(1, 1, 1, show), 1, Kit.TITLE, 4)
 		if under != "":
 			ts = 17
 			while ts > 13 and Kit.TEXT.get_string_size(under, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > r.size.x - 24: ts -= 1
@@ -212,7 +212,7 @@ func _draw() -> void:
 	if note_t > 0.0:
 		var ny := h * (0.27 if sim.surge_t > 0.0 else 0.36)
 		if note == "":       # a hint: down by the thumb, on its own plate
-			ny = top + 74.0
+			ny = top + 98.0
 			var hw := minf(w - 20.0, Kit.TEXT.get_string_size(note_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 30.0)
 			draw_style_box(Kit.box(Color(0.08, 0.03, 0.05, 0.86 * clampf(note_t * 3.0, 0.0, 1.0)), Kit.BRONZE, 12, 2, 0), Rect2(w * 0.5 - hw * 0.5, ny + 6, hw, 32))
 		var a := clampf(note_t * 3.0, 0.0, 1.0)
@@ -226,7 +226,8 @@ func _draw() -> void:
 		if not toast_icon.is_empty() and age < 0.62:       # what you took, big, over the hero
 			var z := 78.0 * (0.55 + 0.45 * minf(1.0, age * 9.0)) * (1.0 + 0.25 * maxf(0.0, 0.16 - age))
 			Icon.paint(self, Rect2(hero_px + Vector2(-z * 0.5, -z - 8.0 - age * 26.0), Vector2(z, z)), toast_icon[0], toast_icon[1], toast_icon[0].name.left(1))
-		_text(Vector2((w - 110.0) * 0.5, h - 96.0), toast, 21, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
+		var tx := clampf(hero_px.x, 90.0, w - 90.0)
+		_text(Vector2(tx, hero_px.y - (14.0 if toast_icon.is_empty() or age >= 0.62 else -12.0) - (34.0 if _ring_t > 0.0 else 0.0) - age * 8.0), toast, 21, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
 	if show_fps: _text(Vector2(8, h - 12), fps_text, 13, Color("#b9ffb0"), 0, Kit.TEXT, 4)
 
 

@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, blend_mix, depth_draw_nev
 #include "common.gdshaderinc"
 uniform float fill = 0.0;
 uniform float hit = 0.0;
+uniform float iron = 0.0;            // 1: this swing cannot be stopped
 uniform vec2 size = vec2(2.0, 16.0);
 varying vec3 w_;
 void vertex() { w_ = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(bent(w_), 1.0); }
@@ -14,6 +15,7 @@ void fragment() {
 	float chev = step(0.5, fract(m.y * 0.55 - abs(m.x - size.x * 0.5) * 0.5 - clock * 2.2));
 	float on = step(UV.y, fill);
 	vec3 c = mix(vec3(1.0, 0.16, 0.10), vec3(1.0, 0.62, 0.14), on * 0.7);
+	c = mix(c, mix(vec3(0.55, 0.12, 1.0), vec3(0.80, 0.55, 1.0), on), iron);
 	float a = rim * 0.95 + (0.16 + 0.20 * chev) * (0.6 + on) ;
 	if (hit > 0.0) { float lick = 0.5 + 0.5 * sin(m.y * 5.0 + clock * 26.0 + sin(m.x * 6.0 + clock * 11.0)); c = mix(vec3(1.0, 0.28, 0.05), vec3(1.0, 0.78, 0.35), lick * hit); a = hit * (0.75 + 0.25 * lick); }
 	ALBEDO = c;

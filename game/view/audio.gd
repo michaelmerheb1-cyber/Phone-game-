@@ -11,7 +11,7 @@ var on := true:
 		on = v
 		if _js: _js.mute(not v)
 		AudioServer.set_bus_mute(0, not v)
-const ALSO := {"break": "die_big", "snuff": "flame", "spite": "flame"}
+const ALSO := {"rage": "boss", "break": "die_big", "snuff": "flame", "spite": "flame"}
 var _def: Dictionary
 var _music: Dictionary
 var _players := {}
@@ -133,7 +133,10 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 	var layers: Array = _music.cues[_cue].layers
 	for i in layers.size():
 		var l: Dictionary = layers[i]
-		var want: float = l.db if level >= l.from else -60.0
+		# a layer that plays stays until things get clearly quieter, so it never flickers
+		var had: bool = _want.get(i, -60.0) > -59.0
+		var want: float = l.db if level >= l.from - (0.08 if had else 0.0) else -60.0
+		if l.has("turn") and int(floorf(beat / _music.beats)) % 2 != int(l.turn): want = -60.0
 		if quiet: want = l.db - 12.0 if i <= 1 else -60.0
 		if _js:
 			if _want.get(i) != want:

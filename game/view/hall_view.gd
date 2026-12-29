@@ -120,6 +120,8 @@ class Crowd:
 		mat.set_shader_parameter("bones", model.bones)
 		mat.set_shader_parameter("skin", skin)
 		mat.set_shader_parameter("tall", tall)
+		mat.set_shader_parameter("calm", 0.45 if tall > 1.3 else 0.12)
+		mat.set_shader_parameter("deep", {1.8: 0.85, 3.4: 0.35, 2.6: 0.3, 2.4: 0.3}.get(tall, 0.0))
 		node.material_override = mat
 		node.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
 
@@ -209,6 +211,7 @@ func _ready() -> void:
 	hero = Actor.new()
 	hero.setup("bellkeeper", 1.25)
 	hero.mat.set_shader_parameter("calm", 0.42)
+	hero.mat.set_shader_parameter("hero", 1.0)
 	gear = Gear.new()
 	add_child(gear)
 	add_child(hero)
@@ -319,8 +322,7 @@ func _make_numbers() -> void:
 	mm.instance_count = 60
 	health.multimesh = mm
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://view/number.gdshader")
-	mat.set_shader_parameter("digits", tex)
+	mat.shader = preload("res://view/bar.gdshader")
 	mat.render_priority = 5
 	health.material_override = mat
 	health.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
@@ -537,6 +539,7 @@ func _lights(dt: float) -> void:
 
 
 func light_up(at: Vector3, power: float) -> void:
+	power = minf(power, 3.2 if sim.boss < 0 else 2.2)
 	if power < _lamp[_next_lamp].w: return
 	_lamp[_next_lamp] = Vector4(at.x, at.y, at.z, power)
 	_next_lamp = 3 - _next_lamp
@@ -638,6 +641,7 @@ func _draw_crowd(dt: float) -> void:
 	var bar := int(floorf(beat / 8.0))
 	var move: String = DANCES[posmod(bar, 8)]
 	if sim.flare_on > 0.0: move = "star" if posmod(bar, 2) == 0 else "sway"
+	var hopping := pow(absf(sin(beat * PI)), 0.8) * (0.35 + 0.65 * dn)
 	for i in sim.n:
 		var pz := sim.mz[i]
 		var px := sim.mx[i]
@@ -651,6 +655,7 @@ func _draw_crowd(dt: float) -> void:
 		var id := move
 		var q := 0.0
 		var one := false
+		var hop := 0.0
 		if sim.mage[i] < 0.6:
 			id = "rise"; q = sim.mage[i] / 0.6; one = true
 		elif sim.mstun[i] > 0.0: id = "stun"
@@ -670,23 +675,25 @@ func _draw_crowd(dt: float) -> void:
 			t = f - f0
 		else:
 			var b := beat * (2.0 if st == Sim.S_CHARGE else 1.0)
-			if id == "walk": b += 1.0 if sim.mseed[i] > 0.5 else 0.0
+			if sim.mseed[i] > 0.5: b += 1.0 if id == "walk" else (2.0 if id == "sway" else 0.0)
+			if st == Sim.S_WALK: hop = 0.30 * hopping
 			var f: float = fposmod(b / cl[3], 1.0) * cl[1]
 			f0 = int(f)
 			f1 = (f0 + 1) % int(cl[1])
 			t = f - f0
 		var status := 2.0 if sim.mrott[i] > 0.0 else (1.0 if sim.mburnt[i] > 0.0 else 0.0)
-		c.add(px, 0.0, pz, (0.94 + 0.12 * sim.mseed[i]) * (0.8 if kd[2] > 3.0 else 1.0), (sim.mseed[i] - 0.5) * 0.12, cl[0] + f0, cl[0] + f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
+		c.add(px, hop, pz, (0.94 + 0.12 * sim.mseed[i]) * (0.8 if kd[2] > 3.0 else 1.0), (sim.mseed[i] - 0.5) * 0.12, cl[0] + f0, cl[0] + f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
 		# only the big ones wear their health
-		if kd[2] >= 1.7 and hn < 60 and pz > -34.0 and sim.mhp[i] > 0.0:
+		if kd[2] >= 1.7 and hn < 60 and pz > -34.0 and sim.mhp[i] > 0.0 and (st == Sim.S_SHIELD or sim.mhp[i] < sim.mmax[i] * 0.995):
 			var h := hn * 16
 			hn += 1
 			_hbuf[h] = 0.62
 			_hbuf[h + 3] = px
 			_hbuf[h + 7] = kd[2] * (0.88 if kd[2] > 3.0 else 1.08) + 0.25
 			_hbuf[h + 11] = pz
-			if st == Sim.S_SHIELD: _letters(_hbuf, h + 12, sim.mshield[i], 2.0)
-			else: _letters(_hbuf, h + 12, ceilf(sim.mhp[i]), 1.0)
+			_hbuf[h + 5] = 1.0; _hbuf[h + 10] = 1.0
+			_hbuf[h + 12] = clampf(sim.mshield[i] / 60.0, 0.05, 1.0) if st == Sim.S_SHIELD else clampf(sim.mhp[i] / sim.mmax[i], 0.0, 1.0)
+			_hbuf[h + 13] = 1.0 if st == Sim.S_SHIELD else 0.0
 	_fans(move, dn)
 	# the ones that are still falling over
 	var i := _dead.size() - 1
@@ -832,6 +839,7 @@ func set_gun(k: String) -> void:
 	gun_kind = k
 	gun.setup("gun_" + k, 1.3)
 	gun.mat.set_shader_parameter("calm", 0.25)
+	gun.mat.set_shader_parameter("hero", 1.0)
 
 
 func _draw_hero(dt: float) -> void:
@@ -842,7 +850,7 @@ func _draw_hero(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("wave", _wave)
 	_hurt = maxf(0.0, _hurt - dt * 2.8)
 	_ring_t += dt
-	hero.hit = _hurt * 0.75 if _hurt > 0.0 else (0.35 * (0.5 + 0.5 * sin(clock * 30.0)) if sim.safe > 0.0 else 0.0)
+	hero.hit = clampf((_hurt - 0.72) * 3.6, 0.0, 1.0) if _hurt > 0.0 else (0.35 * (0.5 + 0.5 * sin(clock * 30.0)) if sim.safe > 0.0 else 0.0)
 	var size: float = 0.92 + (sim.S.body / 0.55 - 1.0) * 0.6
 	var basis_ := Basis.from_euler(Vector3(0, PI + _lean * -0.32, 0)).scaled(Vector3.ONE * size)
 	basis_ = Basis(Vector3.FORWARD, _lean * 0.13) * basis_
@@ -904,15 +912,18 @@ var _boss_x := 0.0
 func _draw_things(_dt: float) -> void:
 	for g in sim.gates:
 		var id: int = g.get_or_add("node", randi())
-		var tag := str(g.l) + "|" + str(g.r)
+		var tag := str(g.l) + "|" + str(g.r) + ("" if g.kind != "rune" else str(sim.evolution_with(g.l).get("id", "")) + "|" + str(sim.evolution_with(g.r).get("id", "")))
 		if gate_nodes.has(id) and gate_nodes[id].get_meta("tag") != tag:
 			gate_nodes[id].queue_free()
 			gate_nodes.erase(id)
 		if not gate_nodes.has(id): gate_nodes[id] = _gate(g, tag)
 		var n: Node3D = gate_nodes[id]
 		var at := bent(Vector3(0, 0, g.z))
-		n.position = Vector3(0, 0, g.z)
-		for t in n.get_meta("words"): t.position = Vector3(t.get_meta("x") + at.x, t.get_meta("y") + at.y, 0.3)
+		# close by they are pulled up like a curtain, so they never hide the fight
+		var up := 2.7 * smoothstep(-13.0, -4.5, g.z)
+		at.y += up
+		n.position = Vector3(0, up, g.z)
+		for t in n.get_meta("words"): t.position = Vector3(t.get_meta("x") + at.x, t.get_meta("y") + at.y - up, 0.3)
 		var left := sim.x < 0.0
 		for s in 2:
 			var m: ShaderMaterial = n.get_meta("cloth")[s]
@@ -957,6 +968,7 @@ func _draw_things(_dt: float) -> void:
 		m.scale = Vector3(r - l, 1, 16.0)
 		m.material_override.set_shader_parameter("size", Vector2(r - l, 16.0))
 		m.material_override.set_shader_parameter("fill", 1.0 - z.t / z.m if z.t > 0.0 else 1.0)
+		m.material_override.set_shader_parameter("iron", 1.0 if z.get("iron", false) else 0.0)
 		m.material_override.set_shader_parameter("hit", 0.0 if z.t > 0.0 else maxf(0.0, z.done * 2.8))
 	# things to pick up
 	var seen := {}
@@ -1044,7 +1056,7 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		rod.custom_aabb = m.custom_aabb
 		root.add_child(rod)
 		var big: bool = g.kind == "surge"
-		var t := _word(info.title, 210 if big else (118 if g.kind == "gem" else 74), px, 4.4 if big or g.kind == "gem" else 2.75)
+		var t := _word(info.title, 210 if big and info.title.length() < 5 else ((58 if g.kind == "surge" else 92) if g.kind == "gem" or info.title.length() > 4 else 74), px, 4.4 if big or g.kind == "gem" else 2.75)
 		root.add_child(t)
 		words.append(t)
 		if g.kind == "rune":
@@ -1090,8 +1102,9 @@ func _plain() -> ShaderMaterial:
 
 
 static func gate_info(kind: String, o) -> Dictionary:
-	if kind == "surge": return {"title": "x%d" % int(o.m), "text": "%s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), "color": Color("#5a3fd0")}
-	if kind == "gem": return {"title": DB.gem[o].name, "text": "", "color": Color(DB.gem[o].color).lerp(Color("#3a2030"), 0.25)}
+	if kind == "surge" and o.has("do"): return {"title": "Light all lamps" if o.do == "blaze" else "Five bells", "text": "the whole hall burns for %d seconds" % int(o.s) if o.do == "blaze" else "the bell tolls by itself, five beats in a row", "color": Color("#d07a18") if o.do == "blaze" else Color("#1f8f8a")}
+	if kind == "surge": return {"title": "x%d" % int(o.m), "text": "gun power for %s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), "color": Color("#5a3fd0")}
+	if kind == "gem": return {"title": DB.gem[o].name, "text": DB.gem[o].get("but", ""), "color": Color(DB.gem[o].color).lerp(Color("#3a2030"), 0.25)}
 	var r: Dictionary = DB.rune[o]
 	return {"title": r.name, "text": r.text, "color": rune_color(o)}
 
@@ -1106,6 +1119,7 @@ static func rune_color(id: String) -> Color:
 # ------------------------------------------------------------------ events
 
 func burst(at: Vector3, size: float, color: int, life := 0.32) -> void:
+	if at.z > -5.0: size *= 0.6
 	flash.add(Vector3(clock, life, 0), Vector3(size, 0, 0), Vector3(color, scroll, randf()), at)
 
 
@@ -1194,8 +1208,11 @@ func _events() -> void:
 				shake = 1.0
 				ring(Vector3(sim.mx[sim.boss], 0.2, -12.0), 12.0, 3, 0.8)
 				for q in 5: burst(Vector3(sim.mx[sim.boss] + randf_range(-1.5, 1.5), randf_range(1.0, 4.5), -12.0), 1.6, 3, 0.4)
-				heard.emit("boss", 1.0)
 				heard.emit("rage", 1.0)
+			"climb":
+				for q in 3: burst(Vector3(e[1], 0.5, e[2] - q), 0.7, 0, 0.3)
+				scatter(Vector3(e[1], 0.4, e[2] - 1.0), 6, 0.2, 5)
+				heard.emit("raise", 1.0)
 			"flare":
 				ring(Vector3(sim.x, 0.2, -1), 9.0, 0, 0.6)
 				burst(Vector3(sim.x, 1.4, 0), 3.0, 0, 0.4)

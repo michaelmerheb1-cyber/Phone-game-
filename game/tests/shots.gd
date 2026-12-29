@@ -20,6 +20,8 @@ func _go() -> void:
 	for i in 8: await process_frame
 	main.set_process(false)
 	main.save.keeper = a.get("keeper", "bell")
+	main.save.merge({"found": ["grinder", "needle"], "marks": {"kills": 312, "toll": 2, "blaze": 1}, "floors": int(a.get("floors", "4")), "embers": 30, "deeds": ["ring3"]}, true)
+	main.save.runs = int(a.get("lesson", "0"))
 	main._start()
 	var g: Sim = main.sim
 	g.rng.seed = int(a.seed)
@@ -62,8 +64,11 @@ func _go() -> void:
 				for q in 90: main.audio.tick(1.0 / 30.0, 0, true); main.view.draw(1.0 / 30.0, main.audio.beat)
 				if a.has("wait"): await create_timer(0.1).timeout
 			"pause": main.screens.pause(true, true)
-			"deeds": main.screens.deeds(["ring3", "kill500"])
-			"dead": main.screens.dead(true, 14, [DB.deeds[0]])
+			"deeds": main.screens.deeds(main.save)
+			"keepers": main.screens.keepers(main.save, main.opened("keeper", int(a.get("floors", "4"))))
+			"book": main.screens.book(main.save)
+			"vows": main.screens.vows(main.save)
+			"dead": main.screens.dead(true, 14, [DB.deeds[0]], main.save)
 			_: main.screens.call(s)
 		await _snap(s)
 	quit()

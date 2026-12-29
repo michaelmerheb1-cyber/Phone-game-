@@ -178,6 +178,14 @@ def floor(s, gap=False, z1=-L, sides="", ragged=(0, 0)):
     if not gap: s.face([(-W, -.11, 0), (W, -.11, 0), (W, -.11, z1), (-W, -.11, z1)], s.uvq("dark"))
     else:
         for a, b in ((-W, -.75), (.75, W)): s.face([(a, -.11, 0), (b, -.11, 0), (b, -.11, z1), (a, -.11, z1)], s.uvq("dark"))
+        z0, z2 = -dz, z1 + dz       # the hole has walls that go down into a glow
+        for r in range(3):
+            y = -.62 - r * .8; n = 5
+            for i in range(n):
+                zz = z0 + (z2 - z0) * (i + .5) / n; hz = abs(z2 - z0) / n / 2 - .01
+                s.stone((-.95, y, zz), (.2, .39, hz), "r", None, .04, .95 - .1 * r); s.stone((.95, y, zz), (.2, .39, hz), "l", None, .04, .95 - .1 * r)
+            for zz, f in ((z0 + .2, "b"), (z2 - .2, "f")): s.stone((0, y, zz), (.76, .39, .2), f, None, .04, .9 - .1 * r)
+        s.face([(-.75, -2.7, z0), (.75, -2.7, z0), (.75, -2.7, z2), (-.75, -2.7, z2)], s.uvq(1), 0, 0, 1.2); s.lamps.append((0, -1.7, -2.6, .8)); s.lamps.append((0, -1.7, -5.4, .8))
 
 def wallside(s, g):
     """g = -1 left, 1 right. Pillar, plinth with candles, lantern, blue window, upper wall."""

@@ -1,6 +1,7 @@
 extends Node
 ## Runs the game: input, the step loop, screens, saving and keeping the picture smooth.
 
+const RANK_COST: Array[int] = [15, 40, 90]     ## what a keeper asks to learn the next thing
 const STEP := 1.0 / 60.0
 const SAVE := "user://hordehall.json"
 
@@ -14,7 +15,7 @@ var bell_b := Button.new()
 var die_b := Button.new()
 var pause_b := Button.new()
 var state := "title"            ## title, play, pause, menu, test
-var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0}
+var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0, "marks": {}, "found": [], "ranks": {}}
 var tower := Tower.new()
 var gain := 0                  ## embers the last run brought home
 var _down := {}                ## where and when each finger landed
@@ -146,6 +147,10 @@ func _start() -> void:
 	sim.calc()
 	sim.hp = sim.S.hp
 	sim.light = 0.06 if "dark" in sim.vows else 0.16
+	var rank := int(save.ranks.get(save.keeper, 0))
+	if rank >= 1: sim.dice += 1
+	if rank >= 2: sim.add_gem(DB.keeper[save.keeper].gift)
+	if rank >= 3: sim.add_rune(DB.keeper[save.keeper].rune)
 	sim.auto_bell = save.auto
 	bot_plays = false
 	save.runs = int(save.runs) + 1
@@ -153,7 +158,7 @@ func _start() -> void:
 	_attach()
 	state = "play"
 	screens.close()
-	hud.say(DB.hall[sim.hall_id].name, "Kills light the hall")
+	hud.say("", DB.hall[sim.hall_id].name + ". Every kill lights the hall", 2.6)
 	hud.lesson = 0 if save.runs <= 2 else 9
 	_buttons()
 
@@ -196,6 +201,12 @@ func _process(dt: float) -> void:
 	audio.tick(dt, _loud(), state in ["pause", "menu"])
 	view.draw(dt if running or state == "title" else 0.0, audio.beat)
 	hud.beat = audio.beat
+	if state == "play" and save.runs <= 4 and not _door_told and hud.note_t <= 0.0:
+		for i in sim.n:
+			if sim.ms[i] == Sim.S_SHIELD and sim.mz[i] > -20.0:
+				_door_told = true
+				hud.say("", "Shots bounce off doors. A bell opens them", 3.0)
+				break
 	hud.hero_px = view.cam.unproject_position(Vector3(sim.x, 2.7, 0.0))
 	sim.events.clear()
 	hud.tick(dt)
@@ -225,7 +236,7 @@ func _between() -> void:
 			save.best = maxi(int(save.best), sim.hall_no)
 			if sim.revived or gain == 0: pass
 			_bank()
-			screens.dead(best, gain, _new_deeds)
+			screens.dead(best, gain, _new_deeds, save)
 		_: return
 	state = "menu"
 	_buttons()
@@ -233,6 +244,7 @@ func _between() -> void:
 
 var _new_deeds: Array = []
 var _banked := 0
+var _door_told := false
 
 
 ## Brings this run's embers home. Called again after a revive, it only adds what is new.
@@ -244,6 +256,9 @@ func _bank() -> void:
 	sim.tally.kills = sim.kills
 	sim.tally.wins = sim.wins
 	var got := sim.earned()
+	for k in sim.tally: save.marks[k] = maxf(float(save.marks.get(k, 0)), float(sim.tally[k]))
+	for e in sim.evolved:
+		if not (e in save.found): save.found.append(e)
 	for d in DB.deeds:
 		if d.id in save.deeds: continue
 		if sim.tally.get(d.count, 0) >= d.need:
@@ -284,8 +299,24 @@ func _picked(what: String, id: String) -> void:
 			if id in save.vows: save.vows.erase(id)
 			else: save.vows.append(id)
 			_store()
-			screens.title(save)
-		"deeds": screens.deeds(save.deeds)
+			screens.vows(save)
+		"vows": screens.vows(save)
+		"deeds": screens.deeds(save)
+		"book": screens.book(save)
+		"keepers": screens.keepers(save, opened("keeper", int(save.floors)))
+		"wear":
+			save.keeper = id
+			_store()
+			_dress()
+			screens.keepers(save, opened("keeper", int(save.floors)))
+		"rank":
+			var r := int(save.ranks.get(id, 0))
+			if r < 3 and int(save.embers) >= RANK_COST[r]:
+				save.embers = int(save.embers) - RANK_COST[r]
+				save.ranks[id] = r + 1
+				_store()
+				audio.play("unlock")
+			screens.keepers(save, opened("keeper", int(save.floors)))
 		"resume":
 			state = "play"
 			screens.close()
@@ -331,10 +362,8 @@ func _picked(what: String, id: String) -> void:
 	_buttons()
 
 
+## This is where an ad will go one day. Nothing is shown and nothing is asked for yet.
 func _pretend_ad() -> void:
-	for i in 3:
-		screens.words("Pretend ad", "Back in %d" % (3 - i))
-		await get_tree().create_timer(0.7).timeout
 	sim.revive()
 	state = "play"
 	screens.close()

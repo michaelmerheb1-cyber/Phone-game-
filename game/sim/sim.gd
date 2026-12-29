@@ -147,6 +147,10 @@ var boss_crowd := 2.0
 var boss_wind := 0.0       ## seconds left of a swing you can still break
 var boss_move := ""
 var boss_mad := false
+var boss_guard := 0        ## swings that no bell can stop, after one was broken
+var tolls := 0             ## free bells still to ring, one each beat
+var _toll_b := 0
+var run_t := 3.0           ## until the next ones climb over the edge
 
 # ---- shots
 var sn := 0
@@ -382,7 +386,11 @@ func _queue_wave() -> void:
 const LETTER := {"c": "cinderling", "g": "gilt", "l": "lead", "p": "censer", "r": "ramhorn", "b": "powderback", "d": "doorman", "z": "raiser"}
 
 
+var _odd := false
+
+
 func _spawn_row(z: float) -> void:
+	_odd = not _odd
 	if rows.is_empty(): _queue_wave()
 	var r: String = rows.pop_front()
 	for i in 9:
@@ -412,7 +420,7 @@ func spawn(k: int, px: float, pz: float, hp_mul := 1.0) -> int:
 	mmax[i] = mhp[i]
 	mr[i] = d.radius; mv[i] = d.speed
 	mk[i] = k; ms[i] = S_WALK; mt[i] = 0.0; mhit[i] = 0.0; mstun[i] = 0.0; mage[i] = 9.0
-	mseed[i] = rng.randf()
+	mseed[i] = rng.randf() * 0.49 + (0.5 if _odd else 0.0)      # the upper half dances the other way round
 	mburn[i] = 0.0; mburnt[i] = 0.0; mrot[i] = 0.0; mrott[i] = 0.0; mmarks[i] = 0
 	mecho[i] = 0.0; mechot[i] = 0.0; mpop[i] = 0.0; mpopt[i] = 0.0; mpopk[i] = 0
 	mpush[i] = 0.0; mshield[i] = 0.0
@@ -453,16 +461,26 @@ func _gate(kind: String, at: float) -> void:
 
 func _fill_gate(g: Dictionary) -> void:
 	if g.kind == "surge":
-		var o: Array = [{"m": 5.0, "s": 6.0}, {"m": 10.0, "s": 5.0}, {"m": 20.0, "s": 4.0}, {"m": 50.0, "s": 2.5}]
-		var a := rng.randi() % 3
-		var pair := [o[a], o[a + 1]]
+		# long and gentle against short and huge, or something the bell and the lamps do
+		var o: Array = [{"m": 5.0, "s": 10.0}, {"m": 10.0, "s": 5.5}, {"m": 20.0, "s": 3.0}, {"m": 50.0, "s": 1.4}]
+		var b: Array = [{"m": 0.0, "s": 9.0, "do": "blaze"}, {"m": 0.0, "s": 5.0, "do": "toll"}]
+		var pair := [o[rng.randi() % 4], b[rng.randi() % 2]]
+		if rng.randf() < 0.35: pair[1] = o[rng.randi() % 4]
+		while pair[1] == pair[0]: pair[1] = o[rng.randi() % 4]
 		if rng.randf() < 0.5: pair.reverse()
 		g.l = pair[0]
 		g.r = pair[1]
 		return
 	var pool: Array = []
 	if g.kind == "gem":
-		for e in DB.gems: pool.append(e.id)
+		# one side is safe, the other gives more and takes something
+		g.l = ["damage", "rate", "healing", "armor", "charge"][rng.randi() % 5]
+		g.r = ["wild_damage", "wild_rate", "wild_bell", "wild_health"][rng.randi() % 4]
+		if rng.randf() < 0.5:
+			var q = g.l
+			g.l = g.r
+			g.r = q
+		return
 	else:
 		pool = rune_pool()
 	g.l = pool[rng.randi() % pool.size()]
@@ -501,9 +519,18 @@ func reroll() -> bool:
 func _take(g: Dictionary) -> void:
 	var o = g.l if x < 0.0 else g.r
 	if g.kind == "surge":
-		surge = o.m
-		surge_t = o.s
-		ev("surge", o.m)
+		match o.get("do", ""):
+			"blaze":
+				light = 1.0
+				flare_on = maxf(flare_on, o.s)
+				cool = 0.0
+				count("blaze")
+				ev("flare")
+			"toll": tolls = int(o.s)
+			_:
+				surge = o.m
+				surge_t = o.s
+				ev("surge", o.m)
 	elif g.kind == "gem":
 		add_gem(o)
 		ev("gem", x, 0.0, 0.0, o)
@@ -521,7 +548,12 @@ func _take(g: Dictionary) -> void:
 
 func _hit(i: int, dmg: float, kind: int) -> void:
 	if mhp[i] <= 0.0: return
-	if ms[i] == S_SHIELD and kind != HIT_BELL and kind != HIT_BLAST:
+	if ms[i] == S_SHIELD and kind == HIT_BELL and rung != "weak":      # only a bell opens these doors at once
+		mshield[i] = 0.0
+		ms[i] = S_CHARGE
+		mstun[i] = 1.6
+		ev("shield", mx[i], mz[i])
+	if ms[i] == S_SHIELD and kind != HIT_BLAST:
 		mshield[i] -= 1.0
 		mhit[i] = 1.0
 		if mshield[i] <= 0.0:
@@ -733,7 +765,8 @@ func _ring_now() -> void:
 		_hit(j, d, HIT_BELL)
 	if rung == "perfect":
 		_brighten(4.0)
-		if boss >= 0 and boss_wind > 0.0:       # a bell on the beat breaks its swing
+		if boss >= 0 and boss_wind > 0.0 and boss_guard <= 0:       # a bell on the beat breaks its swing. Then it holds on tight for two
+			boss_guard = 3
 			boss_wind = 0.0
 			boss_t = 2.6
 			mt[boss] = 0.0
@@ -864,6 +897,7 @@ func _start_boss() -> void:
 	boss_t = 3.0
 	boss_step = 0
 	boss_mad = false
+	boss_guard = 0
 	boss_crowd = 1.5
 	ev("boss")
 
@@ -874,7 +908,7 @@ func power() -> float:
 
 
 func _zone(px: float, w: float, warn: float, kind := "lane", delay := 0.0) -> void:
-	zones.append({"x": px, "w": w, "t": warn, "m": warn, "kind": kind, "wait": delay, "z": 0.0, "done": 0.0})
+	zones.append({"x": px, "w": w, "t": warn, "m": warn, "kind": kind, "iron": boss_guard > 0, "wait": delay, "z": 0.0, "done": 0.0})
 
 
 func _boss_think(dt: float) -> void:
@@ -889,7 +923,8 @@ func _boss_think(dt: float) -> void:
 	boss_crowd -= dt
 	if boss_crowd <= 0.0:
 		# they keep coming in rows, faster once it is furious
-		boss_crowd = 1.5 if not angry else 1.0
+		boss_crowd = 1.25 if not angry else 0.85
+		_odd = not _odd
 		for q in 8 + hall_no:
 			var side := -1.0 if q % 2 == 0 else 1.0
 			var i := spawn(0, side * (0.45 + 0.8 * (q / 2)) if q < 8 else rng.randf_range(-3.0, 3.0), -17.5 - (q % 2) * 1.1 - rng.randf() * 0.4)
@@ -902,6 +937,7 @@ func _boss_think(dt: float) -> void:
 		boss_mad = true
 		boss_step = 0
 		ev("rage")
+	boss_guard = maxi(0, boss_guard - 1)
 	var mv_: String = moves[boss_step % moves.size()]
 	boss_step += 1
 	boss_t = 2.4 if angry else 3.2
@@ -1081,6 +1117,7 @@ func step(dt: float) -> void:
 	_hero(dt)
 	_timers(dt)
 	_rows(dt)
+	_climbers(dt)
 	_grid()
 	_gun(dt)
 	_shots(dt)
@@ -1103,6 +1140,13 @@ func _hero(dt: float) -> void:
 func _timers(dt: float) -> void:
 	bell = minf(1.0, bell + dt / S.bell_time_now)
 	bell_on = maxf(0.0, bell_on - dt)
+	if tolls > 0:
+		var b := int(floorf(beat_now if beat_now >= 0.0 else time * BPM / 60.0))
+		if b != _toll_b:
+			_toll_b = b
+			tolls -= 1
+			rung = "perfect"
+			_ring_now()
 	if flare_on > 0.0:
 		flare_on = maxf(0.0, flare_on - dt)
 		light = 1.0 if flare_on > 0.0 else 0.6
@@ -1168,6 +1212,19 @@ func _timers(dt: float) -> void:
 					if absf(mx[i] - l) < 0.4 + mr[i]:
 						_hit(i, S.damage * 0.8 * stat("beam"), HIT_BELL)
 						break
+
+
+## When the front is empty, some climb over the edge right beside you.
+func _climbers(dt: float) -> void:
+	if t < 24.0 or not (phase in ["walk", "rush", "boss"]): return
+	run_t -= dt * (1.7 if press > 1.5 or phase == "boss" else 0.8)
+	if run_t > 0.0: return
+	run_t = rng.randf_range(3.2, 4.6)
+	var side := -1.0 if rng.randf() < 0.5 else 1.0
+	for q in 3 + int(3.0 * minf(1.0, t / length)):
+		var j := spawn(0, side * (HALF - 0.25 - 0.3 * (q % 2)), -9.5 - q * 1.05)
+		if j >= 0: mage[j] = -0.10 * q
+	ev("climb", side * HALF, -10.0)
 
 
 func _rows(dt: float) -> void:
@@ -1316,6 +1373,7 @@ func _monsters(dt: float) -> void:
 	for j in n:
 		if mz[j] > lead and mz[j] < 0.0 and j != boss: lead = mz[j]
 	press = move_toward(press, clampf((-lead - 10.0) * 0.75, 0.0, 9.0) if phase in ["walk", "rush"] else 0.0, dt * 9.0)
+	var gloom := 2.2 * (1.0 - smoothstep(0.08, 0.26, light)) * smoothstep(18.0, 32.0, t + (hall_no - 1) * 40.0)
 	var body: float = S.body
 	var i := 0
 	while i < n:
@@ -1368,6 +1426,7 @@ func _monsters(dt: float) -> void:
 			continue
 		var kind := mk[i]
 		var v := mv[i] * (pulse if ms[i] == S_WALK else 1.0) + walk
+		if ms[i] == S_WALK: v += gloom       # in the dark they run
 		if mz[i] < -10.0: v += press * smoothstep(-10.0, -18.0, mz[i])      # nobody in front of them: they come running
 		if kind > 2: v = _act(i, v, dt)
 		mage[i] += dt
@@ -1448,7 +1507,7 @@ func _act(i: int, v: float, dt: float) -> float:
 func _touch(i: int) -> void:
 	var d: Dictionary = DB.monsters[mk[i]]
 	# what is left of it decides how hard it hits
-	var dmg: float = d.hurt * HURT * (0.45 + 0.55 * clampf(mhp[i] / mmax[i], 0.0, 1.0)) * (1.0 + 0.45 * (hall_no - 1)) * (lerpf(0.35, 1.0, clampf(t / 30.0, 0.0, 1.0)) if hall_no == 1 else 1.0)      # the door is kinder
+	var dmg: float = d.hurt * HURT * (0.45 + 0.55 * clampf(mhp[i] / mmax[i], 0.0, 1.0)) * (1.0 + 0.45 * (hall_no - 1)) * (lerpf(0.30, 1.0, clampf(t / 42.0, 0.0, 1.0)) if hall_no == 1 else 1.0)      # the door is kinder
 	ev("die", mx[i], mz[i], mr[i], mk[i])
 	ev("block", mx[i], mz[i], dmg)
 	if d.get("act", "") == "stun" and stat("no_stun") <= 0.0: stun = 0.7

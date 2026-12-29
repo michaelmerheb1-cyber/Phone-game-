@@ -149,49 +149,120 @@ func title(save: Dictionary, news := "") -> void:
 			b.move_child(bar, 0)
 		c.add_child(b)
 	c.add_child(_b("Play", "play", "", true, 34))
-	var own := 1
-	var vows: Array = []
-	for i in n:
-		if DB.tower[i].has("keeper"): own += 1
-		if DB.tower[i].has("vow"): vows.append(DB.tower[i].vow)
-	if own > 1:
-		var k: Dictionary = DB.keeper[save.keeper]
-		c.add_child(_b("%s  >\n%s" % [k.name, k.text], "keeper", "", false, 16))
-	if not vows.is_empty():
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 8)
-		for w in DB.vows:
-			if not (w.id in vows): continue
-			var on: bool = w.id in save.vows
-			var q := _b(w.name + ("\n+40% embers" if on else ""), "vow", w.id, on, 14)
-			q.custom_minimum_size.y = 46
-			h.add_child(q)
-		c.add_child(h)
+	var vows_open := false
+	for q in n: vows_open = vows_open or DB.tower[q].has("vow")
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 8)
-	for q in [["Deeds %d/%d" % [save.deeds.size(), DB.deeds.size()], "deeds"], ["Sound %s" % ("on" if save.sound else "off"), "sound"]]:
-		var b := _b(q[0], q[1], "", false, 15)
-		b.custom_minimum_size.y = 42
+	for q in [["Keepers", "keepers"], ["Runes", "book"], ["Deeds", "deeds"]] + ([["Vows" + (" +%d%%" % (40 * save.vows.size()) if not save.vows.is_empty() else ""), "vows"]] if vows_open else []):
+		var b := _b(q[0], q[1], "", false, 17)
+		b.custom_minimum_size.y = 50
 		r.add_child(b)
 	c.add_child(r)
+	var snd := _b("Sound on" if save.sound else "Sound off", "sound", "", false, 14)
+	snd.custom_minimum_size = Vector2(92, 38)
+	snd.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	snd.offset_left = -102; snd.offset_right = -10; snd.offset_top = top; snd.offset_bottom = top + 38
+	add_child(snd)
 
 
-func deeds(done: Array) -> void:
-	var c := _sheet("deeds", 0.93)
-	c.add_child(Kit.label("Deeds", 42, Kit.INK, true))
-	c.add_child(Kit.label("Each one pays embers for the tower, once.", 17, Kit.SOFT))
-	for d in DB.deeds:
-		var on: bool = d.id in done
-		var p := PanelContainer.new()
-		p.add_theme_stylebox_override("panel", Kit.box(Kit.PANEL if not on else Color("#5a3414"), Kit.GOLD if on else Kit.BRONZE, 12, 2, 8))
+func _head(big: String, small: String) -> VBoxContainer:
+	var c := _sheet(big, 0.95)
+	c.add_child(Kit.label(big, 42, Kit.INK, true))
+	c.add_child(Kit.label(small, 17, Kit.SOFT))
+	return c
+
+
+## A row: words on the left, something on the right, a bar under it.
+func _row(name_: String, text: String, right: String, fill := -1.0, on := false) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Kit.box(Kit.PANEL if not on else Color("#5a3414"), Kit.GOLD if on else Kit.BRONZE, 12, 2, 9))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 1)
+	var h := HBoxContainer.new()
+	h.add_child(Kit.label(name_, 18, Kit.INK, true, false))
+	var l := Kit.label(right, 17, Kit.GOLD, true)
+	l.size_flags_horizontal = Control.SIZE_SHRINK_END
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	h.add_child(l)
+	v.add_child(h)
+	if text != "": v.add_child(Kit.label(text, 16, Kit.SOFT, false, false))
+	if fill >= 0.0: v.add_child(_fill(fill))
+	p.add_child(v)
+	return p
+
+
+func _fill(q: float) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.max_value = 1.0
+	b.value = clampf(q, 0.0, 1.0)
+	b.show_percentage = false
+	b.custom_minimum_size.y = 10
+	b.add_theme_stylebox_override("background", Kit.box(Color("#1d0d0b"), Color.TRANSPARENT, 5, 0, 0))
+	b.add_theme_stylebox_override("fill", Kit.box(Kit.FIRE, Color.TRANSPARENT, 5, 0, 0))
+	return b
+
+
+## Everyone who can walk the hall, and what they have learned.
+func keepers(save: Dictionary, own: Array) -> void:
+	var c := _head("Keepers", "You have %d embers" % int(save.embers))
+	for k in DB.keepers:
+		if not (k.id in own):
+			var where_ := 0
+			for i in DB.tower.size():
+				if DB.tower[i].get("keeper", "") == k.id: where_ = i + 1
+			c.add_child(_row(k.name, "Comes with floor %d of the tower" % where_, ""))
+			continue
+		var rank := int(save.ranks.get(k.id, 0))
+		var p := _row(k.name, k.text, "Chosen" if save.keeper == k.id else "", -1.0, save.keeper == k.id)
+		var next: String = ["Learn: one more reroll", "Learn: start with %s" % DB.gem[k.gift].name, "Learn: start with %s" % DB.rune[k.rune].name, "Knows everything"][rank]
 		var h := HBoxContainer.new()
-		h.add_child(Kit.label(d.text, 16, Kit.INK, false, false))
-		var l := Kit.label("Done" if on else "%d embers" % d.embers, 16, Kit.GOLD, true)
-		l.size_flags_horizontal = Control.SIZE_SHRINK_END
-		l.autowrap_mode = TextServer.AUTOWRAP_OFF
-		h.add_child(l)
-		p.add_child(h)
+		h.add_theme_constant_override("separation", 8)
+		if save.keeper != k.id: h.add_child(_b("Choose", "wear", k.id, true, 17))
+		var b := _b(next + ("\n%d embers" % [15, 40, 90][rank] if rank < 3 else ""), "rank", k.id, false, 14)
+		b.disabled = rank >= 3 or int(save.embers) < [15, 40, 90, 0][rank]
+		h.add_child(b)
+		for q in h.get_children(): q.custom_minimum_size.y = 48
+		p.get_child(0).add_child(h)
 		c.add_child(p)
+	c.add_child(_b("Back", "home", "", true, 24))
+
+
+## Every pair of runes that turns into something new. Unknown ones only show what goes in once you hold it.
+func book(save: Dictionary) -> void:
+	var c := _head("Rune book", "Two runes that belong together become one. Found %d of %d." % [save.found.size(), DB.evolves.size()])
+	for e in DB.evolves:
+		var on: bool = e.id in save.found
+		var p := _row(e.name if on else "?", e.text if on else "", "", -1.0, on)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		for id in e.needs:
+			var i := Icon.make("rune", id, 34)
+			if not on: i.modulate = Color(0.30, 0.22, 0.26, 0.85)
+			h.add_child(i)
+			if on: h.add_child(Kit.label(DB.rune[id].name, 14, Kit.SOFT, false, false))
+		p.get_child(0).add_child(h)
+		c.add_child(p)
+	c.add_child(_b("Back", "home", "", true, 24))
+
+
+func vows(save: Dictionary) -> void:
+	var c := _head("Vows", "Each one makes the hall harder and brings home 40% more embers.")
+	for q in DB.vows:
+		var open_ := false
+		for i in int(save.floors): open_ = open_ or DB.tower[i].get("vow", "") == q.id
+		var on: bool = q.id in save.vows
+		var p := _row(q.name, q.text if open_ else "Comes with a higher floor", "Sworn" if on else "", -1.0, on)
+		if open_: p.get_child(0).add_child(_b("Take it back" if on else "Swear it", "vow", q.id, not on, 18))
+		c.add_child(p)
+	c.add_child(_b("Back", "home", "", true, 24))
+
+
+func deeds(save: Dictionary) -> void:
+	var c := _head("Deeds", "Each one pays embers for the tower, once.")
+	for d in DB.deeds:
+		var on: bool = d.id in save.deeds
+		var best := minf(float(save.marks.get(d.count, 0)), float(d.need))
+		c.add_child(_row(d.text, "", "Done" if on else "%d / %d" % [int(best), int(d.need)], 1.0 if on else best / d.need, on))
 	c.add_child(_b("Back", "home", "", true, 24))
 
 
@@ -233,7 +304,7 @@ func _build() -> Control:
 		var names: Array = []
 		for id in sim.items: names.append(DB.item[id].name + (" x%d" % sim.items[id] if sim.items[id] > 1 else ""))
 		v.add_child(Kit.label("Items: " + ", ".join(names), 15, Kit.SOFT))
-	v.add_child(Kit.label("Damage %s    Shots a second %s    Weight %d" % [DB.short(sim.S.damage), str(snappedf(sim.S.firerate, 0.1)), int(sim.S.weight_now)], 15, Kit.SOFT))
+	v.add_child(Kit.label("Damage %s    Shots a second %s    Weight slows the gun %d%%" % [DB.short(sim.S.damage), str(snappedf(sim.S.firerate, 0.1)), int(100.0 - 10000.0 / (100.0 + sim.S.weight_now * 0.62))], 15, Kit.SOFT))
 	return v
 
 
@@ -328,16 +399,19 @@ func door() -> void:
 		c.add_child(Kit.label("%s. %s." % [boss.name, boss.line], 17, Kit.SOFT))
 
 
-func dead(new_best: bool, gain: int, fresh: Array) -> void:
+func dead(new_best: bool, gain: int, fresh: Array, save: Dictionary) -> void:
 	var c := _sheet("dead", 0.92)
 	c.add_child(Kit.label("The light went out", 38, Kit.INK, true))
 	c.add_child(Kit.label("Hall %d, %d%% of the way. %s kills.%s" % [sim.hall_no, int(minf(1.0, sim.t / sim.length) * 100), DB.short(sim.kills), " Your best yet!" if new_best else ""], 19, Kit.SOFT))
 	c.add_child(Kit.label("+%d embers for the tower" % gain, 28, Kit.GOLD, true))
+	if int(save.floors) < DB.tower.size():       # what the next floor brings, and how close it is
+		var f: Dictionary = DB.tower[int(save.floors)]
+		var near: bool = int(save.embers) >= int(f.cost)
+		c.add_child(_row("Floor %d: %s" % [int(save.floors) + 1, f.name], f.text, "Ready to build" if near else "%d / %d" % [int(save.embers), int(f.cost)], float(save.embers) / f.cost, near))
 	for d in fresh: c.add_child(Kit.label("Deed done: %s" % d.text, 16, Color("#ffd98a")))
 	c.add_child(_build())
 	if not sim.revived:
-		c.add_child(_b("Watch an ad to get back up", "revive", "", false, 21))
-		c.add_child(Kit.label("Pretend ad for now. Once a run.", 14, Kit.SOFT))
+		c.add_child(_b("Get back up, once a run", "revive", "", false, 21))
 	c.add_child(_b("Go to the tower", "home", "", true, 28))
 	c.add_child(_b("Run again", "play", "", false, 22))
 
