@@ -142,6 +142,7 @@ void fragment() {
 			}
 		}
 		c = c / (1.0 + 0.32 * c);
+		c = one_hue(c, mix(0.62, 0.55, ground));
 		if (v_kind > 4.5) c = paint.rgb * own * mix(vec3(0.9, 1.0, 1.25), vec3(1.0), lit) * (0.85 + 0.5 * party * beat_pulse());
 		else c = mix(c, mix(paint.rgb, fire.rgb * (0.35 + 1.1 * paint.g), fire.a) * vec3(1.5, 1.25, 0.95), own * v_on);
 		c *= 1.0 - 0.82 * own * (1.0 - v_on);      // glass with no flame behind it is dark

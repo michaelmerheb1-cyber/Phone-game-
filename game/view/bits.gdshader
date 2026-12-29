@@ -47,15 +47,15 @@ void vertex() {
 	float gone = smoothstep(stay, stay + 1.0, age + (int(a.z + 0.5) == 13 ? max(0.0, stay - 3.0 - 1.5 * pick) : 0.0));      // coins sink away soon, so the marks on the floor stay clear
 	p *= (1.0 - gone) * step(0.0, age);
 	if (age > stay + 1.0) p *= 0.0;
-	vec3 pal[14] = vec3[](vec3(0.30, 0.17, 0.13), vec3(1.0, 0.32, 0.04), vec3(0.62, 0.5, 0.32), vec3(0.9, 0.55, 0.08), vec3(0.3, 0.33, 0.4), vec3(0.2, 0.09, 0.04), vec3(0.55, 0.75, 0.95), vec3(0.45, 0.9, 0.3), vec3(0.78, 0.36, 0.14),
+	vec3 pal[14] = vec3[](vec3(0.50, 0.30, 0.22), vec3(1.0, 0.32, 0.04), vec3(0.62, 0.5, 0.32), vec3(0.9, 0.55, 0.08), vec3(0.3, 0.33, 0.4), vec3(0.40, 0.22, 0.13), vec3(0.55, 0.75, 0.95), vec3(0.45, 0.9, 0.3), vec3(0.78, 0.36, 0.14),
 		vec3(0.52, 0.10, 0.38), vec3(0.34, 0.52, 0.78), vec3(0.08, 0.34, 0.36), vec3(0.20, 0.13, 0.24), vec3(1.0, 0.66, 0.10));
 	col = pal[clamp(k, 0, 13)];
-	col *= (k == 1 || k == 13 ? 1.0 : 0.62) * (0.70 + 0.6 * fract(pick * 7.3));      // no two pieces quite the same
+	col *= (k == 1 || k == 13 ? 1.0 : 0.80) * (0.70 + 0.6 * fract(pick * 7.3));      // no two pieces quite the same
 	if (k == 1) col *= max(0.25, 1.6 - age * 0.9);
 	far = -at.z;
 	w_ = at + p;
 	light_ = moving_light(at, vec3(0.0, 1.0, 0.0)) * (0.45 + 0.65 * n.y) + mix(hall_night.rgb, hall_light.rgb * 0.8, lit) * (0.42 + 0.75 * n.y);
-	light_ = max(light_, vec3(0.03)) * mix(0.35, 1.0, smoothstep(-0.02, size * 0.5, p.y));      // dark where it meets the floor
+	light_ = max(light_, vec3(0.03)) * mix(0.30, 1.0, smoothstep(-0.02, size * 0.45, p.y));      // dark where it meets the floor
 	hot_ = k == 1 ? 1.0 : (k == 13 ? 0.6 : 0.0);
 	up_ = n.y;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(bent(w_), 1.0);
@@ -63,5 +63,5 @@ void vertex() {
 void fragment() {
 	vec3 to = bent(w_) - CAMERA_POSITION_WORLD;
 	float d = length(to);
-	ALBEDO = mix(col * mix(light_ * 2.2, vec3(0.75 + 0.6 * max(0.0, up_)), hot_), haze_color(to / d), haze_amount(d));
+	ALBEDO = mix(one_hue(col * mix(light_ * 3.3 * mix(1.0, 0.42, smoothstep(-5.0, 1.5, w_.z)), vec3(0.75 + 0.6 * max(0.0, up_)), hot_), 0.55 * (1.0 - hot_)), haze_color(to / d), haze_amount(d));
 }

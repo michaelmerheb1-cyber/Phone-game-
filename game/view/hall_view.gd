@@ -223,7 +223,7 @@ func _ready() -> void:
 	add_child(boss)
 	bits.setup(_rock(), preload("res://view/bits.gdshader"), 1800)
 	add_child(bits)
-	litter.setup(_rock(), preload("res://view/bits.gdshader"), 640)
+	litter.setup(_rock(), preload("res://view/bits.gdshader"), 760)
 	litter.material_override.set_shader_parameter("stay", 9000.0)
 	add_child(litter)
 	flash.setup(_quad(), preload("res://view/flash.gdshader"), 180)
@@ -239,17 +239,25 @@ func _quad() -> QuadMesh:
 
 ## A broken chunk with six rough sides. The shader makes shards, petals, coins and slabs out of it (bits.gdshader).
 func _rock() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
 	var c: Array[Vector3] = []
-	for i in 8:
-		var q := Vector3(i & 1, (i >> 1) & 1, i >> 2) - Vector3.ONE * 0.5
-		c.append(q * (Vector3(0.80, 0.80, 0.80) + 0.36 * Vector3(sin(i * 2.1), sin(i * 3.7 + 1.0), sin(i * 5.3 + 2.0))))
-	for f in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]:
-		for q in [f[0], f[1], f[2], f[0], f[2], f[3]]: st.add_vertex(c[q])
-	st.generate_normals()
-	return st.commit()
+	var g := 1.618
+	for v in [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]]:
+		var i := c.size()
+		c.append(Vector3(v[0], v[1], v[2]).normalized() * (0.50 + 0.07 * sin(i * 2.7)))
+	var at := PackedVector3Array()
+	var up := PackedVector3Array()
+	for f in [[0, 5, 11], [0, 1, 5], [0, 7, 1], [0, 10, 7], [0, 11, 10], [1, 9, 5], [5, 4, 11], [11, 2, 10], [10, 6, 7], [7, 8, 1], [3, 4, 9], [3, 2, 4], [3, 6, 2], [3, 8, 6], [3, 9, 8], [4, 5, 9], [2, 11, 4], [6, 10, 2], [8, 7, 6], [9, 1, 8]]:
+		var flat := (c[f[0]] + c[f[1]] + c[f[2]]).normalized()
+		for q in f:      # half round, half chipped
+			at.append(c[q])
+			up.append((flat * 0.55 + c[q].normalized() * 0.45).normalized())
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = at
+	arr[Mesh.ARRAY_NORMAL] = up
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 func _make_hall() -> void:
@@ -602,7 +610,7 @@ func _camera(dt: float) -> void:
 func _lights(dt: float) -> void:
 	_kick = maxf(0.0, _kick - dt * 9.0)
 	var muzzle := bent(Vector3(sim.x + 0.55, 1.5, -1.6))
-	_lamp[0] = Vector4(muzzle.x, muzzle.y, muzzle.z, _kick * 2.4)
+	_lamp[0] = Vector4(muzzle.x, muzzle.y, muzzle.z, _kick * 3.0)
 	for i in [1, 2]: _lamp[i].w = maxf(0.0, _lamp[i].w - dt * (_lamp[i].w * 5.0 + 1.0))
 	if sim.boss >= 0 and _lamp[2].w < 1.5:      # its furnace lights the floor between them
 		var fire := bent(Vector3(sim.mx[sim.boss], 2.6, sim.mz[sim.boss] + 3.4))
@@ -679,7 +687,7 @@ func _draw_hall(dt: float) -> void:
 func _strew(k: int) -> void:
 	var far_ := clampf(k / float(Sim.BOSS_K), 0.0, 1.0)
 	var own: int = BIT.get(DB.hall[sim.hall_id].small, 0)
-	var many := int((30.0 + 60.0 * far_) * (1.0 + 0.08 * mini(sim.hall_no - 1, 5)))
+	var many := int((36.0 + 70.0 * far_) * (1.0 + 0.08 * mini(sim.hall_no - 1, 5)))
 	var heap := randf_range(-3.0, 3.0)
 	for i in many:
 		var side := randf()
@@ -687,7 +695,7 @@ func _strew(k: int) -> void:
 		if side < 0.45: px = (3.6 - absf(randfn(0.0, 0.7))) * (1.0 if randf() < 0.5 else -1.0)      # swept against the walls
 		elif side < 0.65: px = clampf(heap + randfn(0.0, 0.5), -3.5, 3.5)
 		var big := randf()
-		litter.add(Vector3(clock - 5.0, 0.13 + 0.36 * big * big * big, [0, 2, 5, 5, own][randi() % 5]), Vector3.ZERO,
+		litter.add(Vector3(clock - 5.0, 0.17 + 0.42 * big * big * big, [0, 2, 5, 5, own][randi() % 5]), Vector3.ZERO,
 			Vector3(randf_range(-40.0, 40.0), scroll, 0), Vector3(px, 0.06, sim.dist - k * Sim.PIECE - randf() * Sim.PIECE))
 
 

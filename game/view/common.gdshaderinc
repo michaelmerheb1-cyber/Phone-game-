@@ -43,6 +43,16 @@ float haze_amount(float dist) { float d = max(0.0, dist - 13.0); return 1.0 - ex
 // Colored light that still lets every material show its own color: part of it counts as plain warm light.
 vec3 honest(vec3 l, float how) { return mix(l, dot(l, vec3(0.40, 0.45, 0.15)) * vec3(1.08, 1.0, 0.92), how); }
 
+// One strong color at a time: light parts take the color of the lamps, dark parts the color of the night. how = how much of its own color a thing gives up.
+vec3 one_hue(vec3 c, float how) {
+	const vec3 see = vec3(0.35, 0.50, 0.15);
+	float l = dot(c, see);
+	vec3 bright = mix(hall_night.rgb, hall_light.rgb, 0.35 + 0.65 * lit) + 0.04;
+	vec3 dark = mix(hall_night.rgb, hall_light.rgb * vec3(1.0, 0.45, 0.5), 0.55 * lit) + 0.02;
+	bright /= dot(bright, see); dark /= dot(dark, see);
+	return mix(c, l * max(vec3(0.0), mix(vec3(1.0), mix(dark, bright, smoothstep(0.02, 0.26, l)), 1.30)), how);
+}
+
 vec3 one_lamp(vec4 l, vec3 w, vec3 n) {
 	vec3 d = l.xyz - w;
 	float q = dot(d, d);
