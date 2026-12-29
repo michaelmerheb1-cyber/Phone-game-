@@ -1306,7 +1306,7 @@ func _num(px: float, y: float, pz: float, v: float, color: int, size: float) -> 
 	pops.add(Vector3(1, 0, 0), Vector3(clock, randf_range(-1.0, 1.0), size), Vector3.ZERO, Vector3(px, y, pz), Color(c[0], c[1], c[2], c[3]))
 
 
-const BIT := {"cinderling": 0, "gilt": 3, "lead": 4, "censer": 2, "ramhorn": 4, "powderback": 2, "doorman": 5, "raiser": 2}
+const BIT := {"cinderling": 0, "gilt": 3, "lead": 4, "censer": 2, "ramhorn": 4, "powderback": 2, "doorman": 5, "raiser": 2, "drip": 3, "sprout": 2, "rime": 4, "penny": 3, "hush": 4}
 
 
 func _events() -> void:
@@ -1495,7 +1495,7 @@ func _events() -> void:
 			"fits":
 				for q in 3: burst(Vector3(sim.x + 0.7, 1.3, -0.8 - q * 0.5), 1.3, 0, 0.35)
 				heard.emit("fits", e[4])
-			"gem", "seal", "ember", "gold", "dice", "buy", "rush", "windup", "boon", "gate", "choice", "steal", "dead", "miss", "shop", "surge_end": heard.emit(e[0], float(e[3]) if e[0] == "gold" else 1.0)
+			"met", "gem", "seal", "ember", "gold", "dice", "buy", "rush", "windup", "boon", "gate", "choice", "steal", "dead", "miss", "shop", "surge_end": heard.emit(e[0], float(e[3]) if e[0] == "gold" else 1.0)
 	if died > 0: heard.emit("die", float(died))
 	if sim.fired > 0 and sim.phase in ["walk", "rush", "boss"]:
 		_kick = 1.0

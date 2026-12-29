@@ -485,6 +485,9 @@ func _heard(what: String, amount: float) -> void:
 		"break":
 			if amount > 0.5: hud.shout("Swing broken!")
 			else: hud.shout("It cracks!")
+		"met":
+			for e in sim.events:
+				if e[0] == "met": hud.say("", e[4], 3.2)
 		"gust": hud.say("", "The lamps are out! Ring the bell", 2.6)
 		"relight":
 			hud.note_t = 0.0

@@ -446,6 +446,7 @@ const LETTER := {"c": "cinderling", "g": "gilt", "l": "lead", "p": "censer", "r"
 
 
 var _odd := false
+var met := {}                ## small kinds he has seen in this run
 var _behind: Array = []      ## when the wave behind the last gate sets out, and which
 var _hard := 0              ## how many of its rows are still to come
 var _big := ""
@@ -496,6 +497,15 @@ func _spawn_row(z: float) -> void:
 		elif ch == "c":
 			if rng.randf() < 0.012 * (1.0 + 2.0 * stat("gilts")): id = "gilt"
 			elif rng.randf() < 0.004 * (1.0 + 2.0 * stat("leads")): id = "lead"
+			elif _laid > 60.0:
+				var own: String = DB.hall[hall_id].small      # every hall has a small one of its own, and the ones you met before come back
+				if own != "" and rng.randf() < 0.30 + 0.12 * smoothstep(100.0, 400.0, _laid): id = own
+				elif visited.size() > 2 and rng.randf() < 0.14:
+					var old: String = DB.hall[visited[1 + rng.randi() % (visited.size() - 2)]].small
+					if old != "": id = old
+				if id != "cinderling" and not met.has(id):
+					met[id] = true
+					ev("met", 0.0, 0.0, 0.0, DB.monsters[DB.kind[id]].tip)
 		if id in ["ramhorn", "powderback"]:      # early on never both kinds at once
 			if _laid < 330.0 and hall_no == 1 and _big != id and t - _big_t < 7.0: id = "cinderling"
 			else:
@@ -728,6 +738,7 @@ func _hit(i: int, dmg: float, kind: int) -> void:
 			ms[i] = S_CHARGE
 			ev("shield", mx[i], mz[i])
 		return
+	if mz[i] < -12.0 and DB.monsters[mk[i]].get("act", "") == "hush": dmg *= 0.3
 	if i == boss:      # a huge gun still has to fight it: past a point most of it splashes off
 		dmg = _splash(dmg)
 	elif i == cap_i:
@@ -797,6 +808,12 @@ func _killed(i: int, kind: int) -> void:
 			ev("boom", px, pz, r)
 			_blast(px, pz, r, mmax[i] * 0.5, i)
 			if stat("hungry") > 0.0: heal(S.hp * 0.12)
+		"sprout":
+			if mr[i] > 0.3:
+				var s := spawn(mk[i], px, pz - 0.2, 0.45)
+				if s >= 0:
+					mr[s] = 0.24
+					mage[s] = 0.0
 		"split":
 			if mmax[i] > crowd_hp() * 3.0:
 				for q in [-COL, COL]:
@@ -1838,6 +1855,10 @@ func _act(i: int, v: float, dt: float) -> float:
 				mt[i] -= dt
 				return 0.4 if mt[i] > 0.0 else 15.0
 		"stand": return 0.0
+		"bolt":
+			if mhp[i] < mmax[i] and ms[i] == S_WALK:
+				ms[i] = S_CHARGE
+				mv[i] += 3.5
 		"shield":
 			if ms[i] == S_CHARGE: return 9.5
 		"raise":
@@ -1882,6 +1903,7 @@ func _touch(i: int) -> void:
 	dmg += S.hp * 0.010 * (hall_no - 1) * d.hurt / 26.0
 	ev("die", mx[i], mz[i], mr[i], mk[i])
 	ev("block", mx[i], mz[i], dmg)
+	if d.get("act", "") == "rime" and stat("no_stun") <= 0.0: stun = maxf(stun, 0.35)
 	if d.get("act", "") == "stun" and stat("no_stun") <= 0.0: stun = 0.7
 	kills += 1
 	streak = maxi(0, streak - 5)
@@ -1899,7 +1921,7 @@ func _pass(i: int) -> void:
 	if DB.monsters[mk[i]].part != "helper":
 		if streak >= 40: ev("miss", mx[i], mz[i])
 		streak = maxi(0, streak - 12)
-		if flare_on <= 0.0: light = maxf(0.0, light - DIM * (1.0 if DB.monsters[mk[i]].part in ["crowd", "bonus"] else 3.0) * (1.0 - minf(0.8, stat("keep_light"))))
+		if flare_on <= 0.0: light = maxf(0.0, light - DIM * (3.0 if DB.monsters[mk[i]].get("act", "") == "soak" else 1.0 if DB.monsters[mk[i]].part in ["crowd", "bonus"] else 3.0) * (1.0 - minf(0.8, stat("keep_light"))))
 		ev("snuff", mx[i], mz[i])
 		if stat("magnet") > 0.0: gold += DB.monsters[mk[i]].gold * GOLD * stat("magnet")
 	_remove(i)
