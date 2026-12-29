@@ -33,7 +33,7 @@ void vertex() {
 	} else if (kind == 4) {
 		v = VIEW_MATRIX * vec4(bent(at) + vec3(VERTEX.x * size, (VERTEX.y + 0.5) * 9.0, 0.0), 1.0);
 	} else {
-		float g = kind == 0 ? 0.35 + 0.65 * sqrt(clamp(q, 0.0, 1.0)) : 1.0;
+		float g = kind == 7 ? 0.7 + 0.3 * q : kind == 0 ? 0.35 + 0.65 * sqrt(clamp(q, 0.0, 1.0)) : 1.0;
 		v = VIEW_MATRIX * vec4(bent(at), 1.0);
 		v.xy += VERTEX.xy * size * 2.0 * g;
 	}
@@ -51,6 +51,15 @@ void fragment() {
 		float a = atan(p.y, p.x);
 		float spikes = 0.72 + 0.28 * sin(a * 9.0 + seed * 20.0) * sin(a * 5.0 - seed * 9.0);
 		s = (1.0 - smoothstep(spikes * 0.55, spikes, r)) * o + (1.0 - smoothstep(0.0, 0.5, r)) * o * o;
+	} else if (kind == 7) {      // a hit: a few thin white splinters that shoot outward and are gone
+		float a = atan(p.y, p.x) + seed * 6.28;
+		float n_ = 5.0 + floor(seed * 2.99);
+		float id_ = floor(a / 6.2832 * n_ + 0.5);
+		float far_ = 0.55 + 0.45 * fract(sin(id_ * 12.9 + seed * 78.0) * 43.7);
+		float side_ = abs(fract(a / 6.2832 * n_ + 0.5) - 0.5) * 6.2832 / n_ * r;      // how far beside its ray
+		float from_ = 0.62 * q * far_;
+		float ray = (1.0 - smoothstep(0.02, 0.085 * (1.0 - 0.75 * r / far_) + 0.02, side_)) * smoothstep(from_ - 0.08, from_ + 0.05, r) * (1.0 - smoothstep(far_ * 0.9, far_, r));
+		s = ray * 1.8 + (1.0 - smoothstep(0.0, 0.30, r)) * (1.0 - smoothstep(0.0, 0.45, q)) * 1.2;
 	} else if (kind == 1) {
 		s = (smoothstep(0.72, 0.93, r) - smoothstep(0.93, 1.0, r)) * o * 1.3 + (1.0 - smoothstep(0.0, 1.0, r)) * o * 0.25;
 	} else if (kind == 2) {

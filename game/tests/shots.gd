@@ -57,6 +57,9 @@ func _go() -> void:
 			if a.has("jump") and steps == 0: g.t = g.length - float(a.jump); g.dist = g.t * Sim.WALK
 			if a.has("kill") and g.boss >= 0 and t > float(a.kill): g.mhp[g.boss] = 1.0; g.mstun[g.boss] = 0.0
 			if a.has("side") and steps >= int((marks[0]) * 60.0) - 6: g.tx = 2.4 if int((steps - marks[0] * 60.0 + 6.0) / 36.0) % 2 == 0 else -2.4      # from wall to wall
+			if a.has("known") and steps == 0: for r in DB.runes: main.save.known[r.id] = true      # he has picked everything before
+			if a.has("known") and steps == 0: for r in DB.gem: main.save.known[r] = true
+			if a.has("boost") and steps == int(marks[0] * 60.0) - 3: main.view.hero.boost()
 			if a.has("meet"):      # one of these walks right into him, and he does not shoot
 				g.tx = 0.0; g.sn = 0
 				if steps == int((marks[0] - 0.5) * 60.0):

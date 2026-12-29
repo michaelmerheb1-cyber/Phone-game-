@@ -74,6 +74,7 @@ var _ring_t := 9.0
 var _boss_t := -1.0
 var _roar := 0.0
 var _arcs := 0
+var _stack := {}      ## column in the hall -> [when it was last hit, how many numbers stand on each other]
 var _pops := 0
 var _num_t := 0.0
 var _boom_t := -1.0
@@ -137,19 +138,23 @@ class Crowd:
 		mat.set_shader_parameter("skin", skin)
 		mat.set_shader_parameter("tall", tall)
 		mat.set_shader_parameter("dye", float(model.head.get("dye", 0.0)))
+		var legs := 0
+		for k in model.head.bones.size(): if String(model.head.bones[k]).get_slice("_", 0) in ["leg", "shin", "foot"]: legs |= 1 << k
+		mat.set_shader_parameter("legs", legs)
+		if legs > 0: mat.set_shader_parameter("hip", model.pivot("leg_l").y)
 		mat.set_shader_parameter("calm", 0.72 if tall > 1.3 else 0.12)
 		mat.set_shader_parameter("deep", float(model.head.get("deep", {1.8: 0.85, 3.4: 0.8, 2.6: 0.3, 2.4: 0.3}.get(tall, 0.0))))
 		node.material_override = mat
 		node.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
 
 	## one monster: place, size, turn, pose
-	func add(px: float, py: float, pz: float, size: float, yaw: float, f0: float, f1: float, t: float, state: float, tint: Color) -> void:
+	func add(px: float, py: float, pz: float, size: float, yaw: float, f0: float, f1: float, t: float, state: float, tint: Color, run := 0.0) -> void:
 		if (pz > -0.3 or state > 7.5) and gn < GHOSTS and absf(px - hero_x) < 0.8 + 0.46 * tall * size:
 			var g := gn * 20
 			gn += 1
 			var gc := cos(yaw) * size
 			var gs := sin(yaw) * size
-			for q in [[0, gc], [1, 0.0], [2, gs], [3, px], [4, 0.0], [5, size], [6, 0.0], [7, py], [8, -gs], [9, 0.0], [10, gc], [11, pz], [12, tint.r], [13, tint.g], [14, tint.b], [15, tint.a], [16, f0], [17, f1], [18, state], [19, t]]: gb[g + q[0]] = q[1]
+			for q in [[0, gc], [1, 0.0], [2, gs], [3, px], [4, run], [5, size], [6, 0.0], [7, py], [8, -gs], [9, 0.0], [10, gc], [11, pz], [12, tint.r], [13, tint.g], [14, tint.b], [15, tint.a], [16, f0], [17, f1], [18, state], [19, t]]: gb[g + q[0]] = q[1]
 			return
 		if state > 7.5: state -= 8.0
 		var is_far := pz < split + (maxf(closer, full) if split > -16.0 else closer)
@@ -161,14 +166,14 @@ class Crowd:
 		if is_far:
 			fn += 1
 			fb[o] = c; fb[o + 1] = 0.0; fb[o + 2] = s; fb[o + 3] = px
-			fb[o + 4] = 0.0; fb[o + 5] = size; fb[o + 6] = 0.0; fb[o + 7] = py
+			fb[o + 4] = run; fb[o + 5] = size; fb[o + 6] = 0.0; fb[o + 7] = py
 			fb[o + 8] = -s; fb[o + 9] = 0.0; fb[o + 10] = c; fb[o + 11] = pz
 			fb[o + 12] = tint.r; fb[o + 13] = tint.g; fb[o + 14] = tint.b; fb[o + 15] = tint.a
 			fb[o + 16] = f0; fb[o + 17] = f1; fb[o + 18] = state; fb[o + 19] = t
 		else:
 			nn += 1
 			nb[o] = c; nb[o + 1] = 0.0; nb[o + 2] = s; nb[o + 3] = px
-			nb[o + 4] = 0.0; nb[o + 5] = size; nb[o + 6] = 0.0; nb[o + 7] = py
+			nb[o + 4] = run; nb[o + 5] = size; nb[o + 6] = 0.0; nb[o + 7] = py
 			nb[o + 8] = -s; nb[o + 9] = 0.0; nb[o + 10] = c; nb[o + 11] = pz
 			nb[o + 12] = tint.r; nb[o + 13] = tint.g; nb[o + 14] = tint.b; nb[o + 15] = tint.a
 			nb[o + 16] = f0; nb[o + 17] = f1; nb[o + 18] = state; nb[o + 19] = t
@@ -906,6 +911,7 @@ func _draw_crowd(dt: float) -> void:
 		var id := "walk"
 		var q := 0.0
 		var one := false
+		var legs_ := 0.0
 		var into := 0.0      # how far it has gone from walking to dancing. Not all at once: it spreads through the crowd
 		var tall: float = kd[2]
 		var big := _size(i)
@@ -942,6 +948,9 @@ func _draw_crowd(dt: float) -> void:
 		else:
 			# feet follow the floor, dances follow the music
 			var b: float = (sim.dist - pz) / (float(c.model.head.get("run_stride" if id == "run" else "stride", STRIDE)) * tall * big) + sim.mseed[i] * 7.0
+			if into > 0.0 and id not in ["walk", "run"]:      # his legs run on while the rest of him dances, in longer strides the faster he comes
+				var wl: Array = clips.walk
+				legs_ = 1.0 + wl[0] + fposmod(-b * (0.72 if sim.phase == "rush" else 1.0), 1.0) * (wl[1] - 0.01)
 			b = -b if id in ["walk", "run"] else (held if id == "star" else beat) / cl[3]
 			var f: float = fposmod(b, 1.0) * cl[1]
 			f0 = cl[0] + int(f)
@@ -975,7 +984,7 @@ func _draw_crowd(dt: float) -> void:
 		if i == sim.cap_i and sim.mage[i] < 0.62:      # it falls out of the dark
 			up = 15.0 * (1.0 - pow(sim.mage[i] / 0.62, 2.0))
 		up -= leave * tall * big * 1.1      # he sinks through the floor, he does not shrink
-		c.add(px, up, pz, big, 0.0, f0, f1, t, clampf(sim.mhit[i], 0.0, 1.0) * lerpf(0.98, 0.55, _thick) + status * 2.0, kd[1])
+		c.add(px, up, pz, big, 0.0, f0, f1, t, clampf(sim.mhit[i], 0.0, 1.0) * lerpf(0.98, 0.55, _thick) + status * 2.0, kd[1], legs_)
 		# doors wear a bar until they are broken open
 		if kd[2] >= 1.7 and hn < 5 and pz > -14.0 and pz < -1.5 and sim.mhp[i] > 0.0 and st == Sim.S_SHIELD and i != sim.cap_i:
 			var h := hn * 16
@@ -1278,7 +1287,7 @@ func _draw_shots() -> void:
 			else: dye_b = q[1]
 	if dye_b == 0: dye_b = dye_a
 	var few := 1.0 - smoothstep(6.0, 30.0, float(m))
-	var lone := lerpf(0.85, 1.75, few)
+	var lone := lerpf(0.66, 1.75, few)
 	shots.material_override.set_shader_parameter("few", few)      # a single shot is a fat bright bolt, a storm of them is made of thin ones
 	var pairs_ := mini(10, int(sim.stat("side")) + (int(sim.stat("flare_side")) if sim.flare_on > 0.0 else 0))
 	var gap := 2.0 * Sim.FAN_W[pairs_] / 20.0 / maxf(1.0, Sim.FAN[pairs_] - 1.0)      # how fast the shots of a fan draw apart
@@ -1822,6 +1831,11 @@ func burst(at: Vector3, size: float, color: int, life := 0.32) -> void:
 	flash.add(Vector3(clock, life, 0), Vector3(size, 0, 0), Vector3(color, scroll, randf()), at)
 
 
+## Where a shot lands: small, sharp and gone in a tenth of a second.
+func splinter(at: Vector3, size: float) -> void:
+	flash.add(Vector3(clock, 0.11, 7), Vector3(size, 0, 0), Vector3(7, scroll, randf()), at)
+
+
 func ring(at: Vector3, size: float, color: int, life := 0.5) -> void:
 	flash.add(Vector3(clock, life, 1), Vector3(size, 0, 0), Vector3(color, scroll, randf()), at)
 
@@ -1884,9 +1898,14 @@ func _events() -> void:
 						_num(e[1] + _boss_side * randf_range(0.5, 1.3), randf_range(2.6, 3.4), e[2] + 1.6, _boss_sum, 1, 0.62)
 						_boss_sum = 0.0
 				# every hit jumps off as a small number, what stands out gets a big one
-				elif e[4] != Sim.HIT_BELL and clock - _tick_t > 0.05 and e[2] > -19.0 and e[2] < -2.5 and e[3] <= sim.crowd_hp() * 2.6 and not _on_words(1.6, e[2]):
+				elif e[4] != Sim.HIT_BELL and clock - _tick_t > 0.035 and e[2] > -19.0 and e[2] < -2.5 and e[3] <= sim.crowd_hp() * 2.6 and not _on_words(1.6, e[2]):
 					_tick_t = clock
-					_num(e[1] + randf_range(0.45, 0.75) * (1.0 if _pops % 2 == 0 else -1.0), 1.0, e[2] + 0.3, e[3], e[4] if e[4] != Sim.HIT_SHOT else 3, 0.27)
+					# hits on the same one stack upward like a tally
+					var col_ := int(roundf(e[1] / 0.7))
+					var up_: Array = _stack.get(col_, [-9.0, 0])
+					up_ = [clock, (up_[1] + 1) % 5 if clock - up_[0] < 0.35 else 0]
+					_stack[col_] = up_
+					_num(e[1] + 0.52 * (1.0 if col_ % 2 == 0 else -1.0), 0.95 + 0.36 * up_[1], e[2] + 0.3, e[3], e[4] if e[4] != Sim.HIT_SHOT else 3, 0.27)
 				elif clock - _num_t > 0.24 and not _on_words(2.2, e[2]) and e[2] > -15.0 and e[2] < -5.0 and e[3] > sim.crowd_hp() * 2.6 and (e[4] != Sim.HIT_BELL or randf() < 0.25):
 					_pops += 1
 					_num_t = clock
@@ -1908,7 +1927,7 @@ func _events() -> void:
 				elif _pops < 14 - int(9.0 * _thick):
 					if _thick < 0.12 and _pops < 4:      # while there are few shots every single one tells: chips fly off
 						for q in 3: bits.add(Vector3(clock, randf_range(0.09, 0.17), BIT.get(DB.monsters[e[4]].id, 0) if q else 1), Vector3(randf_range(-2.4, 2.4), randf_range(2.0, 5.0), randf_range(-3.0, 1.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), Vector3(e[1], 0.9, e[2] + 0.2))
-					burst(Vector3(e[1], 0.8, e[2] + 0.3), (lerpf(0.95, 0.40, minf(1.0, _thick * 5.0)) + e[3] * 0.5) * (1.0 - 0.5 * _thick) * (1.0 - 0.35 * smoothstep(-6.0, -16.0, e[2])), 7 if _thick < 0.2 else 1, 0.13)
+					splinter(Vector3(e[1] + randf_range(-0.12, 0.12), 0.85, e[2] + 0.35), (lerpf(0.82, 0.62, minf(1.0, _thick * 5.0)) + e[3] * 0.3) * (1.0 - 0.35 * _thick))
 				heard.emit("hit", 1.0)
 			"arc":
 				_arcs += 1

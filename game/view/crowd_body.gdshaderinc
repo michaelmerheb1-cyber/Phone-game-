@@ -33,6 +33,9 @@ mat4 bone(int row, int b) {
 	return mat4(vec4(x.x, y.x, z.x, 0.0), vec4(x.y, y.y, z.y, 0.0), vec4(x.z, y.z, z.z, 0.0), vec4(x.w, y.w, z.w, 1.0));
 }
 
+uniform int legs = 0;               // which bones are legs, one bit each. While he dances they go on running under him
+uniform float hip = 0.3;
+
 void vertex() {
 	int code = int(UV2.x + 0.5);
 	int a = code % 64;
@@ -42,6 +45,20 @@ void vertex() {
 	float t = INSTANCE_CUSTOM.w;
 	mat4 m = bone(r0, a) * (1.0 - t) + bone(r1, a) * t;
 	if (UV2.y < 0.995) m = m * UV2.y + (bone(r0, b) * (1.0 - t) + bone(r1, b) * t) * (1.0 - UV2.y);
+	// the arms and the body dance, the legs run: they come from the walk, hung under the hips of the dance
+	mat4 place = MODEL_MATRIX;
+	float run = place[0].y;
+	place[0].y = 0.0;
+	if (run > 0.5 && ((legs >> a) & 1) == 1) {
+		int rl = int(run - 0.5);
+		vec4 top = vec4(0.0, hip, 0.0, 1.0);
+		mat4 leg = bone(rl, a);
+		vec3 off = ((bone(r0, 1) * (1.0 - t) + bone(r1, 1) * t) * top - bone(rl, 1) * top).xyz;
+		if (UV2.y < 0.995 && ((legs >> b) & 1) == 1) leg = leg * UV2.y + bone(rl, b) * (1.0 - UV2.y);
+		leg[3].xyz += off;
+		if (UV2.y < 0.995 && ((legs >> b) & 1) == 0) leg = leg * UV2.y + (bone(r0, b) * (1.0 - t) + bone(r1, b) * t) * (1.0 - UV2.y);
+		m = leg;
+	}
 	vec3 p = (m * vec4(VERTEX, 1.0)).xyz;
 	vec3 n = mat3(m) * NORMAL;
 
@@ -59,11 +76,11 @@ void vertex() {
 	p.x += p.y * swing;
 	p.y *= 1.0 - 0.07 * dance * (1.0 - hero) * abs(cos(beat * PI));
 	v_high = p.y / tall;
-	vec3 w = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
+	vec3 w = (place * vec4(p, 1.0)).xyz;
 	v_wave = bell_wave(w);
 	w.y += v_wave * 0.35 * (1.0 - hero);
 	v_w = w;
-	v_n = normalize(mat3(MODEL_MATRIX) * n);
+	v_n = normalize(mat3(place) * n);
 	v_move = moving_light(w, v_n);
 	v_tint = COLOR;
 #ifdef GHOST
