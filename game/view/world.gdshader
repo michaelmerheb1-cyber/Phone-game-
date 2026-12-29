@@ -85,6 +85,15 @@ void fragment() {
 		vec3 l2 = mix(hall_night.rgb * 1.6, vec3(0.62, 0.52, 0.50), lit) * (0.75 + 0.6 * n.y) + v_move * vec3(1.0, 0.95, 0.95);
 		float own2 = max(1.0 - paint.a, v_light.a * 0.9);
 		ALBEDO = mix(paint.rgb * l2 * 1.25 + pow(1.0 - abs(dot(n, to / dist)), 3.0) * haze * 0.6, paint.rgb * vec3(1.35, 1.15, 0.95), own2);
+	} else if (v_kind > 5.5) {
+		vec3 n = normalize(v_n);
+		float bevel = 0.46 + 0.58 * max(0.0, dot(n, vec3(-0.55,0.7,0.45)));
+		float rim = 1.0 - abs(dot(n, to/dist));
+		float shine = pow(max(0.0, dot(n, normalize(vec3(0.2,0.55,0.8)-to/dist))), 16.0);
+		vec3 relief = v_light.rgb * (0.18 + 0.85 * paint.rgb) * (bevel * (0.22 + v_on * 0.6) + 0.2 * rim * rim);
+		relief += (0.05 * rim + 0.35 * shine) * v_on * v_light.rgb;
+		relief += v_light.rgb * (v_move * 0.25 + hall_light.rgb * 0.08 * v_on);
+		ALBEDO = mix(relief, haze, f);
 	} else if (v_kind > 3.5 && v_kind < 4.5) {
 		// drawn, not painted: tongues that lick and flicker, yellow at the heart
 		if (v_on < 0.02) discard;
