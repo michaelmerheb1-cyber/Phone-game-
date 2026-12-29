@@ -648,7 +648,7 @@ func _hit(i: int, dmg: float, kind: int) -> void:
 		dmg = _splash(dmg)
 	var left := mhp[i] - dmg
 	mhp[i] = left
-	if mhit[i] <= -1.0 or left <= 0.0: mhit[i] = 1.0      # one short flash, then its own colors again
+	if mhit[i] <= -1.0 or left <= 0.0: mhit[i] = 1.0 if kind != HIT_BELL or mz[i] > -8.0 else 0.25      # one short flash, then its own colors again
 	mpop[i] += dmg
 	if kind != HIT_SHOT or mpopt[i] <= 0.0: mpopk[i] = kind
 	if mpopt[i] <= 0.0: mpopt[i] = 0.14
@@ -734,7 +734,7 @@ func _blast(px: float, pz: float, r: float, dmg: float, skip: int) -> void:
 
 static var GLOW := 0.003      ## light from one small kill
 static var DIM := 0.024        ## light lost when a small one gets past
-static var LATE := 2.2         ## how much harder they hit at the end of a hall
+static var LATE := 2.8         ## how much harder they hit at the end of a hall
 static var SWARM := 0.40       ## how many more come when the hall burns bright
 static var HARD := 1.8
 static var FIT := 2.2          ## how much harder the gun hits for a while after a rune that fits the next wave
@@ -858,11 +858,11 @@ func _ring_now() -> void:
 	var wide := 3.6 + 1.6 * stat("slam_wide")
 	for j in n:
 		if mhp[j] <= 0.0 or mz[j] < f: continue
-		var d: float = S.bell_hit * power * (1.0 - 0.45 * clampf(mz[j] / f, 0.0, 1.0))
+		var d: float = S.bell_hit * power * lerpf(1.0, 0.28, smoothstep(4.5, 9.0, -mz[j]))      # the front falls, the ones behind only have to dance
 		if stat("slam") > 0.0 and mz[j] > -wide and absf(mx[j] - x) < wide: d += S.damage * 12.0 * stat("slam")
 		if j != boss:
 			mpush[j] = ({"weak": 4.0, "good": 9.0, "perfect": 14.0}[rung] + 10.0 * stat("bell_push")) * (1.0 if DB.monsters[mk[j]].part == "crowd" else 0.55)
-			if rung == "perfect": mstun[j] = maxf(mstun[j], 1.0)
+			if rung == "perfect": mstun[j] = maxf(mstun[j], 1.2)
 		_hit(j, d, HIT_BELL)
 	if rung == "perfect":
 		_brighten(4.0)
@@ -1380,7 +1380,7 @@ func _gusts(dt: float) -> void:
 		flare_on = 0.0
 		light = 0.05
 		dark_t = 2.0
-		bell = maxf(bell, 0.72)
+		bell = clampf(bell, 0.35, 0.55)      # it takes a moment before he can answer
 		ev("gust")
 
 

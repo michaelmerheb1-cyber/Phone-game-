@@ -1,4 +1,4 @@
-"""RERUN: pip install numpy scipy numba && python3 tools/music/render.py  (add "music" or "sfx" to do only one)     (needs ffmpeg; about 40 seconds; same result every time)
+"""RERUN: pip install numpy scipy numba && python3 tools/music/render.py  (add "music" or "sfx" to do only one)     (needs ffmpeg; about 70 seconds; same result every time)
 Makes game/sounds/m_*.mp3, game/data/music.json and every sound effect in game/sounds/*.wav, all from maths, no samples.
 Tunes and arrangement: score.py. Instruments and mixing: synth.py. Balance of the layers: mix.py. Effects: sfx.py. Checks: check.py (timing, pitch, loop points), measure.py (what a phone speaker keeps)."""
 import json, os, subprocess, sys, tempfile, time
@@ -6,7 +6,7 @@ from concurrent.futures import ProcessPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
 GAME = os.path.join(HERE, "../../game"); OUT = os.path.join(GAME, "sounds")
-KBPS = {"m_hall_bass": 80, "m_boss_low": 80, "m_hall_pulse": 96, "m_rush_drive": 96, "m_boss_drums": 128, "m_hall_bass2": 80, "m_hall_tune2": 96, "m_hall_choir2": 112}      # the rest: 112 mono, 128 stereo
+KBPS = {"m_hall_bass": 80, "m_boss_low": 80, "m_hall_pulse": 96, "m_rush_drive": 96, "m_boss_drums": 112, "m_rush_high": 96, "m_rush_riff2": 96, "m_boss_low2": 80, "m_boss_choir": 112, "m_boss_choir2": 96, "m_boss_fast2": 96, "m_hall_bass2": 80, "m_hall_tune2": 96, "m_hall_choir2": 112}      # the rest: 112 mono, 128 stereo
 # the MP3 encoder turns everything down by 0.45 dB, so music.json gives it back
 PEAK = 10 ** (-1.5 / 20)
 

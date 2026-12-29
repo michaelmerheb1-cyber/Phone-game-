@@ -128,7 +128,9 @@ func title(save: Dictionary, news := "") -> void:
 	if n < DB.tower.size():
 		var f: Dictionary = DB.tower[n]
 		var can: bool = int(save.embers) >= int(f.cost)
-		var b := _b("", "build", "", can, 20)
+		var b := _b("", "build", "", false, 20)      # only Play is solid orange
+		if can:
+			for st in ["normal", "hover", "focus"]: b.add_theme_stylebox_override(st, Kit.box(Color("#6a3a14"), Kit.GOLD, 16, 4, 8))
 		b.custom_minimum_size.y = 66
 		b.disabled = not can
 		var v := VBoxContainer.new()
@@ -137,9 +139,9 @@ func title(save: Dictionary, news := "") -> void:
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		v.add_theme_constant_override("separation", -4)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ink := Color("#2a0d06") if can else Kit.INK
+		var ink := Color("#fff3c8") if can else Kit.INK
 		v.add_child(Kit.label("%s: %s" % ["Build floor %d" % (n + 1) if can else "Floor %d" % (n + 1), f.name], 21, ink, true))
-		v.add_child(Kit.label("%d of %d embers.  %s" % [mini(int(save.embers), int(f.cost)), int(f.cost), f.text], 14, ink.lerp(Color("#7a3a1a") if can else Kit.SOFT, 0.35)))
+		v.add_child(Kit.label("%d of %d embers.  %s" % [mini(int(save.embers), int(f.cost)), int(f.cost), f.text], 14, ink.lerp(Kit.SOFT, 0.35)))
 		b.add_child(v)
 		if not can:
 			var bar := ColorRect.new()
@@ -156,7 +158,7 @@ func title(save: Dictionary, news := "") -> void:
 		for k in DB.keepers:
 			var r_ := int(save.ranks.get(k.id, 0))
 			if r_ < 3:
-				var b := _b("Teach %s\n%d of %d embers" % [k.name, mini(int(save.embers), [15, 40, 90][r_]), [15, 40, 90][r_]], "keepers", "", int(save.embers) >= [15, 40, 90][r_], 19)
+				var b := _b("Teach %s\n%d of %d embers" % [k.name, mini(int(save.embers), [15, 40, 90][r_]), [15, 40, 90][r_]], "keepers", "", false, 19)
 				b.custom_minimum_size.y = 62
 				c.add_child(b)
 				break
@@ -252,6 +254,8 @@ func keepers(save: Dictionary, own: Array) -> void:
 			continue
 		var rank := int(save.ranks.get(k.id, 0))
 		var p := _row(k.name, k.text, "Chosen" if save.keeper == k.id else "", -1.0, save.keeper == k.id, "res://textures/keeper-%s.jpg" % k.id)
+		var all_ := ["Learn: " + k.learn, "Then: start with %s" % DB.gem[k.gift].name, "Then: start with %s" % DB.rune[k.rune].name]
+		if rank < 2: p.get_child(0).add_child(Kit.label("Later: %s" % " and ".join(all_.slice(rank + 1).map(func(q): return q.trim_prefix("Then: "))), 15, Color(Kit.SOFT, 0.75), false, false))
 		var next: String = ["Learn: " + k.learn, "Learn: start with %s" % DB.gem[k.gift].name, "Learn: start with %s" % DB.rune[k.rune].name, "Knows everything"][rank]
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
@@ -372,10 +376,10 @@ func _build() -> Control:
 func spare() -> void:
 	var c := _sheet("spare", 0.6, true)
 	c.add_child(Kit.label(sim.boss_def.name, 40, Kit.INK, true))
-	c.add_child(Kit.label("It kneels in front of you.", 20, Kit.SOFT))
-	c.add_child(_b("Spare it", "spare", "1"))
+	c.add_child(Kit.label("Its flame still burns in the wax.", 20, Kit.SOFT))
+	c.add_child(_b("Spare the flame", "spare", "1"))
 	c.add_child(Kit.label("Get a wick. Five wicks open another ending. You have %d." % sim.wicks, 16, Kit.SOFT))
-	c.add_child(_b("Break it", "spare", "0", false))
+	c.add_child(_b("Put it out", "spare", "0", false))
 	c.add_child(Kit.label("Get %s gold." % DB.short(250.0 * sim.hall_no), 16, Kit.SOFT))
 
 
@@ -413,7 +417,7 @@ func shop() -> void:
 		add_child(fade)
 		move_child(fade, 2)
 	c.add_child(Kit.label(names[DB.hall[sim.hall_id].shop], 38, Kit.INK, true))
-	c.add_child(Kit.label("%s gold%s     Health %s of %s" % [DB.short(sim.gold), "   %d seals" % sim.seals if sim.seals else "", DB.short(sim.hp), DB.short(sim.S.hp)], 19, Kit.GOLD))
+	c.add_child(Kit.label("%s gold%s     Health %s of %s" % [DB.short(sim.gold), "   %d seal%s" % [sim.seals, "" if sim.seals == 1 else "s"] if sim.seals else "", str(int(sim.hp)), str(int(sim.S.hp))], 19, Kit.GOLD))
 	for q in c.get_children():
 		q.add_theme_constant_override("outline_size", 10)
 		q.add_theme_color_override("font_outline_color", Color("#1d0805"))

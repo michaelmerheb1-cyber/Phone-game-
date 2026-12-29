@@ -72,6 +72,7 @@ void fragment() {
 	vec3 o = c * l * bright;
 	o += rim * hall_light.rgb * v_wave * 1.3 * (1.0 - hero);
 	o += rim * (haze * 0.85 + hall_light.rgb * 0.16 * lit) * (0.35 + 0.65 * sky);
+	o *= 1.0 / (1.0 + 0.22 * hero * max(o.r, o.g));
 	o *= 1.0 / (1.0 + 0.42 * (1.0 - hero) * smoothstep(0.2, 0.6, calm) * max(o.r, o.g));      // big ones keep their paint under strong light
 	o += pow(1.0 - max(0.0, dot(n, -dir)), 3.0) * vec3(0.42, 0.46, 1.0) * edge;
 	float edge_on = pow(1.0 - max(0.0, dot(n, -dir)), 1.3);

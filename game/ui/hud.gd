@@ -136,12 +136,10 @@ func _draw() -> void:
 	# gold and seals, left of the pause button
 	_text(Vector2(w - 66, top + 32), DB.short(_gold), 25, Kit.GOLD, 2)
 	draw_circle(Vector2(w - 66 - Kit.TITLE.get_string_size(DB.short(_gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x - 14, top + 24), 8, Kit.GOLD)
-	var sx := sim.streak_x()
-	if sx > 1.0: _text(Vector2(w - 66, top + 56), "gold x%s" % str(sx).trim_suffix(".0"), 17, Color("#ffe39a"), 2)
-	if sim.seals > 0: _text(Vector2(w - 66, top + 80), "%d seal%s" % [sim.seals, "" if sim.seals == 1 else "s"], 17, Color("#c9d3e6"), 2, Kit.TEXT)
 	# way to the boss
 	if sim.boss >= 0:
 		var r := Rect2(70, top + 118, w - 140, 24)
+		draw_style_box(Kit.box(Color(0.07, 0.03, 0.06, 0.72), Color.TRANSPARENT, 14, 0, 0), Rect2(r.position.x - 12, top + 90, r.size.x + 24, 80 if sim.boss_wind > 0.0 else 58))
 		_text(Vector2(w * 0.5, top + 112), sim.boss_def.name, 21, Color("#ffd9a8"), 1)
 		_bar(r, sim.mhp[sim.boss] / sim.mmax[sim.boss], Kit.RED)
 		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "This one can not be stopped: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
@@ -149,6 +147,11 @@ func _draw() -> void:
 	elif sim.phase in ["walk", "rush"]:
 		var r := Rect2(92, top + 14, maxf(60.0, w - 92 - 150), 9)
 		_bar(r, sim.t / sim.length, Color("#c9a27a"))
+		# the crown at its end is the boss, the dot is him
+		var e := Vector2(r.end.x + 5.0, r.get_center().y)
+		draw_circle(e, 9.0, Color("#3a130c"))
+		draw_colored_polygon(PackedVector2Array([e + Vector2(-6, 4), e + Vector2(-7, -4), e + Vector2(-3, 0), e + Vector2(0, -7), e + Vector2(3, 0), e + Vector2(7, -4), e + Vector2(6, 4)]), Color("#ff9a3a"))
+		draw_circle(Vector2(r.position.x + 3.0 + (r.size.x - 6.0) * clampf(sim.t / sim.length, 0.0, 1.0), e.y), 5.0, Color("#fff0d8"))
 	# how much of the hall burns. Empty means the dark bites
 	if sim.phase in ["walk", "rush", "boss"]:
 		var r := Rect2(110, top + 38, maxf(60.0, w - 92 - 168), 15)
@@ -162,49 +165,6 @@ func _draw() -> void:
 		_flame(fc + Vector2(0, 5), 7.0 * fs, Color("#ffe27a") if not low_ else Color("#a8b8ff"))
 		if burning: draw_arc(fc, 15.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(sim.flare_on / maxf(0.1, sim.S.flare_len), 0.0, 1.0), 32, Color("#fff6c8"), 4.0, true)      # how long it still burns
 		if low_: _text(Vector2(r.position.x + 6, top + 72), "The dark bites", 15, Color("#a8b8ff"), 0, Kit.TEXT, 4)
-	# the banner you would walk under now, in one line of plain words
-	for g in sim.gates:
-		if g.used and g.z < 3.0: break      # still between the walls of the last one
-		if g.used or g.z < -36.0: continue
-		var show := clampf((g.z + 36.0) / 4.0, 0.0, 1.0)
-		var s := 0 if sim.x < 0.0 else 1
-		var o = g.l if s == 0 else g.r
-		var info := HallView.gate_info(g.kind, o)
-		var line: String = info.text
-		var under := ""
-		var ucol := Color("#ffe27a")
-		if g.kind == "rune":
-			var e := sim.evolution_with(o)
-			var heavy: float = DB.rune[o].mods.get("weight", 0.0)
-			if not e.is_empty(): under = "Becomes %s" % e.name
-			elif heavy >= 18.0:
-				under = "Heavy: gun %d%% slower" % int(roundf(100.0 - 100.0 * (100.0 + sim.S.weight_now * 0.62) / (100.0 + (sim.S.weight_now + heavy) * 0.62)))
-				ucol = Color("#ff9d8a")
-			if e.is_empty() and g.has("next"):
-				var what: String = {"big": "big ones", "swarm": "a swarm", "doors": "shield doors"}[g.next]
-				if o in Sim.GOOD[g.next]:
-					under = "Next: %s. This fits" % what
-					ucol = Color("#b9ff9a")
-				elif under == "": under = "Next: %s" % what
-		# beside the bell, so it never lies over the hero
-		if g.kind == "gem" and sim.bell > 0.75 and g.z > -26.0:
-			under = "Ring on the beat here: take it twice"
-		var r := Rect2(12, foot - 150.0, w - 126.0, 76.0)
-		draw_style_box(Kit.box(Color(info.color.darkened(0.55), 0.90 * show), Color(info.color.lightened(0.25), show), 13, 2, 0), r)
-		var tip := 9.0 * (1.0 if s == 1 else -1.0)
-		var mid := Vector2(r.position.x + 15 if s == 0 else r.end.x - 15, r.position.y + 38)
-		draw_colored_polygon(PackedVector2Array([mid + Vector2(tip, 0), mid + Vector2(-tip * 0.6, -9), mid + Vector2(-tip * 0.6, 9)]), Color(1, 0.9, 0.7, show))
-		var cx := r.get_center().x
-		var lines := [[info.title, Kit.TITLE, 22, Color(1, 1, 1, show)]]
-		if line != "": lines.append([line, Kit.TEXT, 17, Color(1.0, 0.90, 0.78, show)])
-		if under != "": lines.append([under, Kit.TEXT, 16, Color(ucol, show)])
-		var ly := r.position.y + (46.0 if lines.size() == 1 else (34.0 if lines.size() == 2 else 25.0))
-		for l in lines:
-			var ts: int = l[2]
-			while ts > 12 and l[1].get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > r.size.x - 50.0: ts -= 1
-			_text(Vector2(cx, ly), l[0], ts, l[3], 1, l[1], 4)
-			ly += 22.0
-		break
 	# the bell. When it is ready a ring closes in on it with every beat: tap when they meet
 	var b := Vector2(w - 56, foot - 92)
 	var on_beat := sim.off_beat() <= 0.17
@@ -217,6 +177,50 @@ func _draw() -> void:
 	var k := 1.0 + (0.14 * exp(-5.0 * fposmod(beat, 1.0)) if sim.bell >= 1.0 else 0.0)
 	_bell(b + Vector2(0, 2), 21.0 * k, Color("#3a160c"))
 	_bell(b, 20.0 * k, Color("#ffe39a") if sim.bell >= 1.0 else Color("#a88058"))
+	# both banners, yours lit up, and what yours does. Beside the bell, so it never lies over the hero
+	for g in sim.gates:
+		if g.used and g.z < 3.0: break      # still between the walls of the last one
+		if g.used or g.z < -36.0: continue
+		var show := clampf((g.z + 36.0) / 4.0, 0.0, 1.0)
+		var s := 0 if sim.x < 0.0 else 1
+		var o = g.l if s == 0 else g.r
+		var info := HallView.gate_info(g.kind, o)
+		var under := ""
+		var ucol := Color("#ffe27a")
+		if g.kind == "rune":
+			var e := sim.evolution_with(o)
+			var heavy: float = DB.rune[o].mods.get("weight", 0.0)
+			if not e.is_empty(): under = "Becomes %s" % e.name
+			elif g.has("next"):
+				var what: String = {"big": "big ones", "swarm": "a swarm", "doors": "shield doors"}[g.next]
+				under = ("Next: %s. This fits" if o in Sim.GOOD[g.next] else "Next: %s") % what
+				if o in Sim.GOOD[g.next]: ucol = Color("#b9ff9a")
+			elif heavy >= 18.0:
+				under = "Heavy: gun %d%% slower" % int(roundf(100.0 - 100.0 * (100.0 + sim.S.weight_now * 0.62) / (100.0 + (sim.S.weight_now + heavy) * 0.62)))
+				ucol = Color("#ff9d8a")
+		elif g.kind == "gem" and sim.bell > 0.6 and g.z > -30.0: under = "Ring on the beat here: twice"
+		var r := Rect2(12, foot - 158.0, w - 126.0, 88.0)
+		draw_style_box(Kit.box(Color(info.color.darkened(0.62), 0.94 * show), Color(info.color.lightened(0.25), show), 13, 2, 0), r)
+		var half := r.size.x * 0.5
+		for side in 2:
+			var i2 := HallView.gate_info(g.kind, g.l if side == 0 else g.r)
+			var mine := side == s
+			var t := Rect2(r.position.x + 4.0 + side * half, r.position.y + 4.0, half - 8.0, 30.0)
+			draw_style_box(Kit.box(Color(i2.color if mine else i2.color.darkened(0.55), (1.0 if mine else 0.7) * show), Color(1.0, 0.88, 0.6, show if mine else 0.0), 9, 2, 0), t)
+			var name_: String = i2.get("short", i2.title)
+			var ts := 18
+			while ts > 14 and Kit.TITLE.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > t.size.x - 8.0: ts -= 1
+			_text(Vector2(t.get_center().x, t.position.y + 21.0), name_, ts, Color(1, 1, 1, show * (1.0 if mine else 0.62)), 1, Kit.TITLE, 4)
+		var lines := []
+		if info.text != "": lines.append([info.text, 17, Color(1.0, 0.93, 0.82, show)])
+		if under != "": lines.append([under, 16, Color(ucol, show)])
+		var ly := r.position.y + (62.0 if lines.size() == 1 else 54.0)
+		for l in lines:
+			var ts: int = l[1]
+			while ts > 15 and Kit.TEXT.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > r.size.x - 14.0: ts -= 1
+			_text(Vector2(r.get_center().x, ly), l[0], ts, l[2], 1, Kit.TEXT, 4)
+			ly += 21.0
+		break
 	if _ring_t > 0.0:
 		var a := clampf(_ring_t * 4.0, 0.0, 1.0)
 		var up := (0.9 - _ring_t) * 26.0

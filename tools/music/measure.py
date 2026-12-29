@@ -52,8 +52,10 @@ def limiter(x):
 if __name__ == "__main__":
     G = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "../../game")
     M = json.load(open(os.path.join(G, "data/music.json"))); D = json.load(open(os.path.join(G, "data/sounds.json"))); L = {c: [loop(G, l) for l in q["layers"] if l.get("turn", 0) == 0] for c, q in M["cues"].items()}; TWO = any("turn" in l for l in M["cues"]["hall"]["layers"])
-    if TWO: B = {"layers": [l for l in M["cues"]["hall"]["layers"] if l.get("turn", 1) == 1]}; L["hall_b"] = [loop(G, l) for l in B["layers"]]; M["cues"]["hall_b"] = B; M["cues"]["hall"] = {"layers": [l for l in M["cues"]["hall"]["layers"] if l.get("turn", 0) == 0]}
-    ALL = ("hall", "hall_b", "rush", "boss") if TWO else ("hall", "rush", "boss")
+    ALL = ()
+    for c in ("hall", "rush", "boss"):          # each cue, then its part B if it has one
+        q = M["cues"][c]["layers"]; ALL += (c,)
+        if any("turn" in l for l in q): M["cues"][c + "_b"] = {"layers": [l for l in q if l.get("turn", 1) == 1]}; L[c + "_b"] = [loop(G, l) for l in M["cues"][c + "_b"]["layers"]]; M["cues"][c] = {"layers": [l for l in q if l.get("turn", 0) == 0]}; ALL += (c + "_b",)
     print("1  layer            under120Hz  under200Hz  lost on a phone (LU)")
     for c in ALL:
         for l, x in zip(M["cues"][c]["layers"], L[c]): print(f"   {l['file']:14s} {100*share(x,0,120):8.0f}% {100*share(x,0,200):10.0f}% {meter.lufs(x)-meter.lufs(phone(x)):10.1f}")
@@ -70,7 +72,7 @@ if __name__ == "__main__":
     r = sum(L["rush"][:2]); print(f"   rush without its last layer: {meter.lufs(r):.1f} LUFS, off-16ths {off16(r):.2f}, {centroid(r):.0f} Hz")
     print("4  effect      dB   loudest 50 ms over full hall / rush / boss     bands (of 15) 6 dB over the hall, boss   best band over hall, boss")
     mu = {c: 10 * np.log10((meter.kw(phone(full[c])) ** 2).mean()) for c in ("hall", "rush", "boss")}; mb = {c: np.median(bands(full[c].mean(0), .02), 1) for c in mu}
-    for n in ("shot", "heavy", "laser", "flame", "hit", "kill1", "kill2", "kill3", "kill4", "kill5", "die", "zap", "bell", "bell_perfect", "windup"):
+    for n in ("shot", "heavy", "laser", "flame", "hit", "kill1", "kill2", "kill3", "kill4", "kill5", "die", "zap", "bell", "bell_perfect", "windup", "slam", "gate", "die_big", "bell_ready"):
         x = wav(G, n, D[n]["db"]); v = loud(x); d = 20 * np.log10(.62) if n == "bell_perfect" else 0; b = bands(np.concatenate([np.zeros(900), x, np.zeros(2000)]), .02).max(1)
         print(f"   {n:12s} {D[n]['db']:5.0f}   {v-mu['hall']-d:6.1f} {v-mu['rush']-d:6.1f} {v-mu['boss']-d:6.1f}          {(b-mb['hall']-d>6).sum():3d} {(b-mb['boss']-d>6).sum():3d}          {(b-mb['hall']-d).max():6.1f} {(b-mb['boss']-d).max():6.1f}")
     def edge(x): return signal.sosfilt(signal.butter(4, [2000, 4000], "band", fs=SR, output="sos"), x)
@@ -78,6 +80,8 @@ if __name__ == "__main__":
     print("5  2 to 4 kHz: loudest 20 ms of the sound over the middle 20 ms of the full music"); e = {}
     for c in ALL: q = np.concatenate([[0], np.cumsum(edge(full[c].mean(0)) ** 2)]); k = int(.02 * SR); e[c] = 10 * np.log10(np.median((q[k:] - q[:-k])[::k // 2]) / k + 1e-12)
     for n in ("shot", "laser", "flame", "heavy", "hit"): v = peak(wav(G, n, D[n]["db"])); print(f"   {n:6s}", "  ".join(f"{c} {v - q:5.1f}" for c, q in e.items()))
+    print("   8 s against the next 8 s, notes:", "; ".join(f"{c} " + " ".join(f"{alike(h[i:i+64], h[i+64:i+128]):.2f}" for i in (0, 64, 128)) for c in ALL for h in [chroma(full[c])]))
+    print("   part A against part B, notes:", ", ".join(f"{c} {alike(chroma(full[c]), chroma(full[c + '_b'])):.2f}" for c in ("hall", "rush", "boss") if c + "_b" in full))
     p = phone(L["hall"][0].mean(0)); k = 441; q = np.sqrt((p[:N // k * k].reshape(-1, k) ** 2).mean(1)).reshape(16, -1); f, t, S = signal.stft(p, SR, nperseg=2048, noverlap=2048 - 441); i = np.searchsorted(f, np.geomspace(200, 8000, 25)); S = np.stack([np.sqrt((np.abs(S[a:b]) ** 2).sum(0)) for a, b in zip(i, i[1:])]); w = S.shape[1] // 16
     for n, F in (("loudness every 10 ms", q), ("the same in 24 bands", np.stack([S[:, a * w:(a + 1) * w].ravel() for a in range(16)]))): F = F / np.linalg.norm(F, axis=1, keepdims=True); C = F @ F.T; print(f"6  pulse, bar against bar ({n}): next bar {np.diag(C, 1).mean():.2f}, two bars on {np.diag(C, 2).mean():.2f} (closest {np.diag(C, 2).max():.2f}), any two bars {C[np.triu_indices(16, 1)].mean():.2f}")
     y = np.zeros(N + SR); R = np.random.default_rng(1)

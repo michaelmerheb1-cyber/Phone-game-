@@ -214,6 +214,7 @@ func _process(dt: float) -> void:
 	_watch_speed(dt)
 	var running := state in ["play", "test"]
 	if running:
+		if state == "play" and sim.phase == "won" and sim.won_t < 0.5: dt *= 0.3      # the blow that ends it
 		left_over = minf(left_over + dt, 0.07)
 		while left_over >= STEP:
 			left_over -= STEP

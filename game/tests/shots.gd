@@ -57,6 +57,7 @@ func _go() -> void:
 		await _snap(str(snappedf(m, 0.01)).replace(".", "_"))
 	main.die_b.visible = false
 	for s in a.screen.split(",", false):
+		main.hud.visible = false; main.bell_b.visible = false; main.pause_b.visible = false
 		g.gold = 2400
 		if s == "shop": g.stock()
 		if s == "door": g.doors = ["choir", "orangery"]

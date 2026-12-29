@@ -1,22 +1,26 @@
 {"bpm": 120, "beats": 64, "pre": 1.0, "cues": {
   "hall": {"layers": [
-    {"file": "m_hall_pulse", "db": -11.1, "from": 0, "pan": 0},
+    {"file": "m_hall_pulse", "db": -11.1, "from": 0.0, "pan": 0},
     {"file": "m_hall_bass", "db": -12.5, "from": 0.08, "pan": 0, "turn": 0},
-    {"file": "m_hall_clap", "db": -8.9, "from": 0, "pan": 0.1},
+    {"file": "m_hall_clap", "db": -8.9, "from": 0.0, "pan": 0.1},
     {"file": "m_hall_tune", "db": -11.0, "from": 0.24, "pan": 0, "turn": 0},
     {"file": "m_hall_choir", "db": -10.0, "from": 0.7, "pan": 0, "turn": 0},
     {"file": "m_hall_bass2", "db": -13.3, "from": 0.08, "pan": 0, "turn": 1},
     {"file": "m_hall_tune2", "db": -10.1, "from": 0.24, "pan": 0, "turn": 1},
     {"file": "m_hall_choir2", "db": -9.7, "from": 0.7, "pan": 0, "turn": 1}]},
   "rush": {"layers": [
-    {"file": "m_rush_drive", "db": -7.9, "from": 0.0, "pan": 0},
-    {"file": "m_rush_riff", "db": -11.9, "from": 0.0, "pan": 0},
-    {"file": "m_rush_high", "db": -12.7, "from": 0.5, "pan": 0}]},
+    {"file": "m_rush_drive", "db": -7.5, "from": 0.0, "pan": 0},
+    {"file": "m_rush_riff", "db": -11.8, "from": 0.0, "pan": 0, "turn": 0},
+    {"file": "m_rush_high", "db": -12.4, "from": 0.5, "pan": 0},
+    {"file": "m_rush_riff2", "db": -10.7, "from": 0.0, "pan": 0, "turn": 1}]},
   "boss": {"layers": [
     {"file": "m_boss_drums", "db": -8.6, "from": 0.0, "pan": 0},
-    {"file": "m_boss_low", "db": -12.1, "from": 0.0, "pan": 0},
-    {"file": "m_boss_choir", "db": -11.3, "from": 0.3, "pan": 0},
-    {"file": "m_boss_fast", "db": -9.2, "from": 0.6, "pan": 0}]},
+    {"file": "m_boss_low", "db": -12.1, "from": 0.0, "pan": 0, "turn": 0},
+    {"file": "m_boss_choir", "db": -11.3, "from": 0.3, "pan": 0, "turn": 0},
+    {"file": "m_boss_fast", "db": -9.2, "from": 0.6, "pan": 0, "turn": 0},
+    {"file": "m_boss_low2", "db": -12.4, "from": 0.0, "pan": 0, "turn": 1},
+    {"file": "m_boss_choir2", "db": -11.3, "from": 0.3, "pan": 0, "turn": 1},
+    {"file": "m_boss_fast2", "db": -10.9, "from": 0.6, "pan": 0, "turn": 1}]},
   "shop": {"layers": [
     {"file": "m_shop_room", "db": -2.4, "from": 0.0, "pan": 0}]},
   "menu": {"layers": [

@@ -41,6 +41,9 @@ def tone(x, *b): return eq(np.concatenate([x, np.zeros(4096)]), *b)[:len(x)]
 def edge(x, g, f=2800., q=.55, cut=5600.):
     """leans a sound into 2 to 4 kHz, where the music leaves room, and off the harsh top."""
     return lowp(tone(x, ("pk", f, g, q), ("hs", 6200, -4)), cut, 2)
+def phone_body(x, drive, f=1300.):
+    """for the big ones that drowned: leans on 400 Hz to 3 kHz, then squeezes, so there is more sound under the same peak"""
+    return np.tanh(drive * norm(tone(x, ("ls", 260, -5), ("pk", f, 4.5, .5), ("hs", 5200, -3))))
 # --- the gun. A phone hears 1.5 to 5 kHz best: each shot is a crack there, a short body, and almost no tail
 @sound(.070)
 def shot():
@@ -78,8 +81,8 @@ for i, n in enumerate(("D5", "F5", "G5", "A5", "C6")): S[f"kill{i + 1}"] = (.17,
 S["die"] = (.11, lambda: np.tanh(1.5 * mix(.11, (shards(6, .025, 1500, 4000, "die", d=.009), 0, .8), (crunch(.11, .022, "die", lo=1300), 0, .8), (np.tanh(2 * sweep(.11, 640, 190, .012)) * ex(.11, .018), 0, .6))))
 @sound(.50)
 def die_big():
-    th = np.tanh(2.5 * sweep(.5, 230, 52, .035)) * ex(.5, .10)
-    return room(np.tanh(1.3 * mix(.5, (th, 0, 1), (shards(22, .22, 420, 2600, "big", d=.02), .004, .75), (crunch(.45, .11, "big", lo=250, hi=3800), 0, .8))), .3, .8)
+    th = np.tanh(2.5 * sweep(.5, 230, 52, .035)) * ex(.5, .08); bd = np.tanh(2.4 * sweep(.5, 1500, 390, .020)) * ex(.5, .045, .0004)
+    return room(phone_body(mix(.5, (th, 0, .55), (bd, 0, .8), (shards(26, .20, 520, 2600, "big", d=.024), .004, .9), (crunch(.45, .10, "big", lo=450, hi=3600), 0, 1.0)), 1.8), .2, .7)
 @sound(.36)
 def masskill(): return room(mix(.36, (np.tanh(2 * sweep(.36, 260, 60, .025)) * ex(.36, .06), 0, .8), (shards(46, .26, 700, 4600, "mass", d=.014, front=1.3), 0, 1), (crunch(.36, .13, "mass", lo=300), 0, .75), (modal(hz(midi("D5")) * np.array([1, 1.498, 2.0]), [1, .7, .5], [.08, .07, .05], .3), 0, .28)), .22, .6)
 @sound(.85)
@@ -105,7 +108,10 @@ def bell_perfect():
     x = mix(2.5, (big, 0, .6), (top, .002, 1), (sub, 0, .75), (crowd, .05, .24), (shake, .03, .30), (tb("D5", 2.2), .004, .28), (tb("A5", 2.0), .004, .22), (tb("D6", 1.8), .004, .14), (crash(1, 1.4, .3), 0, .10))
     return room(np.tanh(1.7 * tone(norm(x), ("pk", 1150, 3, .8), ("pk", 2900, 6, .6), ("hs", 5500, 3))), .24, 1.8)
 @sound(.36)
-def bell_ready(): return mix(.36, (bone(1, 980.), 0, .55), (bone(2, 1310.), .055, .75), (anvil(1, 880., .06, .3), .055, .10), (tb("D5", .36, .7), .06, .32), (mbx("A5", .3), .12, .30))
+def bell_ready():
+    """clack-clack, ding: the two clacks as before, the note under them longer and thicker, so it sings through the music"""
+    ding = modal(hz(midi("D6")) * np.array([.5, .503, 1, 1.004, 1.5, 2.01, 2.74]), [.9, .6, 1., .7, .5, .45, .25], [.16, .15, .12, .11, .08, .05, .03], .30, 5)
+    return phone_body(mix(.36, (bone(1, 980.), 0, .50), (bone(2, 1310.), .055, .65), (anvil(1, 1174.7, .08, .3), .055, .22), (norm(ding), .057, .85), (tb("D5", .30, .7), .06, .35), (mbx("A5", .24), .115, .40)), 1.6, 1900)
 
 # --- light
 @sound(.42)
@@ -155,7 +161,8 @@ def block():
 def slam():
     r = rs("slam"); sp = np.zeros(int(.4 * SR))
     for i in range(16): a = r.random() ** 1.5 * .28; k = T(.05); f = r.uniform(280, 900); b = np.sin(2 * np.pi * np.cumsum(f * (1 + 1.2 * k / .05)) / SR) * np.exp(-k / .012); j = int(a * SR); sp[j:j + len(b)] += b * r.uniform(.2, 1)
-    return room(np.tanh(1.4 * mix(.45, (np.tanh(3 * sweep(.45, 160, 48, .03)) * ex(.45, .09), 0, 1), (bp(nz(.4, "slam"), 250, 2600) * ex(.4, .05, .003), 0, .9), (sp, .02, .32), (highp(nz(.45, "siz"), 4500) * ex(.45, .14, .03), 0, .10))), .2, .7)
+    slap = np.tanh(2.6 * sweep(.45, 1300, 360, .022)) * ex(.45, .050, .0005); splat = bp(nz(.4, "slam"), 480, 2800) * ex(.4, .060, .002)
+    return room(phone_body(mix(.45, (np.tanh(3 * sweep(.45, 160, 48, .03)) * ex(.45, .08), 0, .6), (slap, 0, .85), (norm(splat), 0, 1.0), (norm(sp), .02, .50), (highp(nz(.45, "siz"), 4500) * ex(.45, .14, .03), 0, .08)), 1.8), .15, .6)
 
 # --- warnings and big moments
 @sound(.52)
@@ -170,7 +177,10 @@ def snort():
     return mix(.45, (norm(puff(.16, 0)), 0, .7), (norm(puff(.26, 1)), .17, 1), (g, .15, .55), (crunch(.12, .04, "hoof", lo=400), .33, .4))
 @sound(.62)
 def gate():
-    r = rs("gate"); rum = lowp(nz(.62, "gate"), 260) * 3 * (1 + .5 * drift(r, int(.62 * SR), 1, 24)) * swell(.62, .55, 1, 1.4); return mix(.62, (rum, 0, .5), (chain(3, 30, .42), 0, .55), (chain(4, 18, .3), .12, .35), (np.tanh(2 * sweep(.15, 190, 80, .015)) * ex(.15, .04), .46, .7), (modal(np.array([1, 1.5, 2.7]) * 330, [1, .7, .5], [.04, .03, .02], .15), .46, .4))
+    iron = np.zeros(int(.62 * SR))          # the ratchet: iron teeth, closer and closer, then the bars hit the floor
+    for i, a in enumerate((0, .10, .19, .27, .335, .39, .43)): k = anvil(i % 3, 620. + 45 * i, .05, .16); j = int(a * SR); iron[j:j + len(k)] += k * (.55 + .06 * i)
+    clang = modal(np.array([1, 1.47, 2.09, 2.76, 3.9, 5.3]) * 440, [1, .9, .8, .6, .4, .25], [.10, .08, .06, .05, .035, .025], .15, 4); grind = bp(nz(.62, "grind"), 600, 2400) * swell(.62, .6, .7, 1.4) * (.55 + .45 * np.sin(2 * np.pi * 31 * T(.62)))
+    r = rs("gate"); rum = lowp(nz(.62, "gate"), 260) * 3 * (1 + .5 * drift(r, int(.62 * SR), 1, 24)) * swell(.62, .55, 1, 1.4); return phone_body(mix(.62, (rum, 0, .16), (norm(grind), 0, .50), (iron, 0, .75), (chain(3, 30, .42), 0, .45), (chain(4, 18, .3), .12, .30), (np.tanh(2 * sweep(.15, 190, 80, .015)) * ex(.15, .04), .46, .6), (np.tanh(2.4 * sweep(.15, 1200, 420, .015)) * ex(.15, .035), .46, .7), (norm(clang), .46, .9)), 1.7, 1500)
 @sound(.95)
 def surge():
     t = T(.62); up = np.zeros(len(t))
