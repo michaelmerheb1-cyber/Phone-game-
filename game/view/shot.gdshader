@@ -58,7 +58,7 @@ void fragment() {
 		shine = 0.75 * smoothstep(0.62, 0.05, length(b - vec2(-0.24, 0.30)));
 		float w = 0.62 * smoothstep(-1.0, 0.6, v) * (0.8 + 0.2 * sin(clock * 26.0 + v * 7.0 + seed_ * 9.0));
 		trail = max(0.0, (w - abs(u)) / max(0.05, w)) * step(v, 1.0 - ball_);
-		if (shape == 2) dark = 0.62 * smoothstep(-0.35, 0.95, dot(b, vec2(0.45, -0.75))) + 0.35 * smoothstep(0.62, 0.30, in_); // an iron ball, glowing hot, lit from above
+		if (shape == 2) { dark = 0.0; shine = smoothstep(0.25, 0.85, in_ + 0.12 * (b.y - b.x)); }      // a drop of molten metal, white in the middle
 		if (shape == 3) dark = 0.82 * smoothstep(0.10, 0.34, in_) * (1.0 - 0.7 * smoothstep(0.45, 0.0, length(b - vec2(-0.25, 0.30))));
 	} else if (shape == 4) {          // halo: a ring
 		float r = length(vec2(u, v));
@@ -105,15 +105,15 @@ void fragment() {
 	col = mix(col, vec3(0.55, 0.5, 1.0), c_.y * 0.7);
 	if (c_.x > 0.5) col = vec3(1.0, 0.72, 0.25);
 	// Each bolt covers what is behind it, so a hundred of them stay a hundred bolts and never melt into one white blob.
-	float heart = 1.0 - smoothstep(0.30, 0.78, d / (0.45 + 0.55 * tail));
+	float heart = 1.0 - smoothstep(0.52, 0.94, d / (0.45 + 0.55 * tail));
 	if (shape > 0) {
 		core = smoothstep(0.0, 0.16, in_);
 		heart = shine >= 0.0 ? shine : smoothstep(0.30, 0.75, in_);
 		glow = dim * max(0.45 * trail, 0.55 * smoothstep(shine >= 0.0 ? -0.22 : -0.55, 0.0, in_)) * (1.0 - smoothstep(0.82, 1.0, max(abs(u), abs(v))));
 	}
-	vec3 bolt = mix(col * 1.02, mix(vec3(1.0, 0.95, 0.80), col, dyed > 0 ? 0.30 : 0.0), heart);
+	vec3 bolt = mix(col * 1.02, mix(vec3(1.0, 0.97, 0.90) * 1.08, col, dyed > 0 ? 0.30 : 0.0), heart);
 	bolt *= 1.0 - dark;
-	if (shape > 0) bolt *= mix(0.30, 1.0, smoothstep(0.02, 0.34, in_));      // a dark rim, so a hundred of them stay a hundred
+	if (shape > 0) bolt *= mix(shape == 2 ? 0.62 : 0.30, 1.0, smoothstep(0.02, 0.34, in_));      // a dark rim, so a hundred of them stay a hundred
 	float a = core * (0.62 + 0.38 * dim);
 	ALBEDO = bolt * a + col * glow * (1.0 - core) * (0.10 + 0.55 * dim);
 	ALPHA = a;

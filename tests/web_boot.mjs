@@ -16,7 +16,7 @@ const gl = new Proxy({ canvas: null, drawingBufferWidth: 780, drawingBufferHeigh
 		if (k === 'getContextAttributes') return { alpha: true, depth: true, stencil: false, antialias: false };
 		if (k === 'getSupportedExtensions') return ['EXT_color_buffer_float', 'OES_texture_float_linear', 'WEBGL_compressed_texture_etc'];
 		if (k === 'getExtension') return /vertex_array|instanced|draw_buffers/.test(a[0]) ? null : {};
-		if (k === 'getParameter') { const p = a[0]; if (p === 0x1F02) return 'WebGL 2.0'; if (p === 0x8B8C) return 'WebGL GLSL ES 3.00'; if (p === 0x1F00 || p === 0x1F01) return 'pretend'; if (p === 0x8A2B || p === 0x8A2D) return 14; if (p === 0x8A30) return 65536; if (p === 0x8A34) return 256; if (p === 0x0D3A) return new Int32Array([8192, 8192]); if ([0x8CA6, 0x8CAA, 0x8069, 0x8B8D].includes(p)) return null; return p === 0x0D33 || p === 0x84E8 ? 8192 : 32 }
+		if (k === 'getParameter') { const p = a[0]; if (p === 0x1F02) return 'WebGL 2.0'; if (p === 0x8B8C) return 'WebGL GLSL ES 3.00'; if (p === 0x1F00 || p === 0x1F01) return 'pretend'; if (p === 0x8A2B || p === 0x8A2D) return 14; if (p === 0x8A30) return 65536; if (p === 0x8A34) return 256; if (p === 0x8DFC) return 15; if ([0x8B4B, 0x9122, 0x9125].includes(p)) return 60; if (p === 0x0D3A) return new Int32Array([8192, 8192]); if ([0x8CA6, 0x8CAA, 0x8069, 0x8B8D].includes(p)) return null; return p === 0x0D33 || p === 0x84E8 ? 8192 : 32 }
 		if (k === 'checkFramebufferStatus') return 0x8CD5;
 		if (k === 'getError') return 0;
 		if (k === 'getShaderParameter') return true;

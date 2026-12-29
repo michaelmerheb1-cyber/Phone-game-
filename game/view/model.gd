@@ -107,13 +107,13 @@ static func hall(name: String) -> Dictionary:
 	a[Mesh.ARRAY_VERTEX] = p; a[Mesh.ARRAY_NORMAL] = q; a[Mesh.ARRAY_TEX_UV] = u; a[Mesh.ARRAY_COLOR] = l; a[Mesh.ARRAY_CUSTOM0] = k; a[Mesh.ARRAY_INDEX] = t
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	return {"mesh": m, "lamps": h.lamps}
+	return {"mesh": m, "arrays": a, "lamps": h.lamps}
 
 
 ## Only what the camera in the hall can ever see: nothing that faces away from it or lies on top of the vault.
 ## thin > 0 also leaves out slivers, like the worn edges of the stones, which nobody sees from far away.
-static func seen(m: ArrayMesh, thin: float) -> ArrayMesh:
-	var a := m.surface_get_arrays(0)
+static func seen(of: Array, thin: float) -> ArrayMesh:
+	var a := of.duplicate()      # the lists as read from the file: asking the graphics chip for them back is slow on a phone
 	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var q: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var t: PackedInt32Array = a[Mesh.ARRAY_INDEX]

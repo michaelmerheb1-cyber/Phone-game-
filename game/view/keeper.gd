@@ -72,6 +72,7 @@ static func paint(s: Node3D, id: String, dir: String) -> ShaderMaterial:
 	m.shader = preload("res://view/figure.gdshader")
 	m.set_shader_parameter("skin", load(dir + id + ".png"))
 	m.set_shader_parameter("detail", load(dir + id + "_n.png"))
+	m.set_shader_parameter("away_", 1.0)
 	for q in s.find_children("*", "MeshInstance3D", true, false):
 		q.material_override = m
 		q.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))      # the hall bends, so never cull by the straight box
@@ -132,8 +133,10 @@ func _mix(id: String, at: float, w: float, upper := false) -> void:
 
 
 func shot(strength := 1.0) -> void: _kick.y += 5.2 * strength
-func hurt() -> void: _over["hit"] = 0.0
-func ring() -> void: _over["ring"] = 0.0
+func hurt() -> void:
+	if not _over.has("hit"): _over["hit"] = 0.0      # never started over half way, that would make him jump
+func ring() -> void:
+	if not _over.has("ring"): _over["ring"] = 0.0
 func fall() -> void: _play("die")
 func cheer(on: bool) -> void: _play("cheer" if on else "")
 func home(on: bool) -> void: _play("home" if on else "")

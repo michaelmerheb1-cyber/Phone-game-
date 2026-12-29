@@ -127,6 +127,11 @@ void fragment() {
 			float patch_ = sin(q.x + sin(q.y * 1.7 + 1.0) * 1.3) * sin(q.y + sin(q.x * 0.83) * 1.4) + 0.5 * sin(q.x * 2.3 + q.y * 1.1);
 			c *= 1.0 + wall * step(v_kind, 0.5) * 0.36 * patch_;
 		}
+		if (crooked > 0.0) {      // his own small pool of light: paler and cooler than the floor round it
+			vec2 hq = (v_w.xz - vec2(hero_at.x, -0.25)) * vec2(1.0, 0.85);
+			float pool = exp(-dot(hq, hq) * 0.55) * ground;
+			c = mix(c, dot(c, vec3(0.4, 0.45, 0.15)) * vec3(1.15, 1.18, 1.25) + 0.015, 0.55 * pool) * (1.0 + 0.9 * pool);
+		}
 		// dark closes in from the edges, so the eye stays on the lane where he fights
 		vec2 sc_ = (SCREEN_UV - vec2(0.5, 0.52)) * vec2(1.25, 0.95);
 		c *= 1.0 - 0.34 * smoothstep(0.30, 0.85, length(sc_));
@@ -164,7 +169,8 @@ void fragment() {
 			}
 		}
 		c = c / (1.0 + 0.32 * c);
-		c = one_hue(c, mix(0.62, 0.55, ground), dist);
+		float cool_ = crooked > 0.0 ? exp(-dot((v_w.xz - vec2(hero_at.x, -0.25)) * vec2(1.0, 0.85), (v_w.xz - vec2(hero_at.x, -0.25)) * vec2(1.0, 0.85)) * 0.55) * ground : 0.0;
+		if (crooked > 0.0) c = one_hue(c, mix(0.62, 0.55, ground) * (1.0 - 0.8 * cool_), dist);      // the tower keeps its own colors
 		if (v_kind > 4.5) c = paint.rgb * own * mix(vec3(0.9, 1.0, 1.25), vec3(1.0), lit) * (0.85 + 0.5 * party * beat_pulse());
 		else c = mix(c, mix(paint.rgb, fire.rgb * (0.35 + 1.1 * paint.g), fire.a) * vec3(1.5, 1.25, 0.95), own * v_on);
 		c *= 1.0 - 0.82 * own * (1.0 - v_on);      // glass with no flame behind it is dark

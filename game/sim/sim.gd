@@ -220,8 +220,8 @@ func _resize_all() -> void:
 
 
 const MANY := ["die", "num", "arc", "spark", "strike", "block", "snort", "gold", "crack", "land", "moth", "mark", "double", "snuff"]
-func ev(k: String, a = 0.0, b = 0.0, c = 0.0, d = 0) -> void:
-	if events.size() < 260 or not (k in MANY): events.append([k, a, b, c, d])      # only the small ones may be skipped in a crowd
+func ev(k: String, a = 0.0, b = 0.0, c = 0.0, d = 0, id := 0) -> void:
+	if events.size() < 260 or not (k in MANY): events.append([k, a, b, c, d, id])      # only the small ones may be skipped in a crowd
 
 
 # ------------------------------------------------------------------ numbers
@@ -931,7 +931,7 @@ func _killed(i: int, kind: int) -> void:
 	worth *= S.goldx * streak_x() * (0.6 + 0.8 * light) * (2.0 if phase == "rush" else 1.0)
 	if stat("poor") > 0.0: worth *= 0.0 if crowd else 3.0
 	gold += worth
-	ev("die", px, pz, mr[i], mk[i])
+	ev("die", px, pz, mr[i], mk[i], mid[i])
 	if worth >= 6.0: ev("gold", px, pz, worth)
 	_brighten((1.0 if crowd else 4.0) * (1.7 if pz > (-9.0 if stat("flare_reach") <= 0.0 else -16.0) else 1.0))
 	if pz > -7.0: _close_kill(px, pz)
@@ -1061,6 +1061,9 @@ func hurt(raw: float, why := "") -> void:
 	var a := armor()
 	var d := maxf(raw * 0.1, raw - a)
 	if stat("debt") > 0.0: debt += minf(raw, a) * 0.4 * stat("debt") * 4.0
+	# however hard the hall is: no more than half of all his health within about a second. He tanks, he is not switched off
+	d = minf(d, maxf(S.hp * 0.03, S.hp * MOST_AT_ONCE - _taken))
+	_taken += d
 	hp -= d
 	clean = 0.0
 	ev("hurt", minf(d, maxf(0.0, hp + d)), 0.0, 0.0, why)      # what he really lost
@@ -1285,7 +1288,7 @@ func _start_boss() -> void:
 	boss_def = DB.boss[DB.hall[hall_id].boss]
 	for j in n:      # it lands so hard that nothing in front of it stays standing
 		if mhp[j] > 0.0:
-			ev("die", mx[j], mz[j], mr[j], mk[j])
+			ev("die", mx[j], mz[j], mr[j], mk[j], mid[j])
 			gold += DB.monsters[mk[j]].gold * GOLD * S.goldx
 	kills += n
 	n = 0
@@ -1551,7 +1554,7 @@ func _boss_down() -> void:
 	ev("won")
 	for j in n:
 		if mhp[j] > 0.0:
-			ev("die", mx[j], mz[j], mr[j], mk[j])
+			ev("die", mx[j], mz[j], mr[j], mk[j], mid[j])
 			mhp[j] = 0.0
 	n = 0
 	sn = 0
@@ -1712,12 +1715,13 @@ func step(dt: float) -> void:
 
 func _hero(dt: float) -> void:
 	var v: float = S.steer * (1.35 if speed_t > 0.0 else 1.0)
-	if stun <= 0.0: x = move_toward(x, clampf(tx, LEFT, HALF), v * dt)
+	if stun <= 0.0: x = move_toward(x, clampf(tx, LEFT, HALF), minf(v, 0.8 + absf(clampf(tx, LEFT, HALF) - x) * 26.0) * dt)      # he slows into the spot, he does not hit a wall there
 
 
 func _timers(dt: float) -> void:
 	_run_t = maxf(0.0, _run_t - dt)
 	_crush = maxf(0.0, _crush - dt * 1.2)
+	_taken = maxf(0.0, _taken - dt * S.hp * 0.35)
 	bell = minf(1.0, bell + dt / S.bell_time_now)
 	bell_on = maxf(0.0, bell_on - dt)
 	if tolls > 0:
@@ -2137,6 +2141,8 @@ func _act(i: int, v: float, dt: float) -> float:
 	return v
 
 
+static var MOST_AT_ONCE := 0.45
+var _taken := 0.0          ## what he lost just now
 var _crush := 0.0          ## how many ran into him just now
 func _touch(i: int) -> void:
 	if i == cap_i:
@@ -2149,7 +2155,7 @@ func _touch(i: int) -> void:
 	var dmg := minf(mhp[i] + mshield[i] * 0.2, S.hp * MOST) * HURT / (1.0 + 0.6 * _crush)
 	_crush += 1.0      # a whole group at once hurts, but never ends a healthy run in two seconds
 	if d.has("gift"): _gift(d.gift, mx[i], -1.0)
-	ev("die", mx[i], mz[i], mr[i], mk[i])
+	ev("die", mx[i], mz[i], mr[i], mk[i], mid[i])
 	ev("block", mx[i], mz[i], dmg)
 	if d.get("act", "") == "rime" and stat("no_stun") <= 0.0: stun = maxf(stun, 0.35)
 	if d.get("act", "") == "stun" and stat("no_stun") <= 0.0: stun = 0.7
@@ -2193,7 +2199,7 @@ func _queue(i: int, pz: float) -> float:
 			if dz >= want: continue
 			if charging and mr[m] < 0.4:
 				mhp[m] = 0.0
-				ev("die", mx[m], mz[m], mr[m], mk[m])
+				ev("die", mx[m], mz[m], mr[m], mk[m], mid[m])
 			elif not charging: pz = maxf(mz[i], mz[m] - want)
 	return pz
 

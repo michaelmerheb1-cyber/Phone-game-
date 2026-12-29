@@ -205,7 +205,9 @@ func _draw() -> void:
 		var up_: float = (1.5 - fl_[2]) * 34.0
 		var half_ := Kit.TITLE.get_string_size(fl_[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fl_[3]).x * 0.5
 		var at_ := Vector2(clampf(hero_px.x, 118.0 + half_, maxf(119.0 + half_, w - 50.0 - half_)), hero_px.y)      # clear of the meters on the left and the runes on the right
-		if fl_[0].begins_with("-"): at_ += Vector2(0, 96.0)      # what it costs him shows on him, never on a banner
+		if fl_[0].begins_with("-"):      # what it costs him stands beside him, on the side away from the good news: never on him, never on a banner
+			var left_ := hero_px.x < w * 0.52 and hero_px.x - half_ * 2.0 - 58.0 > 60.0 or hero_px.x + half_ * 2.0 + 58.0 > w - 8.0
+			at_ = Vector2(clampf(hero_px.x + (half_ + 54.0) * (-1.0 if left_ else 1.0), 24.0 + half_, w - 10.0 - half_), hero_px.y + 124.0)
 		else:      # what he picks up stands right beside him, on the side with room
 			var right_ := hero_px.x < w * 0.52
 			at_ = Vector2(clampf(hero_px.x + (half_ + 52.0) * (1.0 if right_ else -1.0), 26.0 + half_, w - 12.0 - half_), hero_px.y + 92.0)
@@ -271,12 +273,12 @@ func ouch(amount: float) -> void:
 			_ow += amount
 			q[0] = "-%d" % int(_ow)
 			q[2] = 1.5
-			q[3] = mini(42, 27 + int(_ow / 12.0))
+			q[3] = mini(36, 24 + int(_ow / 14.0))
 			return
 	_ow = amount
 	_ow_t = clock
 	floats = floats.filter(func(q): return not q[0].begins_with("-"))      # one pain number at a time
-	rise("-%d" % int(amount), Color("#ff5a48"), mini(42, 27 + int(amount / 12.0)))
+	rise("-%d" % int(amount), Color("#ff5a48"), mini(36, 24 + int(amount / 14.0)))
 
 
 func rise(t: String, c: Color, sz := 24) -> void:
