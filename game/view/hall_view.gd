@@ -15,6 +15,8 @@ var shade: MultiMeshInstance3D
 var pops := Pool.new()
 var titled := false      # a big title is up: nothing else is written there
 var bits := Pool.new()
+var litter := Pool.new()      ## what already lies in the hall before he gets there. More of it the further in
+var _littered := -1
 var flash := Pool.new()
 var shots: MultiMeshInstance3D
 var halo: MultiMeshInstance3D
@@ -219,6 +221,9 @@ func _ready() -> void:
 	add_child(boss)
 	bits.setup(_rock(), preload("res://view/bits.gdshader"), 1800)
 	add_child(bits)
+	litter.setup(_rock(), preload("res://view/bits.gdshader"), 900)
+	litter.material_override.set_shader_parameter("stay", 9000.0)
+	add_child(litter)
 	flash.setup(_quad(), preload("res://view/flash.gdshader"), 180)
 	flash.sorting_offset = 4.0
 	add_child(flash)
@@ -442,6 +447,7 @@ func end_show() -> void:
 	boss.visible = false
 	flash.clear()
 	bits.clear()
+	litter.clear()
 	pops.clear()
 
 
@@ -467,6 +473,8 @@ func enter_hall() -> void:
 	_boss_t = -1.0
 	_dead.clear()
 	_k0 = -99
+	_littered = -1
+	litter.clear()
 	lit = smoothstep(0.06, 1.0, sim.light)
 	lamps_on = lit * 9.0
 	scroll = floorf(scroll) + 1000.0 if scroll > 0.0 else 1000.0      # a jump clears what still lies about
@@ -651,7 +659,26 @@ func _draw_hall(dt: float) -> void:
 		pieces[p].visible = n[p] > 0
 	portal.multimesh.visible_instance_count = doors
 	portal.visible = doors > 0
+	while _littered < mini(k0 + 9, Sim.BOSS_K):
+		_littered += 1
+		_strew(_littered)
 	if k0 != _k0 or absf(lamps_on - _halo_for) > 0.08: _halos(k0)
+
+
+## Old bones, chips and dust of the fights before his.
+func _strew(k: int) -> void:
+	var far_ := clampf(k / float(Sim.BOSS_K), 0.0, 1.0)
+	var own: int = BIT.get(DB.hall[sim.hall_id].small, 0)
+	var many := int((30.0 + 60.0 * far_) * (1.0 + 0.08 * mini(sim.hall_no - 1, 5)))
+	var heap := randf_range(-3.0, 3.0)
+	for i in many:
+		var side := randf()
+		var px := randf_range(-3.6, 3.6)
+		if side < 0.45: px = (3.6 - absf(randfn(0.0, 0.7))) * (1.0 if randf() < 0.5 else -1.0)      # swept against the walls
+		elif side < 0.65: px = clampf(heap + randfn(0.0, 0.5), -3.5, 3.5)
+		var big := randf()
+		litter.add(Vector3(clock - 5.0, 0.13 + 0.36 * big * big * big, [0, 2, 5, 5, own][randi() % 5]), Vector3.ZERO,
+			Vector3(randf_range(-40.0, 40.0), scroll, 0), Vector3(px, 0.06, sim.dist - k * Sim.PIECE - randf() * Sim.PIECE))
 
 
 func _halos(k0: int) -> void:
@@ -727,7 +754,7 @@ func _draw_crowd(dt: float) -> void:
 		elif st == Sim.S_WALK and pz > -3.9 and pz < 0.4 and absf(px - sim.x) < sim.mr[i] + 0.9:
 			id = "lunge"; q = clampf((pz + 3.9) / 3.4, 0.0, 1.0); one = true
 		elif st == Sim.S_HIDE and clips.has("hide"): id = "hide"
-		elif st == Sim.S_CHARGE and clips.has("run"): id = "run"
+		elif clips.has("run") and (st == Sim.S_CHARGE or sim.mt[i] > 0.6 and DB.monsters[sim.mk[i]].get("act", "") == "dash"): id = "run"
 		elif st == Sim.S_WALK: into = smoothstep(0.0, 0.35, dn - 0.65 * sim.mseed[i])
 		if _show > 0.0 and kd[4] and clips.has("star") and pz > -15.0 and dn > 0.3 and not one: into = 1.0; move = "star"
 		if into >= 1.0: id = move
@@ -832,7 +859,7 @@ func _boxes(dt: float) -> void:
 		if not g.used and g.z > -46.0: shut = maxf(shut, g.z)
 	for i in sim.n:
 		var d: Dictionary = DB.monsters[sim.mk[i]]
-		if d.has("gift") and sim.mhp[i] > 0.0 and sim.mz[i] < 0.6 and sim.mz[i] > -46.0 and sim.mz[i] > (shut if shut > -24.0 or shut < -90.0 else -24.0): need.append([Vector3(sim.mx[i], d.tall * _size(i) * 0.50, sim.mz[i] + 0.5), d.gift, 1.0])
+		if d.has("gift") and sim.mhp[i] > 0.0 and sim.mz[i] < 0.6 and sim.mz[i] > -46.0 and sim.mz[i] > (shut if shut > -24.0 or shut < -90.0 else -24.0): need.append([Vector3(sim.mx[i], d.tall * _size(i) * 0.30, sim.mz[i] + 0.7), d.gift, 1.0])
 	need.sort_custom(func(a, b): return a[0].z > b[0].z)
 	var q := _gifts.size() - 1
 	while q >= 0:
@@ -863,9 +890,10 @@ func _boxes(dt: float) -> void:
 		s.visible = i < need.size() and not titled and sim.phase != "dead" and (i < 1 or need[i][2] < 1.0 or i == 1 and (need[0][0].z - need[1][0].z > 15.0 or absf(need[0][0].x - need[1][0].x) > 2.2))      # the next two are enough to choose between
 		if not s.visible: continue
 		var at: Vector3 = need[i][0]
-		var far := 0.50 + 0.036 * maxf(0.0, -at.z + 1.0)      # far ones stay big enough to read
+		var far := 0.36 + 0.022 * maxf(0.0, -at.z + 1.0)      # far ones stay big enough to read
 		s.position = at + Vector3(0, 0.04 * sin(clock * 4.0 + i) , 0)
 		s.scale = Vector3.ONE * far * float(need[i][2])
+		s.modulate.a = smoothstep(-30.0, -20.0, at.z)      # from afar you know him by what he carries
 		s.frame = SIGNS[need[i][1]]
 		var t: Label3D = s.get_child(0)
 		var g: Dictionary = DB.gem[need[i][1]]
@@ -877,7 +905,7 @@ func _boxes(dt: float) -> void:
 		var screen := get_viewport().get_visible_rect().size.x
 		var room := maxf(1.0, wide) * 1.05 * s.scale.x
 		t.position.x = (clampf(px, room + 56.0 * screen / 390.0, maxf(room + 57.0, screen - room)) - px) / maxf(1.0, wide) / s.scale.x
-		t.visible = need[i][2] >= 1.0 and at.z > -40.0 and (i == 0 or at.z > -20.0)
+		t.visible = need[i][2] >= 1.0 and at.z > -22.0
 
 
 var tags: MultiMeshInstance3D
@@ -1048,7 +1076,8 @@ func _draw_shots() -> void:
 ## The gun wears what you picked: evolved runes first, then whatever you have most of.
 func look_at_build() -> void:
 	var want: String = DB.keeper[sim.keeper].gun
-	hero.body_mat.set_shader_parameter("coat", Color(DB.keeper[sim.keeper].coat))
+	_dress(sim.keeper)
+	hero.body_mat.set_shader_parameter("coat", Color(DB.keeper[sim.keeper].coat) if _body != sim.keeper else Color(1, 1, 1, 0))
 	var best := 1
 	for q in [["fan", ["side", "triple"]], ["rapid", ["crank", "wild"]], ["heavy", ["heavy", "bore", "fourth", "cannon"]], ["lens", ["ahead", "drill", "arc"]]]:
 		var have := 0
@@ -1061,6 +1090,20 @@ func look_at_build() -> void:
 	for r in sim.runes.values(): all += r
 	gun_size = 1.22 + 0.06 * minf(8.0, all) + 0.12 * sim.evolved.size()
 	if want != gun_kind: set_gun(want)
+
+
+var _body := "bellkeeper"
+
+
+## Every keeper who has a body of his own wears it: res://models/<keeper id>.glb
+func _dress(id: String) -> void:
+	var b := id if ResourceLoader.exists("res://models/%s.glb" % id) else "bellkeeper"
+	if b == _body: return
+	_body = b
+	hero.queue_free()
+	hero = Keeper.new()
+	add_child(hero)
+	hero.setup(b, "gun_" + gun_kind)
 
 
 func set_gun(k: String) -> void:
@@ -1088,7 +1131,7 @@ func _draw_hero(dt: float) -> void:
 	hero.body_mat.set_shader_parameter("hit", glow)
 	var size: float = 0.92 + (sim.S.body / 0.55 - 1.0) * 0.6
 	hero.gun_size = 1.42 * (0.93 + 0.07 * gun_size)
-	hero.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * size) * Basis.from_scale(BUILD.get(sim.keeper, Vector3.ONE)), Vector3(sim.x - _side, 0, 0))      # he stands so that the barrel lies on the line the shots fly along
+	hero.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * size) * Basis.from_scale(BUILD.get(sim.keeper, Vector3.ONE) if _body != sim.keeper else Vector3.ONE), Vector3(sim.x - _side, 0, 0))      # he stands so that the barrel lies on the line the shots fly along
 	hero.firing = sim.fire_rate() if sim.phase in ["walk", "rush", "boss"] and sim.t > 0.5 else 0.0
 	if sim.phase == "dead": hero.fall()
 	elif sim.phase == "won": hero.cheer(true)

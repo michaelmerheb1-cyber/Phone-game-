@@ -93,6 +93,11 @@ void fragment() {
 		c *= mix(1.0, 0.62, ground * smoothstep(-5.5, 2.0, v_w.z));      // darker toward us, the fight is further up
 		l += hall_light.rgb * vec3(1.0, 0.85, 0.6) * v_wave * 1.2;
 		c *= honest(l, mix(0.42, 0.70, ground));
+		// deep paint and dark vaults: the light lives round the lamps, and the crowd stands out from the walls
+		float wall = 1.0 - ground;
+		c = mix(c, min(c, c * c * 1.6), 0.62 * wall);
+		c *= 1.0 / (1.0 + wall * 0.75 * max(0.0, max(c.r, max(c.g, c.b)) - 0.35));
+		c *= mix(1.0, 0.42, wall * smoothstep(3.0, 9.5, v_w.y));
 		if (gloss > 0.0 && ground > 0.01) {
 			// the fire bowls and the glow at the far end, seen again in the floor
 			vec2 rip = vec2(sin(v_w.x * 3.1 + clock * 1.3 + sin((v_w.z - scroll) * 1.7)), sin((v_w.z - scroll) * 2.7 - clock * 1.1 + sin(v_w.x * 2.3 + clock * 0.7))) * 0.045 * wet;

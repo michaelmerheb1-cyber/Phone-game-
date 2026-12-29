@@ -583,7 +583,7 @@ var _flow := 0.0            ## health shot away per second, smoothed
 var _best := 0.0            ## the most of it lately
 func _match(k: float) -> float:
 	var come := wanted(_laid) * (WALK + 1.3) / 45.0      # this many arrive every second
-	return minf(12.0, k * maxf(_best, power() * 0.45) / maxf(1.0, come * crowd_hp()))
+	return minf(40.0, k * maxf(_best, power() * 0.45) / maxf(1.0, come * crowd_hp()))
 
 
 func _spawn_row(z: float) -> void:
@@ -1702,7 +1702,14 @@ func _timers(dt: float) -> void:
 	if flare_on > 0.0:
 		flare_on = maxf(0.0, flare_on - dt)
 		light = 1.0 if flare_on > 0.0 else 0.6
-	else: light = maxf(0.0, light - dt * (0.012 if not ("dark" in vows) else 0.026))
+	else:
+		light = maxf(0.0, light - dt * (0.012 if not ("dark" in vows) else 0.026))
+		if phase == "rush" and gust_t <= 0.0:      # a packed hall heats up by itself, so a weak gun gets its music too
+			var pack := 0
+			for i in n:
+				if mz[i] > -26.0: pack += 1
+			light = minf(1.0, light + dt * 0.045 * smoothstep(4.0, 26.0, pack))
+			if light >= 1.0: _brighten(0.01)
 	if not ("dark" in vows) and dist < (STRETCH if hall_no == 1 else RUSH[0] * 0.5): light = maxf(light, 0.13)      # nobody loses to the dark before knowing about it
 	if light <= 0.0 and phase != "won":       # in the dark, the dark bites
 		dark_t -= dt
@@ -2084,7 +2091,7 @@ func _act(i: int, v: float, dt: float) -> float:
 				mt[i] = 0.0
 				ev("rally", mx[i], mz[i])
 				for j in n:
-					if mk[j] == 0 and absf(mz[j] - mz[i]) < 3.0: mv[j] = minf(7.0, mv[j] + 1.6)
+					if DB.monsters[mk[j]].part == "crowd" and absf(mz[j] - mz[i]) < 3.0: mv[j] = minf(7.0, mv[j] + 1.6)
 		"hide":
 			if ms[i] == S_HIDE:
 				if mz[i] > -9.0:
@@ -2095,8 +2102,8 @@ func _act(i: int, v: float, dt: float) -> float:
 			mt[i] -= dt
 			if mhit[i] > 0.6 and mt[i] <= 0.0:
 				mt[i] = 0.9
-				mz[i] = minf(mz[i] + 2.4, -1.4) if mz[i] < -1.4 else mz[i]      # hit it and it is suddenly closer
 				ev("dash", mx[i], mz[i])
+			if mt[i] > 0.6 and mz[i] < -1.6: v += 8.0      # hit it and it darts at him
 	return v
 
 

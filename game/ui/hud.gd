@@ -200,6 +200,8 @@ func _draw() -> void:
 		var up_: float = (1.5 - fl_[2]) * 34.0
 		var half_ := Kit.TITLE.get_string_size(fl_[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fl_[3]).x * 0.5
 		var at_ := Vector2(clampf(hero_px.x, 118.0 + half_, maxf(119.0 + half_, w - 50.0 - half_)), hero_px.y)      # clear of the meters on the left and the runes on the right
+		if fl_[0].begins_with("-"): at_ += Vector2(0, 96.0)      # what it costs him shows on him, never on a banner
+		elif sim.gates.any(func(q): return not q.used and q.z > -21.0 and q.z < 1.0): at_ += Vector2(0, 62.0)
 		_text(at_ + Vector2(0, -26.0 - up_ - fl_[4]), fl_[0], fl_[3], Color(fl_[1], a_), 1, Kit.TITLE, int(9 * a_))
 	if sim.phase in ["walk", "rush"]: _stats(w, foot)
 	if _ring_t > 0.0:
