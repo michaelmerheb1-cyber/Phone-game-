@@ -305,10 +305,11 @@ func _stats(w: float, foot: float) -> void:
 ## nothing is picked before he is under it. Then the one he took stays a moment and the other goes.
 func _offer(w: float, foot: float) -> void:
 	for g in sim.gates:
-		if g.z > 3.0 or g.z < -46.0: continue
-		var show := smoothstep(-46.0, -44.0, g.z)
+		if g.z > 3.0 or g.z < -33.0: continue      # nine seconds to read it
+		var show := smoothstep(-33.0, -31.0, g.z)
 		if g.used: show = 1.0 - smoothstep(1.4, 3.0, g.z)
-		var r := Rect2(12, foot - 162.0, w - 128.0, 94.0)
+		var tall_ := 94.0 if g.kind == "rune" else 64.0      # only as tall as its words need, so the floor stays in sight
+		var r := Rect2(12, foot - 68.0 - tall_, w - 128.0, tall_)
 		var half := (r.size.x - 6.0) * 0.5
 		for side in 2:
 			var o = g.l if side == 0 else g.r
@@ -318,7 +319,7 @@ func _offer(w: float, foot: float) -> void:
 			if g.used and not took: a *= 0.25
 			var t := Rect2(r.position.x + side * (half + 6.0), r.position.y, half, r.size.y)
 			if took: t = t.grow(3.0)
-			draw_style_box(Kit.box(Color(i.color.darkened(0.30), 0.95 * a), Color(i.color.lightened(0.35) if not took else Color("#fff2b0"), a), 12, 3 if took else 2, 0), t)
+			draw_style_box(Kit.box(Color(i.color.darkened(0.42), 0.80 * a), Color(i.color.lightened(0.35) if not took else Color("#fff2b0"), a), 12, 3 if took else 1, 0), t)
 			var text: String = i.text
 			var extra := ""
 			var title: String = i.title
@@ -378,14 +379,14 @@ func _build(w: float, top: float) -> void:
 		if k >= 9:
 			past += 1
 			continue
-		var r := Rect2(w - 41, y, 29, 29).grow(9.0 * new_)
+		var r := Rect2(w - 36, y, 23, 23).grow(9.0 * new_)
 		draw_circle(r.get_center(), r.size.x * 0.5 + 2.0, Color(0.08, 0.03, 0.03, 0.72))
 		Icon.paint(self, r, DB.rune[id], HallView.rune_color(id), DB.rune[id].name.left(1))
 		var grown := false
 		for e in sim.evolved: grown = grown or id in DB.evolve[e].needs
 		if grown: draw_arc(r.get_center(), r.size.x * 0.5 + 1.5, 0, TAU, 28, Kit.GOLD, 2.5, true)
-		if many > 1: _text(Vector2(w - 14, y + 30), str(many), 15, Color("#fff3df"), 1, Kit.TITLE, 6)
-		y += 34.0
+		if many > 1: _text(Vector2(w - 13, y + 24), str(many), 14, Color("#fff3df"), 1, Kit.TITLE, 6)
+		y += 28.0
 		k += 1
 	if past > 0: _text(Vector2(w - 27, y + 14), "+%d" % past, 14, Color("#ffd9b0"), 1, Kit.TEXT, 4)
 

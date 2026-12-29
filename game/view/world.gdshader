@@ -5,6 +5,7 @@ render_mode unshaded, cull_back, shadows_disabled;
 #include "common.gdshaderinc"
 uniform sampler2D skin : source_color, filter_linear_mipmap, repeat_disable;
 uniform float worn = 0.0;           // 1: worn by a keeper, lit like them
+uniform float grime = 0.0;          // what earlier fights left on the floor, more the further in
 uniform float gloss = 0.0;          // how shiny the floor is
 uniform float wet = 0.0;            // 1: a skin of moving water lies on it
 uniform float thin = 1.0;           // how much of the haze reaches it
@@ -58,6 +59,18 @@ float tongue(vec2 q, float x, float h, float w, float seed) {
 	float bent_ = x * (1.0 - 0.35 * y) + 0.16 * y * y * sin(clock * 7.0 + y * 4.0 + seed) * h;
 	float wide = w * pow(1.0 - y, 0.75) * (0.62 + 1.25 * smoothstep(0.0, 0.30, y) * (1.0 - 0.45 * y));
 	return clamp((1.0 - abs(q.x - bent_) / max(0.001, wide)) * (1.0 - 0.75 * y), 0.0, 1.0);
+}
+
+// one flat broken piece to a cell: x how much of it covers this spot, y how high its edge catches the light
+vec2 crumbs(vec2 p, float much) {
+	vec2 i = floor(p), q = fract(p) - 0.5;
+	vec3 h = fract(sin(vec3(dot(i, vec2(127.1, 311.7)), dot(i, vec2(269.5, 183.3)), dot(i, vec2(419.2, 371.9)))) * 43758.5453);
+	if (h.z > much) return vec2(0.0);
+	float a = h.x * 6.283;
+	q = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * (q - (h.xy - 0.5) * 0.3);
+	float d = max(abs(q.x) * (1.2 + h.y), abs(q.y) * (1.7 - 0.5 * h.x)) + 0.35 * length(q);
+	d = max(d, 0.9 * (q.x * (h.x - 0.3) + q.y) + 0.12) * mix(0.95, 2.6, fract(h.z * 91.7));      // every one another shape and size
+	return vec2(smoothstep(0.40, 0.34, d), smoothstep(0.24, 0.36, d) * step(q.y, 0.0));
 }
 
 void fragment() {
@@ -117,6 +130,14 @@ void fragment() {
 		// dark closes in from the edges, so the eye stays on the lane where he fights
 		vec2 sc_ = (SCREEN_UV - vec2(0.5, 0.52)) * vec2(1.25, 0.95);
 		c *= 1.0 - 0.34 * smoothstep(0.30, 0.85, length(sc_));
+		if (grime > 0.0 && ground > 0.01) {      // trodden in, flat and dark: it hides no warning and no monster
+			vec2 fl = vec2(v_w.x, v_w.z - scroll);
+			float spread = grime * (0.55 + 0.45 * sin(fl.y * 0.31 + sin(fl.x * 0.7)));
+			vec2 c1 = crumbs(fl * 1.7, spread), c2 = crumbs(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * fl * 2.9 + 17.0, spread * 1.15);
+			float on_ = max(c1.x, c2.x);
+			c *= 1.0 - ground * 0.40 * on_;
+			c *= 1.0 + ground * 1.1 * max(c1.y * c1.x, c2.y * c2.x * (1.0 - c1.x));
+		}
 		if (gloss > 0.0 && ground > 0.01) {
 			// the fire bowls and the glow at the far end, seen again in the floor
 			vec2 rip = vec2(sin(v_w.x * 3.1 + clock * 1.3 + sin((v_w.z - scroll) * 1.7)), sin((v_w.z - scroll) * 2.7 - clock * 1.1 + sin(v_w.x * 2.3 + clock * 0.7))) * 0.045 * wet;
@@ -143,7 +164,7 @@ void fragment() {
 			}
 		}
 		c = c / (1.0 + 0.32 * c);
-		c = one_hue(c, mix(0.62, 0.55, ground));
+		c = one_hue(c, mix(0.62, 0.55, ground), dist);
 		if (v_kind > 4.5) c = paint.rgb * own * mix(vec3(0.9, 1.0, 1.25), vec3(1.0), lit) * (0.85 + 0.5 * party * beat_pulse());
 		else c = mix(c, mix(paint.rgb, fire.rgb * (0.35 + 1.1 * paint.g), fire.a) * vec3(1.5, 1.25, 0.95), own * v_on);
 		c *= 1.0 - 0.82 * own * (1.0 - v_on);      // glass with no flame behind it is dark

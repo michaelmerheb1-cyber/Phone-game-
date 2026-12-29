@@ -563,6 +563,7 @@ func draw(dt: float, beats: float) -> void:
 ## The light of a hall changes along the way, and turns hot when the music kicks in.
 var _tone := Color.BLACK
 var _dusk := Color.BLACK
+var _away := Color.BLACK
 
 
 func _mood(dt: float) -> void:
@@ -575,7 +576,11 @@ func _mood(dt: float) -> void:
 	if sim.phase == "rush" or (sim.boss >= 0 and sim.boss_mad):
 		want = want.lerp(Color(h.hot), 0.50)
 		night = night.lerp(Color(h.hot).darkened(0.62), 0.6)
+	var far_ := Color(h.fars[int(p)]).lerp(Color(h.fars[mini(last, int(p) + 1)]), next)
 	var k := minf(1.0, dt * 1.8) if _tone != Color.BLACK else 1.0
+	_away = _away.lerp(far_, k)
+	RenderingServer.global_shader_parameter_set("hall_far", _away)
+	_hall_mat.set_shader_parameter("grime", 0.08 + 0.72 * smoothstep(0.05, 0.9, sim.dist / (sim.length * Sim.WALK)))
 	_tone = _tone.lerp(want, k)
 	_dusk = _dusk.lerp(night, k)
 	RenderingServer.global_shader_parameter_set("hall_light", _tone)

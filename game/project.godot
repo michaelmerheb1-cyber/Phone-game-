@@ -88,6 +88,10 @@ hall_night={
 "type": "color",
 "value": Color(0.16, 0.17, 0.42, 1)
 }
+hall_far={
+"type": "color",
+"value": Color(0.16, 0.17, 0.42, 1)
+}
 hall_fog={
 "type": "color",
 "value": Color(0.1, 0.03, 0.02, 1)

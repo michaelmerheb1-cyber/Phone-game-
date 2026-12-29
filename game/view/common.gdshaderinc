@@ -13,6 +13,7 @@ global uniform vec4 lamp_b;
 global uniform vec4 lamp_c;
 global uniform vec4 hall_light : source_color;
 global uniform vec4 hall_night : source_color;
+global uniform vec4 hall_far : source_color;      // the second color, at the far end
 
 vec3 bent(vec3 p) {
 	float d = max(0.0, 4.0 - p.z);
@@ -29,13 +30,13 @@ float beat_pulse() { float f = fract(beat); return exp(-f * 4.5); }
 
 // The air far away. The same colors as the backdrop, so far things melt into it.
 vec3 haze_color(vec3 dir) {
-	vec3 low = mix(hall_night.rgb * 0.80, hall_light.rgb * vec3(0.30, 0.12, 0.13), lit);
-	vec3 high = mix(hall_night.rgb * 0.20, hall_light.rgb * vec3(0.09, 0.03, 0.10) + hall_night.rgb * 0.30, lit);
+	vec3 low = mix(mix(hall_night.rgb, hall_far.rgb * 0.35, 0.5) * 0.80, hall_far.rgb * 0.26, lit);
+	vec3 high = mix(hall_night.rgb * 0.20, hall_far.rgb * 0.07 + hall_night.rgb * 0.15, lit);
 	float up = dir.y + 0.03;
 	vec3 c = mix(high, low, exp(-abs(up) * (up > 0.0 ? 3.6 : 5.5)));
 	vec2 g = vec2(dir.x - bend.z, dir.y - 0.02);
 	float glow = exp(-(g.x * g.x * 11.0 + g.y * g.y * 26.0));
-	return c + mix(hall_night.rgb * vec3(0.7, 0.9, 1.15), hall_light.rgb * vec3(1.0, 0.70, 0.50), lit) * glow * (0.30 + 0.16 * lit + 0.22 * party * beat_pulse());
+	return c + mix(hall_night.rgb * 0.5 + hall_far.rgb * 0.25, hall_far.rgb * 0.95, lit) * glow * (0.30 + 0.16 * lit + 0.22 * party * beat_pulse());
 }
 
 float haze_amount(float dist) { float d = max(0.0, dist - 13.0); return 1.0 - exp(-d * 0.026 - d * d * 0.00022); }
@@ -44,12 +45,16 @@ float haze_amount(float dist) { float d = max(0.0, dist - 13.0); return 1.0 - ex
 vec3 honest(vec3 l, float how) { return mix(l, dot(l, vec3(0.40, 0.45, 0.15)) * vec3(1.08, 1.0, 0.92), how); }
 
 // One strong color at a time: light parts take the color of the lamps, dark parts the color of the night. how = how much of its own color a thing gives up.
-vec3 one_hue(vec3 c, float how) {
+vec3 one_hue(vec3 c, float how, float dist) {
 	const vec3 see = vec3(0.35, 0.50, 0.15);
 	float l = dot(c, see);
 	vec3 bright = mix(hall_night.rgb, hall_light.rgb, 0.35 + 0.65 * lit) + 0.04;
 	vec3 dark = mix(hall_night.rgb, hall_light.rgb * vec3(1.0, 0.45, 0.5), 0.55 * lit) + 0.02;
+	float away = smoothstep(13.0, 34.0, dist);
+	bright = mix(bright, hall_far.rgb + 0.05, away);
+	dark = mix(dark, hall_far.rgb * 0.8 + 0.02, away * 0.8);
 	bright /= dot(bright, see); dark /= dot(dark, see);
+	how = mix(how, 0.85, away);
 	return mix(c, l * max(vec3(0.0), mix(vec3(1.0), mix(dark, bright, smoothstep(0.02, 0.26, l)), 1.30)), how);
 }
 

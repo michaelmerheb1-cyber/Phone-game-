@@ -3,7 +3,7 @@ render_mode unshaded, cull_back, shadows_disabled;
 // Broken pieces. Each one is written once and then flies, lands and slides back with the floor by itself.
 // The model matrix holds: [0] start time, size, color number  [1] push x, y, z  [2] spin, walk at start, resting height  [3] start place
 #include "common.gdshaderinc"
-uniform float stay = 15.0;          // seconds a piece lies there
+uniform float stay = 24.0;          // seconds a piece lies there
 varying flat vec3 col;
 varying float far;
 varying vec3 w_;
@@ -66,5 +66,5 @@ void vertex() {
 void fragment() {
 	vec3 to = bent(w_) - CAMERA_POSITION_WORLD;
 	float d = length(to);
-	ALBEDO = mix(one_hue(col * mix(light_ * 3.3 * mix(1.0, 0.30, smoothstep(-6.0, 1.0, w_.z)), vec3(0.75 + 0.6 * max(0.0, up_)), hot_), 0.55 * (1.0 - hot_)), haze_color(to / d), haze_amount(d));
+	ALBEDO = mix(one_hue(col * mix(light_ * 3.3 * mix(1.0, 0.30, smoothstep(-6.0, 1.0, w_.z)), vec3(0.75 + 0.6 * max(0.0, up_)), hot_), 0.55 * (1.0 - hot_), d), haze_color(to / d), haze_amount(d));
 }

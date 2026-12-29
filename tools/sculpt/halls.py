@@ -191,13 +191,13 @@ def buttress(s, g, z):
     s.stone((X(5.0), 7.76, z), (.80, .20, .74), "fbd" + inw, 4, .08)
 
 
-def niche(s, g, z, deep=6.55, half=1.02, spring=3.3, top=9.2):
+def niche(s, g, z, deep=6.55, half=1.02, spring=3.3, top=9.2, side_=.52):
     """A deep pointed recess in the wall between two supports."""
     X = lambda x: g * x; inw = "l" if g > 0 else "r"; f = 5.45; R = 2 * half; tip = spring + math.sqrt(R * R - half * half); arc = lambda q: spring + math.sqrt(max(0, R * R - (abs(q) + half) ** 2)); n = 8
     side(s, [(X(deep), 0, z - half), (X(deep), 0, z + half), (X(deep), tip, z + half), (X(deep), tip, z - half)], (-g, 0, 0), "dark", .7)
     for k in (-1, 1):
         for r in range(3): s.stone((X((f + deep) / 2), .55 + r * 1.1, z + k * (half + .22)), ((deep - f) / 2, .54, .22), "fb" + inw, None, .06, rnd.uniform(.85, 1.05))
-        for r in range(8): s.stone((X(f + .22), .6 + r * 1.2, z + k * (half + .44 + .26)), (.2, .59, .26), inw, None, .05, rnd.uniform(.6, .8))
+        for r in range(8): s.stone((X(f + .22), .6 + r * 1.2, z + k * (half + .44 + side_ / 2)), (.2, .59, side_ / 2), inw, None, .05, rnd.uniform(.6, .8))
     Q = [-half + 2 * half * i / n for i in range(n + 1)]
     for a, b in zip(Q, Q[1:]):      # the pointed arch, its thickness and the wall above it
         side(s, [(X(f), arc(a), z + a), (X(f), arc(b), z + b), (X(f), arc(b) + .36, z + b * 1.24), (X(f), arc(a) + .36, z + a * 1.24)], (-g, 0, 0), int(rnd.integers(6)), rnd.uniform(1.0, 1.2))
@@ -205,15 +205,27 @@ def niche(s, g, z, deep=6.55, half=1.02, spring=3.3, top=9.2):
         side(s, [(X(f + .06), arc(a) + .3, z + a * 1.24), (X(f + .06), arc(b) + .3, z + b * 1.24), (X(f + .06), top, z + b * 1.24), (X(f + .06), top, z + a * 1.24)], (-g, 0, 0), int(rnd.integers(6)), .7)
 
 
+def great_arch(s, g, z):
+    X = lambda x: g * x; inw = "l" if g > 0 else "r"
+    niche(s, g, z, 7.4, 2.35, 1.9, 9.2, .5)
+    for q in range(3): s.stone((X(6.9 - q * .38), .14 + .0 * q, z), (.5, .16 + .15 * (2 - q), 2.2), "tfb" + inw, None, .05, 1.0, sub=3)       # broad steps up into it
+    s.stone((X(6.75), 1.25, z), (.42, .85, .42), "fbt" + inw, 1, .07, 1.0); s.lathe((X(6.75), 2.1, z), [(0, .40), (.5, .46), (1.0, .34), (1.35, .20), (1.5, .24), (1.75, .20), (1.88, .03)], 1, 8, kind=0, shade=.9)      # someone in stone stands in it
+
+
 def bays(s, name, alt):
     """What stands between the pillars, 4 m apart."""
     for g in (-1, 1):
         X = lambda x: g * x; inw = "l" if g > 0 else "r"; out = (-g, 0, 0)
         s.stone((X(4.5), .05, -L / 2), (.42, .12, L / 2), "t" + inw, 3, .05, sub=4)
+        for q in range(4): s.stone((X(5.85), -.04, -1.0 - q * 2), (.95, .12, .99), "t", None, .04, rnd.uniform(.8, 1.0))
         for z0 in (-1.0, -5.0):
+            great = alt and g > 0 and name != "orangery"      # every second stretch has one great arch on one side, two bays wide, with cold light behind it
             lamp = (z0 == -1.0) == (g > 0)      # lights and heavy supports take turns, and never stand across from each other
             if lamp: pillar(s, g, z0, name); bracket(s, g, 4.36, 5.3, z0)
-            else: buttress(s, g, z0)
+            elif not great: buttress(s, g, z0)
+            if great:
+                if not lamp: great_arch(s, g, z0)
+                continue
             zc = z0 - 2.0      # the middle of the bay
             if name in ("crypt", "choir", "belfry"): niche(s, g, zc)
             elif name != "orangery":
@@ -384,6 +396,6 @@ if __name__ == "__main__":
             if only and p not in only: return
             s = H(); fn(s); s.write(f"{name}_{p}", **k)
         out = [((-5.7, 6, -3.0), .8), ((5.7, 6, -3.0), .8), ((0, 13.0, -2.0), 1.4), ((0, 13.0, -6.0), 1.4)] if name == "orangery" else []
-        make("nave", lambda s: piece(s, name, False), moon=out); make("alt", lambda s: piece(s, name, True), moon=out)
+        make("nave", lambda s: piece(s, name, False), moon=out); make("alt", lambda s: piece(s, name, True), moon=out or [((6.3, 5.0, -4.0), 2.6), ((6.3, 5.0, -6.0), 2.6)])
         make("apse", lambda s: apse(s, name), period=False, extra=[(-5.5, 5, -5, 2.2), (5.5, 5, -5, 2.2), (-6, 6, -15, 2.6), (6, 6, -15, 2.6), (0, 9, -24, 2.6)], moon=[((0, 12.5, -31), 3.2), ((-14, 12, -10), 1.6), ((14, 12, -10), 1.6)])
         make("portal", B.portal, period=False, moon=[((0, 9, 14), 2.0)])      # the great door before the boss

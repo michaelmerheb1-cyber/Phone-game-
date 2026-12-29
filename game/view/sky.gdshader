@@ -16,7 +16,7 @@ void fragment() {
 	float r = length(g);
 	float a = atan(g.y, g.x);
 	float ray = 0.62 + 0.38 * sin(a * 13.0 + clock * 0.10) * sin(a * 7.0 - clock * 0.07);
-	vec3 glow = mix(hall_night.rgb * vec3(1.2, 1.5, 2.0), hall_light.rgb * vec3(1.0, 0.8, 0.55), lit);
+	vec3 glow = mix(hall_night.rgb * vec3(1.2, 1.5, 2.0), hall_far.rgb * 1.1, lit);
 	c += glow * ray * exp(-r * 3.6) * 0.17;
 	ALBEDO = c;
 }
