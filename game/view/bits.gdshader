@@ -44,7 +44,7 @@ void vertex() {
 	p = vec3(p.x * c2 + p.z * s2, p.y, p.z * c2 - p.x * s2);
 	n = vec3(n.x * c2 + n.z * s2, n.y, n.z * c2 - n.x * s2);
 	if (lies) p.y = p.y * 0.62 + size * 0.10;           // sunk a little into the dust, not floating on it
-	float gone = smoothstep(stay, stay + 1.0, age);
+	float gone = smoothstep(stay, stay + 1.0, age + (int(a.z + 0.5) == 13 ? max(0.0, stay - 3.0 - 1.5 * pick) : 0.0));      // coins sink away soon, so the marks on the floor stay clear
 	p *= (1.0 - gone) * step(0.0, age);
 	if (age > stay + 1.0) p *= 0.0;
 	vec3 pal[14] = vec3[](vec3(0.30, 0.17, 0.13), vec3(1.0, 0.32, 0.04), vec3(0.62, 0.5, 0.32), vec3(0.9, 0.55, 0.08), vec3(0.3, 0.33, 0.4), vec3(0.2, 0.09, 0.04), vec3(0.55, 0.75, 0.95), vec3(0.45, 0.9, 0.3), vec3(0.78, 0.36, 0.14),

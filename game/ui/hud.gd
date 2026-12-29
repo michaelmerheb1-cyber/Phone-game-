@@ -78,11 +78,16 @@ func tick(dt: float) -> void:
 
 
 ## The first two runs explain themselves, one line at a time.
+var _rang := false          ## he has rung it himself
+var _again := 0
 func _teach() -> void:
+	if sim != null and sim.t < 0.2: _rang = false; _again = 0
+	if sim != null and sim.last_perfect > 0.0: _rang = true
 	if sim != null and lesson == 2 and note_t > 0.0 and note_small.begins_with("Tap when") and sim.bell < 0.95: note_t = 0.0      # it has been rung
 	if sim == null or lesson >= 9 or note_t > 0.0: return
 	if lesson == 0 and sim.t > 0.2: lesson = 1; say("", "Drag to walk. Walk through a banner", 3.4)
 	elif lesson == 1 and sim.bell >= 1.0 and sim.t > 5.0: lesson = 2; say("", "Tap when the ring closes on the bell", 5.0)
+	elif lesson in [2, 3] and not _rang and sim.t > 23.0 and sim.bell >= 1.0 and _again < 2: _again += 1; say("", "Tap when the ring closes on the bell", 5.0)      # not rung yet: say it once more
 	elif lesson == 2 and sim.t > 17.0: lesson = 3; say("", "The number is their health. Shoot first", 3.6)
 	elif lesson == 3 and sim.t > 30.0: lesson = 9; say("", "Kill the colored ones, get what they carry", 3.6)
 

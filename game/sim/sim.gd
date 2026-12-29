@@ -29,7 +29,7 @@ static var BOSS := 60.0
 static var BOSS2 := 16.0
 static var FIRST := 1.0
 static var STAMPEDE := 45.0     ## how many more come in the last stretch
-static var FIRST_HURT := 0.58
+static var FIRST_HURT := 0.66
 static var PRESS := 1.1
 static var STAND := 1.25         ## how much they take there
 static var FULL := 1.0          ## how many come
@@ -1702,6 +1702,7 @@ func _hero(dt: float) -> void:
 
 func _timers(dt: float) -> void:
 	_run_t = maxf(0.0, _run_t - dt)
+	_crush = maxf(0.0, _crush - dt * 1.2)
 	bell = minf(1.0, bell + dt / S.bell_time_now)
 	bell_on = maxf(0.0, bell_on - dt)
 	if tolls > 0:
@@ -2121,6 +2122,7 @@ func _act(i: int, v: float, dt: float) -> float:
 	return v
 
 
+var _crush := 0.0          ## how many ran into him just now
 func _touch(i: int) -> void:
 	if i == cap_i:
 		hurt(S.hp * 0.25 + 90.0 * (1.0 + MEAN * (hall_no - 1)), "captain")
@@ -2129,7 +2131,8 @@ func _touch(i: int) -> void:
 		mr[i] = 0.6
 	var d: Dictionary = DB.monsters[mk[i]]
 	# whoever he blocks costs him exactly the health it has left, less his armor
-	var dmg := minf(mhp[i] + mshield[i] * 0.2, S.hp * MOST) * HURT
+	var dmg := minf(mhp[i] + mshield[i] * 0.2, S.hp * MOST) * HURT / (1.0 + 0.6 * _crush)
+	_crush += 1.0      # a whole group at once hurts, but never ends a healthy run in two seconds
 	if d.has("gift"): _gift(d.gift, mx[i], -1.0)
 	ev("die", mx[i], mz[i], mr[i], mk[i])
 	ev("block", mx[i], mz[i], dmg)

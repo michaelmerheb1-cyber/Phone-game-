@@ -273,8 +273,8 @@ func _loud() -> float:
 	if state == "title": return 1.0
 	if sim.boss >= 0: return maxf(0.32, 1.0 - sim.mhp[sim.boss] / maxf(1.0, sim.mmax[sim.boss]) * 0.85)
 	# a pulse and a bass while they walk. All of it only once it gets heated
-	if sim.phase == "rush": return 0.4 if sim.dist < Sim.STRETCH else 1.0
-	return maxf(sim.hot, clampf(0.04 + 0.34 * sim.dist / (sim.length * Sim.WALK) + 0.05 * (sim.hall_no - 1), 0.0, 0.62))
+	if sim.phase == "rush": return 0.4 if sim.dist < Sim.STRETCH and sim.flare_on <= 0.0 else 1.0      # ablaze, everything plays
+	return maxf(maxf(sim.hot, 0.75 if sim.flare_on > 0.0 else 0.0), clampf(0.04 + 0.34 * sim.dist / (sim.length * Sim.WALK) + 0.05 * (sim.hall_no - 1), 0.0, 0.62))
 
 
 ## Opens the right screen when a hall ends.

@@ -114,7 +114,7 @@ class Crowd:
 
 	## one monster: place, size, turn, pose
 	func add(px: float, py: float, pz: float, size: float, yaw: float, f0: float, f1: float, t: float, state: float, tint: Color) -> void:
-		var is_far := pz < split + maxf(closer, full)
+		var is_far := pz < split + (maxf(closer, full) if split > -16.0 else closer)
 		var i := fn if is_far else nn
 		if i >= cap: return
 		var o := i * 20
@@ -316,7 +316,7 @@ func _crowd(k: int) -> Crowd:
 			add_child(c.near)
 			add_child(c.far)
 			crowds[kd[3]] = c
-			if not kd[4]: c.split = -22.0
+			if not kd[4]: c.split = -18.0
 		kd[0] = crowds[kd[3]]
 	return kd[0]
 
@@ -865,7 +865,7 @@ func _size(i: int) -> float:
 	if i == sim.cap_i: return 2.1
 	if DB.monsters[sim.mk[i]].id == "thin": return 1.2
 	var own: float = DB.monsters[sim.mk[i]].radius
-	return (1.12 if kinds[sim.mk[i]][2] < 1.6 else 1.0) * (0.95 + 0.10 * sim.mseed[i]) * (0.8 if kinds[sim.mk[i]][2] > 3.0 else 1.0) * (0.7 if sim.mr[i] < own * 0.8 else 1.0)
+	return (1.34 if kinds[sim.mk[i]][2] < 1.6 else 1.0) * (0.95 + 0.10 * sim.mseed[i]) * (0.8 if kinds[sim.mk[i]][2] > 3.0 else 1.0) * (0.7 if sim.mr[i] < own * 0.8 else 1.0)
 
 
 ## Every one at the head of its lane, and every big one, wears what is left of its health over its head.
@@ -1132,7 +1132,7 @@ func _draw_shots() -> void:
 		_sbuf[b + 13] = 1.0 if sim.surge_t > 0.0 else 0.0
 		_sbuf[b + 14] = style + 8.0 * (dye_a if absf(sim.svx[i]) < 0.8 else dye_b) + 64.0 * shape
 		_sbuf[b + 15] = maxf(0.0, from.z - sim.sz[i])
-	_slim = lerpf(_slim, clampf(sqrt(60.0 / maxf(1.0, covered)), 0.36, 1.0), 0.12)
+	_slim = lerpf(_slim, clampf(sqrt(85.0 / maxf(1.0, covered)), 0.50, 1.0), 0.12)
 	shots.visible = m > 0
 	var area := 0.0
 	for i in range(0, m, 4): area += 4.0 * (0.34 + sim.sr[i] * 1.35) * (1.5 + sim.sr[i] * 1.4)
