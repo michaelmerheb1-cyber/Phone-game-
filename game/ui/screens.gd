@@ -14,7 +14,9 @@ func _ready() -> void:
 
 func close() -> void:
 	_name = ""
-	for c in get_children(): c.queue_free()
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -268,6 +270,16 @@ func shop() -> void:
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(t)
 		move_child(t, 1)
+		var fade := TextureRect.new()
+		var g := GradientTexture2D.new()
+		g.gradient = Gradient.new()
+		g.gradient.set_color(0, Color(0.07, 0.025, 0.02, 0.0)); g.gradient.set_color(1, Color(0.07, 0.025, 0.02, 1.0))
+		g.fill_from = Vector2(0, 0.30); g.fill_to = Vector2(0, 0.62)
+		fade.texture = g
+		fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+		fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(fade)
+		move_child(fade, 2)
 	c.add_child(Kit.label(names[DB.hall[sim.hall_id].shop], 38, Kit.INK, true))
 	c.add_child(Kit.label("%s gold%s     Health %s of %s" % [DB.short(sim.gold), "   %d seals" % sim.seals if sim.seals else "", DB.short(sim.hp), DB.short(sim.S.hp)], 19, Kit.GOLD))
 	for q in c.get_children():
@@ -292,7 +304,24 @@ func door() -> void:
 	for id in sim.doors:
 		var h: Dictionary = DB.hall[id]
 		var b := _b(h.name, "door", id, false, 30)
-		b.custom_minimum_size.y = 130
+		b.custom_minimum_size.y = 150
+		var pic := TextureRect.new()
+		pic.texture = load("res://textures/door-%s.jpg" % id)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pic.offset_left = 5; pic.offset_top = 5; pic.offset_right = -5; pic.offset_bottom = -5
+		pic.modulate = Color(0.78, 0.78, 0.78)
+		pic.show_behind_parent = false
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(pic)
+		var name_ := Kit.label(h.name, 32, Color.WHITE, true)
+		name_.set_anchors_preset(Control.PRESET_FULL_RECT)
+		name_.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		name_.offset_bottom = -10
+		name_.add_theme_constant_override("outline_size", 12)
+		name_.add_theme_color_override("font_outline_color", Color("#1a0a10"))
+		b.add_child(name_)
 		for st in ["normal", "hover", "focus"]: b.add_theme_stylebox_override(st, Kit.box(Color(h.wall), Color(h.light), 18, 4, 10))
 		c.add_child(b)
 		var boss: Dictionary = DB.boss[h.boss]

@@ -791,7 +791,7 @@ func _draw_shots() -> void:
 	for i in m:
 		var b := i * 16
 		var r := sim.sr[i]
-		_sbuf[b] = 0.34 + r * 1.35                 # width
+		_sbuf[b] = (0.34 + r * 1.35) * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, sim.sz[i] + (8.0 if sim.boss >= 0 else 0.0))                 # width
 		_sbuf[b + 1] = 1.5 + r * 1.4               # length
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
 		_sbuf[b + 3] = sim.sx[i]

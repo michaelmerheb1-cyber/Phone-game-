@@ -11,13 +11,14 @@ const MAX_S := 380         ## most shots at once
 const ROW := 1.15           ## space between rows of a wave
 const COL := 0.8
 const WALK := 4.2          ## how fast the hall moves past
+const REACH := -25.0       ## shots burn out here, so there is always a wall of them still coming
 const BASE_RATE := 10.0
 const SHOT_SPEED := 40.0
 const BPM := 120.0
 const PIECE := 8.0         ## the hall is laid in pieces this long
 const BOSS_K := 55         ## the piece where the boss waits
 const GOLD := 0.12
-static var RAMP := 38.0
+static var RAMP := 30.0
 static var FILL := 0.36      ## share of empty places that hold one anyway, at the door
 static var FILL2 := 0.58     ## and what is added on the way to the boss
 static var BOSS := 100.0
@@ -784,7 +785,7 @@ func _gun(dt: float) -> void:
 	var fans := 1 if surge_t <= 0.0 else mini(9, 3 + int(log(surge) / log(2.0)))
 	var per := (fans + FAN[pairs] - 1) * (1 + burst) * (2 if stat("shadow") > 0.0 else 1) + (6 * (1 + int(stat("doors_extra"))) if stat("doors") > 0.0 else 0)
 	# A phone can only draw so many shots. Past that, shots get stronger instead of more.
-	var life: float = 52.0 / S.shot_v
+	var life: float = -REACH / S.shot_v
 	var room := mini(shot_cap, MAX_S) * 0.92 / life
 	var pack := 1.0
 	if rate * per > room:
@@ -1131,7 +1132,7 @@ func _timers(dt: float) -> void:
 			ray_t += 0.1
 			var burnt := shot_damage() * fire_rate() * 0.085 * stat("ray")
 			for i in n:
-				if mhp[i] > 0.0 and absf(mx[i] - x) < 0.42 + mr[i] and mz[i] > -42.0: _hit(i, burnt, HIT_BURN)
+				if mhp[i] > 0.0 and absf(mx[i] - x) < 0.42 + mr[i] and mz[i] > REACH: _hit(i, burnt, HIT_BURN)
 			if phase == "won": return
 	if stat("debt") > 0.0 and debt > S.damage * 10.0:
 		_strike_tough(debt + S.damage * 10.0, 30.0)
@@ -1203,7 +1204,7 @@ func _grid() -> void:
 
 func _shots(dt: float) -> void:
 	var vz: float = S.shot_v * dt
-	var far := FAR if stat("halo") <= 0.0 or stat("halo_far") > 0.0 else -34.0
+	var far := REACH - 6.0 * stat("halo_far") if boss < 0 else REACH - 8.0
 	var ahead := stat("ahead")
 	var burn := stat("burn") + (1.0 if fire_t > 0.0 else 0.0)
 	var arc := int(stat("arc"))

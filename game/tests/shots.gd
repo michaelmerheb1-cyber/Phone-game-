@@ -62,6 +62,7 @@ func _go() -> void:
 				for q in 90: main.audio.tick(1.0 / 30.0, 0, true); main.view.draw(1.0 / 30.0, main.audio.beat)
 				if a.has("wait"): await create_timer(0.1).timeout
 			"pause": main.screens.pause(true, true)
+			"deeds": main.screens.deeds(["ring3", "kill500"])
 			"dead": main.screens.dead(true, 14, [DB.deeds[0]])
 			_: main.screens.call(s)
 		await _snap(s)
