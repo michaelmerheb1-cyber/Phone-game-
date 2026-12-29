@@ -14,21 +14,21 @@ void vertex() {
 	vec3 a = vec3(MODEL_MATRIX[0].x, MODEL_MATRIX[1].x, MODEL_MATRIX[2].x);
 	vec3 at = MODEL_MATRIX[3].xyz;
 	seed_ = fract(at.x * 7.31 + float(INSTANCE_ID % 13) * 0.37);
-	float wide = a.x * (0.55 + 0.45 * smoothstep(0.0, 5.0, c_.w));
+	float wide = a.x * mix(0.90 + 0.10 * smoothstep(0.0, 3.0, c_.w), 0.55 + 0.45 * smoothstep(0.0, 5.0, c_.w), few);
 	float grown = min(a.y * (1.0 + 0.6 * step(3.5, mod(c_.z, 8.0))), 0.3 + c_.w);
 	vec3 dir = normalize(vec3(a.z, 0.0, -1.0));
 	int kind = int(c_.z / 64.0);
 	if (kind == 0 || kind == 2 || kind == 3) {
 		vec3 eye = bent(at) - CAMERA_POSITION_WORLD;
 		float slant = max(0.10, length(cross(dir, normalize(eye))));
-		float need = wide * (1.0 + 0.034 * length(eye)) / slant;
-		grown = max(grown, need * (kind == 0 ? 1.9 : 1.7));
+		float need = wide * (1.0 + mix(0.014, 0.034, few) * length(eye)) / slant;
+		grown = max(grown, need * (kind == 0 ? mix(1.55, 1.9, few) : 1.7));
 		ball_ = need / grown;
 	}
 	vec3 p = bent(at + dir * VERTEX.y * grown);
 	half_ = vec2(wide, grown) * 0.5;
 	vec3 side = normalize(cross(dir, p - CAMERA_POSITION_WORLD));
-	float keep = 1.0 + 0.034 * length(p - CAMERA_POSITION_WORLD);
+	float keep = 1.0 + mix(0.014, 0.034, few) * length(p - CAMERA_POSITION_WORLD);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p + side * VERTEX.x * wide * keep, 1.0);
 }
 void fragment() {

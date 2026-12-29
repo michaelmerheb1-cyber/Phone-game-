@@ -19,6 +19,7 @@ var crumbs := Pool.new()
 var litter := Pool.new()      ## what already lies in the hall before he gets there. More of it the further in
 var _littered := -1
 var _pile: Array = []
+var _spots := {}      ## where a shot landed last, and when
 var eased := 0      ## what was left out so far because the phone could not keep up. Never anything he has to react to
 const EASE := ["half the rubble", "small pieces", "shadows of the small ones"]
 func ease_off() -> void:
@@ -1292,12 +1293,12 @@ func _draw_shots() -> void:
 	if dye_b == 0: dye_b = dye_a
 	var few := lerpf(_few, 1.0 - smoothstep(6.0, 26.0, float(_drawn)), 0.1)
 	_few = few
-	var lone := lerpf(0.62, 1.75, few)
+	var lone := lerpf(0.50, 1.75, few)
 	shots.material_override.set_shader_parameter("few", few)      # a single shot is a fat bright bolt, a stream of them is made of slim dashes
 	var covered := 0.0
 	var aim_y := SAFE_Y - 0.6 if _safe_open() else 2.3
 	var rate_ := maxf(1.0, sim.fire_rate())
-	var apart: float = 0.48 * sim.S.shot_v / (rate_ / ceilf(rate_ / Sim.LINES))      # as much dark between two dashes as they are long
+	var apart: float = lerpf(0.36, 0.48, few) * sim.S.shot_v / (rate_ / ceilf(rate_ / Sim.LINES))      # more dark between two dashes than they are long
 	var out := 0
 	for i in m:
 		var many := sim.sw[i]
@@ -1307,7 +1308,7 @@ func _draw_shots() -> void:
 		var r := sim.sr[i]
 		_sbuf[b] = (0.30 + r * 1.15) * lone * minf(1.75 - 0.5 * few, 1.0 + 0.22 * log(many) / log(2.0)) * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, sim.sz[i] + (8.0 if sim.boss >= 0 else 0.0))                 # width
 		_sbuf[b + 1] = 2.7 + r * 1.6               # length
-		var shape := 2 if sim.sk[i] == Sim.HIT_GIANT and _shape_a != 3 else (_shape_a if absf(sim.svx[i]) < 0.8 else _shape_b)
+		var shape := 2 if sim.sk[i] == Sim.HIT_GIANT and _shape_a != 3 else (_shape_a if sim.sln[i] == 0.0 else _shape_b)
 		if shape > 0:
 			_sbuf[b] *= WIDER[shape]
 			_sbuf[b + 1] *= LONGER[shape]
@@ -1317,9 +1318,8 @@ func _draw_shots() -> void:
 			if _sbuf[b] > 1.0:      # never so big that it hides the crowd
 				_sbuf[b + 1] *= 1.0 / _sbuf[b]
 				_sbuf[b] = 1.0
-		if absf(sim.svx[i]) > 0.3:      # thin at the barrel, full once there is room beside it
-			_sbuf[b] = minf(_sbuf[b], 0.05 + absf(sim.svx[i]) / sim.S.shot_v * 0.55 * maxf(0.0, -0.9 - sim.sz[i]))
-		_sbuf[b + 1] = clampf(_sbuf[b + 1], 0.7, maxf(0.9, apart))
+		if sim.sln[i] != 0.0: _sbuf[b] *= 0.85 * smoothstep(-0.5, -1.7, sim.sz[i])      # the lanes beside the main one are a little slimmer, and grow out of the light at the gun
+		_sbuf[b + 1] = clampf(_sbuf[b + 1], 0.5, maxf(0.6, apart))
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
 		_sbuf[b + 3] = sim.sx[i] + sim.slx[i]      # out of the barrel and straight up the hall
 		_sbuf[b + 5] = 1.0
@@ -1328,7 +1328,7 @@ func _draw_shots() -> void:
 		_sbuf[b + 11] = minf(sim.sz[i], from.z)
 		_sbuf[b + 12] = 1.0 if sim.sk[i] == Sim.HIT_GIANT else 0.0
 		_sbuf[b + 13] = 1.0 if sim.surge_t > 0.0 else 0.0
-		_sbuf[b + 14] = style + 8.0 * (dye_a if absf(sim.svx[i]) < 0.8 else dye_b) + 64.0 * shape
+		_sbuf[b + 14] = style + 8.0 * (dye_a if sim.sln[i] == 0.0 else dye_b) + 64.0 * shape
 		_sbuf[b + 15] = maxf(0.0, from.z - sim.sz[i])
 	_slim = lerpf(_slim, clampf(sqrt(85.0 / maxf(1.0, covered)), 0.50, 1.0), 0.12)
 	_drawn = out
@@ -1936,7 +1936,11 @@ func _events() -> void:
 				elif _pops < 14 - int(9.0 * _thick):
 					if _thick < 0.12 and _pops < 4:      # while there are few shots every single one tells: chips fly off
 						for q in 3: bits.add(Vector3(clock, randf_range(0.09, 0.17), BIT.get(DB.monsters[e[4]].id, 0) if q else 1), Vector3(randf_range(-2.4, 2.4), randf_range(2.0, 5.0), randf_range(-3.0, 1.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), Vector3(e[1], 0.9, e[2] + 0.2))
-					splinter(Vector3(e[1] + randf_range(-0.12, 0.12), 0.85, e[2] + 0.35), (lerpf(0.82, 0.62, minf(1.0, _thick * 5.0)) + e[3] * 0.3) * (1.0 - 0.35 * _thick))
+					var spot := roundi(e[1] / 0.55) * 1000 + roundi(e[2] / 1.1)      # one at a time where one monster stands, however fast the gun: more of them only made a white cloud
+					if clock - float(_spots.get(spot, -9.0)) > 0.10:
+						if _spots.size() > 200: _spots.clear()
+						_spots[spot] = clock
+						splinter(Vector3(e[1] + randf_range(-0.12, 0.12), 0.85, e[2] + 0.35), lerpf(0.62, 0.82, _few) + e[3] * 0.3)
 				heard.emit("hit", 1.0)
 			"arc":
 				_arcs += 1

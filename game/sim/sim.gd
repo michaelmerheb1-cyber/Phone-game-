@@ -183,6 +183,7 @@ var sr := PackedFloat32Array()
 var sp := PackedInt32Array()
 var sl := PackedInt32Array()
 var sw := PackedFloat32Array()      ## for the picture only: how many shots this one is drawn for. 0: it flies unseen beside its line
+var sln := PackedFloat32Array()     ## how far beside the gun its lane runs, 0 = straight out of the barrel
 var slx := PackedFloat32Array()     ## for the picture only: how far beside its place it is drawn, so that a bundle shows as one line in its middle
 var sk := PackedInt32Array()
 
@@ -220,7 +221,7 @@ func _resize_all() -> void:
 	mecho.resize(MAX_M); mechot.resize(MAX_M); mpop.resize(MAX_M); mpopt.resize(MAX_M); mpopk.resize(MAX_M)
 	mpush.resize(MAX_M); mstun.resize(MAX_M); mage.resize(MAX_M); mshield.resize(MAX_M); mid.resize(MAX_M)
 	sx.resize(MAX_S); sz.resize(MAX_S); svx.resize(MAX_S); sd.resize(MAX_S); sr.resize(MAX_S)
-	sw.resize(MAX_S); slx.resize(MAX_S)
+	sw.resize(MAX_S); slx.resize(MAX_S); sln.resize(MAX_S)
 	sp.resize(MAX_S); sl.resize(MAX_S); sk.resize(MAX_S)
 	_head.resize(GX * GZ); _nxt.resize(MAX_M * 12); _val.resize(MAX_M * 12)
 
@@ -1174,9 +1175,9 @@ func _ring_now() -> void:
 
 # ------------------------------------------------------------------ gun
 
-func _shot(px: float, vx: float, d: float, r: float, p: int, k: int, w := 1.0, lx := 0.0) -> void:
+func _shot(px: float, vx: float, d: float, r: float, p: int, k: int, w := 1.0, lx := 0.0, lane := 0.0) -> void:
 	if sn >= mini(shot_cap, MAX_S): return
-	sw[sn] = w; slx[sn] = lx
+	sw[sn] = w; slx[sn] = lx; sln[sn] = lane
 	sx[sn] = px; sz[sn] = -0.9; svx[sn] = vx; sd[sn] = d; sr[sn] = r; sp[sn] = p; sl[sn] = 0; sk[sn] = k
 	sn += 1
 
@@ -1245,7 +1246,7 @@ func strands() -> int:
 
 
 const FAN: Array[int] = [1, 3, 4, 5, 7, 9, 9, 10, 11, 12, 13]          ## shots in one volley by how many side barrels
-const FAN_W: Array[float] = [0.0, 1.5, 2.0, 2.4, 2.7, 3.0, 3.2, 3.4, 3.6, 3.7, 3.8]    ## how wide they land 20 steps away
+const FAN_W: Array[float] = [0.0, 0.62, 0.95, 1.15, 1.3, 1.45, 1.6, 1.75, 1.9, 2.05, 2.2]    ## how far beside the gun the outermost lane runs. All of them run straight up the hall
 
 
 ## Wild aim sways whole streams, each to its own slow beat. Shot by shot at random they would be a cloud, like this every stream stays a line.
@@ -1254,7 +1255,7 @@ func _sway(stream: int, much: float) -> float:
 
 
 static var OLD := false
-const LINES := 10.0        ## so many dashes a second are drawn in one line at most: as much dark between two as they are long
+const LINES := 15.0        ## so many dashes a second are drawn in one line at most: as much dark between two as they are long
 
 func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 	# What is drawn are at most five lines from the barrel. Each dash stands for all the shots that fly there, the rules count every one
@@ -1285,13 +1286,13 @@ func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 		_shot(x + a * (0.40 if surge_t <= 0.0 else 0.36), 0.4 * _sway(0, sc), d * many / fans, r, p, k, seen * fans / float(lines_) if show_ else 0.0, at_ - a * 0.4)
 		if sn > 0: sz[sn - 1] = -0.9 + absf(a) * 0.42 + (f % 2) * 0.12      # they fly like a flock, not in a flat line
 	var m: int = FAN[pairs]
-	var w: float = FAN_W[pairs] * (0.6 if stat("side_tight") > 0.0 else 1.0) / 20.0 * S.shot_v
+	var w: float = FAN_W[pairs] * (0.6 if stat("side_tight") > 0.0 else 1.0)
 	for q in m:
 		var a := q / maxf(1.0, m - 1.0) * 2.0 - 1.0
 		if m % 2 == 1 and q == m / 2: continue
-		var ray := q == 0 or q == m - 1 or m >= 5 and (q == m / 4 or q == m - 1 - m / 4)
-		_shot(x, a * w + _sway(q + 1, sc), d * 0.5 * sqrt(many), r * 0.85, p, k, seen * (m / 4.0 if m >= 5 else m / 2.0) if ray else 0.0)
-		if sn > 0: sz[sn - 1] = -0.9 + absf(a) * 1.1      # a wedge, its point in front
+		var ray := q == 0 or q == m - 1 or m >= 9 and (q == m / 4 or q == m - 1 - m / 4)
+		_shot(clampf(x + a * w, -HALF, HALF), 0.4 * _sway(0, sc), d * 0.5 * sqrt(many), r * 0.85, p, k, seen * (m / 4.0 if m >= 9 else m / 2.0) if ray else 0.0, 0.0, a * w)
+		if sn > 0: sz[sn - 1] = -0.9 + absf(a) * 0.6      # a wedge, its point in front
 	if stat("shadow") > 0.0:
 		for f in fans:
 			_shot(clampf(-x, -2.4, 2.4) + (f - (fans - 1) * 0.5) * 0.36, _sway(20, sc), d * 0.33 * stat("shadow") * many / fans, r, p, k, seen * fans if f == fans / 2 else 0.0, -(f - (fans - 1) * 0.5) * 0.36)
@@ -1341,7 +1342,7 @@ func _start_boss() -> void:
 	_boss_room = mmax[i] / 12.0
 	fight = 0.0
 	boss_crowd = 1.5
-	mate_t = 4.0
+	mate_t = 0.4      # he walks in right behind the big one
 	ev("boss")
 
 
@@ -1399,6 +1400,7 @@ func _lead_captain(dt: float) -> void:
 	ev("snort", mx[cap_i], mz[cap_i])
 
 
+const MATE := 0.13         ## how much of the big one's health the thin gardener has
 var mate_t := 0.0          ## until the second gardener comes back
 
 
@@ -1410,17 +1412,18 @@ func _mate(dt: float) -> void:
 	if at < 0:
 		mate_t -= dt
 		if mate_t <= 0.0:
-			var j := spawn(DB.kind["thin"], 3.3, -12.5)
+			var j := spawn(DB.kind["thin"], 2.8, -19.0)
 			if j >= 0:
-				mhp[j] = mmax[boss] * 0.03
+				mhp[j] = mmax[boss] * MATE
 				mmax[j] = mhp[j]
 				mage[j] = 0.0
-			mate_t = 18.0
+			mate_t = 8.0
 		return
+	mz[at] = move_toward(mz[at], -12.5, dt * 3.2)
 	mt[at] += dt
 	if mt[at] > 1.5:
 		mt[at] = 0.0
-		mhp[boss] = minf(mmax[boss], mhp[boss] + mmax[boss] * 0.007)
+		mhp[boss] = minf(mmax[boss], mhp[boss] + mmax[boss] * 0.004)
 		ev("mend", mx[boss], mz[boss])
 
 
@@ -2003,7 +2006,7 @@ func _shots(dt: float) -> void:
 		if sn <= 0: return      # that one ended the fight and swept the shots away
 		if dead:
 			sn -= 1
-			sx[i] = sx[sn]; sz[i] = sz[sn]; svx[i] = svx[sn]; sd[i] = sd[sn]; sr[i] = sr[sn]; sw[i] = sw[sn]; slx[i] = slx[sn]; sp[i] = sp[sn]; sl[i] = sl[sn]; sk[i] = sk[sn]
+			sx[i] = sx[sn]; sz[i] = sz[sn]; svx[i] = svx[sn]; sd[i] = sd[sn]; sr[i] = sr[sn]; sw[i] = sw[sn]; slx[i] = slx[sn]; sln[i] = sln[sn]; sp[i] = sp[sn]; sl[i] = sl[sn]; sk[i] = sk[sn]
 		else:
 			i += 1
 

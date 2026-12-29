@@ -62,7 +62,7 @@ func _go() -> void:
 					known[id] = x
 					var by := x - v._barrel.x
 					if g.strands() > 1.5: by -= clampf(roundf(by / 0.2), -2.0, 2.0) * 0.2      # two lines side by side, 20 cm left and right of the barrel: made that way
-					start.append(absf(by))
+					start.append(absf(by) if g.sln[i] == 0.0 else 0.0)      # the lanes of the side barrels start beside the gun, that is their place
 				elif z < -19.5 and known[id] < 90.0:
 					end.append(absf(x - known[id]))
 					known[id] = 99.0
