@@ -438,6 +438,8 @@ func _furnish(id: String) -> void:
 	var look: Dictionary = DB.hall[id]
 	_hall_mat.set_shader_parameter("gloss", look.gloss)
 	_hall_mat.set_shader_parameter("wet", look.wet)
+	_hall_mat.set_shader_parameter("ground_tone", Vector3(look.ground[0], look.ground[1], look.ground[2]))
+	_hall_mat.set_shader_parameter("fire", Color(Color(look.light), look.cold))
 
 
 # ------------------------------------------------------------------ each frame

@@ -8,6 +8,8 @@ uniform float worn = 0.0;           // 1: worn by a keeper, lit like them
 uniform float gloss = 0.0;          // how shiny the floor is
 uniform float wet = 0.0;            // 1: a skin of moving water lies on it
 uniform float thin = 1.0;           // how much of the haze reaches it
+uniform vec3 ground_tone = vec3(1.0);
+uniform vec4 fire : source_color = vec4(1.0, 0.6, 0.2, 0.0);     // a = how much every flame here takes this color
 uniform vec4 stone : source_color = vec4(1.0);
 varying vec4 v_light;
 varying vec3 v_w;
@@ -53,7 +55,8 @@ void fragment() {
 		ALBEDO = mix(paint.rgb * l2 * 1.25 + pow(1.0 - abs(dot(n, to / dist)), 3.0) * haze * 0.6, paint.rgb * vec3(1.35, 1.15, 0.95), own2);
 	} else if (v_kind > 3.5 && v_kind < 4.5) {
 		if (1.0 - paint.a < 0.35 || v_on < 0.02) discard;
-		ALBEDO = mix(paint.rgb * vec3(1.35, 1.15, 0.9), haze, f * 0.4);
+		vec3 fl = mix(paint.rgb, fire.rgb * (0.35 + 1.1 * paint.g) + vec3(0.8) * paint.b, fire.a);
+		ALBEDO = mix(fl * vec3(1.35, 1.15, 0.9), haze, f * 0.4);
 	} else {
 		float ground = mix(smoothstep(0.7, 0.95, v_n.y), 1.0, step(v_w.y, 0.06) * step(abs(v_w.x), 4.1) * step(-0.25, v_w.y)) * smoothstep(0.15, 0.0, v_w.y) * step(v_kind, 0.5);
 		vec3 c = paint.rgb * mix(stone.rgb, vec3(1.0), step(0.5, v_kind));
@@ -68,7 +71,7 @@ void fragment() {
 		l += v_move * (0.3 + 0.5 * v_light.g);
 		c = c * c * (1.4 - 0.4 * c) * 1.15;      // deeper paint, so light has something to do
 		// the floor is darker and redder than the walls, so the crowd and the lamps stand out on it
-		c *= mix(vec3(1.0), vec3(0.95), ground);
+		c *= mix(vec3(1.0), ground_tone * 0.95, ground);
 		c *= mix(1.0, 0.62, ground * smoothstep(-5.5, 2.0, v_w.z));      // darker toward us, the fight is further up
 		l += hall_light.rgb * vec3(1.0, 0.85, 0.6) * v_wave * 1.2;
 		c *= honest(l, mix(0.42, 0.70, ground));
@@ -99,7 +102,7 @@ void fragment() {
 		}
 		c = c / (1.0 + 0.32 * c);
 		if (v_kind > 4.5) c = paint.rgb * own * mix(vec3(0.9, 1.0, 1.25), vec3(1.0), lit) * (0.85 + 0.5 * party * beat_pulse());
-		else c = mix(c, paint.rgb * vec3(1.5, 1.25, 0.95), own * v_on);
+		else c = mix(c, mix(paint.rgb, fire.rgb * (0.35 + 1.1 * paint.g), fire.a) * vec3(1.5, 1.25, 0.95), own * v_on);
 		c *= 1.0 - 0.82 * own * (1.0 - v_on);      // glass with no flame behind it is dark
 		// chasms fall away into dark
 		c *= smoothstep(-9.0, -0.4, v_w.y);
