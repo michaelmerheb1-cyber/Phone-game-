@@ -22,9 +22,9 @@
   {"id": "rime", "sheet": "26-ice-lancer", "hp": 1.4, "height": 0.45, "radius": 0.34, "speed": 1.6, "gold": 1, "part": "crowd", "act": "rime", "tint": "#9fd8ff", "tip": "Rimes jam your gun when they touch you", "model": "cinderling", "tall": 1.24, "hurt": 26},
   {"id": "penny", "sheet": "34-coin-mimic", "hp": 1.3, "height": 0.45, "radius": 0.34, "speed": 1.7, "gold": 4, "part": "crowd", "act": "bolt", "tint": "#c8642a", "tip": "Pennies run when you hit them. They pay four times as much", "model": "cinderling", "tall": 1.24, "hurt": 26},
   {"id": "hush", "sheet": "30-shade", "hp": 1.0, "height": 0.45, "radius": 0.34, "speed": 1.8, "gold": 1, "part": "crowd", "act": "hush", "tint": "#3a3f58", "tip": "Hushes shrug off shots from far away", "model": "cinderling", "tall": 1.24, "hurt": 26},
-  {"id": "mender", "sheet": "05-censer", "hp": 2.6, "height": 1.2, "radius": 0.42, "speed": 1.3, "gold": 5, "part": "carrier", "model": "censer", "tall": 2.4, "hurt": 110, "tint": "#37c45e", "gift": "g_health"},
-  {"id": "plater", "sheet": "05-censer", "hp": 2.6, "height": 1.2, "radius": 0.42, "speed": 1.3, "gold": 5, "part": "carrier", "model": "censer", "tall": 2.4, "hurt": 110, "tint": "#9db4d8", "gift": "g_armor"},
-  {"id": "smith", "sheet": "05-censer", "hp": 2.6, "height": 1.2, "radius": 0.42, "speed": 1.3, "gold": 5, "part": "carrier", "model": "censer", "tall": 2.4, "hurt": 110, "tint": "#e0382c", "gift": "g_damage"},
-  {"id": "crankman", "sheet": "05-censer", "hp": 2.6, "height": 1.2, "radius": 0.42, "speed": 1.3, "gold": 5, "part": "carrier", "model": "censer", "tall": 2.4, "hurt": 110, "tint": "#f08a1c", "gift": "g_rate"},
-  {"id": "ringer", "sheet": "05-censer", "hp": 2.6, "height": 1.2, "radius": 0.42, "speed": 1.3, "gold": 5, "part": "carrier", "model": "censer", "tall": 2.4, "hurt": 110, "tint": "#f2cf3a", "gift": "g_bell"}
+  {"id": "mender", "sheet": "05-censer", "hp": 1.8, "height": 1.2, "radius": 0.42, "speed": 1.3, "gold": 5, "part": "carrier", "model": "censer", "tall": 2.4, "hurt": 110, "tint": "#37c45e", "gift": "g_health"},
+  {"id": "plater", "sheet": "05-censer", "hp": 1.8, "height": 1.2, "radius": 0.42, "speed": 1.3, "gold": 5, "part": "carrier", "model": "censer", "tall": 2.4, "hurt": 110, "tint": "#9db4d8", "gift": "g_armor"},
+  {"id": "smith", "sheet": "05-censer", "hp": 1.8, "height": 1.2, "radius": 0.42, "speed": 1.3, "gold": 5, "part": "carrier", "model": "censer", "tall": 2.4, "hurt": 110, "tint": "#e0382c", "gift": "g_damage"},
+  {"id": "crankman", "sheet": "05-censer", "hp": 1.8, "height": 1.2, "radius": 0.42, "speed": 1.3, "gold": 5, "part": "carrier", "model": "censer", "tall": 2.4, "hurt": 110, "tint": "#f08a1c", "gift": "g_rate"},
+  {"id": "ringer", "sheet": "05-censer", "hp": 1.8, "height": 1.2, "radius": 0.42, "speed": 1.3, "gold": 5, "part": "carrier", "model": "censer", "tall": 2.4, "hurt": 110, "tint": "#f2cf3a", "gift": "g_bell"}
 ]
