@@ -216,8 +216,11 @@ func _draw() -> void:
 	var slot := top + 128.0
 	if sim.surge_t > 0.0 and note_t <= 0.0:
 		var p := 1.0 + 0.08 * sin(clock * 22.0)
-		_text(Vector2(w * 0.5, slot + 14.0), "x%d" % int(sim.surge), int(54 * p), Kit.BLUE, 1, Kit.TITLE, 14)
-		_bar(Rect2(w * 0.5 - 50, slot + 24.0, 100, 11), sim.surge_t / maxf(1.0, _surge_max), Kit.BLUE)
+		var small_ := sim.boss >= 0      # at the boss it steps aside, off his face
+		var at_s := Vector2(w * 0.5, slot + 14.0) if not small_ else Vector2(52.0, slot + 62.0)
+		_text(at_s, "x%d" % int(sim.surge), int((54 if not small_ else 36) * p), Kit.BLUE, 1, Kit.TITLE, 14 if not small_ else 10)
+		var wide_ := 100.0 if not small_ else 70.0
+		_bar(Rect2(at_s.x - wide_ * 0.5, at_s.y + 10.0, wide_, 11), sim.surge_t / maxf(1.0, _surge_max), Kit.BLUE)
 	# words
 	if note_t > 0.0:
 		var ny := slot + 8.0
@@ -256,15 +259,17 @@ var floats: Array = []
 
 ## What a hit cost. Hits that come close together add up in one number, so a crowd does not leave a ladder of them.
 var _ow := 0.0
+var _ow_t := -9.0      ## when this number began. After a second a new one starts, so it never says more than one blow cost
 func ouch(amount: float) -> void:
 	for q in floats:
-		if q[0].begins_with("-") and q[2] > 0.7:
+		if q[0].begins_with("-") and q[2] > 0.7 and clock - _ow_t < 0.9:
 			_ow += amount
 			q[0] = "-%d" % int(_ow)
 			q[2] = 1.5
 			q[3] = mini(42, 27 + int(_ow / 12.0))
 			return
 	_ow = amount
+	_ow_t = clock
 	rise("-%d" % int(amount), Color("#ff5a48"), mini(42, 27 + int(amount / 12.0)))
 
 

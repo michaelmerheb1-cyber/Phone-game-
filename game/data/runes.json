@@ -1,6 +1,6 @@
 [
   {"id": "heavy", "name": "Heavy Shot", "hall": "crypt", "text": "+10 damage", "mods": {"dmg": 10, "weight": 26}, "gem_text": "+25% fire rate", "gem_mods": {"rate": 0.25}, "rare": false, "sheet": "13-rune-icons-1", "cell": 0},
-  {"id": "crank", "name": "Quick Crank", "hall": "crypt", "text": "+30% fire rate", "mods": {"rate": 0.3}, "gem_text": "+15% damage", "gem_mods": {"dmg_mul": 0.15}, "rare": false, "sheet": "13-rune-icons-1", "cell": 1},
+  {"id": "crank", "name": "Quick Crank", "hall": "crypt", "text": "+25% fire rate", "mods": {"rate": 0.25}, "gem_text": "+15% damage", "gem_mods": {"dmg_mul": 0.15}, "rare": false, "sheet": "13-rune-icons-1", "cell": 1},
   {"id": "drill", "name": "Drill", "hall": "crypt", "text": "Shots go through 2 more", "mods": {"pierce": 2, "dmg": 3, "weight": 30}, "gem_text": "Through 1 more", "gem_mods": {"pierce": 1}, "rare": false, "sheet": "13-rune-icons-1", "cell": 2},
   {"id": "bore", "name": "Wide Bore", "hall": "crypt", "text": "Much bigger shots", "mods": {"radius": 0.7, "dmg": 3, "rate": 0.1}, "gem_text": "Less scatter", "gem_mods": {"noise": -0.5}, "rare": false, "sheet": "13-rune-icons-1", "cell": 3},
   {"id": "side", "name": "Side Barrels", "hall": "crypt", "text": "Wider fan of shots", "mods": {"side": 1, "weight": 22}, "gem_text": "Tighter side guns", "gem_mods": {"side_tight": 1}, "rare": false, "sheet": "13-rune-icons-1", "cell": 4},

@@ -29,7 +29,7 @@ static var BOSS := 60.0
 static var BOSS2 := 16.0
 static var FIRST := 1.0
 static var STAMPEDE := 45.0     ## how many more come in the last stretch
-static var FIRST_HURT := 0.78
+static var FIRST_HURT := 0.68
 static var PRESS := 1.1
 static var STAND := 1.25         ## how much they take there
 static var FULL := 1.0          ## how many come
@@ -888,7 +888,7 @@ func _hit(i: int, dmg: float, kind: int) -> void:
 		dmg = minf(dmg, _cap_room + (dmg - _cap_room) * 0.02 if dmg > _cap_room else dmg)
 		_cap_room = maxf(0.0, _cap_room - most)
 	var left := mhp[i] - dmg
-	if i != boss and i != cap_i: _shed += minf(dmg, mhp[i])
+	if i != boss and i != cap_i: _shed += minf(dmg, mhp[i] * 3.0)      # a gun that kills three times over is known to be that strong
 	mhp[i] = left
 	if mhit[i] <= -1.0 or left <= 0.0: mhit[i] = 1.0 if kind != HIT_BELL or mz[i] > -8.0 else 0.25      # one short flash, then its own colors again
 	mpop[i] += dmg
@@ -1048,7 +1048,7 @@ func hurt(raw: float, why := "") -> void:
 	if stat("debt") > 0.0: debt += minf(raw, a) * 0.4 * stat("debt") * 4.0
 	hp -= d
 	clean = 0.0
-	ev("hurt", d, 0.0, 0.0, why)
+	ev("hurt", minf(d, maxf(0.0, hp + d)), 0.0, 0.0, why)      # what he really lost
 	if stat("grudge") > 0.0: _strike_tough(raw * 1.5 * stat("grudge") + S.damage * 6.0, 14.0 + 10.0 * stat("grudge_reach"))
 	if stat("spite") > 0.0:
 		ev("spite")
@@ -1158,7 +1158,7 @@ func _shot(px: float, vx: float, d: float, r: float, p: int, k: int) -> void:
 ## Every banner he walks through oils the gun a little, so a run always ends faster than it began. Most of it in the first hall.
 var banners := 0
 func oil() -> float:
-	return 0.07 * mini(banners, 12) + 0.02 * maxi(0, banners - 12)
+	return 0.06 * mini(banners, 12) + 0.02 * maxi(0, banners - 12)
 
 
 func fire_rate() -> float:
@@ -1249,6 +1249,7 @@ func _volley(pack: float, fans: int, pairs: int) -> void:
 		var a := q / maxf(1.0, m - 1.0) * 2.0 - 1.0
 		if m % 2 == 1 and q == m / 2: continue
 		_shot(x, a * w + rng.randf_range(-sc, sc), d * 0.5 * sqrt(many), r * 0.85, p, k)
+		if sn > 0: sz[sn - 1] = -0.9 + absf(a) * 1.1      # a wedge, its point in front
 	if stat("shadow") > 0.0:
 		for f in fans:
 			_shot(clampf(-x, -2.4, 2.4) + (f - (fans - 1) * 0.5) * 0.36, rng.randf_range(-sc, sc), d * 0.33 * stat("shadow") * many / fans, r, p, k)

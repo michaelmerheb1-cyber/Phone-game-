@@ -83,8 +83,20 @@ func _piece(p: String, mat: Material, count: int) -> MultiMeshInstance3D:
 	return m
 
 
+var _body := "bellkeeper"
+
+
 func wear(gun: String, c: Color, who: String) -> void:
 	gun_kind = gun
+	var b := who if ResourceLoader.exists("res://models/%s.glb" % who) else "bellkeeper"
+	if b == who or who == "bell": c = Color(1, 1, 1, 0)      # his own body, his own colors
+	if b != _body:
+		_body = b
+		_hero.queue_free()
+		_hero = Keeper.new()
+		add_child(_hero)
+		_hero.setup(b, "gun_" + gun)
+		_hero.home(true)
 	coat = c
 	_hero.arm("gun_" + gun)
 	_hero.body_mat.set_shader_parameter("coat", c)
@@ -147,7 +159,7 @@ func draw(dt: float, beat: float, cam: Camera3D, fov: float) -> void:
 	var hz := d - 6.9
 	var hb := Basis(Vector3.UP, -0.42 + sin(_t * 0.5) * 0.1)
 	var at := Transform3D(hb, Vector3(0.1, 0.0 + pitch * 6.9, hz))
-	_hero.transform = Transform3D(at.basis * Basis.from_scale(HallView.BUILD.get(_who, Vector3.ONE) * 1.12), at.origin)
+	_hero.transform = Transform3D(at.basis * Basis.from_scale((HallView.BUILD.get(_who, Vector3.ONE) if _body != _who else Vector3.ONE) * 1.12), at.origin)
 	if _cheer > 0.0 or _new < 2.4: _hero.cheer(true)
 	else: _hero.home(true)
 	_hero.tick(dt, 0.0, 0.0)

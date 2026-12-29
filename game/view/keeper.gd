@@ -31,6 +31,9 @@ var _steer := 0.0
 var _steer_v := 0.0
 var _wl := 0.0               ## how much he is leaning into a run to the left, to the right
 var _wr := 0.0
+var _side_x := 9999.0
+var _side_v := 0.0           ## how fast he really moves across the hall
+var _cad := 1.5              ## steps, in loops a second
 var _over := {}              ## overlays: name -> seconds in
 var _full := ""              ## a move that takes the whole body: die, cheer, home
 var _full_t := 0.0
@@ -93,7 +96,7 @@ func arm(gun_name: String, dir := "res://models/") -> void:
 
 
 func _read(a: Animation, id: String) -> Array:
-	var f := maxi(1, int(round(a.length * 30.0)) + 1)
+	var f := maxi(1, int(round(a.length * 60.0)) + 1)
 	var qs: Array[Quaternion] = []
 	var ps: Array[Vector3] = []
 	qs.resize(f * _n); ps.resize(f * _n)
@@ -103,10 +106,10 @@ func _read(a: Animation, id: String) -> Array:
 		var b := skel.find_bone(a.track_get_path(t).get_concatenated_subnames())
 		if b < 0: continue
 		for i in f:
-			var at := minf(i / 30.0, a.length)
+			var at := minf(i / 60.0, a.length)
 			if a.track_get_type(t) == Animation.TYPE_ROTATION_3D: qs[i * _n + b] = a.rotation_track_interpolate(t, at)
 			elif a.track_get_type(t) == Animation.TYPE_POSITION_3D: ps[i * _n + b] = a.position_track_interpolate(t, at)
-	return [f, qs, ps, (f - 1) / 30.0, id in ["walk", "run", "run_l", "run_r", "side_l", "side_r", "idle", "home", "cheer"], {"walk": 0.794, "run": 2.315, "run_l": 2.28, "run_r": 2.28, "side_l": 1.235, "side_r": 1.235}.get(id, 0.0)]
+	return [f, qs, ps, (f - 1) / 60.0, id in ["walk", "run", "run_l", "run_r", "side_l", "side_r", "idle", "home", "cheer"], {"walk": 0.794, "run": 2.315, "run_l": 2.28, "run_r": 2.28, "side_l": 1.235, "side_r": 1.235}.get(id, 0.0)]
 
 
 ## Mixes one move into the pose. at = 0..1 through it, w = share, upper = only above the belt
@@ -143,22 +146,33 @@ func _play(id: String) -> void:
 
 
 func tick(dt: float, speed: float, steer: float) -> void:
-	# steering is a weight on a spring, so he leans in and rolls out of it
+	# steering is a weight on a spring, so he leans in and rolls out of it. How fast he really slides sideways sets his step
+	var x := global_position.x
+	_side_v = lerpf(_side_v, clampf((x - _side_x) / maxf(dt, 0.001), -14.0, 14.0) if _side_x < 1000.0 else 0.0, 1.0 - exp(-dt * 14.0))
+	_side_x = x
 	_steer_v += ((steer - _steer) * 150.0 - _steer_v * 21.0) * dt
 	_steer = clampf(_steer + _steer_v * dt, -1.25, 1.25)
 	var ease_ := 1.0 - exp(-dt * 11.0)
-	_wl = lerpf(_wl, smoothstep(0.05, 0.9, -_steer), ease_)
-	_wr = lerpf(_wr, smoothstep(0.05, 0.9, _steer), ease_)
+	var want := maxf(absf(_steer), minf(1.0, absf(_side_v) / 2.5)) * signf(_steer if absf(_steer) > 0.08 else _side_v)
+	_wl = lerpf(_wl, smoothstep(0.05, 0.9, -want), ease_)
+	_wr = lerpf(_wr, smoothstep(0.05, 0.9, want), ease_)
 	_go = lerpf(_go, clampf(speed / 4.2, 0.0, 1.0), 1.0 - exp(-dt * 7.0))
 	var walkish := 1.0 - smoothstep(0.30, 0.72, _go)
-	var stride := lerpf(2.315, 0.794, walkish)
 	var still := 1.0 - smoothstep(0.02, 0.45, _go)
-	_phase = fposmod(_phase + dt * lerpf(maxf(speed, 1.2) / stride, 1.9, still), 1.0)
+	var across := absf(_side_v)
+	var slant := smoothstep(0.6, 2.6, across / maxf(speed, 0.6)) * (1.0 - still)      # more sideways than forward: his feet cross the hall, not run up it
+	var stride := lerpf(lerpf(2.315, 0.794, walkish * (1.0 - minf(1.0, across / 3.0))), 1.235, maxf(slant, still))
+	var pace := sqrt(speed * speed + across * across)
+	var beat_ := lerpf(maxf(speed, 1.2) / lerpf(2.315, 0.794, walkish), clampf(pace / stride, 1.2, 2.9), smoothstep(0.3, 1.6, across))
+	_cad = lerpf(_cad, lerpf(beat_, clampf(across / 1.235, 1.6, 3.3), still), 1.0 - exp(-dt * 10.0))
+	_phase = fposmod(_phase + dt * _cad, 1.0)
 	_idle = fposmod(_idle + dt / 2.2, 1.0)
 	_mix("run", _phase, 1.0)
-	_mix("walk", _phase, walkish)
+	_mix("walk", _phase, walkish * (1.0 - minf(1.0, across / 3.0)))
 	_mix("run_l", _phase, _wl * 0.9)
 	_mix("run_r", _phase, _wr * 0.9)
+	_mix("side_l", _phase, slant * _wl * 0.75)
+	_mix("side_r", _phase, slant * _wr * 0.75)
 	if still > 0.0:
 		_mix("idle", _idle, still)
 		_mix("side_l", _phase, sqrt(_wl) * still)

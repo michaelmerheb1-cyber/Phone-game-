@@ -74,10 +74,10 @@ void fragment() {
 		float w = 0.66 * (v > 0.1 ? sqrt(max(0.0, 1.0 - (v - 0.1) * (v - 0.1) / 0.72)) : 1.0) * step(-0.86, v);
 		in_ = (w - abs(u)) / max(0.05, w);
 		dark = 0.70 * smoothstep(0.10, 0.04, abs(v + 0.10)) + 0.45 * smoothstep(0.08, 0.03, abs(v + 0.66));
-	} else if (shape == 11) {         // side barrels: arrowheads
-		float a_ = v - 0.55 + abs(u) * 1.15;
-		in_ = min(1.0 - abs(a_ + 0.12) / 0.36, (0.95 - abs(u)) * 3.0);
-		trail = max(0.0, 1.0 - abs(u) / 0.22) * step(v, 0.3) * smoothstep(-1.0, 0.0, v);
+	} else if (shape == 11) {         // side barrels: solid darts, pointed in front, cut off flat behind
+		float w = 0.74 * clamp((0.92 - v) / 1.25, 0.0, 1.0) * step(-0.62, v);
+		in_ = min((w - abs(u)) / 0.34, (v + 0.62) * 3.0);
+		dark = 0.42 * step(0.0, u);
 	}
 	float gun = mod(mod(c_.z, 64.0), 8.0);
 	vec3 col = gun < 0.5 ? vec3(1.0, 0.52, 0.12) : (gun < 1.5 ? vec3(1.0, 0.66, 0.16) : (gun < 2.5 ? vec3(1.0, 0.36, 0.20) : (gun < 3.5 ? vec3(1.0, 0.44, 0.08) : vec3(1.0, 0.80, 0.42))));

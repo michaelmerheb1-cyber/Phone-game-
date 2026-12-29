@@ -104,6 +104,19 @@ class Crowd:
 		mat.set_shader_parameter("bones", model.bones)
 		mat.set_shader_parameter("skin", skin)
 		mat.set_shader_parameter("tall", tall)
+		if tall < 1.7:
+			var names: Array = model.head.bones.map(func(q): return q if q is String else q[0])
+			var pv: Array = model.head.pivots
+			var al := names.find("arm_l")
+			var ar := names.find("arm_r")
+			if al >= 0 and ar >= 0:
+				mat.set_shader_parameter("arm_l", Vector2i(al, names.find("fore_l")))
+				mat.set_shader_parameter("arm_r", Vector2i(ar, names.find("fore_r")))
+				mat.set_shader_parameter("sh_l", Vector3(pv[al][0], pv[al][1], pv[al][2]))
+				mat.set_shader_parameter("sh_r", Vector3(pv[ar][0], pv[ar][1], pv[ar][2]))
+				var fl := names.find("fore_l")
+				if fl >= 0: mat.set_shader_parameter("way_l", (Vector3(pv[fl][0], pv[fl][1], pv[fl][2]) - Vector3(pv[al][0], pv[al][1], pv[al][2])).normalized())
+				mat.set_shader_parameter("reach", 1.25)
 		mat.set_shader_parameter("dye", float(model.head.get("dye", 0.0)))
 		mat.set_shader_parameter("calm", 0.72 if tall > 1.3 else 0.12)
 		mat.set_shader_parameter("deep", float(model.head.get("deep", {1.8: 0.85, 3.4: 0.8, 2.6: 0.3, 2.4: 0.3}.get(tall, 0.0))))
@@ -1035,8 +1048,8 @@ var _show := 0.0           ## seconds left of the big dance after a perfect bell
 
 ## The shape a pick gives the shots, and how much wider and longer that makes them. The newest one shows in the straight shots, the one before it in those to the side.
 const SHAPES := {"drill": 1, "ahead": 1, "bore": 2, "loaded": 2, "cannon": 3, "halo": 4, "burn": 5, "hot": 5, "arc": 6, "marks": 7, "glass": 8, "rot": 9, "triple": 10, "side": 11, "fbarrels": 11}
-const WIDER: Array[float] = [1.0, 0.95, 1.55, 1.75, 1.45, 1.5, 1.6, 2.0, 1.45, 1.5, 1.05, 1.5]
-const LONGER: Array[float] = [1.0, 1.6, 2.0, 2.5, 1.15, 1.75, 1.6, 1.5, 1.35, 1.5, 0.95, 1.1]
+const WIDER: Array[float] = [1.0, 0.95, 1.55, 1.75, 1.45, 1.5, 1.6, 2.0, 1.45, 1.5, 1.05, 0.95]
+const LONGER: Array[float] = [1.0, 1.6, 2.0, 2.5, 1.15, 1.75, 1.6, 1.5, 1.35, 1.5, 0.95, 0.85]
 var _shape_a := 0
 var _shape_b := 0
 
@@ -1069,6 +1082,8 @@ func _draw_shots() -> void:
 			else: dye_b = q[1]
 	if dye_b == 0: dye_b = dye_a
 	var lone := lerpf(1.25, 0.9, smoothstep(6.0, 40.0, float(m)))      # a single shot is a fat bright bolt, a storm of them is made of thin ones
+	var pairs_ := mini(10, int(sim.stat("side")) + (int(sim.stat("flare_side")) if sim.flare_on > 0.0 else 0))
+	var gap := 2.0 * Sim.FAN_W[pairs_] / 20.0 / maxf(1.0, Sim.FAN[pairs_] - 1.0)      # how fast the shots of a fan draw apart
 	for i in m:
 		var b := i * 16
 		var r := sim.sr[i]
@@ -1079,6 +1094,11 @@ func _draw_shots() -> void:
 			var full: float = 1.0 - 0.52 * _thick      # a storm of them is made of small ones, so you see who is behind it
 			_sbuf[b] *= lerpf(1.0, WIDER[shape], full) * full
 			_sbuf[b + 1] *= LONGER[shape] * full
+			if _sbuf[b] > 1.35:      # never so big that it hides the crowd
+				_sbuf[b + 1] *= 1.35 / _sbuf[b]
+				_sbuf[b] = 1.35
+		if pairs_ > 0 and absf(sim.svx[i]) > 0.3:      # thin at the barrel, full once there is room beside it
+			_sbuf[b] = minf(_sbuf[b], 0.07 + gap * 0.92 * maxf(0.0, -sim.sz[i]))
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
 		_sbuf[b + 3] = sim.sx[i]      # straight up the hall from the barrel, no bend
 		_sbuf[b + 5] = 1.0
@@ -1403,7 +1423,7 @@ func _standing() -> void:
 				var h := fposmod(sin(q * 12.9 + z.x * 7.0) * 43.7, 1.0)
 				var tall := (0.85 + 0.55 * h) * up
 				var at := Vector3(z.x + (h - 0.5) * z.w * 0.35, 0.5 * tall * (1.35 if what == "ice" else 1.9) - 0.05, 0.9 - q * 1.45)
-				mm.set_instance_transform(k, Transform3D(Basis.from_euler(Vector3(PI if what == "ice" else 0.0, h * 6.0, (h - 0.5) * 0.3)).scaled(Vector3(z.w * 0.62, tall * 1.35, z.w * 0.62) if what == "ice" else Vector3(z.w * 0.95, tall * 1.9, z.w * 0.95)), at))
+				mm.set_instance_transform(k, Transform3D(Basis.from_euler(Vector3(0.0, h * 6.0, (h - 0.5) * 0.3)).scaled(Vector3(z.w * 0.62, tall * 1.35, z.w * 0.62) if what == "ice" else Vector3(z.w * 0.95, tall * 1.9, z.w * 0.95)), at))
 				k += 1
 	mm.visible_instance_count = k
 	_thorns.visible = k > 0
