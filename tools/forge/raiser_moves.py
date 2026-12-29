@@ -1,0 +1,28 @@
+from crowdmoves import *
+SX, SY = -155, -218
+def clips(rig):
+    sp = [dict(bone="flame", tip=(0, 0, 60), k=200, c=11, g=0, wind=1.0, max=45), dict(bone="lantern", tip=(0, 0, -90), k=20, c=3, g=800, max=35, hang=True, stop=(0, -1, 0)), dict(bone="hem_l", tip=(10, 0, -200), k=90, c=9, g=200, wind=.35, max=16), dict(bone="hem_r", tip=(-10, 0, -200), k=90, c=9, g=200, wind=.35, max=16)]; H = 860; hold = np.array([SX, SY, 430.])
+    def hand(p, T_, W):
+        """The staff goes where it is told, the right hand holds on to it."""
+        a = rig.at[rig.i["arm_r"]]; e = rig.at[rig.i["fore_r"]]; G, T, _, _ = rig.solve({k: v for k, v in p.items() if k in ("root", "body")}); B = rig.i["body"]; sh = T[B] + G[B] @ (a - rig.at[B]); l1, l2 = np.linalg.norm(e - a), np.linalg.norm(hold - e); d = T_ - sh; L = min(np.linalg.norm(d), (l1 + l2) * .995); u = unit(d); h = np.array([-1., .25, -.35]); h = unit(h - u * (h @ u)); ca = np.clip((l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), -1, 1); K = sh + u * l1 * ca + h * l1 * math.sqrt(max(0, 1 - ca * ca)); E = sh + u * L
+        W1 = align(G[B] @ (e - a), K - sh) @ G[B]; W2 = align(W1 @ (hold - e), E - K) @ W1; p["arm_r"] = G[B].T @ W1; p["fore_r"] = W1.T @ W2; g0 = p.get("root", (np.eye(3), np.zeros(3)))[0]; r0 = p.get("root", (0, np.zeros(3)))[1]; p["staff"] = (g0.T @ W, g0.T @ (E - rig.at[0] - r0) - (rig.at[rig.i["staff"]] - rig.at[0]))
+    def x(p, n, t):
+        b = t * 4; r = p["root"][1]
+        if n == "walk":      # planted with the left step, swung forward with the right
+            D = m.D; u = (t + .02) % 1
+            if u < .55: k = u / .55; y, z = -D * .55 * (.5 - k), 0
+            else: k = (u - .55) / .45; y, z = -D * .55 * (-.5 + ease5(k)), .05 * H * math.sin(math.pi * k)
+            hand(p, hold + [0, y * .8 - 30, z], R(-(y * .10), 0, 0))
+        elif n == "sway": s_ = math.tanh(2.2 * C(math.pi * b)) / .976; hand(p, hold + [-20 + 50 * s_, 0, 110 + 16 * (1 - snap(b, .3))], R(0, 16 * s_, 0))
+        elif n == "pull": d = snap(b / 2 % 1, .24); hand(p, hold + [0, -10, 70 * (1 - d)], R(4 * d, 0, 0))
+        elif n == "star": o = math.sin(math.pi * (b % 1)) ** .8; hand(p, hold + [-30 * o, 0, 190 * o], R(-6 * o, -14 * o, 0))
+        elif n == "bang": d = snap(t * 2, .22); hand(p, hold + [0, -20, 50 * (1 - d)], R(-3 + 6 * d))
+        elif n == "stomp": q = b % 1; u = math.sin(math.pi * q); hand(p, hold + [0, 0, 60 * u], R(0, 6 * u, 0))
+        elif n == "lunge": c = key(t, (0, 0.), (.4, 1.), (.6, 0.)); f = key(t, (.36, 0.), (.62, 1.), (1, .9)); hand(p, hold + [30 * f, 60 * c - 90 * f, 150 * c - 20 * f], R(-18 * c + 34 * f, 0, 0))
+        elif n == "die": f = key(t, (0, 0.), (.5, 1.)); G, T, _, _ = rig.solve({"root": p["root"]}); W = p["root"][0] @ R(-6 * f, -16 * f, 0); hand(p, T[0] + p["root"][0] @ (hold + [-60 * f, 60 * f, 40 * f]), W)
+        elif n == "rise": k = ease5(min(1, t / .72)); hand(p, hold + [0, 0, -1.02 * (1 - k) * H], R(0, 0, 0))
+        else: hand(p, hold + [0, 0, 0], R(5 * C(TAU * t), 6 * S(TAU * t), 0))
+        if n in ("walk", "sway", "stomp", "pull"):
+            G, T, _, _ = rig.solve(p)
+            for sd in "lr": f = G[rig.i["leg_" + sd]] @ np.array([0, 0, -1.]); p["hem_" + sd] = R(-math.degrees(math.atan2(-f[1], -f[2])) * .22)
+    m = Two(rig, H, stride=.50, foot=(92, 0, 0), hand=(.40, -.18, -.9), springs=sp, lift=.035, lean=9, heavy=.4, swing=.6, hold={}, extra=x, aw=.4); m.thick = .16; return m.all(1.4 / 2.6 * H)

@@ -29,6 +29,8 @@ var _idle := 0.0
 var _go := 0.0               ## 0 stands, 1 runs
 var _steer := 0.0
 var _steer_v := 0.0
+var _wl := 0.0               ## how much he is leaning into a run to the left, to the right
+var _wr := 0.0
 var _over := {}              ## overlays: name -> seconds in
 var _full := ""              ## a move that takes the whole body: die, cheer, home
 var _full_t := 0.0
@@ -73,13 +75,21 @@ static func paint(s: Node3D, id: String, dir: String) -> ShaderMaterial:
 	return m
 
 
+const TINT := {"gun_fan": Color(0.10, 0.42, 0.40, 0.2), "gun_rapid": Color(0.75, 0.16, 0.10, 0.22), "gun_heavy": Color(0.16, 0.18, 0.30, 0.28), "gun_lens": Color(0.30, 0.55, 0.95, 0.2)}
+
+
 func arm(gun_name: String, dir := "res://models/") -> void:
+	var tint := Color(1, 1, 1, 0)
+	if not ResourceLoader.exists(dir + gun_name + ".glb"):      # not remade yet: the chain gun in its color
+		tint = TINT.get(gun_name, tint)
+		gun_name = "gun_chain"
 	if gun: gun.queue_free()
 	gun = load(dir + gun_name + ".glb").instantiate()
 	_hold.add_child(gun)
 	gun.scale = Vector3.ONE * gun_size
 	_gs = gun.find_children("*", "Skeleton3D", true, false)[0]
 	gun_mat = paint(gun, gun_name, dir)
+	gun_mat.set_shader_parameter("coat", tint)
 
 
 func _read(a: Animation, id: String) -> Array:
@@ -136,20 +146,23 @@ func tick(dt: float, speed: float, steer: float) -> void:
 	# steering is a weight on a spring, so he leans in and rolls out of it
 	_steer_v += ((steer - _steer) * 150.0 - _steer_v * 21.0) * dt
 	_steer = clampf(_steer + _steer_v * dt, -1.25, 1.25)
-	var s := clampf(absf(_steer), 0.0, 1.0)
-	var side := "l" if _steer < 0.0 else "r"
+	var ease_ := 1.0 - exp(-dt * 11.0)
+	_wl = lerpf(_wl, smoothstep(0.05, 0.9, -_steer), ease_)
+	_wr = lerpf(_wr, smoothstep(0.05, 0.9, _steer), ease_)
 	_go = lerpf(_go, clampf(speed / 4.2, 0.0, 1.0), 1.0 - exp(-dt * 7.0))
-	var walkish := clampf((0.62 - _go) / 0.3, 0.0, 1.0) * clampf(_go * 5.0, 0.0, 1.0)
+	var walkish := 1.0 - smoothstep(0.30, 0.72, _go)
 	var stride := lerpf(2.315, 0.794, walkish)
-	var still := 1.0 - clampf(_go * 5.0, 0.0, 1.0)
+	var still := 1.0 - smoothstep(0.02, 0.45, _go)
 	_phase = fposmod(_phase + dt * lerpf(maxf(speed, 1.2) / stride, 1.9, still), 1.0)
 	_idle = fposmod(_idle + dt / 2.2, 1.0)
 	_mix("run", _phase, 1.0)
 	_mix("walk", _phase, walkish)
-	if still < 1.0: _mix("run_" + side, _phase, s * 0.9)
+	_mix("run_l", _phase, _wl * 0.9)
+	_mix("run_r", _phase, _wr * 0.9)
 	if still > 0.0:
 		_mix("idle", _idle, still)
-		_mix("side_" + side, _phase, smoothstep(0.06, 0.4, s) * still)
+		_mix("side_l", _phase, sqrt(_wl) * still)
+		_mix("side_r", _phase, sqrt(_wr) * still)
 	for id in _over.keys():
 		_over[id] += dt
 		var L: float = _clip[id][3]
@@ -157,7 +170,7 @@ func tick(dt: float, speed: float, steer: float) -> void:
 		if t >= 1.0:
 			_over.erase(id)
 			continue
-		_mix(id, t, smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.72, 1.0, t)), true)
+		_mix(id, t, smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.72, 1.0, t)), true)
 	_full_w = move_toward(_full_w, 1.0 if _full != "" else 0.0, dt * (9.0 if _full == "die" else 4.5))
 	if _full != "": _full_t += dt
 	if _full_w > 0.0 and _full != "": _mix(_full, _full_t / _clip[_full][3], smoothstep(0.0, 1.0, _full_w))

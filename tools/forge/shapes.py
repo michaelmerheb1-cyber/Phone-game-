@@ -54,6 +54,7 @@ def outline(pts, r=0, closed=True, hi=True, edge=None, arc=None):
     """A polyline with rounded corners. r = one radius or one for each point. Dense: cut into short edges."""
     p = np.asarray(pts, float); n = len(p); r = np.broadcast_to(np.asarray(r, float), (n,)); out = []
     k = arc if arc is not None else (7 if hi else 2)
+    if k == 0: r = np.zeros(n)
     for i in range(n):
         if (not closed and i in (0, n - 1)) or r[i] <= 0: out.append(p[i]); continue
         a, b, c = p[i - 1], p[i], p[(i + 1) % n]; u, v = a - b, c - b; lu, lv = np.linalg.norm(u), np.linalg.norm(v)
@@ -236,7 +237,7 @@ def block(size, r=3, at=(0, 0, 0), R=None, seg=2):
 
 
 def rivet(at, d, r, h=None, seg=10):
-    h = h or r * .7; return turned([(r, -r * .4), (r, h * .15), (r * .8, h * .75), (0, h)], [0, r * .25, r * .5, 0], at, d, seg=seg, arc=2)
+    h = h or r * .7; return turned([(r, -r * .4), (r, h * .15), (r * .8, h * .75), (0, h)], [0, r * .25, r * .5, 0], at, d, seg=seg, arc=2 if seg > 7 else 0)
 
 
 def both(p, fn): fn(p[0]); fn(p[1]); return p

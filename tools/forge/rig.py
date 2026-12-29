@@ -24,6 +24,7 @@ def spline(t, ks, loop=False):
     return PchipInterpolator(x, y, axis=0)(min(max(t, x[0]), x[-1]))
 
 
+def unit3(v): return v / max(np.linalg.norm(v), 1e-9)
 class Rig:
     def __init__(s, bones):
         s.names = [b[0] for b in bones]; s.par = [b[1] for b in bones]; s.at = np.array([b[2] for b in bones], float); s.i = {n: k for k, n in enumerate(s.names)}
@@ -53,7 +54,15 @@ class Rig:
     hint0 = {}
     def bake(s, frames, fn, loop, springs=(), speed=None, settle=3, fps=30, extra=None):
         """Poses for every frame, then the loose parts (bell, cloth) follow with real weight. speed: ground speed in model units a second, so cloth trails."""
-        P = [fn(i / frames if loop else i / max(1, frames - 1)) for i in range(frames)]; W = [s.solve(p) for p in P]; Rl = np.array([w[2] for w in W]); tl = np.array([w[3] for w in W])
+        P = [fn(i / frames if loop else i / max(1, frames - 1)) for i in range(frames)]
+        if any(isinstance(v, tuple) and len(v) > 2 for p in P for v in p.values()):      # squash of one bone's own body: (turn, shift, (sx, sy, sz))
+            Sc = np.tile(np.eye(3), (frames, len(s.names), 1, 1))
+            for f, p in enumerate(P):
+                for k, n in enumerate(s.names):
+                    v = p.get(n)
+                    if isinstance(v, tuple) and len(v) > 2: Sc[f, k] = np.diag(np.broadcast_to(np.asarray(v[2], float), (3,)))
+            extra = {**(extra or {}), "S": Sc}
+        W = [s.solve(p) for p in P]; Rl = np.array([w[2] for w in W]); tl = np.array([w[3] for w in W])
         if springs:
             dt = 1 / fps; sub = 4; st = {}; rounds = settle if loop else 1
             for rd in range(rounds + (1 if not loop else 0)):
@@ -61,7 +70,7 @@ class Rig:
                     ff = f if (loop or rd > 0) else 0
                     pose = {n: (Rl[ff, k], tl[ff, k]) for k, n in enumerate(s.names)}; G, T, _, _ = s.solve(pose)
                     for sp in springs:
-                        k = s.i[sp["bone"]]; q = s.par[k]; L = np.asarray(sp["tip"], float); base = T[q] + G[q] @ (s.at[k] - s.at[q] + tl[ff, k]); rest = G[q] @ Rl[ff, k]; goal = base + rest @ L
+                        k = s.i[sp["bone"]]; q = s.par[k]; L = np.asarray(sp["tip"], float); base = T[q] + G[q] @ (s.at[k] - s.at[q] + tl[ff, k]); rest = np.eye(3) if sp.get("hang") else G[q] @ Rl[ff, k]; goal = base + rest @ L
                         if sp["bone"] not in st: st[sp["bone"]] = [goal.copy(), np.zeros(3)]
                         x, v = st[sp["bone"]]; g = np.array([0, 0, -sp.get("g", 900.)]); wind = np.array([0, sp.get("wind", 0.) * (speed or 0), 0]); k_, c_ = sp["k"], sp["c"]
                         for _ in range(sub):
@@ -73,6 +82,7 @@ class Rig:
                                 nw = G[q] @ np.asarray(sp["stop"], float); dd = (u1 - u0) @ nw
                                 if dd < 0: u1 = u1 - nw * dd; u1 /= np.linalg.norm(u1); v = v - nw * min(0, v @ nw)
                             x = base + u1 * np.linalg.norm(L)
+                            if "floor" in sp and x[2] < sp["floor"]: x[2] = sp["floor"]; v = v * [.6, .6, 0]; u1 = unit3(x - base); x = base + u1 * np.linalg.norm(L)
                         st[sp["bone"]] = [x, v]; ax = np.cross(u0, u1); sn = np.linalg.norm(ax); W_ = Ro.from_rotvec(ax / max(sn, 1e-9) * math.atan2(sn, u0 @ u1)).as_matrix()
                         new = G[q].T @ W_ @ rest
                         if loop and rd < rounds - 1: pass

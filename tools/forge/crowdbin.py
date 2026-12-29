@@ -1,0 +1,64 @@
+"""Crowd models: python crowdbin.py cinderling [size] [again]. Same sculpting and painting as the hero, then one file the
+game draws by the hundred: near and far mesh, finished poses for every frame, and one picture with the light painted in."""
+import sys, os, importlib, json, struct, gzip, pickle, time
+import numpy as np
+from PIL import Image
+import bake as bk, make, meshoptimizer
+from rig import Rig
+C = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
+
+
+def poses(rig, clips, scale):
+    """clips = {name: (rig.bake result, beats)} -> frames x bones x 3 x 4, and the list of clips"""
+    rows, meta, at = [], [], 0; A = rig.at
+    for n, ((F, Rl, tl, loop, ex), beats) in clips.items():
+        F = F - 1 if loop else F; S = (ex or {}).get("S")
+        for f in range(F):
+            pose = {b: (Rl[f, k], tl[f, k]) for k, b in enumerate(rig.names)}; G, T, _, _ = rig.solve(pose); M = np.zeros((len(A), 3, 4))
+            for k in range(len(A)):
+                g = G[k] if S is None else G[k] @ S[f % len(S), k]; M[k, :, :3] = C @ g @ C.T; M[k, :, 3] = C @ (T[k] - g @ A[k]) * scale
+            rows.append(M)
+        meta.append([n, at, F, bool(loop), beats]); at += F
+    return np.array(rows, "<f4"), meta
+
+
+def far_mesh(V, N, uv, T, tris, W):
+    """Fewer triangles on the same picture."""
+    P = np.ascontiguousarray(V.astype("f4")); t = np.ascontiguousarray(T.astype("u4").ravel()); o = np.zeros_like(t); at = np.ascontiguousarray(np.c_[N * 1.0, uv * 1.5].astype("f4"))
+    try: n = meshoptimizer.simplify_with_attributes(o, t, P, at, np.ones(5, "f4") * .25, target_index_count=tris * 3, target_error=1.0)
+    except Exception: n = meshoptimizer.simplify(o, t, P, target_index_count=tris * 3, target_error=1.0)
+    if n > tris * 3 * 1.25: o = np.zeros_like(t); n = meshoptimizer.simplify_sloppy(o, t, P, target_index_count=tris * 3, target_error=1.0)
+    t = o[:n]; u, inv = np.unique(t, return_inverse=True); return u, inv.reshape(-1, 3)
+
+
+def write(path, name, m, rig, clips, far, extra):
+    s = m["scale"]; wi, ww = m["wi"]; b0, b1 = wi[:, 0], wi[:, 1]; w0, w1 = ww[:, 0], ww[:, 1]; sh = w0 / (w0 + w1); b1 = np.where(sh > .995, b0, b1); sh = np.where(sh > .995, 1, sh)
+    A = np.c_[m["V"] @ C.T * s, m["N"] @ C.T, m["uv"][:, 0], 1 - m["uv"][:, 1], b0 + 64 * b1, sh].astype("<f4"); T = m["T"]; u, tf = far_mesh(m["V"], m["N"], m["uv"], T, far, None)
+    M, meta = poses(rig, clips, s); top = float((m["V"][:, 2] * s).max())
+    head = {"name": name, "bones": rig.names, "pivots": (rig.at @ C.T * s).tolist(), "clips": meta, "frames": len(M), "meshes": {}, "height": top, "deep": 0.0, "forge": 1, **extra}; blob = b""
+    for k, v, t in (("near", A, T), ("far", A[u], tf)):
+        t = t[:, ::-1].astype("<i4"); head["meshes"][k] = [len(blob), len(v), len(blob) + v.nbytes, len(t) * 3]; blob += v.tobytes() + np.ascontiguousarray(t).tobytes()
+    head["anim"] = len(blob); blob += M.tobytes(); h = json.dumps(head).encode(); h += b" " * (-(len(h) + 4) % 4)
+    open(path, "wb").write(gzip.compress(struct.pack("<I", len(h)) + h + blob, 9, mtime=0)); return len(T), len(tf), len(M), len(rig.names)
+
+
+def main(name, size=1024, again=False, moves_only=False):
+    t0 = time.time(); mod = importlib.import_module(name); cf = f"{make.CACHE}/{name}_{size}.pkl"; mf = f"{make.CACHE}/{name}_mesh.pkl"
+    if not moves_only:
+        if again and os.path.exists(cf): M, G = pickle.load(open(cf, "rb"))
+        else:
+            M, G = bk.bake(mod.parts, size, ao_size=512); bk.tangents(M); pickle.dump((M, G), open(cf, "wb")); print("baked", round(time.time() - t0), "s, missed", {p.name: round(float(p.miss), 3) for p in mod.parts if getattr(p, "miss", 0) > .02}, "used", round(len(G["part"]) / size ** 2, 2))
+        Co, N, g, e, me = make.painted(mod.parts, M, G, mod.PAINT); a = bk.picture(G, np.c_[np.clip(Co, 0, 255), 255 - np.clip(e, 0, 1) * 255]); im = Image.fromarray(np.clip(a + .5, 0, 255).astype(np.uint8)); im.save(f"{make.OUT}/{name}_big.png")
+        pics(name, im, getattr(mod, "TEX", 512)); pickle.dump(dict(V=M["V"], N=M["N"], T=M["T"], uv=M["uv"], pid=M["pid"], tan=M["tan"], sgn=M["sgn"], bones=mod.BONES, wi=make.weights(mod.parts, mod.BONES, M["V"], M["pid"]), scale=mod.SCALE), open(mf, "wb"))
+    m = pickle.load(open(mf, "rb")); mv = importlib.import_module(name + "_moves"); rig = Rig(mod.BONES); clips, extra = mv.clips(rig)
+    r = write(f"{make.OUT}/{name}.bin", name, m, rig, clips, mod.FAR, extra); print(name, "tris near %d far %d, frames %d, bones %d" % r, round(time.time() - t0), "s")
+
+
+def pics(name, im, s):
+    def small(k):      # shrink color and glow apart, so glow does not darken paint
+        a = np.asarray(im).astype(float); return Image.merge("RGBA", (*im.convert("RGB").resize((k, k), Image.LANCZOS).split(), im.getchannel("A").resize((k, k), Image.BOX)))
+    small(s).save(f"{make.OUT}/{name}.png"); small(s // 2).save(f"{make.OUT}/{name}_far.png")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]; main(a[0], next((int(x) for x in a[1:] if x.isdigit()), 1024), "again" in a, "moves" in a)
