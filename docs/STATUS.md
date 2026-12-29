@@ -4,14 +4,14 @@ Read this first if you are picking the game up.
 
 ## Done
 
-- **Rules:** the whole run. Six halls, six bosses, 35 runes, 12 rune pairs, items, gems, bell, blaze, lamps that blow out, surge gates, rush, spare or snuff, keep one rune, shop, two doors, endless scaling after hall 6.
+- **Rules:** the whole run. Six halls, six bosses, 35 runes, 12 rune pairs, items, gems, bell, blaze, lamps that blow out, surge gates, rush, spare or snuff, keep one rune, shop, two doors, endless scaling after hall 6. A hall is 600 m and straight: a slow start, a rush at 272 m, the last 120 m to the boss, then a fixed arena. Monsters keep to nine lanes. They walk, and dance only while the music is hot. Each boss has its own fight.
 - **First hall, finished:** the Ember Crypt with its crowd, boss, shop, music and sounds. Hero, five keepers, guns, monsters and boss are sculpted by `tools/sculpt` from the sheets.
 - **Between runs:** a tower with nine floors, five keepers with three lessons each, deeds and vows.
 - **Runs in a phone browser** as well as on a computer. Laid out for 402 by 874 with the island and home bar kept clear.
 
 ## Not done
 
-- **Halls 2 to 6** use the first hall's shapes in their own colors. Their sheets are on the `art-sheets` branch. Hall 2 is too easy for a good player.
+- **All six halls** are built from their own art sheets by `tools/sculpt/halls.py`: own stones, floor, fire bowls and things between the pillars. Halls 2 to 6 still borrow the first boss's body and some monsters until the new models are in.
 - **Speed on a real phone** has not been measured. The pause screen has a speed test and a "Picture: light" switch.
 - **The ad** after a death is pretend. No real ads or purchases yet.
 - Saving a run halfway, vibration, story, store builds.

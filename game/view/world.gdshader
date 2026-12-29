@@ -5,6 +5,8 @@ render_mode unshaded, cull_back, shadows_disabled;
 #include "common.gdshaderinc"
 uniform sampler2D skin : source_color, filter_linear_mipmap, repeat_disable;
 uniform float worn = 0.0;           // 1: worn by a keeper, lit like them
+uniform float gloss = 0.0;          // how shiny the floor is
+uniform float wet = 0.0;            // 1: a skin of moving water lies on it
 uniform float thin = 1.0;           // how much of the haze reaches it
 uniform vec4 stone : source_color = vec4(1.0);
 varying vec4 v_light;
@@ -17,7 +19,7 @@ varying float v_wave;
 
 void vertex() {
 	v_kind = CUSTOM0.x;
-	v_on = INSTANCE_CUSTOM.x;
+	v_on = INSTANCE_CUSTOM.y < 0.5 ? INSTANCE_CUSTOM.x : smoothstep(0.0, 1.0, INSTANCE_CUSTOM.x + 1.4 + (MODEL_MATRIX * vec4(VERTEX, 1.0)).z / 8.0);
 	vec3 p = VERTEX;
 	if (v_kind > 2.5 && v_kind < 3.5) {          // bells and chains sway from high up
 		float a = sin(clock * 0.9 + MODEL_MATRIX[3].z) * 0.045 + dance * 0.05 * sin(beat * PI);
@@ -66,10 +68,35 @@ void fragment() {
 		l += v_move * (0.3 + 0.5 * v_light.g);
 		c = c * c * (1.4 - 0.4 * c) * 1.15;      // deeper paint, so light has something to do
 		// the floor is darker and redder than the walls, so the crowd and the lamps stand out on it
-		c *= mix(vec3(1.0), vec3(0.80, 0.66, 0.68), ground);
+		c *= mix(vec3(1.0), vec3(0.95), ground);
 		c *= mix(1.0, 0.62, ground * smoothstep(-5.5, 2.0, v_w.z));      // darker toward us, the fight is further up
 		l += hall_light.rgb * vec3(1.0, 0.85, 0.6) * v_wave * 1.2;
 		c *= l;
+		if (gloss > 0.0 && ground > 0.01) {
+			// the fire bowls and the glow at the far end, seen again in the floor
+			vec2 rip = vec2(sin(v_w.x * 3.1 + clock * 1.3 + sin((v_w.z - scroll) * 1.7)), sin((v_w.z - scroll) * 2.7 - clock * 1.1 + sin(v_w.x * 2.3 + clock * 0.7))) * 0.045 * wet;
+			vec3 ray = to / dist;
+			vec2 grain = (texture(skin, UV).rg - 0.5) * 0.05;
+			vec3 nn = normalize(vec3(rip.x + grain.x, 1.0, rip.y + grain.y));
+			vec3 rr = reflect(ray, nn);
+			float shine = 0.0;
+			for (int g = -1; g < 2; g += 2) {
+				float t = (4.1 * float(g) - v_w.x) / (abs(rr.x) > 0.001 ? rr.x : 0.001);
+				if (t > 0.0) {
+					vec3 at = v_w + rr * t;
+					float dz = abs(fract((at.z - scroll + 1.0) / 8.0 + 0.5) - 0.5) * 8.0;
+					shine += exp(-dz * dz * 1.6 - pow(abs(at.y - 4.2) * 0.42, 2.0)) * (t < 30.0 ? 1.0 : 0.0);
+				}
+			}
+			float far_glow = exp(-abs(rr.x) * 7.0) * smoothstep(-0.1, 0.5, -rr.z);
+			float fres = 0.35 + 0.65 * pow(1.0 - max(0.0, -ray.y), 3.0);
+			c += gloss * ground * fres * (hall_light.rgb * (shine * 1.1 * v_on + 0.30 * far_glow * (0.35 + lit)) + haze * 0.35);
+			if (wet > 0.0) {      // light nets on the ground under the water
+				vec2 q = vec2(v_w.x, v_w.z - scroll) * 0.9 + rip * 4.0;
+				float net = abs(sin(q.x * 1.9 + sin(q.y * 1.3 + clock * 0.8) * 1.4) + sin(q.y * 2.2 + sin(q.x * 1.6 - clock * 0.6) * 1.5)) * 0.5;
+				c += hall_light.rgb * pow(max(0.0, 1.0 - net), 7.0) * 0.30 * wet * ground * (0.4 + 0.8 * lit);
+			}
+		}
 		c = c / (1.0 + 0.32 * c);
 		if (v_kind > 4.5) c = paint.rgb * own * mix(vec3(0.9, 1.0, 1.25), vec3(1.0), lit) * (0.85 + 0.5 * party * beat_pulse());
 		else c = mix(c, paint.rgb * vec3(1.5, 1.25, 0.95), own * v_on);

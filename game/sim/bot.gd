@@ -19,7 +19,7 @@ static func steer(g: Sim, skill := 1.0) -> void:
 	# get out of a marked lane
 	var danger := false
 	for z in g.zones:
-		if z.wait < 0.2 and z.t > 0.0 and absf(g.x - z.x) < z.w * 0.5 + 0.25: danger = true
+		if _bad(z, g.x): danger = true
 	if danger:
 		var best_x := g.x
 		var best_v := -99.0
@@ -27,7 +27,7 @@ static func steer(g: Sim, skill := 1.0) -> void:
 		while p <= Sim.HALF:
 			var v := -absf(p - g.x) * 0.15
 			for z in g.zones:
-				if z.t > 0.0 and z.wait < 0.5: v += minf(0.0, absf(p - z.x) - z.w * 0.5 - 0.3) * 4.0
+				if not is_nan(z.x) and z.wait < 0.5: v += minf(0.0, absf(p - _there(z)) - z.w * 0.5 - 0.3) * (4.0 if z.t < 0.9 else 2.0)
 			if v > best_v:
 				best_v = v
 				best_x = p
@@ -91,3 +91,11 @@ static func between(g: Sim) -> void:
 			for i in g.offers.size(): g.buy(i)
 			g.leave_shop()
 		"door": g.enter(g.doors[g.rng.randi() % g.doors.size()])
+
+
+static func _there(z: Dictionary) -> float:
+	return 2.3 * sin((z.age + 0.3) * 2.6) if z.kind == "clapper" and z.t <= 0.0 else z.x
+
+
+static func _bad(z: Dictionary, at: float) -> bool:
+	return z.wait < 0.2 and not is_nan(z.x) and (z.t > 0.0 or z.stay > 0.0) and absf(at - _there(z)) < z.w * 0.5 + 0.25

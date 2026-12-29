@@ -139,19 +139,18 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([sc_ + Vector2(-6, -6), sc_ + Vector2(0, -8), sc_ + Vector2(6, -6), sc_ + Vector2(5, 2), sc_ + Vector2(0, 7), sc_ + Vector2(-5, 2)]), Color("#b9c4d8"))
 		_text(Vector2(c.x + 8, top + 88), "%d" % int(ar), 15, Color("#dfe6f2"), 1, Kit.TITLE, 0)
 	# gold and seals, left of the pause button
-	_text(Vector2(w - 66, top + 32), DB.short(_gold), 25, Kit.GOLD, 2)
-	draw_circle(Vector2(w - 66 - Kit.TITLE.get_string_size(DB.short(_gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x - 14, top + 24), 8, Kit.GOLD)
+	if sim.boss < 0: _text(Vector2(w - 66, top + 32), DB.short(_gold), 25, Kit.GOLD, 2)
+	if sim.boss < 0: draw_circle(Vector2(w - 66 - Kit.TITLE.get_string_size(DB.short(_gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x - 14, top + 24), 8, Kit.GOLD)
 	# way to the boss
 	if sim.boss >= 0:
-		var r := Rect2(70, top + 118, w - 140, 24)
-		draw_style_box(Kit.box(Color(0.07, 0.03, 0.06, 0.72), Color.TRANSPARENT, 14, 0, 0), Rect2(r.position.x - 12, top + 90, r.size.x + 24, 80 if sim.boss_wind > 0.0 else 58))
-		_text(Vector2(w * 0.5, top + 112), sim.boss_def.name, 21, Color("#ffd9a8"), 1)
+		var r := Rect2(92, top + 26, w - 92 - 66, 22)
+		_text(Vector2(r.get_center().x, top + 18), sim.boss_def.name, 20, Color("#ffd9a8"), 1)
 		_bar(r, sim.mhp[sim.boss] / sim.mmax[sim.boss], Kit.RED)
 		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "This one can not be stopped: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
 		elif sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "Ring on the beat to stop it" if sim.bell > 0.85 else "Dodge!", 17, Color("#ffe27a"), 1, Kit.TEXT, 5)
 	if sim.phase in ["walk", "rush"]: _road(Rect2(17, top + 122, 13, foot - 190.0 - top - 122.0))
 	# how much of the hall burns. Empty means the dark bites
-	if sim.phase in ["walk", "rush", "boss"]:
+	if sim.phase in ["walk", "rush"]:
 		var r := Rect2(110, top + 16, maxf(60.0, w - 92 - 168), 15)
 		var burning := sim.flare_on > 0.0
 		var lv: float = 1.0 if burning else sim.light
@@ -231,7 +230,7 @@ func _draw() -> void:
 		_text(Vector2(w - 12.0, foot - 160.0 - up * 0.5), _ring_word, [18, 21, 26][_ring_good], Color([Color("#b8a8b8"), Color("#ffd98a"), Color("#fff2a0")][_ring_good], a), 2, Kit.TITLE, int(9 * a))
 	# surge
 	# one line of news at a time, always in the same place under the bars
-	var slot := top + (128.0 if sim.boss < 0 else 196.0)
+	var slot := top + 128.0
 	if sim.surge_t > 0.0 and note_t <= 0.0:
 		var p := 1.0 + 0.08 * sin(clock * 22.0)
 		_text(Vector2(w * 0.5, slot + 14.0), "x%d" % int(sim.surge), int(54 * p), Kit.BLUE, 1, Kit.TITLE, 14)
@@ -240,7 +239,7 @@ func _draw() -> void:
 	if note_t > 0.0:
 		var ny := slot + 8.0
 		if note == "":       # a hint: down by the thumb, on its own plate
-			ny = top + (98.0 if sim.boss < 0 else 172.0)
+			ny = top + 98.0
 			var hw := minf(w - 20.0, Kit.TEXT.get_string_size(note_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 30.0)
 			draw_style_box(Kit.box(Color(0.08, 0.03, 0.05, 0.96 * clampf(note_t * 3.0, 0.0, 1.0)), Color(Kit.BRONZE, clampf(note_t * 3.0, 0.0, 1.0)), 12, 2, 0), Rect2(w * 0.5 - hw * 0.5, ny + 6, hw, 32))
 		var a := clampf(note_t * 3.0, 0.0, 1.0)

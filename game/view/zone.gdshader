@@ -5,6 +5,8 @@ render_mode unshaded, cull_disabled, shadows_disabled, blend_mix, depth_draw_nev
 uniform float fill = 0.0;
 uniform float hit = 0.0;
 uniform float iron = 0.0;            // 1: this swing cannot be stopped
+uniform float ball = 0.0;            // 1: a round mark
+uniform vec4 paint : source_color = vec4(1.0, 0.4, 0.1, 1.0);      // the color of this hall's danger
 uniform vec2 size = vec2(2.0, 16.0);
 varying vec3 w_;
 void vertex() { w_ = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(bent(w_), 1.0); }
@@ -17,7 +19,13 @@ void fragment() {
 	vec3 c = mix(vec3(1.0, 0.16, 0.10), vec3(1.0, 0.62, 0.14), on * 0.7);
 	c = mix(c, mix(vec3(0.55, 0.12, 1.0), vec3(0.80, 0.55, 1.0), on), iron);
 	float a = rim * 0.95 + (0.16 + 0.20 * chev) * (0.6 + on) ;
-	if (hit > 0.0) { float lick = 0.5 + 0.5 * sin(m.y * 5.0 + clock * 26.0 + sin(m.x * 6.0 + clock * 11.0)); c = mix(vec3(1.0, 0.28, 0.05), vec3(1.0, 0.78, 0.35), lick * hit); a = hit * (0.75 + 0.25 * lick); }
+	c = mix(c, paint.rgb * mix(0.9, 1.5, on), 0.45);
+	if (hit > 0.0) { float lick = 0.5 + 0.5 * sin(m.y * 5.0 + clock * 26.0 + sin(m.x * 6.0 + clock * 11.0)); c = mix(paint.rgb, mix(paint.rgb, vec3(1.0, 0.9, 0.6), 0.6), lick * hit); a = hit * (0.75 + 0.25 * lick); }
 	ALBEDO = c;
 	ALPHA = clamp(a, 0.0, 0.95) * smoothstep(0.0, 0.06, UV.y) * smoothstep(1.0, 0.95, UV.y);
+	if (ball > 0.5) {
+		float d = length(UV * 2.0 - 1.0);
+		float ring = smoothstep(0.12, 0.0, abs(d - 0.92)) + 0.35 * step(d, fill) + 0.8 * smoothstep(0.08, 0.0, abs(d - fill));
+		ALPHA = clamp(max(ring, hit), 0.0, 0.95) * step(d, 1.0);
+	}
 }

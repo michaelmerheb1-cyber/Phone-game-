@@ -1,4 +1,4 @@
-"""Builds the first hall in 8 m pieces: python3 tools/sculpt/hall.py <folder with the sheets>
+"""Bricks, light baking and the pieces the halls share (halls.py builds the six halls with them), and the tower: python3 tools/sculpt/hall.py <folder with the sheets>
 Every corner stores how much lamp light, open air and moonlight reaches it (worked out here by casting rays), so the game
 can light lamps one by one for almost nothing. Output: game/models/hall_*.bin, game/textures/hall.png
 Vertex: position, normal, uv, light (lamp, air, moon, own glow), kind (0 stone, 1 keeps its own color, 2 cloth, 3 swings)."""
@@ -535,15 +535,6 @@ if __name__ == "__main__":
     def make(name, fn, **k):
         if only and name not in only: return
         s = H(); fn(s); s.write(name, **k)
-    OPEN = [((x, 9, z), 1.1) for x in (-14, 14) for z in (0, -8)]
-    WM = lambda g: (g * 6.0, 5.0, -4.0); OM = lambda g: (g * 12, 9, -4)
-    make("nave", lambda s: (floor(s), wallside(s, -1), wallside(s, 1), arch(s), vault(s)), moon=[(*WM(-1)[:1], 5, -4.0, .9), (6, 5, -4, .9)] and [((-5.8, 5, -4), .9), ((5.8, 5, -4), .9)])
-    make("bridge", lambda s: (floor(s, ragged=(1, 1)), openside(s, -1), openside(s, 1), abyss(s, -1, True), abyss(s, 1, False)), moon=OPEN)
-    make("fork", lambda s: (floor(s, gap=True, ragged=(1, 1)), openside(s, -1), openside(s, 1), abyss(s, -1, False), abyss(s, 1, True)), moon=OPEN)
-    make("navefork", lambda s: (floor(s, gap=True), wallside(s, -1), wallside(s, 1), arch(s), vault(s)), moon=[((-5.8, 5, -4), .9), ((5.8, 5, -4), .9)])
-    make("gallery", lambda s: (floor(s, ragged=(0, 1)), wallside(s, -1), openside(s, 1), abyss(s, 1, True), broken(s, -1)), moon=[((-5.8, 5, -4), .7), ((14, 9, 0), 1.2), ((14, 9, -8), 1.2)])
-    make("portal", portal, period=False, moon=[((0, 9, 14), 2.0)])
-    make("apse", apse, period=False, moon=[((0, 12.5, -31), 3.2), ((-14, 12, -10), 1.6), ((14, 12, -10), 1.6)])
     N4 = [((9, 12, 9), 2.4)]
     make("tower_floor", tower_floor, period=False, moon=N4)
     make("tower_base", tower_base, period=False, moon=[((9, 14, 9), 3.0)])

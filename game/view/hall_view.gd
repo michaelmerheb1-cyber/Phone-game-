@@ -4,7 +4,7 @@ extends Node3D
 ## The rules see a straight hall; the shaders bend it (view/common.gdshaderinc), so everything curves together.
 
 const SHOWN := 11                  ## hall pieces drawn at once
-const PIECES := ["nave", "bridge", "gallery", "gallery2"]
+const PIECES := ["nave", "alt"]
 
 var sim: Sim
 var cam := Camera3D.new()
@@ -229,7 +229,7 @@ func _ready() -> void:
 	boss.mat.set_shader_parameter("thin", 0.22)
 	boss.visible = false
 	add_child(boss)
-	bits.setup(_rock(), preload("res://view/bits.gdshader"), 420)
+	bits.setup(_rock(), preload("res://view/bits.gdshader"), 760)
 	add_child(bits)
 	flash.setup(_quad(), preload("res://view/flash.gdshader"), 180)
 	flash.sorting_offset = 4.0
@@ -261,11 +261,9 @@ func _rock() -> ArrayMesh:
 func _make_hall() -> void:
 	_hall_mat = ShaderMaterial.new()
 	_hall_mat.shader = preload("res://view/world.gdshader")
-	_hall_mat.set_shader_parameter("skin", load("res://textures/hall.png"))
-	for p in PIECES:
-		if p == "gallery2": continue
-		pieces[p] = _piece(p, SHOWN)
-	portal = _piece("portal", 4)
+	_hall_mat.set_shader_parameter("skin", load("res://textures/hall_crypt.png"))
+	for p in PIECES: pieces[p] = _piece(p, SHOWN)
+	portal = _piece("portal", 1)
 	apse = _piece("apse", 1)
 	sky.mesh = QuadMesh.new()
 	(sky.mesh as QuadMesh).size = Vector2(2, 2)
@@ -278,7 +276,7 @@ func _make_hall() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = _quad()
-	mm.instance_count = 170
+	mm.instance_count = 260
 	halo.multimesh = mm
 	var hm := ShaderMaterial.new()
 	hm.shader = preload("res://view/fx.gdshader")
@@ -289,7 +287,7 @@ func _make_hall() -> void:
 
 
 func _piece(p: String, count: int) -> MultiMeshInstance3D:
-	var h := Model.hall(p)
+	var h := Model.hall("crypt_" + p)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -403,7 +401,7 @@ func home(t: Tower) -> void:
 ## For the first frames only: puts every kind of thing in view once.
 func show_everything() -> void:
 	for i in DB.monsters.size(): sim.spawn(i, (i % 9 - 4) * 0.8, -8.0 - (i / 9) * 14.0)
-	for k in range(1, 9): sim.course[k] = ["bridge", "gallery"][k % 2]
+	for k in range(1, 9): sim.course[k] = ["alt", "nave"][k % 2]
 	sim._gate("rune", 20.0); sim._gate("gem", 26.0); sim._gate("surge", 34.0)
 	sim._zone(0.0, 2.0, 2.0)
 	for q in ["gem", "seal", "ember"]: sim.drops.append({"kind": q, "id": DB.gems[0].id, "x": 0.0, "z": -5.0})
@@ -438,6 +436,7 @@ func enter_hall() -> void:
 	var h: Dictionary = DB.hall[sim.hall_id]
 	_tone = Color.BLACK
 	RenderingServer.set_default_clear_color(Color(h.night).darkened(0.5))
+	_furnish(sim.hall_id)
 	for g in gate_nodes.values(): g.queue_free()
 	gate_nodes.clear()
 	for p in pickup_nodes.values(): p.queue_free()
@@ -450,6 +449,24 @@ func enter_hall() -> void:
 	lamps_on = lit * 9.0
 	scroll = floorf(scroll) + 1000.0 if scroll > 0.0 else 1000.0      # a jump clears what still lies about
 	look_at_build()
+
+
+var _hall_now := ""
+
+
+## Every hall is built from its own stones (tools/sculpt/halls.py).
+func _furnish(id: String) -> void:
+	if id == _hall_now: return
+	_hall_now = id
+	for p in ["nave", "alt", "portal", "apse"]:
+		var h := Model.hall("%s_%s" % [id, p])
+		var node: MultiMeshInstance3D = {"portal": portal, "apse": apse}.get(p, pieces.get(p))
+		node.multimesh.mesh = h.mesh
+		node.set_meta("lamps", h.lamps)
+	_hall_mat.set_shader_parameter("skin", load("res://textures/hall_%s.png" % id))
+	var look: Dictionary = DB.hall[id]
+	_hall_mat.set_shader_parameter("gloss", look.gloss)
+	_hall_mat.set_shader_parameter("wet", look.wet)
 
 
 # ------------------------------------------------------------------ each frame
@@ -476,7 +493,7 @@ func draw(dt: float, beats: float) -> void:
 	var was := scroll
 	scroll = 1000.0 + sim.dist
 	if absf(scroll - was) > 3.0: scroll = 1000.0 + sim.dist
-	lit = lerpf(lit, smoothstep(0.06, 1.0, sim.light) if sim.flare_on <= 0.0 else 1.0, minf(1.0, dt * (2.5 if sim.gust_t <= 0.0 else 9.0)))      # a third of the light still looks like night
+	lit = lerpf(lit, (smoothstep(0.06, 1.0, sim.light) if sim.boss < 0 else maxf(0.85, sim.light)) if sim.flare_on <= 0.0 else 1.0, minf(1.0, dt * (2.5 if sim.gust_t <= 0.0 else 9.0)))      # a third of the light still looks like night
 	party = move_toward(party, 1.0 if sim.flare_on > 0.0 or sim.phase == "won" else 0.0, dt * 3.0)
 	var g := RenderingServer
 	g.global_shader_parameter_set("clock", clock)
@@ -510,8 +527,8 @@ func _mood(dt: float) -> void:
 	var want := a.lerp(Color(h.lights[mini(2, int(p) + 1)]), smoothstep(0.3, 0.7, p - int(p)))
 	var night := Color(h.night)
 	if sim.phase == "rush" or (sim.boss >= 0 and sim.boss_mad):
-		want = Color(h.hot)
-		night = Color(h.hot).darkened(0.72)
+		want = want.lerp(Color(h.hot), 0.72)
+		night = night.lerp(Color(h.hot).darkened(0.62), 0.6)
 	var k := minf(1.0, dt * 1.8) if _tone != Color.BLACK else 1.0
 	_tone = _tone.lerp(want, k)
 	_dusk = _dusk.lerp(night, k)
@@ -582,29 +599,20 @@ func _draw_hall(dt: float) -> void:
 		if k >= last: break
 		var p := sim.course[k] if k >= 0 and k < sim.course.size() else "nave"
 		var z := sim.dist - k * Sim.PIECE
-		var burn := smoothstep(0.0, 1.0, lamps_on - q + 1.6)
-		var flip := p == "gallery2"
-		var node: MultiMeshInstance3D = pieces["gallery" if flip else p]
-		var i: int = n["gallery" if flip else p]
-		n["gallery" if flip else p] = i + 1
-		node.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1, 1, 1)) if not flip else Basis(Vector3(-1, 0, 0), Vector3.UP, Vector3(0, 0, -1)), Vector3(0, 0, z if not flip else z - Sim.PIECE)))
+		var node: MultiMeshInstance3D = pieces[p]
+		var i: int = n[p]
+		n[p] = i + 1
+		node.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(0, 0, z)))
 		node.multimesh.set_instance_color(i, Color.WHITE)
-		node.multimesh.set_instance_custom_data(i, Color(burn, 0, 0, 0))
-		var in_now := p.begins_with("nave")
-		var before_k := sim.course[k - 1].begins_with("nave") if k > 0 else true
-		if in_now != before_k and doors < 4:
-			portal.multimesh.set_instance_transform(doors, Transform3D(Basis(), Vector3(0, 0, z)))
-			portal.multimesh.set_instance_color(doors, Color.WHITE)
-			portal.multimesh.set_instance_custom_data(doors, Color(burn, 0, 0, 0))
-			doors += 1
+		node.multimesh.set_instance_custom_data(i, Color(lamps_on, 1.0, 0, 0))      # the shader works out who burns, corner by corner
 	var az := sim.dist - last * Sim.PIECE
 	if az > -86.0:
 		apse.visible = true
 		apse.multimesh.visible_instance_count = 1
 		apse.multimesh.set_instance_transform(0, Transform3D(Basis(), Vector3(0, 0, az)))
 		apse.multimesh.set_instance_color(0, Color.WHITE)
-		apse.multimesh.set_instance_custom_data(0, Color(clampf(lamps_on * 0.3, 0.25, 1.0), 0, 0, 0))
-		if doors < 4:
+		apse.multimesh.set_instance_custom_data(0, Color(1.0, 0, 0, 0))
+		if doors < 1:
 			portal.multimesh.set_instance_transform(doors, Transform3D(Basis(), Vector3(0, 0, az)))
 			portal.multimesh.set_instance_color(doors, Color.WHITE)
 			portal.multimesh.set_instance_custom_data(doors, Color(1, 0, 0, 0))
@@ -631,21 +639,19 @@ func _halos(k0: int) -> void:
 			p = "apse"
 		elif k >= 0: p = sim.course[k]
 		var burn := smoothstep(0.0, 1.0, lamps_on - q + 1.6) if p != "apse" else 1.0
-		var flip := p == "gallery2"
-		var lamps: Array = (apse if p == "apse" else pieces["gallery" if flip else p]).get_meta("lamps")
+		var lamps: Array = (apse if p == "apse" else pieces[p]).get_meta("lamps")
 		for l in lamps:
 			if l[3] < 0.4 and q > 5: continue
-			if burn < 0.03 or i >= 110: continue
+			if burn < 0.03 or i >= 200: continue
 			var at := Vector3(l[0], l[1], l[2] + sim.dist - k * Sim.PIECE)
-			if flip: at = Vector3(-l[0], l[1], -Sim.PIECE - l[2] + sim.dist - k * Sim.PIECE)
 			mm.set_instance_transform(i, Transform3D(Basis(Vector3((3.4 if l[3] > 1.0 else 1.6) * (1.5 if l[3] > 3.0 else 1.0), 0, burn * (0.95 if l[3] > 1.0 else 0.75)), Vector3(0, 0.01, 0), Vector3(scroll, 0, 0.01)), at))
 			i += 1
-	while i < 110:
+	while i < 200:
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3(0.01, 0, 0), Vector3(0, 0.01, 0), Vector3(scroll, 0, 0.01)), Vector3(0, -40, 0)))
 		i += 1
 	if not halo.has_meta("dust"):
 		halo.set_meta("dust", true)
-		for j in range(110, 170):
+		for j in range(200, 260):
 			mm.set_instance_transform(j, Transform3D(Basis(Vector3(randf_range(0.05, 0.12), 1, 1.0), Vector3(0, 0.01, 0), Vector3(randf(), 0, 0.01)), Vector3(randf_range(-6, 6), randf() * 8.0, -randf() * 38.0)))
 
 
@@ -1096,14 +1102,22 @@ func _draw_things(_dt: float) -> void:
 		m.visible = i < sim.zones.size() and sim.zones[i].wait <= 0.0
 		if not m.visible: continue
 		var z: Dictionary = sim.zones[i]
+		var ball: bool = z.kind == "drop"
 		var l := maxf(-Sim.HALF - 0.4, z.x - z.w * 0.5)
 		var r := minf(Sim.HALF + 0.4, z.x + z.w * 0.5)
-		m.position = Vector3((l + r) * 0.5, 0.06, -5.6)
-		m.scale = Vector3(r - l, 1, 16.0)
-		m.material_override.set_shader_parameter("size", Vector2(r - l, 16.0))
+		if ball or z.kind == "clapper":
+			l = z.x - z.w * 0.5
+			r = z.x + z.w * 0.5
+		var long := (r - l) if ball else (2.2 if z.kind == "clapper" else 16.0)
+		m.position = Vector3((l + r) * 0.5, 0.06, 0.1 if long < 4.0 else -5.6)
+		m.scale = Vector3(r - l, 1, long)
+		m.material_override.set_shader_parameter("size", Vector2(r - l, long))
+		m.material_override.set_shader_parameter("ball", 1.0 if ball else 0.0)
+		m.material_override.set_shader_parameter("paint", Color(DB.hall[sim.hall_id].hot))
 		m.material_override.set_shader_parameter("fill", 1.0 - z.t / z.m if z.t > 0.0 else 1.0)
 		m.material_override.set_shader_parameter("iron", 1.0 if z.get("iron", false) else 0.0)
-		m.material_override.set_shader_parameter("hit", 0.0 if z.t > 0.0 else maxf(0.0, z.done * 2.8))
+		m.material_override.set_shader_parameter("hit", 0.0 if z.t > 0.0 else clampf(z.done * 2.8, 0.0, 1.0))
+	_falling()
 	# things to pick up
 	var seen := {}
 	for d in sim.drops:
@@ -1118,6 +1132,39 @@ func _draw_things(_dt: float) -> void:
 		if not seen.has(id):
 			pickup_nodes[id].queue_free()
 			pickup_nodes.erase(id)
+
+
+## What hangs over a marked spot comes down on it: wax, ice, coins, or the clapper of the great bell.
+var _heavy: Array = []
+
+
+func _falling() -> void:
+	var need := sim.zones.filter(func(z): return z.wait <= 0.0 and z.kind in ["drop", "clapper"] and (z.t > 0.0 or z.kind == "clapper"))
+	while _heavy.size() < need.size():
+		var m := MeshInstance3D.new()
+		m.mesh = _rock()
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://view/brass.gdshader")
+		m.material_override = mat
+		m.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40))
+		add_child(m)
+		_heavy.append(m)
+	for i in _heavy.size():
+		var m: MeshInstance3D = _heavy[i]
+		m.visible = i < need.size()
+		if not m.visible: continue
+		var z: Dictionary = need[i]
+		m.material_override.set_shader_parameter("color", {"warden": Color("#a8dcff"), "paymaster": Color("#ffc23a"), "silence": Color("#c8ccd8"), "candlemaker": Color("#ffa040")}.get(sim.boss_def.id, Color("#9a8a7a")))
+		m.material_override.set_shader_parameter("glow", 0.25)
+		if z.kind == "clapper":
+			var a: float = z.x / 9.0
+			m.position = Vector3(z.x, 1.3 + (9.0 * maxf(0.0, z.t / z.m) if z.t > 0.0 else absf(z.x) * 0.35), 0.1)
+			m.rotation = Vector3(0, 0, a)
+			m.scale = Vector3(2.0, 2.6, 2.0)
+		else:
+			m.position = Vector3(z.x, 0.5 + 13.0 * pow(z.t / z.m, 0.7), 0.1)
+			m.rotation = Vector3(clock * 3.0, clock * 2.0, i)
+			m.scale = Vector3.ONE * z.w * 1.1
 
 
 var _pick := {}
@@ -1301,8 +1348,8 @@ func _events() -> void:
 				var at := Vector3(e[1], tall * 0.5, e[2])
 				var small: bool = tall < 1.6
 				if _dead.size() < 46: _dead.append([e[1], e[2], e[4], 0.0, scroll, randf_range(-0.6, 0.6), 0.42 if small else 0.75])
-				var many := (3 if died < 5 else (1 if died < 16 else 0)) if small else 9
-				scatter(at, many, 0.15 + tall * 0.055, BIT.get(d.id, 0))
+				var many := (5 if died < 5 else (2 if died < 16 else 0)) if small else 12
+				scatter(at, many, 0.19 + tall * 0.055, BIT.get(d.id, 0))
 				if died < 5: burst(at, 0.55 + tall * 0.32, 0 if small else 1, 0.2)
 				if not small:
 					light_up(at, 1.6)
