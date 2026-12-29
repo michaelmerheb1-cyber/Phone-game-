@@ -26,6 +26,10 @@ var _t := 0.0
 var _started := false
 var _note := 0
 var _note_t := 0.0
+var _buffer_duration := 0.0
+var _track_origin := 0.0
+var _output_latency := 0.0
+var _duck_until := 0.0
 var _js: JavaScriptObject
 
 
@@ -84,6 +88,9 @@ func cue(c: String) -> void:
 			add_child(p)
 			made.append(p)
 		_songs[c] = made
+	_track_origin = floorf(beat / 4.0) * 4.0
+	_output_latency = AudioServer.get_output_latency()
+	_buffer_duration = maxf(0.005, AudioServer.get_time_since_last_mix() + AudioServer.get_time_to_next_mix())
 	for p in _songs[c]: p.play(_music.pre + fposmod(beat - _from, 4.0) * 60.0 / bpm)
 
 
@@ -117,17 +124,24 @@ func play(k: String, amount := 1.0) -> void:
 	if not _def.has(k): return
 	var pitch := 1.0
 	if k == "lamp": pitch = [1.0, 1.125, 1.333, 1.5, 1.778, 2.0][int(amount) % 6]
-	if k in ["bell_perfect", "bell", "snort", "windup", "slam"] and _js: _js.duck()
+	if k in ["bell_perfect", "bell", "snort", "windup", "slam"] and _effects_db > -99.0:
+		if _js: _js.duck()
+		else: _duck_until = _t + 0.5
 	_one(k, minf(5.0, log(maxf(1.0, amount)) * 2.0) if k != "lamp" else 0.0, pitch)
+
+
+# Repeated sounds compete for the same space as the beat. Keep isolated
+# hits at their original level, especially the first shots of a new run.
+const RAPID_DB := {"shot": 8.0, "hit": 7.0, "die": 7.0, "heavy": 4.0, "laser": 4.0, "zap": 9.0, "block": 5.0, "lamp": 3.0}
 
 
 func _one(k: String, louder: float, pitch := 1.0) -> void:
 	var d: Dictionary = _def[k]
 	if _t - _last.get(k, -9.0) < d.gap: return
 	# Keep rapid volleys under the music without thinning the opening shots.
-	if k in ["shot", "hit", "die", "heavy", "laser"]:
+	if RAPID_DB.has(k):
 		var density := 1.0 - smoothstep(0.07, 0.24, _t - _last.get(k, -9.0))
-		louder = minf(louder, 1.0) - density * (6.0 if k == "shot" else 4.0)
+		louder = minf(louder, 1.0) - density * RAPID_DB[k]
 	_last[k] = _t
 	pitch *= 1.0 + randf_range(-d.jitter, d.jitter)
 	if _js:
@@ -152,16 +166,37 @@ func _kills(n: int) -> void:
 	else: _one("die", -3.0, 1.0 + minf(0.4, _note * 0.02))
 
 
+# Reading across an audio callback can pair the previous buffer's
+# position with the new buffer's timestamp. Retry that sample.
+func mixer_position(track: AudioStreamPlayer) -> float:
+	var elapsed := AudioServer.get_time_since_last_mix()
+	var position := track.get_playback_position()
+	var after := AudioServer.get_time_since_last_mix()
+	if after < elapsed: position = track.get_playback_position()
+	# A stalled mixer cannot play beyond the end of its current buffer.
+	return position + minf(after, _buffer_duration)
+
+
 ## level 0..1 decides how many layers of the music play. quiet turns it down behind menus.
 func tick(dt: float, level: float, quiet: bool) -> void:
 	_t += dt
+	var previous := beat
 	beat += dt * bpm / 60.0
 	if _js:
 		var at := float(_js.at())
 		if at >= 0.0:
 			var off := at * bpm / 60.0 - beat
-			beat += off if absf(off) > 0.5 else off * minf(1.0, dt * 1.5)
+			beat += off if absf(off) > 0.25 else off * minf(1.0, dt * 12.0)
 	if _cue == "": return
+	if not _js:
+		# Follow the mixer through stalls and slow motion. Unwrap the track
+		# around our predicted beat so crossing a loop never resets the dance.
+		var drive: AudioStreamPlayer = _songs[_cue][0]
+		if drive.playing:
+			var position := mixer_position(drive)
+			var heard: float = _track_origin + (position - _music.pre - _output_latency) * bpm / 60.0
+			var delta := wrapf(heard - beat, -_music.beats * 0.5, _music.beats * 0.5)
+			beat = maxf(previous, beat + delta * (1.0 if absf(delta) > 0.065 else minf(1.0, dt * 20.0)))
 	var layers: Array = _music.cues[_cue].layers
 	for i in layers.size():
 		var l: Dictionary = layers[i]
@@ -179,4 +214,5 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 			continue
 		var p: AudioStreamPlayer = _songs[_cue][i]
 		_want[i] = want
-		p.volume_db = move_toward(p.volume_db, want + _music_db, dt * (120.0 if want > p.volume_db else 40.0))
+		var target := want + _music_db - (4.0 if _t < _duck_until else 0.0)
+		p.volume_db = move_toward(p.volume_db, target, dt * (120.0 if target > p.volume_db else 80.0))

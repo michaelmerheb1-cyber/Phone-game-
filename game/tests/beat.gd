@@ -1,0 +1,57 @@
+extends SceneTree
+## Drive the mixer in real time, including a stall, a loop and two changes of track.
+## godot4 --headless --path game -s tests/beat.gd
+func _init() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	var audio := Audio.new()
+	root.add_child(audio)
+	audio.begin()
+	audio.cue("rush")
+	audio.beat = 60.0
+	for layer in audio._songs.rush: layer.seek(31.0)
+	var previous := Time.get_ticks_usec()
+	var start := previous
+	var stalled := false
+	var errors: Array[float] = []
+	var count := 0
+	while Time.get_ticks_usec() - start < 8500000:
+		await process_frame
+		var now := Time.get_ticks_usec()
+		var t := (now - start) * 0.000001
+		if t > 1.0 and not stalled:
+			stalled = true
+			OS.delay_msec(360)
+			continue
+		if t >= 6.0: audio.cue("hall")
+		elif t >= 4.0: audio.cue("boss")
+		var before := audio.beat
+		audio.tick(minf(0.1, (now - previous) * 0.000001), 1.0, false)
+		previous = now
+		assert(audio.beat >= before)
+		if t < 0.6 or absf(t - 4.0) < 0.5 or absf(t - 6.0) < 0.5: continue
+		var track: AudioStreamPlayer = audio._songs[audio._cue][0]
+		var position := audio.mixer_position(track)
+		var heard: float = position - audio._music.pre - audio._output_latency
+		var offset := wrapf(audio.beat * 60.0 / audio.bpm - heard, -1.0, 1.0)
+		errors.append(absf(offset))
+		count += 1
+	if count < 60:
+		quit(1)
+		return
+	errors.sort()
+	var p99 := errors[int(count * 0.99)]
+	var worst := errors[-1]
+	print("Samples %d, p99 %.1f ms, worst %.1f ms" % [count, p99 * 1000, worst * 1000])
+	var passed := audio.beat >= 72 and p99 <= 0.04 and worst <= 0.08
+	for song in audio._songs.values():
+		for player in song: player.stop()
+	audio.queue_free()
+	await create_timer(0.35).timeout
+	if not passed:
+		quit(1)
+		return
+	print("PASS %d music clock samples, worst error %.1f ms" % [count, worst * 1000])
+	quit()

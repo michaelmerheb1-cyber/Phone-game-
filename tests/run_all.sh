@@ -12,4 +12,5 @@ o=$(timeout 120 node tests/web_boot.mjs 700 195,745 2>&1 | tail -1); echo "$o" |
 python3 tools/check_data.py > /tmp/hh_data.txt; say "all effect keys referenced" $?; tail -n +2 /tmp/hh_data.txt
 o=$(timeout 30 godot4 --headless --path game -s tests/regression.gd 2>&1); echo "$o" | grep -q "^PASS effects"; say "effects and recovery" $?; if [[ "$o" != *"PASS effects"* ]]; then echo "$o"; fi
 node tests/web_audio.mjs > /tmp/hh_audio.txt; say "audio playback and recovery" $?
+timeout 20 godot4 --headless --path game -s tests/beat.gd > /tmp/hh_beat.txt 2>&1; say "native audio timing" $?; tail -2 /tmp/hh_beat.txt
 exit $bad

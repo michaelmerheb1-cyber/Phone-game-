@@ -94,7 +94,7 @@ func _b(t: String, what: String, id := "", main := true, sz := 26) -> Button:
 
 
 ## A wide card: picture, name, one line, and what it costs.
-func _card(kind: String, what: String, id: String, name_: String, text: String, right := "", off := false, pic := "") -> Button:
+func _card(kind: String, what: String, id: String, name_: String, text: String, right := "", off := false, pic := "", bonus := "") -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 82)
 	b.disabled = off
@@ -116,6 +116,12 @@ func _card(kind: String, what: String, id: String, name_: String, text: String, 
 	h.add_child(v)
 	v.add_child(Kit.label(name_, 21, Kit.INK, true, false))
 	v.add_child(Kit.label(text, 15, Kit.SOFT, false, false))
+	if bonus != "": v.add_child(Kit.label(bonus, 15, Kit.GOLD, false, false))
+	# The price and the phone width determine how much space the text gets.
+	# Keep the label inside its button as the line count changes.
+	var resize_card := func():
+		b.custom_minimum_size.y = maxf(82.0, v.get_combined_minimum_size().y + 16.0)
+	v.minimum_size_changed.connect(resize_card)
 	if right != "":
 		var r := Kit.label(right, 21, Kit.GOLD if not off else Color("#8a6a58"), true)
 		r.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -617,11 +623,8 @@ func keep() -> void:
 	c.add_child(Kit.label("Keep one rune", 42, Kit.INK, true))
 	c.add_child(Kit.label("Keep one copy. Items and evolutions stay. Rune gems work while you carry their rune.", 18, Kit.SOFT))
 	for id in sim.runes:
-		var card := _card("rune", "keep", id, DB.rune[id].name, DB.rune[id].text)
-		if sim.rune_gems.has(id):
-			card.custom_minimum_size.y = 110
-			card.get_child(0).get_child(1).add_child(Kit.label("Gem • " + DB.rune[id].gem_text, 15, Kit.GOLD, false, false))
-		c.add_child(card)
+		var bonus := "Gem • " + str(DB.rune[id].gem_text) if sim.rune_gems.has(id) else ""
+		c.add_child(_card("rune", "keep", id, DB.rune[id].name, DB.rune[id].text, "", false, "", bonus))
 	if sim.runes.is_empty(): c.add_child(_b("Go on", "keep", ""))
 
 
