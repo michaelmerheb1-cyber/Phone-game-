@@ -37,11 +37,11 @@ HC0, HK = np.array([0., -30, 352]), np.array([.60, .72, .78]); HO = np.array([0.
 def unhorn(p): return (p - HO - HC0) / HK + HC0
 for m_ in horn: m_.V = HC0 + (m_.V - HC0) * HK + HO
 # ---- the pair that curls out to both sides of the head
-SP = np.array([(48, -262, 246), (104, -250, 300), (170, -246, 312), (228, -262, 280), (250, -292, 220), (232, -322, 172), (194, -336, 166), (174, -338, 196), (190, -338, 214)], float); SR = [46, 50, 48, 42, 34, 26, 18, 11, 4]
+SP = np.array([(48, -262, 246), (104, -250, 300), (170, -246, 312), (228, -262, 280), (250, -292, 220), (232, -322, 172), (194, -336, 166), (174, -338, 196), (190, -338, 214)], float) + [0, -8, 54]; SR = [46, 50, 48, 42, 34, 26, 18, 11, 4]
 from scipy.interpolate import CubicSpline, PchipInterpolator
 def shorn_(hi):
     u0 = np.linspace(0, 1, len(SP)); n = 420 if hi else 15; u = np.linspace(0, 1, n); c = CubicSpline(u0, SP)(u); r = PchipInterpolator(u0, SR)(u); T = unit(np.gradient(CubicSpline(u0, SP)(np.linspace(0, 1, 2000)), axis=0))[(u * 1999).astype(int)]
-    ctr = np.array([196., -300, 226]); B = unit(np.cross(T, np.array([.12, -1, .25]))); B = B * np.sign((B * (c - ctr)).sum(1) + 1e-6)[:, None] if False else B; W = unit(np.cross(B, T)); k = 96 if hi else 6; a = np.arange(k) / k * math.tau
+    ctr = np.array([196., -308, 280]); B = unit(np.cross(T, np.array([.12, -1, .25]))); B = B * np.sign((B * (c - ctr)).sum(1) + 1e-6)[:, None] if False else B; W = unit(np.cross(B, T)); k = 96 if hi else 6; a = np.arange(k) / k * math.tau
     ph = u * 21; rg = 1 + (.075 * (1 - np.abs(2 * (ph % 1) - 1) ** .6 * 1.0) * 1.0 - .02) * (1 if hi else 0) * smooth(1, .9, u); q = np.stack([np.cos(a), np.sin(a)], 1); w = np.stack([1.0 + .10 * np.cos(3 * a), 1.0 + .10 * np.cos(3 * a)], 1); q = q * w
     m = outward(skin(c[:, None] + (B[:, None] * q[None, :, :1] + W[:, None] * q[None, :, 1:] * .92) * (r * rg)[:, None, None], cap=(True, True)))
     if hi: al = np.ones(len(m.V)); al[:n * k] = np.repeat(u, k); m.A = {"along": al}
@@ -70,7 +70,7 @@ def head():
         c.cap((s * 29, -362, 128), (s * 24, -334, 118), 15, 11, k=6, cut=True); c.ball((s * 72, -286, 188), (46, 40, 40), k=14); c.ball((s * 77, -319, 194), (36, 24, 24), rot("y", s * 24), k=5, cut=True); c.cap((s * 26, -336, 196), (s * 112, -282, 236), 13, 13, k=6)
         c.line([(s * 78, -212, 232), (s * 108, -214, 250), (s * 128, -218, 268)], [21, 20, 4], k=8); c.ball((s * 108, -232, 250), (16, 11, 13), rot("y", -s * 35), k=4, cut=True)
     c.cap((-36, -345, 98), (36, -345, 98), 4, k=3, cut=True); return clay(c, 500, 2.3, 1)
-HS, HP_, HD = 1.15, np.array([0., -222, 180]), np.array([0., -36, -4])      # the face, bigger, lower and further forward
+HS, HP_, HD = 1.15, np.array([0., -222, 180]), np.array([0., -44, 58])      # the face, bigger, lower and further forward
 def hin(p): return (p - HD - HP_) / HS + HP_
 def hout(p): return HP_ + (np.asarray(p, float) - HP_) * HS + HD
 def headm():
@@ -130,53 +130,62 @@ def calm(t):
     if getattr(t, "calmed", None) is not None: return
     from scipy.spatial import cKDTree
     q = cKDTree(t.p); _, i = q.query(t.p, k=min(24, len(t.p)), workers=2); t.fine = t.fine[i].mean(1); t.n = unit(t.n[i].mean(1)); t.ao = t.ao[i].mean(1); t.near = t.near[i].mean(1); t.calmed = i
-def forged(t, tones=((11, 10, 11), (30, 28, 30), (54, 51, 53), (100, 95, 95)), edge=(164, 156, 150), plate=44, k=1.0, line=1.0, lift=.06, tint=None):
+def forged(t, tones=((4, 5, 9), (11, 14, 23), (23, 29, 46), (50, 61, 88)), edge=(104, 122, 158), plate=44, k=1.0, line=1.0, lift=.06, tint=None):
     calm(t); d1, d2, idn = cells(t.p, plate, t.seed, .95, .30); q1, q2, qid = cells(t.p, plate * .45, t.seed + 5, .95, .35); big = noise(t.p, 90, t.seed + 1, 2); f = np.clip(rel(t.fine, 97), -1, 1); b = np.clip(rel(t.broad, 95.5), -1, 1); ao = smooth(.08, .95, t.ao)
     v = .03 + lift + .74 * sun(t.n) ** 1.5 + .26 * (big - .5) + .075 * (idn - .5) + .05 * (qid - .5) + .07 * b; v = v * (.20 + .80 * ao); c = ramp(v, *zip((0, .32, .60, .95), tones)).astype(float)
     on = smooth(.45, .62, noise(t.p, 46, t.seed + 8, 2)); c = mix(c, np.asarray(edge, float), smooth(.045, .012, d2) * on * .075 * line * ao)      # the fine web of light lines
     c = mix(c, np.array([10., 9, 11]), np.clip(smooth(.25, .95, -f) * .7 + smooth(.40, .10, t.near) * .6, 0, 1)); e = smooth(.34, .72, f) * smooth(.25, .6, t.ao) * (.50 + .50 * np.clip(t.n[:, 2] + .7, 0, 1)); c = mix(c, np.asarray(edge, float), e * .80)
     c = c + (shine(t.n, 14) * smooth(.4, .8, t.ao) * .34 * k)[:, None] * np.array([92, 91, 98.]); return c, None, .3 + .3 * e, 0 * v, 0 * v
-def rim(c, d, w, t, edge=(150, 142, 136), a=5.0):
+def rim(c, d, w, t, edge=(104, 122, 158), a=5.0):
     """A plate's raised border: d = distance to its edge. A soft light band on its top, a dark one inside it. The step
     itself is laid over with one plain tone, since the fine shape there breaks up into dots."""
     L = .45 + .75 * sun(t.n); ao = smooth(.1, .7, t.ao); E = np.asarray(edge, float) * np.clip(L, 0, 1.1)[:, None]; m = w - 6.5
-    pl = np.array([42., 40, 42]) * (.6 + .8 * sun(t.n))[:, None]; c = mix(c, c * 1.35 + 6, smooth(w, w - 3, d) * .8); c = mix(c, pl, smooth(13, 8, np.abs(d - w - 1)) * .95); c = mix(c, c * .45, smooth(w + 11, w + 5, d) * smooth(w - 3, w + 4, d) * .85)
+    pl = np.array([18., 22, 34]) * (.6 + .8 * sun(t.n))[:, None]; c = mix(c, c * 1.35 + 6, smooth(w, w - 3, d) * .8); c = mix(c, pl, smooth(13, 8, np.abs(d - w - 1)) * .95); c = mix(c, c * .45, smooth(w + 11, w + 5, d) * smooth(w - 3, w + 4, d) * .85)
     c = mix(c, E, smooth(a * 1.7, a * .4, np.abs(d - m)) * .80 * ao); return mix(c, E, smooth(a * 1.4, a * .5, np.abs(d - 2)) * .75 * ao)
 def crack(c, p, pts, w, edge=(134, 134, 139), seed=3, wob=9):
     from paint import line_dist
     q = p + (np.stack([noise(p, 26, seed + i, 2) for i in range(3)], 1) - .5) * wob; d, s = line_dist(q, np.array(pts, float)); r = w * (1 - .75 * s) * (.75 + .5 * noise(p, 14, seed + 5, 1)); c = mix(c, np.asarray(edge, float), smooth(r + 4, r + 1.5, d) * .45); return mix(c, np.array([8., 7, 8]), smooth(r + 1, r - .6, d) * .96)
 CR = None
-WARM = ((58, 42, 24), (148, 122, 80), (222, 194, 142), (255, 242, 204))
+def ember(c, gl, p, pts, w, seed=3, wob=14):
+    """A crack with fire in it."""
+    from paint import line_dist
+    q = p + (np.stack([noise(p, 26, seed + i, 2) for i in range(3)], 1) - .5) * wob; d, s = line_dist(q, np.array(pts, float)); r = w * (1 - .6 * s) * (.75 + .5 * noise(p, 14, seed + 5, 1)); c = mix(c, np.array([150., 44, 8]), smooth(r + 13, r, d) * .6); h = smooth(r + 1.2, r * .3, d); c = mix(c, ramp(h, (0, (190, 60, 8)), (.5, (255, 126, 20)), (1, (255, 206, 90))).astype(float), smooth(r + 1.5, r - .5, d)); return c, np.maximum(gl, .76 * h)
+WARM = ((74, 54, 34), (176, 148, 104), (242, 218, 170), (255, 252, 226))
 def shornp(t):
     c, *r = forged(t, tones=WARM, edge=(250, 242, 226), plate=60, line=.4); u = t.x["along"][t.calmed].mean(1); ph = (u * 21) % 1; g = smooth(.20, .05, np.minimum(ph, 1 - ph)) * smooth(.99, .93, u); c = mix(c, np.array([62., 40, 22]), g * .85); c = mix(c, np.array([250., 240, 220]) * (.55 + .5 * sun(t.n))[:, None], smooth(.22, .06, np.abs(ph - .30)) * smooth(.2, .6, t.ao) * .45)
     c = mix(c, c * [.62, .58, .56], smooth(.16, .0, u) * .8); return (c, *r)
 def hornp(t):
     t.p = unhorn(t.p)
-    c, *r = forged(t, tones=((24, 21, 20), (70, 64, 60), (118, 109, 101), (184, 174, 161)), edge=(238, 228, 212)); fc, al, sd = t.x["face"][t.calmed].mean(1), t.x["along"], t.x["side"]; c = mix(c * .92, c * 1.18, smooth(.25, .75, fc)); g = np.abs(fc - .5); c = mix(c, np.array([232., 222, 206]) * (.55 + .5 * sun(t.n))[:, None], smooth(.50, .06, g) * smooth(.15, .5, t.ao) * .85)
+    c, *r = forged(t, tones=((10, 12, 20), (30, 36, 54), (58, 68, 94), (108, 122, 154)), edge=(176, 190, 216)); fc, al, sd = t.x["face"][t.calmed].mean(1), t.x["along"], t.x["side"]; c = mix(c * .92, c * 1.18, smooth(.25, .75, fc)); g = np.abs(fc - .5); c = mix(c, np.array([150., 166, 198]) * (.55 + .5 * sun(t.n))[:, None], smooth(.50, .06, g) * smooth(.15, .5, t.ao) * .85)
     w = (noise(t.p, 44, 4, 1) - .5); gl = 0 * al
     for a0, k, s0 in ((.31, .0105, 1), (.20, .0085, -1), (.43, .0070, 1)):
         d = np.abs(al - a0 - .030 * w - .012 * np.sin(sd * 5 + a0 * 40)); ln = smooth(k * (1.05 - .3 * sd * s0) * .62, k * .25, d); c = mix(c, np.array([164., 163, 174]), smooth(k * 1.5, k * .8, d) * (1 - ln) * .5 * (fc > .4)); c = mix(c, np.array([7., 6, 7]), ln * .95); hot = smooth(k * .55, k * .15, d) * (fc > .4); c = mix(c, np.array([255., 138, 26]), hot * .95); c = mix(c, np.array([214., 84, 20]), smooth(k * 2.6, k * .6, d) * (1 - ln) * .45); gl = np.maximum(gl, .74 * hot)
     # little nicks along the bright edges
     nk = smooth(.80, .92, np.sin(al * 210 + 3 * w)) * smooth(.45, .2, g) ; c = mix(c, np.array([18., 17, 19]), 0 * nk); q = t.p - SC; uu, vv_, dn = q @ E1, q @ UP, q @ ND; rho = np.hypot(uu, vv_); ph0 = np.arctan2(-vv_, -uu) % math.tau; ph1 = -np.log(np.maximum(rho, 1) / (R0 * .69)) / KR; h = ((ph1 - ph0) / math.tau) % 1; on = smooth(R0 * .62, R0 * .50, rho) * smooth(-30, -5, dn) * (t.n @ ND > .25); gd = np.abs(h - .5) * math.tau * KR * rho; c = mix(c, np.array([22., 20, 26]), smooth(8.5, 4.5, gd) * on * .95); c = mix(c, np.array([238., 228, 212]), smooth(3.5, 1, np.abs(gd - 12.5)) * on * (h < .5) * .75); core = 0 * rho; c = mix(c, np.array([255., 120, 20]), core); gl = np.maximum(gl, core * .9); q = np.linalg.norm(q - (q @ ND)[:, None] * ND, axis=1); return (mix(c, np.array([15., 15, 17]) * (.5 + sun(t.n))[:, None], smooth(9, 5, q) * .9), r[0], r[1], gl, r[3])
-HT = ((15, 12, 15), (46, 38, 42), (84, 72, 77), (136, 122, 127))
+HT = ((14, 12, 15), (40, 35, 40), (72, 64, 70), (118, 108, 114))
 def hide(t, tones=HT):
     j = np.linalg.norm((np.abs(t.p) * [1, 0, 0] + t.p * [0, 1, 1] - [104, 156, 152]) / [84, 90, 62], axis=1); j = smooth(1.25, .75, j); q_ = unit(np.stack([t.p[:, 0] - 104 * np.sign(t.p[:, 0]), t.p[:, 1] - 146, np.full(len(t.p), 12.)], 1)); t.n = unit(t.n * (1 - j)[:, None] + q_ * j[:, None]); t.fine = t.fine * (1 - j); t.broad = t.broad * (1 - j); t.ao = t.ao * (1 - j) + .80 * j; t.near = np.maximum(t.near, j)      # no dark seam where the thigh meets the body
     big = noise(t.p, 80, t.seed + 1, 2); d1, d2, idn = cells(t.p, 34, t.seed + 3, .95, .35); f = np.clip(rel(t.fine, 97), -1, 1); b = np.clip(rel(t.broad, 95.5), -1, 1); ao = smooth(.08, .95, t.ao); v = .06 + .62 * sun(t.n) ** 1.3 + .16 * (big - .5) + .035 * (idn - .5) + .16 * b; v = v * (.14 + .86 * ao); c = ramp(v, *zip((0, .32, .60, .95), tones)).astype(float)
     c = mix(c, np.array([9., 6, 7]), np.clip(smooth(.25, .95, -f) * .6 + smooth(.42, .10, t.near) * .6, 0, 1)); c = mix(c, np.array([132., 118, 120]), smooth(.6, 1, f) * smooth(.3, .7, t.ao) * .3); return c, None, .14 + 0 * v, 0 * v, 0 * v
-HEADT = ((46, 40, 37), (108, 98, 90), (162, 150, 137), (222, 211, 194))
+LEGT = ((44, 37, 34), (98, 85, 76), (144, 128, 114), (196, 180, 160))
+def legp(t):      # dark where it leaves the body, pale toward the hoof
+    c, *r = hide(t, LEGT); d = hide(t)[0]; return (mix(c, d, smooth(120, 205, t.p[:, 2])), *r)
+HEADT = ((56, 42, 32), (134, 110, 88), (196, 172, 142), (248, 228, 194))
 def headp(t):
-    t.p = hin(t.p); c, *r = hide(t, HEADT); sn = smooth(-272, -300, t.p[:, 1]) * smooth(170, 156, t.p[:, 2]); g = forged(t, tones=((52, 45, 42), (126, 115, 106), (184, 172, 158), (238, 228, 212)))[0]; c = mix(c, g, sn * .8)
+    t.p = hin(t.p); c, *r = hide(t, HEADT); sn = smooth(-272, -300, t.p[:, 1]) * smooth(170, 156, t.p[:, 2]); g = forged(t, tones=((62, 46, 36), (150, 124, 100), (214, 190, 158), (255, 240, 212)))[0]; c = mix(c, g, sn * .8)
     for s in (1, -1):
         d = np.linalg.norm((t.p - EY0(s)) * [.8, .6, 1.1], axis=1); c = mix(c, np.array([176., 74, 14]), smooth(54, 28, d) * .6); n = np.linalg.norm((t.p - [s * 28, -350, 125]) * [1, .5, 1], axis=1); c = mix(c, np.array([8., 5, 6]), smooth(17, 11, n) * .85)
     return (c, *r)
 def bodyp(t): c, *r = hide(t); c = crack(c, t.p, onbody([(156, 118, 236), (152, 140, 216), (148, 156, 206), (140, 176, 176)]), 5, (92, 84, 85)); c = crack(c, t.p, onbody([(-150, 120, 226), (-148, 142, 206), (-140, 166, 180)]), 4.5, (92, 84, 85)); return (c, *r)
 def hoofp(y0):
-    def f(t): c, *r = forged(t, tones=((26, 23, 22), (78, 71, 66), (126, 116, 107), (184, 173, 160)), edge=(222, 212, 198), plate=30); z = t.p[:, 2]; c = mix(c, c * .55, smooth(10, 0, z) * .7); c = mix(c, np.array([150., 149, 159]), smooth(2.6, 1, np.abs(z - 9 - 4 * noise(t.p, 18, 5, 1))) * smooth(.3, .7, t.ao) * .5); return (c, *r)
+    def f(t): c, *r = forged(t, tones=((48, 40, 33), (124, 108, 90), (184, 166, 140), (238, 222, 192)), edge=(255, 244, 218), plate=30); z = t.p[:, 2]; c = mix(c, c * .55, smooth(10, 0, z) * .7); c = mix(c, np.array([150., 149, 159]), smooth(2.6, 1, np.abs(z - 9 - 4 * noise(t.p, 18, 5, 1))) * smooth(.3, .7, t.ao) * .5); return (c, *r)
     return f
 def capp(s, at=(122, -108, 178), r_=(104, 106, 104), ax=(.66, .06, .74), ang=1.34):
     A = frame(ax, (0, 1, 0))
     def f(t):
-        c, *r = forged(t); p = t.p * [s, 1, 1]; q = unit((p - np.array(at)) / np.array(r_)) @ A; a = np.arccos(np.clip(q[:, 2], -1, 1)); d = (ang - a) * 100; return (rim(c, d, 17, t), *r)
+        c, *r = forged(t); p = t.p * [s, 1, 1]; q = unit((p - np.array(at)) / np.array(r_)) @ A; a = np.arccos(np.clip(q[:, 2], -1, 1)); d = (ang - a) * 100; c = rim(c, d, 17, t); X, Y = A[:, 0], A[:, 1]; pt = lambda x, y: np.array(at) + unit(A @ np.array([x, y, 1.])) * np.array(r_) * 1.02; g = r[2]
+        for L, w in (([(-.9, .35), (-.35, .10), (.1, .32), (.55, .05), (1.0, .25)], 5.5), ([(.1, .32), (.18, -.25), (.0, -.75)], 4.5)): c, g = ember(c, g, p, [pt(*q) for q in L], w, seed=6)
+        return (c, r[0], r[1], g, r[3])
     return f
 def collarp(t):
     c, *r = forged(t); p = curve(CP, 1, n=400); from scipy.spatial import cKDTree
@@ -185,7 +194,7 @@ def saddlep(t):
     c, *r = forged(t, plate=50); p = t.p; w0 = (p[:, 1] - 62) / 96; tp = 396 - 66 * smooth(-1, 1.1, w0); hw = 158 - 6 * w0; a = np.arctan2(p[:, 0] / hw, (p[:, 2] - 236) / (tp - 236)); q = np.clip(np.abs(a) / 1.62, 0, 1); yl = 96 * (1 - .11 * q ** 4); d = np.minimum((1.62 * (1 - .13 * np.clip(np.abs(w0), 0, 1) ** 4) - np.abs(a)) * 150, yl - np.abs(p[:, 1] - 62)); in_ = smooth(24, 30, d); c = mix(c * 1.12, c * .78, in_); c = rim(c, d, 26, t)
     on = lambda *q: [sadd(np.array([u]), np.array([v]))[0] for u, v in q]
     for m in (0, 1): g = lambda u: 1 - u if m else u; c = crack(c, p, on((g(.74), .22), (g(.79), .42), (g(.77), .52), (g(.80), .78)), 6, seed=5 + m); c = crack(c, p, on((g(.79), .42), (g(.85), .36)), 4.5, seed=5 + m)
-    c = crack(c, p, on((.40, .20), (.46, .45), (.44, .60), (.52, .85)), 5, seed=2); return (c, *r)
+    c, g = ember(c, r[2], p, on((.40, .16), (.46, .40), (.42, .60), (.52, .86)), 6.5, seed=2); c, g = ember(c, g, p, on((.46, .40), (.60, .52), (.72, .44)), 5, seed=4); return (c, r[0], r[1], g, r[3])
 def onbody(pts):
     q = np.array(pts, float); d = unit(q - [0, 60, 220])
     for _ in range(30): q = q - d * BC_.field(q)[:, None] * .8
@@ -194,7 +203,7 @@ BT = lambda t: forged(t, tones=((40, 26, 16), (112, 72, 38), (182, 122, 64), (24
 def dim(f):      # full glow comes out speckled in the game
     def g(t): c, a, b, q, d = f(t); return c, a, b, .78 * q, d
     return g
-PAINT = {"sh_l": shornp, "sh_r": shornp, "horn": hornp, "head": headp, "body": bodyp, "tail": hide, "collar": collarp, "saddle": saddlep, "girth": forged, "bolts": BT, "pld_l": capp(1), "pld_r": capp(-1), "plu_l": capp(1, (116, -118, 252), (98, 98, 94), (.74, -.30, .60), 1.22), "plu_r": capp(-1, (116, -118, 252), (98, 98, 94), (.74, -.30, .60), 1.22), "rump": lambda t: forged(t), **{k + "_" + s: v for s in "lr" for k, v in (("leg", hide), ("back", hide), ("hoof", hoofp(0)), ("heel", hoofp(0)), ("cuff", forged), ("cufb", forged))}, "eye_l": dim(glow_eye(EY(1), 38)), "eye_r": dim(glow_eye(EY(-1), 38))}
+PAINT = {"sh_l": shornp, "sh_r": shornp, "horn": hornp, "head": headp, "body": bodyp, "tail": hide, "collar": collarp, "saddle": saddlep, "girth": forged, "bolts": BT, "pld_l": capp(1), "pld_r": capp(-1), "plu_l": capp(1, (116, -118, 252), (98, 98, 94), (.74, -.30, .60), 1.22), "plu_r": capp(-1, (116, -118, 252), (98, 98, 94), (.74, -.30, .60), 1.22), "rump": lambda t: forged(t), **{k + "_" + s: v for s in "lr" for k, v in (("leg", legp), ("back", legp), ("hoof", hoofp(0)), ("heel", hoofp(0)), ("cuff", forged), ("cufb", forged))}, "eye_l": dim(glow_eye(EY(1), 38)), "eye_r": dim(glow_eye(EY(-1), 38))}
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 20, 210)), ("head", 1, (0, -112, 296)), ("leg_l", 0, (126, -108, 205)), ("leg_r", 0, (-126, -108, 205)), ("back_l", 0, (108, 158, 190)), ("back_r", 0, (-108, 158, 190)), ("tail", 1, (0, 206, 298)), ("eyes", 2, (0, -304, 189)), ("hoof_l", 3, (130, -114, 58)), ("hoof_r", 4, (-130, -114, 58)), ("heel_l", 5, (110, 180, 58)), ("heel_r", 6, (-110, 180, 58))]
 
 if __name__ == "__main__": print({p.name: len(p.lo.F) for p in parts} if hasattr(parts[0], "lo") else [k for k in vars(parts[0])])

@@ -28,7 +28,7 @@ def cape():
     c = Clay(18).ball((0, 8, 622), (86, 64, 62)).ball((0, 8, 594), (107, 79, 44)); c.cap((0, 22, 652), (0, 14, 630), 34, 52, k=18)
     for a, l, w in ((F - 1.05, 34, 20), (F - .55, 62, 18), (F - .08, 22, 16), (F + .40, 88, 20), (F + .95, 54, 19), (F + 1.40, 26, 17), (.30, 60, 20), (.82, 78, 18), (1.30, 36, 17), (1.72, 102, 22), (2.20, 44, 18), (2.62, 84, 20), (3.10, 46, 19), (-2.72, 26, 17)):
         u = np.array([math.cos(a), math.sin(a)]); q = lambda r, z: [107 * r * u[0], 8 + 79 * r * u[1], z]; c.line([q(.80, 586), q(.93, 558), q(.965, 558 - (l - 20) * .55), q(.955, 578 - l)], [17, 15, w * .66, w * .94], k=13)
-    return clay(c, 780, 2.2, 1)
+    return clay(c, 700, 2.2, 1)
 CRW = [(F, .42, 26), (F - .55, .24, 40), (F + .62, .26, 44), (F + 1.18, .26, 84), (.10, .28, 46), (.62, .27, 78), (1.12, .22, 34), (1.62, .26, 96), (2.12, .24, 48), (2.62, .27, 72), (3.12, .26, 36), (-2.62, .27, 82), (-2.12, .24, 44)]
 def crown_(p): return p[:, 2] - (800 - table(lambda a: lobes(a, CRW), np.arctan2(p[:, 1] - 2, p[:, 0]), .03)) - 14 * smooth(-30, -100, p[:, 1])      # the melted candle over the hood: how far inside its edge
 def hood():
@@ -65,10 +65,24 @@ def hand_r():
     for i in range(4): a = -.5 + i * .33; x, y = -180 - 16 * math.cos(a * 2) + i * 5, -168 + i * 9; c.line([(x + 8, y + 4, 568), (x - 5, y - 9, 546), (x + 6, y - 2, 526)], [10, 10, 8.5], k=3)
     return clay(c, 230, 1.8, 1)
 LX, LY = -187, -170
+import copy
+HK, HP = 1.20, np.array([0, 6, 676.]); LK, LP = 1.46, np.array([LX, LY, 440.])      # a bigger hood and a much bigger lamp than the sheet: they have to be read from 20 m away
+def big(pr, k, at):
+    out = []
+    for m in pr: q = m.copy(); q.V = at + (m.V - at) * k; out.append(q)
+    return tuple(out)
+def back(fn, k, at):      # the paint is told where the spot was before it grew
+    def f(t): q = copy.copy(t); q.p = at + (t.p - at) / k; return fn(q)
+    return f
+def eye(s):      # hollow, with one small candle flame deep in the hood instead of a face; the second piece is its glow below
+    c = Clay(3)
+    if s > 0: c.line([(0, -66, 694), (0, -66, 706), (1, -66, 722), (-1, -66, 742)], [7, 12, 8, 1.5])
+    else: c.ball((0, -60, 690), (13, 9, 5))
+    return clay(c, 60 if s > 0 else 30, 1.0, 1)
 cap_ = turned([(0, 434), (16, 432), (23, 418), (22, 404), (16, 398), (40, 392), (58, 372), (63, 354), (63, 344), (0, 344)], [0, 6, 8, 6, 2, 8, 6, 2, 2, 0], (LX, LY, 0), seg=14, arc=0)
 bowl = turned([(0, 200), (13, 205), (16, 218), (9, 230), (40, 240), (58, 260), (66, 266), (66, 281), (46, 284), (0, 284)], [0, 6, 6, 2, 8, 3, 3, 3, 2, 0], (LX, LY, 0), seg=14, arc=0)
 bars = group([limb([(LX + 46 * math.cos(a), LY + 46 * math.sin(a), 280), (LX + 57 * math.cos(a), LY + 57 * math.sin(a), 314), (LX + 48 * math.cos(a), LY + 48 * math.sin(a), 350)], [5, 5, 5], lo=3, seg=5, round_=(False, False)) for a in np.arange(5) * math.tau / 5 + .63])
-gem = turned([(0, 280), (31, 313), (0, 346)], 0, (LX, LY, 0), seg=7, hseg=7)
+gem = turned([(0, 274), (40, 312), (0, 350)], 0, (LX, LY, 0), seg=7, hseg=7)
 studs = group([turned([(12, -3), (10, 5), (0, 9)], [0, 3, 0], (LX + 57 * math.cos(a), LY + 57 * math.sin(a), 371), (math.cos(a), math.sin(a), .4), seg=6, arc=0) for a in np.arange(5) * math.tau / 5 - 1.57])
 chain = links((LX + 3, LY + 4, 528), 4, 13, 5, 28)
 A = np.linspace(0, math.tau, 28, endpoint=False); ringp = lambda z, k: np.stack([67 * k * np.cos(A), -1 + 65 * k * np.sin(A), z + 3 * np.sin(A * 2)], 1)
@@ -77,18 +91,18 @@ knot = group([turned([(0, -20), (12, -16.5), (20, 0), (12, 16.5), (0, 20)], [0, 
 tassel = turned([(0, 390), (13, 387), (19, 372), (24, 306), (20, 299), (0, 302)], [0, 4, 6, 3, 2, 0], (20, -88, 0), seg=10, arc=1)
 def robe_w(V):
     k = smooth(440, 130, V[:, 2]) * .95; l = smooth(-60, 60, V[:, 0]); return [("body", 1 - k), ("hem_l", k * l), ("hem_r", k * (1 - l))]
-parts = [Part("robe", robe, "robe", robe_w, 1.0, sheet=60, reach=22), Part("inner", inner, "robe", robe_w, .6), Part("cape", cape(), "wax", "body", 1.05), Part("hood", hood(), "wax", "head", 1.2, reach=20),
-         Part("boot_l", boot(), "boot", "leg_l", .8), Part("boot_r", mirrored(boot()), "boot", "leg_r", .8), Part("sole_l", sole(), "boot", "leg_l", .7), Part("sole_r", mirrored(sole()), "boot", "leg_r", .7), Part("sleeve_l", SLL, "robe", bend_weights((.3, 0, -.95), (86, 4, 524), 24, "arm_l", "fore_l"), 1, sheet=50), Part("sleeve_r", SLR, "robe", bend_weights((-.6, -.7, 0), (-92, -40, 556), 22, "arm_r", "fore_r"), 1, sheet=50),
-         Part("hand_l", hand_l(), "wax", "fore_l", 1.1), Part("hand_r", hand_r(), "wax", "fore_r", 1.1), Part("chain", chain, "iron", "lamp", .8), Part("cap", cap_, "iron", "lamp", 1.1), Part("bowl", bowl, "iron", "lamp", 1.1), Part("bars", bars, "iron", "lamp", .8), Part("gem", gem, "gem", "lamp", 1.2, noao=True), Part("studs", studs, "iron", "lamp", .8),
+parts = [Part("robe", robe, "robe", robe_w, 1.0, sheet=60, reach=22), Part("inner", inner, "robe", robe_w, .6), Part("cape", cape(), "wax", "body", 1.05), Part("hood", big(hood(), HK, HP), "wax", "head", 1.2, reach=20),
+         Part("eye_l", big(eye(1), HK, HP), "glow", "head", 1.4, noao=True), Part("eye_r", big(eye(-1), HK, HP), "glow", "head", 1.4, noao=True), Part("boot_l", boot(), "boot", "leg_l", .8), Part("boot_r", mirrored(boot()), "boot", "leg_r", .8), Part("sole_l", sole(), "boot", "leg_l", .7), Part("sole_r", mirrored(sole()), "boot", "leg_r", .7), Part("sleeve_l", SLL, "robe", bend_weights((.3, 0, -.95), (86, 4, 524), 24, "arm_l", "fore_l"), 1, sheet=50), Part("sleeve_r", SLR, "robe", bend_weights((-.6, -.7, 0), (-92, -40, 556), 22, "arm_r", "fore_r"), 1, sheet=50),
+         Part("hand_l", hand_l(), "wax", "fore_l", 1.1), Part("hand_r", hand_r(), "wax", "fore_r", 1.1), Part("chain", chain, "iron", "lamp", .8), Part("cap", big(cap_, LK, LP), "iron", "lamp", 1.1), Part("bowl", big(bowl, LK, LP), "iron", "lamp", 1.1), Part("bars", big(bars, LK, LP), "iron", "lamp", .8), Part("gem", big(gem, LK, LP), "gem", "lamp", 1.2, noao=True), Part("studs", big(studs, LK, LP), "iron", "lamp", .8),
          Part("belt", belt, "ropeb", "body", .9), Part("knot", knot, "bead", "body", .9), Part("tassel", tassel, "bead", "tassel", .9)]
 IRON = dict(tones=[(66, 26, 10), (128, 60, 24), (184, 98, 42), (246, 152, 72)], edge=(255, 200, 112), dark=(34, 11, 6)); BOOTC = dict(tones=[(50, 21, 10), (98, 46, 22), (138, 72, 38), (186, 106, 58)], edge=(230, 142, 80), dark=(30, 11, 7)); BEAD = dict(tones=[(118, 54, 12), (184, 100, 28), (224, 140, 52), (250, 184, 96)], edge=(255, 206, 122), dark=(70, 28, 8))
-WX = lambda t, soft=.16: wax(t, [(116, 52, 12), (198, 112, 34), (236, 162, 68), (255, 208, 118)], (236, 120, 24), (96, 40, 10), soft=soft, curve=.22)
+WX = lambda t, soft=.16: wax(t, [(116, 72, 32), (208, 166, 102), (248, 222, 164), (255, 248, 210)], (246, 206, 132), (70, 42, 22), soft=soft, curve=.22)
 def plum(t):
-    c, *r = heavy(t, [(26, 14, 18), (68, 47, 54), (106, 79, 85), (150, 115, 115)], (190, 138, 122), (13, 6, 8)); return (c, *r)
+    c, *r = heavy(t, [(16, 9, 32), (42, 26, 70), (74, 50, 112), (126, 98, 168)], (188, 158, 226), (8, 4, 15)); return (c, *r)
 iron_ = lambda t: iron(t, IRON['tones'], IRON['edge'], IRON['dark'], plate=140, rust=.12, gloss=.9)
 def robep(t):
     c, *r = with_wax(plum, robe_edge, None)(t) if False else plum(t); v = V_(ang(t.p)); o = outside(t.p, t.n); c = c * (1 - .50 * smooth(.42, .06, v) * smooth(500, 330, t.p[:, 2]) * o)[:, None] * (1 - .45 * (1 - o))[:, None]
-    k = robe_edge(t.p) + 5 * (noise(t.p, 20, 9, 1) - .5); w = WX(t, .45)[0] * (1 - .30 * smooth(.42, .06, v))[:, None]; c = mix(c, c * .42, smooth(-12, -1, k) * .75); c = mix(c, w, smooth(-1, 1, k)); return (mix(c, np.array([255, 216, 142.]), smooth(.5, 2.5, k) * smooth(8, 4, k) * .32 * o), *r)
+    k = robe_edge(t.p) + 5 * (noise(t.p, 20, 9, 1) - .5); w = WX(t, .45)[0] * (1 - .30 * smooth(.42, .06, v))[:, None]; c = mix(c, c * .42, smooth(-12, -1, k) * .75); c = mix(c, w, smooth(-1, 1, k)); return (mix(c, np.array([255, 250, 224.]), smooth(.5, 2.5, k) * smooth(8, 4, k) * .5 * o), *r)
 def inside(P0, P1, sl, up):
     """Paint for a sleeve: wax at its mouth with tongues up the cloth, dark inside."""
     from scipy.spatial import cKDTree
@@ -98,13 +112,14 @@ def inside(P0, P1, sl, up):
         c = mix(c, c * .42, smooth(-10, -1, k) * .75); c = mix(c, WX(t)[0], smooth(-1, 1, k)); c = mix(c, np.array([255, 216, 142.]), smooth(.5, 2, k) * smooth(7, 3.5, k) * .3); inn = smooth(.1, -.3, (t.n * unit(rad)).sum(1)) * smooth(5, 16, d); return (mix(c, np.array([36, 18, 18.]) * (.4 + .8 * t.ao)[:, None], inn * .85), *r)
     return f
 def hoodp(t):
-    c, *r = WX(t); q = t.p; k = crown_(q); o = smooth(-.1, .3, (t.n * unit(q - [0, 0, 720])).sum(1)); c = mix(c, c * [.50, .40, .34], smooth(-13, -1, k) * smooth(1, -1, k) * .85 * o); c = mix(c, np.array([255, 226, 156.]), smooth(1, 4, k) * smooth(13, 7, k) * .40 * o); d = np.sqrt((q[:, 0] / 37) ** 2 + ((q[:, 2] - 700) / 64) ** 2); face = (t.n * unit(q - [0, -40, 700])).sum(1); inn = smooth(.12, -.12, face) * smooth(1.18, 1.0, d) * (q[:, 1] < 20); dk = np.array([46, 19, 9.]) * (.35 + .9 * smooth(-40, -100, q[:, 1]))[:, None]; return (mix(c, dk, inn), *r)
+    c, *r = WX(t); q = t.p; k = crown_(q); o = smooth(-.1, .3, (t.n * unit(q - [0, 0, 720])).sum(1)); c = mix(c, c * [.50, .40, .34], smooth(-13, -1, k) * smooth(1, -1, k) * .85 * o); c = mix(c, np.array([255, 226, 156.]), smooth(1, 4, k) * smooth(13, 7, k) * .40 * o); d = np.sqrt((q[:, 0] / 37) ** 2 + ((q[:, 2] - 700) / 64) ** 2); face = (t.n * unit(q - [0, -40, 700])).sum(1); inn = smooth(.12, -.12, face) * smooth(1.18, 1.0, d) * (q[:, 1] < 20); dk = np.array([46, 19, 9.]) * (.35 + .9 * smooth(-40, -100, q[:, 1]))[:, None]; glo = np.exp(-np.min([((q[:, 0] - s * 17) / 17) ** 2 + ((q[:, 2] - 716) / 14) ** 2 for s in (1, -1)], 0)) * smooth(-10, -50, q[:, 1]); dk = dk * .5 + np.array([120., 62, 12]) * glo[:, None]; return (mix(c, dk, inn), *r)
+def eyep(t): d = np.abs(t.p[:, 2] - t.p[:, 2].mean()) / 14; return ramp(d, (0, (255, 252, 214)), (.6, (255, 232, 120)), (1.1, (255, 170, 40))).astype(float), None, 0 * d, .78 + 0 * d, 0 * d
 BD = lambda t: wax(t, [(96, 40, 8), (176, 92, 24), (222, 142, 54), (254, 196, 104)], (220, 110, 24), (70, 28, 8), gloss=1.0)
 def tasp(t): c, *r = BD(t); a = np.arctan2(t.p[:, 1] + 88, t.p[:, 0] - 20); return (c * (1 - .5 * smooth(.35, .05, np.abs((a * 9 / math.tau) % 1 - .5) * 2) * (t.p[:, 2] < 368))[:, None], *r)
 def gem_paint(t): d = (t.n @ unit(np.array([-.3, -.7, .6]))); z = np.abs(t.p[:, 2] - 313) / 33; c = ramp(.5 + .4 * d - .25 * z, (0, (255, 124, 4)), (.40, (255, 178, 18)), (.70, (255, 216, 56)), (1, (255, 246, 150))).astype(float); return c, None, 0 * d, 1 + 0 * d, 0 * d
 def lampglow(fn, z0, r):      # the light of the gem on the iron round it
     def f(t): c, a, g, e, m = fn(t); k = np.exp(-((t.p[:, 2] - z0) / r) ** 2) * smooth(.3, -.5, (t.n * unit(t.p - [LX, LY, z0])).sum(1)); return mix(c, np.array([255., 150, 34]), k * .85), a, g, np.maximum(e, k * .75), m
     return f
-PAINT = {"robe": robep, "inner": lambda t: heavy(t, [(18, 10, 15), (46, 31, 40), (74, 54, 63), (108, 82, 88)], dark=(8, 4, 6)), "cape": lambda t: (lambda c, *r: (mix(c, np.array([30, 12, 7.]), smooth(612, 650, t.p[:, 2]) * smooth(46, 34, np.abs(t.p[:, 0])) * smooth(0, -30, t.p[:, 1])), *r))(*WX(t)), "hood": hoodp, "hand_l": lambda t: WX(t, .35), "hand_r": lambda t: WX(t, .35), "sleeve_l": inside((62, 4, 596), (120, 4, 398), SLL, (1, 0, .2)), "sleeve_r": inside((-54, 4, 590), (-128, -96, 484), SLR, (0, 0, 1)),
-         **{k: iron_ for k in ("chain", "studs")}, "cap": lampglow(iron_, 334, 30), "bowl": lampglow(iron_, 294, 30), "bars": lampglow(iron_, 313, 34), "gem": gem_paint, "belt": lit(lambda t: mats.ropes(t, **{**mats.ROPE, "tones": BEAD["tones"]}), 1.1), "knot": BD, "tassel": tasp, **{k: lambda t: heavy(t, BOOTC["tones"], BOOTC["edge"], BOOTC["dark"]) for k in ("boot_l", "boot_r")}, **{k: lambda t: heavy(t, [(30, 12, 7), (66, 30, 15), (98, 48, 25), (140, 76, 42)], (190, 112, 62), (18, 7, 4)) for k in ("sole_l", "sole_r")}}
+PAINT = {"robe": robep, "inner": lambda t: heavy(t, [(18, 10, 15), (46, 31, 40), (74, 54, 63), (108, 82, 88)], dark=(8, 4, 6)), "cape": lambda t: (lambda c, *r: (mix(c, np.array([30, 12, 7.]), smooth(612, 650, t.p[:, 2]) * smooth(46, 34, np.abs(t.p[:, 0])) * smooth(0, -30, t.p[:, 1])), *r))(*WX(t)), "hood": back(hoodp, HK, HP), "eye_l": eyep, "eye_r": eyep, "hand_l": lambda t: WX(t, .35), "hand_r": lambda t: WX(t, .35), "sleeve_l": inside((62, 4, 596), (120, 4, 398), SLL, (1, 0, .2)), "sleeve_r": inside((-54, 4, 590), (-128, -96, 484), SLR, (0, 0, 1)),
+         **{k: iron_ for k in ("chain", "studs")}, "cap": back(lampglow(iron_, 334, 34), LK, LP), "bowl": back(lampglow(iron_, 294, 34), LK, LP), "bars": back(lampglow(iron_, 313, 38), LK, LP), "gem": back(gem_paint, LK, LP), "belt": lit(lambda t: mats.ropes(t, **{**mats.ROPE, "tones": BEAD["tones"]}), 1.1), "knot": BD, "tassel": tasp, **{k: lambda t: heavy(t, BOOTC["tones"], BOOTC["edge"], BOOTC["dark"]) for k in ("boot_l", "boot_r")}, **{k: lambda t: heavy(t, [(30, 12, 7), (66, 30, 15), (98, 48, 25), (140, 76, 42)], (190, 112, 62), (18, 7, 4)) for k in ("sole_l", "sole_r")}}
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 440)), ("head", 1, (0, 6, 662)), ("arm_l", 1, (62, 4, 592)), ("fore_l", 3, (86, 4, 524)), ("arm_r", 1, (-54, 4, 588)), ("fore_r", 5, (-92, -40, 556)), ("leg_l", 0, (62, 10, 150)), ("leg_r", 0, (-62, 10, 150)), ("lamp", 6, (-184, -166, 536)), ("hem_l", 1, (40, 0, 420)), ("hem_r", 1, (-40, 0, 420)), ("tassel", 1, (20, -86, 392))]

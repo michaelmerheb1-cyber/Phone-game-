@@ -31,7 +31,7 @@ LINES = [(s1, r1), (s2, r2), (crest_, crr), (curlR, clr), (curlL, cll), (lobeL, 
 # the body is one thick lock of smoke: strands side by side that all swing the same way, so every view shows long S folds
 TAU_ = 2 * math.pi
 def pch(*v): return PchipInterpolator(*zip(*v))
-WID = pch((0, 3), (40, 9), (100, 21), (170, 38), (260, 56), (360, 66), (460, 66), (540, 66), (620, 92), (700, 122), (780, 128), (850, 106), (900, 70), (940, 34))
+WID = pch((0, 3), (40, 9), (100, 21), (170, 38), (260, 56), (360, 66), (460, 66), (520, 70), (600, 100), (680, 132), (760, 138), (840, 114), (900, 70), (940, 34))
 AMP = pch((0, 0), (40, 8), (100, 28), (180, 44), (300, 50), (450, 44), (600, 34), (750, 28), (900, 30), (940, 28))
 PHA = pch((0, 0), (100, .62), (200, 1.12), (320, 1.62), (450, 2.12), (600, 2.68), (760, 3.22), (940, 3.80))
 MID = pch((0, 0), (300, 6), (480, 10), (620, 26), (740, 44), (860, 54), (940, 70))
@@ -48,18 +48,22 @@ curlB, clb = cv([(70, 120, 700), (112, 146, 734), (124, 150, 784), (106, 146, 82
 curlL, cll = cv([(84, 50, 850), (128, 46, 826), (140, 36, 780), (122, 26, 744), (102, 22, 752)], [44, 40, 32, 18, 6], 18)
 lobeL, lbl = cv([(100, 50, 740), (142, 36, 712), (134, 24, 664), (96, 20, 632)], [40, 38, 32, 20], 14)
 wisp, wsr = cv([(-60, 30, 590), (-108, 22, 604), (-136, 14, 636), (-134, 6, 662), (-122, 2, 660)], [34, 24, 15, 8, 3], 16)
-LINES = SN + [(crest_, crr), (curlR, clr), (curlB, clb), (curlL, cll), (lobeL, lbl), (wisp, wsr)]
+LINES = SN + [(crest_, crr), (curlR, clr), (curlB, clb), (curlL, cll)]
 def smoke():
-    c = Clay(3.5); z = np.linspace(20, 900, 40); c.line(mid(z), WID(z) * .62)
+    c = Clay(3.5); z = np.linspace(20, 900, 40); c.line(mid(z), WID(z) * (.62 + .17 * smooth(520, 640, z)))
     for p, r in LINES: c.line(p, r)
     c.box((0, 0, -30), (50, 50, 30), 0, k=1, cut=True); return clay(c, 3900, 2.4, 1)
 # the mask: four pieces of a pointed bronze oval, one of them gone
 def sx(q): return np.array([(x - 303, 1000 - r) for x, r in q], float)
+MX, MZ = 1.20, 1.24
 PC = [sx([(212, 261), (221, 230), (243, 200), (272, 180), (304, 172), (336, 175), (332, 191), (311, 203), (319, 231), (300, 253), (280, 276), (252, 266), (232, 267)]),
       sx([(212, 273), (234, 273), (252, 273), (275, 284), (289, 305), (284, 322), (297, 341), (283, 385), (254, 364), (231, 335), (217, 303)]),
       sx([(290, 284), (307, 262), (324, 240), (348, 235), (357, 259), (374, 268), (394, 259), (394, 285), (384, 317), (365, 346), (339, 371), (326, 346), (305, 334), (296, 322), (299, 303)]),
       sx([(302, 344), (320, 351), (332, 377), (302, 398), (286, 387)])]
-def dome(x, z): r = np.clip((x / 96) ** 2 + ((z - 716) / 116) ** 2, 0, 1.4); return -146 + 52 * r ** 1.05
+def grow_(p):      # a bigger mask that runs to a point at the chin
+    x, z = p[:, 0], p[:, 1] - 716; k = np.clip(-z / 116, 0, 1); return np.stack([x * MX * (1 - .30 * k ** 1.4), 722 + z * MZ * (1 + .14 * k)], 1)
+PC = [grow_(p) for p in PC]
+def dome(x, z): r = np.clip((x / (96 * MX)) ** 2 + ((z - 716) / (116 * MZ)) ** 2, 0, 1.5); return -156 + 54 * r ** 1.05
 def piece(pts, tilt=0):
     c = pts.mean(0)
     def one(hi):
@@ -95,17 +99,21 @@ def smk(t, flow=None):
     tip = smooth(.10, .35, t.ao); r0 = np.linalg.norm(q, axis=1); g2 = np.stack([np.cos(a) * 90, np.sin(a) * 90, s * .10 + k_ * 170], 1); f2 = noise(g2, 34, 21, 2); f3 = noise(g2, 20, 33, 1); on = smooth(.42, .62, noise(np.stack([s * .7, k_ * 90, 40 * np.cos(a)], 1), 60, 5, 1))
     side = smooth(.15, .75, (unit(q) * lead).sum(1))      # thin wisps that run with the smoke, more of them where it faces up and out. No single line down the middle, that reads as shine
     fine_ = smooth(.075, .0, np.abs(f2 - .5)) ** 1.3 * on; hair = smooth(.09, .0, np.abs(f3 - .52)) * .5; edge = np.clip(fine_ * .9 + hair * .45, 0, 1) * (.25 + .75 * side) * tip * (flow is None); low_ = smooth(190, 20, t.p[:, 2])
-    c = mix(c, np.array([66., 58, 72]), side * tip * .34); c = mix(c, np.array([118., 110, 126]), low_ * .55); c = mix(c, np.array([196., 184, 196]), edge * .62); return c, None, 0 * vv, .45 * edge + .10 * low_, 0 * vv
+    up_ = smooth(.15, .85, t.n[:, 2]) * smooth(560, 700, t.p[:, 2]) * (.35 + .65 * st) * tip; rim_ = smooth(.55, .95, np.abs(t.n[:, 0])) * smooth(560, 420, t.p[:, 2]) * (.3 + .7 * st) * tip; c = mix(c, np.array([66., 58, 72]), side * tip * .34); c = mix(c, np.array([150., 140, 176]), np.clip(up_ * .62 + rim_ * .55, 0, 1) * (flow is None)); c = mix(c, np.array([118., 110, 126]), low_ * .55); c = mix(c, np.array([196., 184, 196]), edge * .62); return c, None, 0 * vv, .45 * edge + .10 * low_ + .10 * (up_ + rim_) * (flow is None), 0 * vv
 AP = np.array([(70, 14, 600), (104, 6, 560), (112, -6, 526), (166, -46, 484), (192, -84, 432), (200, -108, 380), (204, -120, 320), (200, -124, 240)], float); AF = [(cKDTree(curve(AP, 4)), curve(AP, 4), np.full(len(curve(AP, 4)), 20.))]
 AFR = [(cKDTree(AF[0][1] * [-1, 1, 1]), AF[0][1] * [-1, 1, 1], AF[0][2])]
 def armp(fl):
-    def f(t): c, *r = smk(t, fl); L = sun(t.n) ** 1.5 * smooth(.4, .8, t.ao); out = smooth(.1, .8, t.n[:, 2]) ; c = mix(c, np.array([96., 76, 74]), out * L * .42); k = smooth(640, 560, t.p[:, 2]); return (c * (.5 + .5 * k)[:, None], *r)
+    def f(t): c, *r = smk(t, fl); L = sun(t.n) ** 1.5 * smooth(.4, .8, t.ao); out = smooth(.1, .8, t.n[:, 2]) ; claw = smooth(330, 240, t.p[:, 2]); c = mix(c, np.array([112., 102, 134]), np.clip(.06 + .50 * L + .20 * claw, 0, .8) * smooth(.15, .6, t.ao)); c = mix(c, np.array([196., 188, 216]), np.clip(out * L * .7 + claw * .35, 0, 1) * smooth(.3, .7, t.ao)); k = smooth(640, 560, t.p[:, 2]); return c * (.5 + .5 * k)[:, None], r[0], r[1], .14 * smooth(.3, .7, t.ao) * np.clip(L + claw, 0, 1), r[3]
     return f
+def eyes_(x, h):
+    """How far outside the two slanted eye holes, in units: negative inside."""
+    ax = np.abs(x) - 53; z = h - 730; c_, s_ = math.cos(.42), math.sin(.42); u = ax * c_ + z * s_; v = -ax * s_ + z * c_; half = np.where(v > 0, 13.0, 25.0) * np.clip(1 - (u / 47) ** 2, 0, 1) ** .7; return np.maximum(np.abs(v) - half, np.abs(u) - 47)
 def maskp(t):
     c, *z = iron(t, [(56, 20, 6), (150, 74, 24), (212, 120, 46), (255, 182, 88)], (222, 136, 62), (30, 10, 3), plate=30, gloss=1.0, rust=.24, dent=.6); x, h = t.p[:, 0], t.p[:, 2]; L = (.5 + .6 * sun(t.n))[:, None]; d = np.full(len(x), 1e9)
     d1, d2, idn = __import__("paint").cells(t.p, 26, t.seed, .9, .2); c = c * (.90 + .24 * idn)[:, None]      # hammered facets
     for P in PC: q = np.stack([P[:, 0], 0 * P[:, 0], P[:, 1]], 1); q = np.concatenate([q, q[:1]]); d = np.minimum(d, line_dist(np.stack([x, 0 * x, h], 1), q)[0])
     fr = t.n[:, 1] < -.35; c = mix(c, np.array([246., 184, 106]) * L, smooth(2.8, 1.0, d) * fr * (.55 + .45 * smooth(.35, .6, noise(t.p, 18, 5, 1)))); c = mix(c, np.array([70., 26, 8]), smooth(3, 5, d) * smooth(10, 6.5, d) * fr * .40)
-    c = mix(c, np.array([88., 36, 12]), (~fr) * .55); rr = np.sqrt((x / 96) ** 2 + ((h - 716) / 116) ** 2); c = mix(c, np.array([84., 32, 10]), smooth(.035, .015, np.abs(rr - .84)) * fr * .6); c = mix(c, np.array([255., 206, 130]) * L, smooth(.03, .012, np.abs(rr - .885)) * fr * .4); return c, z[0], z[1], .55 * fr * smooth(.2, .6, t.ao), z[3]
+    c = mix(c, np.array([88., 36, 12]), (~fr) * .55); rr = np.sqrt((x / (96 * MX)) ** 2 + ((h - 716) / (116 * MZ)) ** 2); c = mix(c, np.array([84., 32, 10]), smooth(.035, .015, np.abs(rr - .84)) * fr * .6); c = mix(c, np.array([255., 206, 130]) * L, smooth(.03, .012, np.abs(rr - .885)) * fr * .4); g = .42 * fr * smooth(.2, .6, t.ao); e = eyes_(x, h); bro = smooth(24, 10, e) * smooth(-4, 14, h - 730 + (np.abs(x) - 53) * -.44); c = mix(c, c * .38, smooth(20, 7, e) * fr * .75); c = mix(c, np.array([255., 206, 130]) * L, bro * smooth(9, 12, e) * fr * .5)
+    c = mix(c, np.array([10., 7, 14]), smooth(11, 7, e) * fr); lit_ = smooth(1.5, -2.5, e) * fr; c = mix(c, np.array([206., 230, 255]), lit_); c = mix(c, np.array([250., 253, 255]), smooth(-4, -9, e) * fr); g = g * (1 - smooth(9, 4, e)) + .77 * lit_; return c, z[0], z[1], g, z[3]
 PAINT = {"smoke": smk, "mask": maskp, "arm_l": armp(AF), "arm_r": armp(AFR)}
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 6, 440)), ("head", 1, (0, 20, 600)), ("crest", 2, (20, 90, 900)), ("mask", 2, (0, -120, 716)), ("tail1", 1, (0, 4, 360)), ("tail2", 5, (0, 0, 170)), ("arm_l", 1, (74, 12, 596)), ("fore_l", 7, (116, -8, 522)), ("arm_r", 1, (-74, 12, 596)), ("fore_r", 9, (-116, -8, 522))]

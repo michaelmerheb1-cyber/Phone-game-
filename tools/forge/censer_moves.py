@@ -21,7 +21,7 @@ class Monk(Two):
             p["leg_" + sd] = (R(30 * kn * (1 - tip), 0, 8 * h * kn), np.array([8 * h * kn, 60 * kn * (1 - tip), 0]), (1, 1, 1 - .30 * kn * (1 - tip))); p["hem_" + sd] = (R(-6 * kn * (1 - tip)), np.array([0, 0, (drop - 60) * kn * (1 - tip) * .18]), (1 + .18 * kn * (1 - .6 * tip), 1 + .18 * kn * (1 - .6 * tip), sq))
         if t <= .44: s.lamp(p, 16 * g * math.sin(t * 20) + 10 * kn, 8 * w)
         else:      # the lamp lies down beside his hand
-            k = smooth_((t - .44) / .3); G, T, _, _ = s.rig.solve(p); L = s.i["lamp"]; q = s.rig.par[L]; at = T[q] + G[q] @ (s.at[L] - s.at[q]); lie = R(-84, 0, -20); wv = R(0) if k <= 0 else R(-84 * k, 0, -20 * k); z = max(at[2], 62 * k); p["lamp"] = (G[q].T @ wv, G[q].T @ np.array([0, 0, max(z - at[2], (1 - k) * max(0, 330 - at[2]))]))
+            k = smooth_((t - .44) / .3); G, T, _, _ = s.rig.solve(p); L = s.i["lamp"]; q = s.rig.par[L]; at = T[q] + G[q] @ (s.at[L] - s.at[q]); lie = R(-84, 0, -20); wv = R(0) if k <= 0 else R(-84 * k, 0, -20 * k); z = max(at[2], 94 * k); p["lamp"] = (G[q].T @ wv, G[q].T @ np.array([0, 0, max(z - at[2], (1 - k) * max(0, 330 - at[2]))]))
         return p
 def smooth_(u): u = min(1, max(0, u)); return u * u * (3 - 2 * u)
 def clips(rig):

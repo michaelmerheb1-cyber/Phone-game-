@@ -1,13 +1,14 @@
 """The ice lancer: a drilled knight. The lance goes where the move wants it, his hands hold on to it."""
 from crowdmoves import *
-LX, LY, HZ, BREAK = -155, -135, 532., 452.; H = 857; HOLD = np.array([LX, LY, HZ]); LEFT = np.array([134, -14, 356.]); PV = np.array([LX, LY, BREAK])
+LX, LY, HZ, BREAK = -204.4, -164., 420.8, 364.7; H = 857; HOLD = np.array([LX, LY, HZ]); LEFT = np.array([179, -19, 254.]); PV = np.array([LX, LY, BREAK])
 def mixR(a, b, k):
     from scipy.spatial.transform import Rotation as Ro; r = Ro.from_matrix(a.T @ b).as_rotvec(); return a @ Ro.from_rotvec(r * k).as_matrix()
 class Lancer(Two):
-    def give(s, p, at, W, grip=HZ, left=None, hint=(-1, .5, -.55), lhint=(1, .2, -.6)):
+    def give(s, p, at, W, grip=HZ, left=None, hint=(-1, .5, -.55), lhint=(1, .2, -.6), take=1.0):
         """Right hand to `at` (world), lance through it turned by W, held at height `grip` of the shaft. left = how far up the shaft the other hand holds."""
         E, _ = reach(s.rig, p, "arm_r", "fore_r", HOLD, at, hint); carry(s.rig, p, "lance", np.array([LX, LY, grip]), E, W)
-        if left is not None: reach(s.rig, p, "arm_l", "fore_l", LEFT, E + W @ np.array([0, 0, left]), lhint)
+        if left is not None and take > 0:      # take: 0 the free hand hangs, 1 it holds the shaft
+            G, T, _, _ = s.rig.solve(p); i = s.i["fore_l"]; free = T[i] + G[i] @ (LEFT - s.at[i]); a = T[s.i["arm_l"]]; q = E + W @ np.array([0, 0, left]); g = free * (1 - take) + q * take + np.array([40., -70, 0]) * math.sin(math.pi * take); reach(s.rig, p, "arm_l", "fore_l", LEFT, g, lhint)
     def body0(s, p): G, T, _, _ = s.rig.solve({k: v for k, v in p.items() if k in ("root", "body")}); return lambda x, k=1.0: T[1] + (mixR(np.eye(3), G[1], k)) @ (np.array(x, float) - s.at[1])
     def cloth(s, p):
         G, _, _, _ = s.rig.solve(p); B = G[1]; a = b = 0
@@ -16,25 +17,25 @@ class Lancer(Two):
     def _x(s, p, n, t):
         b = t * 4; w = s.body0(p); up = np.array([0, 0, 1.])
         if n == "walk": s.give(p, w(HOLD, .5) + [0, 10 * S(TAU * t), 8 * C(2 * TAU * t)], R(3 + 2.5 * C(2 * TAU * t), 1.5 * S(TAU * t)))
-        elif n == "sway": k = math.tanh(2.2 * C(math.pi * b)) / .976; d = snap(b, .3); s.give(p, w((-60, -120, 850 - 45 * d), .5), R(8, 90 - 0 + 20 * k, 0), 440, 170, hint=(-1, .4, .2), lhint=(1, .4, .2))      # held up crosswise in both hands
-        elif n == "pull": q = snap(t * 2 % 1, .24); s.give(p, w((-130, -130, 560 + 170 * (1 - q)), .5), R(2, 6 * (1 if t < .5 else -1) * (1 - q)), 500)
-        elif n == "star": o = math.sin(math.pi * (b % 1)) ** .8; s.give(p, w((-130, -110 - 20 * o, 600 + 190 * o), .7), R(-4 - 6 * o, -16 * o), 480)
-        elif n == "bang": q = b / 2 % 1; d = snap(q, .16); s.give(p, w((LX, LY - 10, 0), 0) * [1, 1, 0] + np.array([0, 0, 532 + 90 * (1 - d)]), R(4 * d, 0), 532)      # the butt comes down on every beat
-        elif n == "stomp": a = 720 * t; s.give(p, w((-70, -215, 610), .3), R(0, a, 0), 478, hint=(-1, .2, -.8))      # twirls it before him
+        elif n == "sway": k = math.tanh(2.2 * C(math.pi * b)) / .976; d = snap(b, .3); s.give(p, w((-232, -95, 640 - 45 * d), .8), R(5, 10 * k, 0), 420, hint=(-1, .3, -.3))      # held high at his side, the free fist up too
+        elif n == "pull": q = snap(t * 2 % 1, .24); s.give(p, w((-205, -140, 440 + 170 * (1 - q)), .6), R(2, 6 * (1 if t < .5 else -1) * (1 - q)), 405)
+        elif n == "star": o = math.sin(math.pi * (b % 1)) ** .8; s.give(p, w((-210, -120 - 10 * o, 470 + 175 * o), .8), R(-4 - 4 * o, -12 * o), 405)
+        elif n == "bang": q = b / 2 % 1; d = snap(q, .16); s.give(p, w((LX, LY - 10, 0), 0) * [1, 1, 0] + np.array([0, 0, HZ + 90 * (1 - d)]), R(4 * d, 0), HZ)      # the butt comes down on every beat
+        elif n == "stomp": a = 720 * t; s.give(p, w((-130, -235, 480), .3), R(0, a, 0), 430, hint=(-1, .2, -.8))      # twirls it before him
         elif n in ("lunge", "run"):
             if n == "run": c, f, l = 1, 0, 1
             else: l = key(t, (0, 0.), (.30, 1.), (1, 1.)); c = key(t, (.05, 0.), (.40, 1.), (.46, 1.), (.62, 0.)); f = key(t, (.44, 0.), (.60, 1.), (.90, 1.), (1, .8), e=lambda u: ease(u) ** .8)
-            a = w((-112 + 10 * f, -30 + 95 * c - 215 * f, 470 + 45 * c + 25 * f), .8); W0, W1 = R(3), R(90 - 5 * c + 2 * f, 0, 0); W1 = R(z=7 + 5 * f) @ W1; g = HZ * (1 - l) + (370 - 60 * f) * l; at = w(HOLD, .6) * (1 - l) + a * l + [0, 0, (3 * S(2 * TAU * t) if n == "run" else 0)]
-            s.give(p, at, mixR(W0, W1, l), g, 175 - 30 * f if l > .5 else None, hint=(-1, -.5, .2), lhint=(1, .3, -.8))
+            a = w((-185 + 14 * f, -45 + 95 * c - 215 * f, 372 + 40 * c + 22 * f), .8); W0, W1 = R(3), R(90 - 5 * c + 2 * f, 0, 0); W1 = R(z=7 + 5 * f) @ W1; g = HZ * (1 - l) + (370 - 60 * f) * l; at = w(HOLD, .6) * (1 - l) + a * l + [0, 0, (3 * S(2 * TAU * t) if n == "run" else 0)]
+            s.give(p, at, mixR(W0, W1, l), g, 175 - 30 * f, hint=(-1, -.5, .2), lhint=(1, .3, -.8), take=1 if n == "run" else ease((t - .02) / .30))
             if n == "lunge" and l <= .5: pass
         elif n == "die":
-            f = key(t, (.10, 0.), (.40, 1.)); sl = key(t, (.46, 0.), (.80, 1.)); at0 = w(HOLD, .5); at = np.array([-95, -165 - 25 * sl, 420 - 65 * sl]) * f + at0 * (1 - f); zg = 420 * f + 532 * (1 - f)
-            s.give(p, at, R(6 * f + 10 * sl, 7 * f - 3 * sl), zg - 6 * f, None if t < .3 else -45 + 30 * sl, lhint=(1, .3, -.5))
+            f = key(t, (.10, 0.), (.40, 1.)); sl = key(t, (.46, 0.), (.80, 1.)); at0 = w(HOLD, .5); at = np.array([-140, -205 - 25 * sl, 335 - 50 * sl]) * f + at0 * (1 - f); zg = 335 * f + HZ * (1 - f)
+            s.give(p, at, R(6 * f + 10 * sl, 7 * f - 3 * sl), zg - 6 * f, -45 + 30 * sl, lhint=(1, .3, -.5), take=ease((t - .16) / .34))
             br = np.clip((t - .30) / .40, 0, 1); G, T, _, _ = s.rig.solve(p); L, tp = s.i["lance"], s.i["tip"]
             if br > 0:      # it snaps, and the blade goes over sideways and rings on the floor
                 P0 = T[tp]; k = br ** 1.7; b2 = math.sin(math.pi * np.clip((t - .70) / .14, 0, 1)); W = mixR(G[L], R(82, 0, 58), k) if 0 else R(0, -92 * k + 7 * b2, 0) @ mixR(G[L], np.eye(3), k); Pw = P0 * (1 - k) + np.array([-210, -190, 26 + 16 * b2]) * k; p["tip"] = (G[L].T @ W, G[L].T @ (Pw - T[L]) - (s.at[tp] - s.at[L]))
         elif n == "rise": k = ease5(min(1, t / .72)); s.give(p, w(HOLD, .4), R(6 * (1 - k)))
-        elif n == "stun": s.give(p, np.array([LX + 20, LY - 20, 500 + 0 * t]), R(5 + 2 * C(TAU * t), 4 * S(TAU * t)), 505)
+        elif n == "stun": s.give(p, np.array([LX + 20, LY - 20, 402 + 0 * t]), R(5 + 2 * C(TAU * t), 4 * S(TAU * t)), 405)
         else: s.give(p, w(HOLD, .5), R(3))
         s.cloth(p); return p
     def run(s, t):
@@ -43,20 +44,20 @@ class Lancer(Two):
         def step(u):
             u %= 1
             if u < duty: k = u / duty; return D * duty * (.5 - k), 0.0, 26 * ease((k - .55) / .45)
-            k = (u - duty) / (1 - duty); return D * duty * (-.5 + (k * .3 + .7 * ease5(k))), .115 * math.sin(math.pi * k ** .75) ** 1.1, 40 * (1 - ease(k / .6)) - 14 * ease((k - .6) / .4)
-        fl, hl, pl = step(t); fr, hr, pr = step(t + .5); a = TAU * t; p = s.base(z=-.055 - .014 * C(2 * a - .9), y=.02, lean=24 + 2 * C(2 * a), roll=2.5 * S(a), yaw=-20 + 4 * C(a)); p["head"] = R(-20, 0, 18); s.feet(p, (0, -fl, hl), (0, -fr, hr), (pl, pr)); return s._x(p, "run", t)
+            k = (u - duty) / (1 - duty); return D * duty * (-.5 + (k * .3 + .7 * ease5(k))), .085 * math.sin(math.pi * k ** .75) ** 1.1, 40 * (1 - ease(k / .6)) - 14 * ease((k - .6) / .4)
+        fl, hl, pl = step(t); fr, hr, pr = step(t + .5); a = TAU * t; p = s.base(z=-.040 - .012 * C(2 * a - .9), y=.02, lean=24 + 2 * C(2 * a), roll=2.5 * S(a), yaw=-20 + 4 * C(a)); p["head"] = R(-20, 0, 18); s.feet(p, (0, -fl, hl), (0, -fr, hr), (pl, pr)); return s._x(p, "run", t)
     def lunge(s, t):
         """Levels the lance, sinks and draws it far back, then runs it through."""
         c = key(t, (0, 0.), (.40, 1.), (.46, 1.04), (.60, 0.)); f = key(t, (.44, 0.), (.60, 1.), (.90, 1.), (1, .85), e=lambda u: ease(u) ** .8); st = math.sin(math.pi * np.clip((t - .44) / .16, 0, 1))
-        p = s.base(z=-.085 * c - .125 * f, y=.075 * c - .20 * f, lean=-4 * c + 30 * f, yaw=-46 * c - 16 * f, roll=-4 * c); p["head"] = R(4 * c - 24 * f, 0, 42 * c + 15 * f); s.armrest(p, "l", .3 * c)
-        s.feet(p, (.02, -.06 * c - .36 * f, .05 * st), (-.03, .13 * c + .17 * f, 0), (0, 34 * f), (0, -30 * c - 12 * f)); return s._x(p, "lunge", t)
+        p = s.base(z=-.060 * c - .085 * f, y=.070 * c - .17 * f, lean=-4 * c + 30 * f, yaw=-46 * c - 16 * f, roll=-4 * c); p["head"] = R(4 * c - 24 * f, 0, 42 * c + 15 * f); s.armrest(p, "l", .3 * c)
+        s.feet(p, (.02, -.05 * c - .27 * f, .04 * st), (-.03, .10 * c + .13 * f, 0), (0, 34 * f), (0, -30 * c - 12 * f)); return s._x(p, "lunge", t)
     def die(s, t):
         """The lance breaks under him. He goes down on both knees and hangs on what is left of it."""
         h = key(t, (0, 0.), (.09, 1.), (.24, 0.)); kn = key(t, (.12, 0.), (.40, 1.), e=lambda u: u ** 1.7 if u > 0 else 0); b = math.sin(math.pi * np.clip((t - .40) / .16, 0, 1)); sl = key(t, (.46, 0.), (.80, 1.))
-        p = s.base(z=-.272 * kn - .010 * sl + .012 * b, y=.03 * h - .03 * kn - .035 * sl, lean=-15 * h + 8 * kn + 26 * sl - 3 * b, roll=5 * h - 7 * sl, yaw=-8 * h + 6 * sl); p["head"] = R(-20 * h + 14 * kn + 22 * sl + 8 * b, 5 * h, 8 * sl); s.armrest(p, "l", .4 * h)
-        s.feet(p, (.03 * kn, .235 * kn - .01, -.022 * kn), (-.03 * kn, .25 * kn + .05 * h, -.022 * kn), (152 * kn, 152 * kn), (6 * kn, -6 * kn)); return s._x(p, "die", t)
+        p = s.base(z=-.150 * kn - .008 * sl + .012 * b, y=.03 * h - .03 * kn - .035 * sl, lean=-15 * h + 8 * kn + 26 * sl - 3 * b, roll=5 * h - 7 * sl, yaw=-8 * h + 6 * sl); p["head"] = R(-20 * h + 14 * kn + 22 * sl + 8 * b, 5 * h, 8 * sl); s.armrest(p, "l", .4 * h)
+        s.feet(p, (.03 * kn, .165 * kn - .01, -.015 * kn), (-.03 * kn, .175 * kn + .05 * h, -.015 * kn), (152 * kn, 152 * kn), (6 * kn, -6 * kn)); return s._x(p, "die", t)
     def all(s, speed=None):
         d, x = super().all(speed); d["run"] = (s.rig.bake(18, s.run, True, s.sp, speed=3.0 * s.H, fps=30), 2); d["die"] = (s.rig.bake(28, s.die, False, s.sp, fps=26), 2); d["lunge"] = (s.rig.bake(20, s.lunge, False, s.sp, fps=22), 2); x["deep"] = .12; return d, x
 def clips(rig):
     sp = [dict(bone="tass_" + q, tip=t, k=170, c=13, g=60, wind=.12, max=26) for q, t in (("f", (0, -20, -160)), ("b", (0, 20, -160)), ("l", (40, 0, -110)), ("r", (-40, 0, -110)))]
-    m = Lancer(rig, H, stride=.72, hand=(.14, -.12, -1), springs=sp, lift=.05, lean=2.5, heavy=.1, swing=.6, wide=.8); return m.all(1.6 / 2.0 * H)
+    m = Lancer(rig, H, stride=.58, hand=(.17, -.14, -1), springs=sp, lift=.05, lean=2.5, heavy=.1, swing=.6, wide=.8); return m.all(1.6 / 2.0 * H)
