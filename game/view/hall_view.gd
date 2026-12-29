@@ -219,7 +219,7 @@ func _ready() -> void:
 	boss.mat.set_shader_parameter("thin", 0.22)
 	boss.visible = false
 	add_child(boss)
-	bits.setup(_rock(), preload("res://view/bits.gdshader"), 1800)
+	bits.setup(_rock(), preload("res://view/bits.gdshader"), 2600)
 	add_child(bits)
 	litter.setup(_rock(), preload("res://view/bits.gdshader"), 900)
 	litter.material_override.set_shader_parameter("stay", 9000.0)
@@ -238,7 +238,7 @@ func _quad() -> QuadMesh:
 ## A lump of coal: twenty sides, a bit uneven.
 func _rock() -> ArrayMesh:
 	var s := SphereMesh.new()
-	s.radius = 0.5; s.height = 0.8; s.radial_segments = 5; s.rings = 1
+	s.radius = 0.5; s.height = 0.9; s.radial_segments = 5; s.rings = 1
 	var a := s.get_mesh_arrays()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1033,6 +1033,27 @@ var _thick := 0.0
 var _show := 0.0           ## seconds left of the big dance after a perfect bell or a blaze
 
 
+## The shape a pick gives the shots, and how much wider and longer that makes them. The newest one shows in the straight shots, the one before it in those to the side.
+const SHAPES := {"drill": 1, "ahead": 1, "bore": 2, "loaded": 2, "cannon": 3, "halo": 4, "burn": 5, "hot": 5, "arc": 6, "marks": 7, "glass": 8, "rot": 9, "triple": 10, "side": 11, "fbarrels": 11}
+const WIDER: Array[float] = [1.0, 0.95, 1.55, 1.75, 1.45, 1.5, 1.6, 2.0, 1.45, 1.5, 1.05, 1.5]
+const LONGER: Array[float] = [1.0, 1.6, 2.0, 2.5, 1.15, 1.75, 1.6, 1.5, 1.35, 1.5, 0.95, 1.1]
+var _shape_a := 0
+var _shape_b := 0
+
+
+func _look_at_shapes() -> void:
+	var got := []
+	for e in sim.evolved:
+		for k in DB.evolve[e].get("needs", []):
+			if SHAPES.has(k): got.append(SHAPES[k])
+	for k in sim.runes:
+		if SHAPES.has(k): got.append(SHAPES[k])
+	_shape_a = got[-1] if got.size() > 0 else 0
+	_shape_b = _shape_a
+	for q in got:
+		if q != _shape_a: _shape_b = q
+
+
 const DYES := [["burn", 1], ["rot", 2], ["arc", 3], ["marks", 4], ["glass", 5]]
 
 
@@ -1053,6 +1074,11 @@ func _draw_shots() -> void:
 		var r := sim.sr[i]
 		_sbuf[b] = (0.30 + r * 1.15) * lone * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, sim.sz[i] + (8.0 if sim.boss >= 0 else 0.0))                 # width
 		_sbuf[b + 1] = 2.7 + r * 1.6               # length
+		var shape := 2 if sim.sk[i] == Sim.HIT_GIANT and _shape_a != 3 else (_shape_a if absf(sim.svx[i]) < 0.8 else _shape_b)
+		if shape > 0:
+			var full: float = 1.0 - 0.52 * _thick      # a storm of them is made of small ones, so you see who is behind it
+			_sbuf[b] *= lerpf(1.0, WIDER[shape], full) * full
+			_sbuf[b + 1] *= LONGER[shape] * full
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
 		_sbuf[b + 3] = sim.sx[i]      # straight up the hall from the barrel, no bend
 		_sbuf[b + 5] = 1.0
@@ -1061,7 +1087,7 @@ func _draw_shots() -> void:
 		_sbuf[b + 11] = minf(sim.sz[i], from.z)
 		_sbuf[b + 12] = 1.0 if sim.sk[i] == Sim.HIT_GIANT else 0.0
 		_sbuf[b + 13] = 1.0 if sim.surge_t > 0.0 else 0.0
-		_sbuf[b + 14] = style + 8.0 * (dye_a if absf(sim.svx[i]) < 0.8 else dye_b)
+		_sbuf[b + 14] = style + 8.0 * (dye_a if absf(sim.svx[i]) < 0.8 else dye_b) + 64.0 * shape
 		_sbuf[b + 15] = maxf(0.0, from.z - sim.sz[i])
 	shots.visible = m > 0
 	var area := 0.0
@@ -1088,6 +1114,7 @@ func look_at_build() -> void:
 	for e in sim.evolved: want = DB.evolve[e].gun
 	var all := 0
 	for r in sim.runes.values(): all += r
+	_look_at_shapes()
 	gun_size = 1.22 + 0.06 * minf(8.0, all) + 0.12 * sim.evolved.size()
 	if want != gun_kind: set_gun(want)
 
@@ -1565,7 +1592,7 @@ func scatter(at: Vector3, count: int, size: float, color: int) -> void:
 		size *= 0.6
 		count = (count + 1) / 2
 	for i in count:
-		bits.add(Vector3(clock, size * randf_range(0.6, 1.4), color if randf() < 0.62 else (8 if randf() < 0.6 else 1)),
+		bits.add(Vector3(clock, size * (0.55 + 1.05 * pow(randf(), 1.6)), color if randf() < 0.62 else (8 if randf() < 0.6 else 1)),
 			Vector3(randf_range(-3.4, 3.4), randf_range(2.0, 6.5), randf_range(-6.0, 1.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), at)
 
 
@@ -1592,7 +1619,7 @@ func _events() -> void:
 				var small: bool = tall < 1.6
 				if _dead.size() < 46: _dead.append([e[1], e[2], e[4], 0.0, scroll, randf_range(-0.6, 0.6), 0.42 if small else 0.75])
 				var many := (5 if died < 5 else (2 if died < 16 else 0)) if small else 12
-				scatter(at, many * 2, 0.24 + tall * 0.065, BIT.get(d.id, 0))
+				scatter(at, many * 3 if small else many * 2, 0.27 + tall * 0.075, BIT.get(d.id, 0))
 				if died < 5: burst(at, 0.55 + tall * 0.32, 0 if small else 1, 0.2)
 				if not small:
 					light_up(at, 1.6)

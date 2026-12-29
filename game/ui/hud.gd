@@ -201,7 +201,9 @@ func _draw() -> void:
 		var half_ := Kit.TITLE.get_string_size(fl_[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fl_[3]).x * 0.5
 		var at_ := Vector2(clampf(hero_px.x, 118.0 + half_, maxf(119.0 + half_, w - 50.0 - half_)), hero_px.y)      # clear of the meters on the left and the runes on the right
 		if fl_[0].begins_with("-"): at_ += Vector2(0, 96.0)      # what it costs him shows on him, never on a banner
-		elif sim.gates.any(func(q): return not q.used and q.z > -21.0 and q.z < 1.0): at_ += Vector2(0, 62.0)
+		else:      # what he picks up stands right beside him, on the side with room
+			var right_ := hero_px.x < w * 0.52
+			at_ = Vector2(clampf(hero_px.x + (half_ + 52.0) * (1.0 if right_ else -1.0), 26.0 + half_, w - 12.0 - half_), hero_px.y + 92.0)
 		_text(at_ + Vector2(0, -26.0 - up_ - fl_[4]), fl_[0], fl_[3], Color(fl_[1], a_), 1, Kit.TITLE, int(9 * a_))
 	if sim.phase in ["walk", "rush"]: _stats(w, foot)
 	if _ring_t > 0.0:
@@ -285,7 +287,7 @@ func _stats(w: float, foot: float) -> void:
 	var x := w - 12.0
 	var y := foot - 176.0
 	_text(Vector2(x, y), "%s damage" % DB.short(roundf(sim.shot_damage())), 15, Color("#ffd9b0"), 2, Kit.TEXT, 4)
-	_text(Vector2(x, y + 18.0), "%s shots/s" % str(snappedf(sim.fire_rate(), 0.1)), 15, Color("#ffd9b0"), 2, Kit.TEXT, 4)
+	_text(Vector2(x, y + 18.0), ("%s shots/s" % str(snappedf(sim.S.firerate, 0.1))) + ("  x%s" % str(snappedf(sim.fire_rate() / sim.S.firerate, 0.1)) if sim.fire_rate() > sim.S.firerate * 1.05 else ""), 15, Color("#ffd9b0") if sim.fire_rate() <= sim.S.firerate * 1.05 else Color("#ffb02a"), 2, Kit.TEXT, 4)
 
 
 ## What both banners offer, side by side in their own colors, from far away until he walks through one. Neither is marked:

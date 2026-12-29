@@ -523,12 +523,12 @@ func _heard(what: String, amount: float) -> void:
 			audio.play("seal")
 			audio.play("gem")
 			for e in sim.events:
-				if e[0] == "gift": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.25), 25)
+				if e[0] == "gift": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.55), 25)
 		"pain":
 			hud.ouch(amount)
 		"gem":
 			for e in sim.events:
-				if e[0] == "gem": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.25), 28)
+				if e[0] == "gem": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.55), 28)
 		"boon":
 			for e in sim.events:
 				if e[0] == "boon": hud.tell(e[4])

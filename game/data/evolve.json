@@ -1,5 +1,5 @@
 [
-  {"id": "grinder", "needs": ["side", "crank"], "name": "Organ Grinder", "text": "Seven barrels, a wall of shots", "mods": {"side": 2, "rate": 1.3}, "gun": "rapid"},
+  {"id": "grinder", "needs": ["side", "crank"], "name": "Organ Grinder", "text": "Seven barrels, a wall of shots", "mods": {"side": 2, "rate": 0.6}, "gun": "rapid"},
   {"id": "carillon", "needs": ["side", "triple"], "name": "Carillon", "text": "Three horns that play a chord", "mods": {"side": 2, "burst": 1, "dmg": 6}, "gun": "fan"},
   {"id": "storm", "needs": ["side", "arc"], "name": "Storm Choir", "text": "Lightning leaps through the crowd", "mods": {"arc": 3, "arc_dmg": 0.8}, "gun": "fan"},
   {"id": "cannon2", "needs": ["heavy", "bore"], "name": "Bell Cannon", "text": "Shots as big as bells knock them back", "mods": {"dmg": 26, "radius": 1.6, "pierce": 2, "knock": 1}, "gun": "heavy"},

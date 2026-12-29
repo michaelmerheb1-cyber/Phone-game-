@@ -6,10 +6,12 @@ render_mode unshaded, cull_disabled, shadows_disabled, blend_premul_alpha, depth
 uniform float dim = 1.0;
 varying flat vec4 c_;
 varying vec2 half_;
+varying flat float seed_;
 void vertex() {
 	c_ = INSTANCE_CUSTOM;
 	vec3 a = vec3(MODEL_MATRIX[0].x, MODEL_MATRIX[1].x, MODEL_MATRIX[2].x);
 	vec3 at = MODEL_MATRIX[3].xyz;
+	seed_ = fract(at.x * 7.31 + float(INSTANCE_ID % 13) * 0.37);
 	float wide = a.x * (0.55 + 0.45 * smoothstep(0.0, 5.0, c_.w));
 	float grown = min(a.y * (1.0 + 0.6 * step(3.5, mod(c_.z, 8.0))), 0.3 + c_.w);
 	vec3 dir = normalize(vec3(a.z, 0.0, -1.0));
@@ -30,19 +32,76 @@ void fragment() {
 	float tail = smoothstep(-1.0, 0.5, q.y / half_.y);
 	float core = (1.0 - smoothstep(0.72, 1.0, d / (0.45 + 0.55 * tail))) * (0.25 + 0.75 * tail);      // a solid round bolt
 	float glow = exp(-max(0.0, d - 0.6) * 2.6) * (1.0 - smoothstep(0.8, 1.0, abs(UV.x * 2.0 - 1.0))) * smoothstep(-1.0, 0.2, q.y / half_.y);
-	float gun = mod(c_.z, 8.0);
+	int shape = int(c_.z / 64.0);
+	float u = UV.x * 2.0 - 1.0;
+	float v = 1.0 - UV.y * 2.0;       // 1 at its nose
+	float in_ = -1.0;                 // over 0 inside the shape, 1 at its heart
+	float trail = 0.0;
+	float dark = 0.0;
+	if (shape == 1) {                 // drill: a long lance with a thread that turns
+		float w = 0.62 * smoothstep(1.0, 0.45, v) * smoothstep(-1.05, -0.55, v);
+		in_ = (w - abs(u)) / max(0.05, w);
+		dark = 0.55 * smoothstep(0.1, 0.5, sin(v * 15.0 + u * 2.6 + clock * 34.0));
+	} else if (shape == 2 || shape == 3) {      // bore: a fat ball. cannon: an iron one that burns behind
+		vec2 b = vec2(u, (v - 0.36) * 1.62);
+		in_ = 1.0 - length(b);
+		float w = 0.78 * smoothstep(-1.0, 0.3, v) * (0.8 + 0.2 * sin(clock * 26.0 + v * 7.0 + seed_ * 9.0));
+		trail = max(0.0, (w - abs(u)) / max(0.05, w)) * step(v, 0.36);
+		if (shape == 3) dark = 0.82 * smoothstep(0.10, 0.34, in_) * (1.0 - 0.7 * smoothstep(0.45, 0.0, length(b - vec2(-0.25, 0.30))));
+	} else if (shape == 4) {          // halo: a ring
+		float r = length(vec2(u, v));
+		in_ = 1.0 - abs(r - 0.70) / 0.26;
+	} else if (shape == 5) {          // fire: a tongue that licks
+		float w = 0.80 * smoothstep(1.0, 0.25, v) * smoothstep(-1.0, 0.2, v);
+		float lick = 0.30 * sin(v * 6.0 - clock * 22.0 + seed_ * 6.3) * smoothstep(0.4, -0.8, v);
+		in_ = (w - abs(u - lick)) / max(0.05, w);
+	} else if (shape == 6) {          // lightning: a jagged line
+		float z_ = abs(fract(v * 1.4 + seed_ + floor(clock * 16.0) * 0.37) * 2.0 - 1.0) * 2.0 - 1.0;
+		in_ = 1.0 - abs(u - z_ * 0.52) / (0.42 * smoothstep(-1.0, -0.4, v) * smoothstep(1.0, 0.7, v) + 0.02);
+	} else if (shape == 7) {          // marks: three claws
+		float c = abs(abs(u - 0.18 * v) - 0.62) < abs(u - 0.18 * v) ? abs(abs(u - 0.18 * v) - 0.62) : abs(u - 0.18 * v);
+		float w = 0.24 * smoothstep(1.0, 0.2, v + 0.35 * abs(u)) * smoothstep(-1.0, 0.0, v);
+		in_ = (w - c) / max(0.03, w);
+	} else if (shape == 8) {          // glass: a shard
+		in_ = 1.0 - abs(u) * 1.15 - abs(v - 0.15) * 1.05;
+		dark = 0.30 * step(0.0, u);
+	} else if (shape == 9) {          // rot: drops that hang together
+		float b1 = 1.0 - length(vec2(u, (v - 0.5) * 2.0)) / 0.80;
+		float b2 = 1.0 - length(vec2(u - 0.2 * sin(clock * 9.0 + seed_ * 6.0), (v + 0.10) * 2.2)) / 0.58;
+		float b3 = 1.0 - length(vec2(u + 0.2 * sin(clock * 8.0 + seed_ * 4.0), (v + 0.62) * 2.4)) / 0.40;
+		in_ = max(b1, max(b2, b3));
+	} else if (shape == 10) {         // triple: brass cartridges, one behind the other
+		float w = 0.66 * (v > 0.1 ? sqrt(max(0.0, 1.0 - (v - 0.1) * (v - 0.1) / 0.72)) : 1.0) * step(-0.86, v);
+		in_ = (w - abs(u)) / max(0.05, w);
+		dark = 0.70 * smoothstep(0.10, 0.04, abs(v + 0.10)) + 0.45 * smoothstep(0.08, 0.03, abs(v + 0.66));
+	} else if (shape == 11) {         // side barrels: arrowheads
+		float a_ = v - 0.55 + abs(u) * 1.15;
+		in_ = min(1.0 - abs(a_ + 0.12) / 0.36, (0.95 - abs(u)) * 3.0);
+		trail = max(0.0, 1.0 - abs(u) / 0.22) * step(v, 0.3) * smoothstep(-1.0, 0.0, v);
+	}
+	float gun = mod(mod(c_.z, 64.0), 8.0);
 	vec3 col = gun < 0.5 ? vec3(1.0, 0.52, 0.12) : (gun < 1.5 ? vec3(1.0, 0.66, 0.16) : (gun < 2.5 ? vec3(1.0, 0.36, 0.20) : (gun < 3.5 ? vec3(1.0, 0.44, 0.08) : vec3(1.0, 0.80, 0.42))));
-	int dyed = int(c_.z / 8.0);      // what it carries: fire, rot, lightning, marks, glass, frost
+	int dyed = int(mod(c_.z, 64.0) / 8.0);      // what it carries: fire, rot, lightning, marks, glass, frost
 	if (dyed == 1) col = vec3(1.0, 0.22, 0.03);
 	else if (dyed == 2) col = vec3(0.35, 1.0, 0.16);
 	else if (dyed == 3) col = vec3(0.25, 0.62, 1.0);
 	else if (dyed == 4) col = vec3(0.80, 0.34, 1.0);
 	else if (dyed == 5) col = vec3(0.20, 1.0, 0.86);
-	col = mix(col, vec3(0.55, 0.5, 1.0), c_.y);
+	else if (shape == 1) col = vec3(0.16, 0.86, 0.74);
+	else if (shape == 4) col = vec3(1.0, 0.80, 0.30);
+	else if (shape == 10) col = vec3(1.0, 0.76, 0.16);
+	col = mix(col, vec3(0.55, 0.5, 1.0), c_.y * 0.7);
 	if (c_.x > 0.5) col = vec3(1.0, 0.72, 0.25);
 	// Each bolt covers what is behind it, so a hundred of them stay a hundred bolts and never melt into one white blob.
 	float heart = 1.0 - smoothstep(0.30, 0.78, d / (0.45 + 0.55 * tail));
-	vec3 bolt = mix(col * 1.02, mix(vec3(1.0, 0.95, 0.80), col, c_.z > 7.5 ? 0.30 : 0.0), heart);
+	if (shape > 0) {
+		core = smoothstep(0.0, 0.16, in_);
+		heart = smoothstep(0.30, 0.75, in_);
+		glow = dim * max(0.45 * trail, 0.55 * smoothstep(-0.55, 0.0, in_)) * (1.0 - smoothstep(0.82, 1.0, max(abs(u), abs(v))));
+	}
+	vec3 bolt = mix(col * 1.02, mix(vec3(1.0, 0.95, 0.80), col, dyed > 0 ? 0.30 : 0.0), heart);
+	bolt *= 1.0 - dark;
+	if (shape > 0) bolt *= mix(0.30, 1.0, smoothstep(0.02, 0.34, in_));      // a dark rim, so a hundred of them stay a hundred
 	float a = core * (0.62 + 0.38 * dim);
 	ALBEDO = bolt * a + col * glow * (1.0 - core) * (0.10 + 0.55 * dim);
 	ALPHA = a;

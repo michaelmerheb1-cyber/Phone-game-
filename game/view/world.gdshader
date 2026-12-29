@@ -98,6 +98,9 @@ void fragment() {
 		c = mix(c, min(c, c * c * 1.6), 0.62 * wall);
 		c *= 1.0 / (1.0 + wall * 0.75 * max(0.0, max(c.r, max(c.g, c.b)) - 0.35));
 		c *= mix(1.0, 0.42, wall * smoothstep(3.0, 9.5, v_w.y));
+		// dark closes in from the edges, so the eye stays on the lane where he fights
+		vec2 sc_ = (SCREEN_UV - vec2(0.5, 0.52)) * vec2(1.25, 0.95);
+		c *= 1.0 - 0.62 * smoothstep(0.22, 0.80, length(sc_)) * mix(0.55, 1.0, wall);
 		if (gloss > 0.0 && ground > 0.01) {
 			// the fire bowls and the glow at the far end, seen again in the floor
 			vec2 rip = vec2(sin(v_w.x * 3.1 + clock * 1.3 + sin((v_w.z - scroll) * 1.7)), sin((v_w.z - scroll) * 2.7 - clock * 1.1 + sin(v_w.x * 2.3 + clock * 0.7))) * 0.045 * wet;

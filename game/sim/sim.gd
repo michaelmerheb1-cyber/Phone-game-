@@ -29,7 +29,7 @@ static var BOSS := 60.0
 static var BOSS2 := 16.0
 static var FIRST := 1.0
 static var STAMPEDE := 45.0     ## how many more come in the last stretch
-static var FIRST_HURT := 0.62
+static var FIRST_HURT := 0.78
 static var PRESS := 1.1
 static var STAND := 1.25         ## how much they take there
 static var FULL := 1.0          ## how many come
@@ -399,7 +399,7 @@ func wanted(m: float) -> float:
 	v = v * (1.0 + 0.30 * (mini(hall_no, 7) - 1)) + 4.0 * (mini(hall_no, 7) - 1)
 	if m > RUSH[0] - 2.0 and m < RUSH[1] + 20.0: v += 80.0 + 12.0 * mini(hall_no, 6)
 	elif m >= RUSH[1] + 20.0 and m < RUSH[1] + 40.0: v *= 0.45      # everyone breathes
-	elif m > STRETCH - 2.0: v += 44.0 + STAMPEDE + 10.0 * mini(hall_no, 6) + 40.0 * smoothstep(STRETCH, length * WALK, m)
+	elif m > STRETCH - 2.0: v += 44.0 + STAMPEDE + 10.0 * mini(hall_no, 6) + 40.0 * smoothstep(STRETCH, length * WALK, m) + (30.0 if hall_no in [3, 4] else 0.0)
 	return v * FULL * (1.3 if "full" in vows else 1.0)
 
 
@@ -717,6 +717,9 @@ func _fill_gate(g: Dictionary) -> void:
 		return
 	else:
 		pool = rune_pool()
+		if hall_no == 1 and rune_gates < 2:      # a run starts weak: nothing joins before the first rush is over
+			var plain := pool.filter(func(q): return evolution_with(q).is_empty())
+			if plain.size() > 1: pool = plain
 	g.l = pool[rng.randi() % pool.size()]
 	# now and then one side finishes something you already carry
 	if g.kind == "rune": rune_gates += 1
@@ -2137,7 +2140,7 @@ func _pass(i: int) -> void:
 	if DB.monsters[mk[i]].part != "helper":
 		if streak >= 40: ev("miss", mx[i], mz[i])
 		streak = maxi(0, streak - 12)
-		if flare_on <= 0.0: light = maxf(0.0, light - DIM * (3.0 if DB.monsters[mk[i]].get("act", "") == "soak" else 1.0 if DB.monsters[mk[i]].part in ["crowd", "bonus"] else 3.0) * (1.0 - minf(0.8, stat("keep_light"))))
+		if flare_on <= 0.0: light = maxf(0.0, light - DIM * (0.2 if phase == "rush" else 1.0) * (3.0 if DB.monsters[mk[i]].get("act", "") == "soak" else 1.0 if DB.monsters[mk[i]].part in ["crowd", "bonus"] else 3.0) * (1.0 - minf(0.8, stat("keep_light"))))
 		ev("snuff", mx[i], mz[i])
 		if stat("magnet") > 0.0: gold += DB.monsters[mk[i]].gold * GOLD * stat("magnet")
 	_remove(i)

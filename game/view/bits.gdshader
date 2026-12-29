@@ -24,7 +24,7 @@ void vertex() {
 	vec3 p = VERTEX * size;
 	p = vec3(p.x * cos(r) - p.y * sin(r), p.x * sin(r) + p.y * cos(r), p.z);
 	p = vec3(p.x, p.y * cos(r * 0.7) - p.z * sin(r * 0.7), p.y * sin(r * 0.7) + p.z * cos(r * 0.7));
-	if (age > land) p.y *= 0.30;
+	if (age > land) p.y = abs(p.y) * 0.62;      // lumps, not leaves
 	float gone = smoothstep(stay, stay + 1.0, age);
 	p *= (1.0 - gone) * step(0.0, age);
 	if (age > stay + 1.0) p *= 0.0;
