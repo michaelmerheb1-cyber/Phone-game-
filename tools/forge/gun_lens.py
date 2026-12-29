@@ -3,6 +3,7 @@ Sheet 03 shows no lens gun, so its metal, cuff and rivets are the chain gun's. F
 from shapes import *
 from bake import Part
 import paint as pt, mats
+import gunbody as gb
 parts = []
 def add(name, pair_, mat, bone, **k): parts.append(Part(name, pair_, mat, bone, **k)); return pair_
 J = dict(gun=(0, 0, 0), barrels=(0, -120, 0), crank=(-56, -34, 0), belt1=(40, -58, -26), belt2=(62, -52, -62), belt3=(40, -44, -98))
@@ -18,7 +19,7 @@ rods = []
 for t in (math.pi / 4, 3 * math.pi / 4, 5 * math.pi / 4, 7 * math.pi / 4):
     d = np.array([math.cos(t), 0, math.sin(t)]); rods.append(limb([A(96) + d * 55, A(118) + d * 52, A(163) + d * 47, A(208) + d * 41, A(253) + d * 35, A(270) + d * 32], [4.6] * 6, lo=6, seg=6, round_=(False, True), up=(0, 0, 1) if abs(d[2]) < .99 else (1, 0, 0)))
 add("rods", group(rods), "steel", "gun", res=.9)
-add("rod_rv", group([rivet(A(a, (r + 9) * math.cos(t), (r + 9) * math.sin(t)), (math.cos(t), 0, math.sin(t)), 4.4, 4, seg=7) for a, r in LENS for t in (math.pi / 2, 0, math.pi, -math.pi / 2)]), "trim", "gun", res=.75)
+add("lens_core", turned([(0, 98), (39, 104), (40, 118), (35, 163), (29, 208), (23, 253), (17, 268), (0, 270)], [0, 3, 0, 0, 0, 0, 0, 0], A(0), FW, seg=20, arc=0), "glass", "gun", res=1.0, noao=True)      # one long burning glass behind the rings
 # ---- muzzle: a small bell mouth with the last bright glass inside
 mz = ringp([(15, 264), (26, 262), (27, 268), (23, 274), (23, 284), (28, 296), (28, 301), (24, 303), (20, 299), (16, 286)], [1, 2, 2, 3, 4, 2, 2, 2, 3, 3], 22); mz[0].push(nick(12, 1.2, 9)); add("mouth", mz, "trim", "gun", res=1.1); add("spark", turned([(0, 272), (17, 272), (17, 286), (9, 291), (0, 293)], [0, 0, 2, 3, 0], A(0), FW, seg=14, arc=1), "glass", "gun", res=.9, noao=True)
 # ---- turret: three small colored filters that turn as they fire
@@ -46,21 +47,23 @@ add("wheel_x", group([sweep([K + [-5, 0, 0] + np.array([0, math.cos(t), math.sin
 cu = ringp([(30, -42), (37, -43), (42, -40), (42, -33), (39, -31), (39, -18), (42, -16), (42, -9), (38, -5), (30, -6)], [1, 3, 2, 2, 1, 1, 2, 2, 2.5, 1], 24); cu[0].push(nick(13, 1.6, 12)); add("cuff", cu, "trim", "gun", res=1.0)
 el = turned([(0, -68), (15, -67), (27, -60), (34, -48), (37, -34), (33, -28), (0, -28)], [0, 14, 14, 14, 3, 2, 0], A(0), FW, seg=20, arc=2); el[0].push(lambda V, N: 1.2 * np.abs(np.sin((V[:, 1] + .25 * V[:, 2]) * math.pi / 13)) - .6); add("elbow", el, "wrap", "gun", res=.9); add("elbow_b", turned([(0, -72), (12, -71), (17, -66), (17, -60), (0, -60)], [0, 3, 3, 0, 0], A(0), FW, seg=14, arc=1), "trim", "gun", res=.8)
 gr = sweep([A(12, 0, -44), A(14, 0, -64), A(24, 0, -72), A(50, 0, -72), A(60, 0, -64), A(62, 0, -46)], [(-7, -4), (7, -4), (7, 4), (-7, 4)], 3, up=lambda p: unit(p - A(37, 0, -50) + [0, 0, 1e-3]), lo=9, arc=1); add("guard", gr, "steel", "gun", res=.8)
+KL = 1.20; gb.fat(parts, KL, [p.name for p in parts if p.name.startswith(("ring", "lens")) or p.name in ("rods", "rod_rv", "mouth", "spark")]); KB = 1.12
+gb.fat(parts, KB, ("turret", "jw_ruby", "jw_blue", "jw_green", "jw_ring", "bottle", "collar0", "collar1", "ribs", "guard", "sight_foot")); gb.grow(parts, 1.10, ("sight", "sight_g"), (0, 0, 78), (0, 0, 9)); gb.thicker(parts, 1.28, ("sight", "sight_g"), [(np.array([0., 0, 87]), np.array([0., -1, 0]))]); gb.fat(parts, 1.10, ("cuff", "elbow", "elbow_b"))
 SCALE = 2.0 / 576
 _b = [("gun", None), ("barrels", "gun"), ("crank", "gun"), ("belt1", "gun"), ("belt2", "belt1"), ("belt3", "belt2")]; _i = {b[0]: i for i, b in enumerate(_b)}; BONES = [(n, _i[p] if p else -1, J[n]) for n, p in _b]
 STEEL = dict(tones=[(44, 44, 50), (84, 86, 94), (128, 132, 140), (182, 186, 192)], edge=(240, 238, 230), dark=(22, 20, 24)); STL = lambda t: mats.metal(t, **STEEL, plate=24, gloss=.88, hammer=.3, patch=.4, vein=.25, trim=1.0)
-WR = lambda t: mats.cloth(t, [(70, 52, 38), (118, 92, 68), (162, 132, 100), (204, 176, 140)], (238, 212, 176), (40, 26, 18))
+WR = lambda t: mats.cloth(t, [(18, 18, 26), (34, 34, 48), (54, 54, 74), (86, 88, 114)], (150, 156, 186), (8, 8, 12))
 def disc(t):
     """A lit lens: white heart, amber rim, and a pale streak across."""
-    r = np.hypot(t.p[:, 0], t.p[:, 2]); R_ = np.interp(-t.p[:, 1], [118, 163, 208, 253, 280], [44, 39, 33, 27, 17]); d = r / R_ + .08 * (pt.noise(t.p, 18, t.seed) - .5); c = pt.ramp(d, (0, (255, 250, 206)), (.35, (255, 226, 110)), (.70, (255, 172, 30)), (1, (226, 92, 8))).astype(float)
-    s = pt.smooth(.10, .04, np.abs((t.p[:, 0] * .7 + t.p[:, 2] * .7) / R_ - .42)) * (d < .9); return pt.mix(c, np.array([255., 252, 226]), s * .7), None, .9 + 0 * d, pt.smooth(1.12, .95, d) * .96, 0 * d
+    r = np.hypot(t.p[:, 0], t.p[:, 2]); R_ = np.interp(-t.p[:, 1], [118, 163, 208, 253, 280], [44, 39, 33, 27, 17]) * KL; d = r / R_ + .08 * (pt.noise(t.p, 18, t.seed) - .5); c = pt.ramp(d, (0, (255, 250, 206)), (.35, (255, 226, 110)), (.70, (255, 172, 30)), (1, (226, 92, 8))).astype(float)
+    s = pt.smooth(.10, .04, np.abs((t.p[:, 0] * .7 + t.p[:, 2] * .7) / R_ - .42)) * (d < .9); return pt.mix(c, np.array([255., 252, 226]), s * .7), None, .9 + 0 * d, pt.smooth(1.12, .95, d) * .79, 0 * d
 def bottlep(t):
     a = -t.p[:, 1]; w = pt.noise(t.p + [0, 0, 0], 22, 31, 3); sw = pt.noise(np.c_[t.p[:, 0] + a * .5, a * .4, t.p[:, 2] - a * .3], 11, 32, 2); v = .55 * w + .45 * sw + .10 * t.n[:, 2]; c = pt.ramp(v, (.1, (190, 62, 4)), (.35, (244, 128, 10)), (.55, (255, 188, 40)), (.75, (255, 232, 120)), (.95, (255, 250, 210))).astype(float)
-    e = pt.smooth(.62, .74, pt.noise(np.c_[t.p[:, 0], a * .3, t.p[:, 2]], 9, 33, 1)); return pt.mix(c, np.array([255., 250, 220]), e * .35), None, .92 + 0 * v, .80 + .16 * pt.smooth(.3, .7, v), 0 * v
+    e = pt.smooth(.62, .74, pt.noise(np.c_[t.p[:, 0], a * .3, t.p[:, 2]], 9, 33, 1)); return pt.mix(c, np.array([255., 250, 220]), e * .35), None, .92 + 0 * v,   .72 + .08 * pt.smooth(.3, .7, v), 0 * v
 def gem(cols): 
     def f(t): d = np.hypot(np.hypot(t.p[:, 0], t.p[:, 2]) - 62, 0); v = .5 + .5 * t.n[:, 2] + .3 * (pt.noise(t.p, 8, t.seed, 2) - .5); return pt.ramp(v, (0, cols[0]), (.5, cols[1]), (1, cols[2])).astype(float), None, .95 + 0 * v, .55 + 0 * v, 0 * v
     return f
-PAINT = {**{p.name: disc for p in parts if p.name.startswith("lens") or p.name == "spark"}, "bottle": bottlep, "rods": STL, "wheel": STL, "guard": STL, "elbow": WR, "sight_g": lambda t: (np.tile([255., 206, 84], (len(t.p), 1)) * (.8 + .3 * np.abs(t.n[:, 1:2])), None, .9 + 0 * t.ao, .85 + 0 * t.ao, 0 * t.ao),
+PAINT = {**{p.name: disc for p in parts if p.name.startswith("lens") or p.name == "spark"}, **{p.name: gb.BLUED for p in parts if p.mat in ("trim", "bronze", "steel")}, **{n: gb.BRASS for n in ("mouth", "ring0", "collar1", "jw_ring", "cuff", "elbow_b")}, "bottle": bottlep, "lens_core": bottlep, "elbow": WR, "sight_g": lambda t: (np.tile([255., 206, 84], (len(t.p), 1)) * (.8 + .3 * np.abs(t.n[:, 1:2])), None, .9 + 0 * t.ao,   .78 + 0 * t.ao, 0 * t.ao),
          "jw_ruby": gem([(120, 6, 14), (226, 28, 34), (255, 128, 110)]), "jw_blue": gem([(8, 30, 120), (32, 98, 226), (140, 200, 255)]), "jw_green": gem([(4, 84, 48), (20, 170, 92), (150, 250, 180)])}
 if __name__ == "__main__":
     import look; print("light", sum(len(p.lo.F) for p in parts), sorted(((len(p.lo.F), p.name) for p in parts), reverse=True)[:12]); look.GRAY.update(steel=(.6, .62, .66), wrap=(.7, .6, .45), bottle=(1, .65, .15), ruby=(.9, .1, .1), blue=(.1, .3, .9), green=(.1, .7, .3))

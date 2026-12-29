@@ -4,9 +4,9 @@ H = 784; D2 = math.pi / 180; ANG = [90, 171, 9, 234, 306]
 class Briar(Two):
     """The flower opens and shuts: o > 0 wide open, o < 0 shut like a bud. Every petal a little after the last."""
     def sway(s, t):
-        """The flower opens wide on the beat and folds between; its head tips against the pot, and the two vines snake overhead one bend after the other."""
+        """The flower opens wide on the beat and folds between; its head tips further over than the pot, and the two vines snake overhead one bend after the other."""
         b = t * 4; a = math.pi * b; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); dip = snap(b, .30)
-        p = s.base(z=-.045 * dip, x=.03 * side, lean=-2 + 3 * dip, roll=-9 * side, yaw=15 * side, sq=.06 * dip); p["head"] = R(-6 + 8 * dip, 27 * side, -8 * side)
+        p = s.base(z=-.045 * dip, x=.045 * side, lean=-2 + 3 * dip, roll=11 * side, yaw=15 * side, sq=.06 * dip); p["head"] = R(-6 + 8 * dip, 20 * side, -8 * side)
         for sd, g in (("l", 1), ("r", -1)): u = C(a - .8) * g; v = C(a - 1.7) * g; s.arm(p, sd, (.75 + .35 * u, .05, 1), (.10 - .95 * v, .05, 1))
         tl, tr = max(0, -C(a)), max(0, C(a)); s.feet(p, (.02, 0, .04 * tr ** 2), (-.02, 0, .04 * tl ** 2), (12 * tr, 12 * tl), (10, -10)); s._x(p, "sway", t); s.reach_(p); return p
     def petals(s, p, o, flut=0.0, t=0.0, each=None):

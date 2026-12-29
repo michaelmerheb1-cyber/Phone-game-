@@ -2,6 +2,7 @@
 from shapes import *
 from bake import Part
 import paint as pt
+import gunbody as gb
 parts = []
 def add(name, pair_, mat, bone, **k): parts.append(Part(name, pair_, mat, bone, **k)); return pair_
 J = dict(gun=(0, 0, 0), barrels=(0, -120, 0), crank=(-58, -22, 4), belt1=(40, -58, -26), belt2=(62, -52, -62), belt3=(40, -44, -98))
@@ -12,18 +13,19 @@ def tube(a0, a1, r, ri=None, at=(0, 0), seg=16, rnd=2.5, lip=0):
     return turned(p, [0, rnd, rnd, 0] if not ri else rnd, A(0, *at), FW, seg=seg, ring=bool(ri), arc=1)
 # spinning part
 bs = []; ms = []
-for x, z in ((21.5, 21.5), (-21.5, 21.5), (21.5, -21.5), (-21.5, -21.5)):
-    bs.append(turned([(0, 118), (18.5, 118), (18.5, 268), (12.5, 268), (12, 250), (0, 248)], [0, 1, 2, 2, 1, 0], A(0, x, z), FW, seg=12, arc=1))
-    ms.append(turned([(12.5, 256), (22.5, 256), (24.5, 262), (24.5, 282), (21.5, 288), (15.5, 288), (12.5, 284)], [0, 2, 2, 2.5, 2, 1.5, 1.5], A(0, x, z), FW, seg=14, ring=True, arc=1))
+Q = 27.0
+for x, z in ((Q, Q), (-Q, Q), (Q, -Q), (-Q, -Q)):
+    bs.append(turned([(0, 118), (21, 118), (21, 268), (14.5, 268), (14, 250), (0, 248)], [0, 1, 2, 2, 1, 0], A(0, x, z), FW, seg=12, arc=1))
+    ms.append(turned([(14.5, 262), (22, 262), (23, 284), (20, 288), (14.5, 286)], [0, 1.5, 2, 2, 1.5], A(0, x, z), FW, seg=14, ring=True, arc=1))
 b = group(bs); add("barrels", b, "bronze", "barrels", res=1.0); m = group(ms); m[0].push(nick(1, 1.2, 9)); add("muzzles", m, "trim", "barrels", res=1.1)
-add("core", tube(116, 256, 13, seg=8), "dark", "barrels", res=.5)
-bd = turned([(42, 178), (49, 175), (54.5, 178), (54.5, 184), (51.5, 186), (51.5, 208), (54.5, 210), (54.5, 216), (49, 219), (42, 216)], [1, 2.5, 2, 2, 1, 1, 2, 2, 2.5, 1], A(0), FW, seg=30, ring=True, arc=1); bd[0].push(nick(3, 1.5, 11)); add("band", bd, "trim", "barrels", res=1.05)
-add("band_rivets", group([rivet(A(197, 50.5 * math.cos(t), 50.5 * math.sin(t)), (math.cos(t), 0, math.sin(t)), 6.5, 5) for t in np.arange(8) / 8 * math.tau + .2]), "trim", "barrels")
-add("band_fill", turned([(0, 184), (43, 184), (43, 210), (0, 210)], 0, A(0), FW, seg=16), "dark", "barrels", res=.4)
+add("core", tube(116, 252, 27, seg=10), "ember", "barrels", res=.7, noao=True)      # the fire between the barrels
+fl = turned([(49, 252), (54, 246), (59, 248), (61, 258), (66, 272), (71, 280), (71, 288), (66, 292), (59, 290), (52, 270)], [1, 2, 3, 6, 8, 3, 3, 3, 4, 8], A(0), FW, seg=32, ring=True, arc=1); fl[0].push(nick(2, 1.5, 13)); add("flare", fl, "trim", "barrels", res=1.15)
+bd = turned([(47, 174), (56, 171), (62, 175), (62, 212), (56, 216), (47, 213)], [1, 3, 4, 4, 3, 1], A(0), FW, seg=30, ring=True, arc=1); bd[0].push(nick(3, 1.5, 11)); add("band", bd, "trim", "barrels", res=1.05)
 # frame
 add("drum", turned([(0, 66), (39, 66), (39, 108), (46, 110), (47, 119), (44, 123), (0, 123)], [0, 2, 3, 2, 3, 2, 0], A(0), FW, seg=20, arc=1), "bronze", "gun", res=1.0)
 rail = block((20, 66, 12), 3, A(92, 0, 47)); rail[0].push(nick(5)); add("rail", rail, "trim", "gun")
-lug = [block((13, 46, 26), 4, A(94, s * 43, -8)) for s in (1, -1)]; add("lugs", group(lug), "trim", "gun", res=.9); add("lug_rivets", group([rivet(A(100, s * 49.5, -8), (s, 0, 0), 6) for s in (1, -1)]), "trim", "gun")
+lug = [block((13, 46, 26), 4, A(94, s * 43, -8)) for s in (1, -1)]; add("lugs", group(lug), "trim", "gun", res=.9)
+add("slots", group([block((66, 6.5, 6), 1.5, A(a, 0, 43)) for a in (22, 36, 50)]), "ember", "gun", res=.7, noao=True)      # hot air out of the top
 rc = block((84, 78, 88), 13, A(36, 0, 0)); rc[0].push(lambda V, N: -3.2 * smooth(5, 0, np.abs(V[:, 2] - 31)) * 0 - 2.0 * np.exp(-((V[:, 1] + 64) / 1.8) ** 2) - 2.0 * np.exp(-((V[:, 1] + 10) / 1.8) ** 2) + 1.4 * (pt.noise(V, 30, 7) - .5)); add("receiver", rc, "bronze", "gun", res=1.15)
 for i, a in enumerate((2, 70)):
     c = block((92, 13, 96), 5.5, A(a, 0, 0)); c[0].push(nick(9 + i, 1.5, 12)); add("frame%d" % i, c, "trim", "gun", res=1.0)
@@ -35,7 +37,6 @@ for s, n in ((1, "in"), (-1, "out")):
 add("rivets", group([rivet(A(a, s * 42, z), (s, 0, 0), 5) for s in (1, -1) for a in (20, 57) for z in (33, -30)] + [rivet(A(a, x, 44), (0, 0, 1), 5) for x in (-28, 28) for a in (18, 56)]), "trim", "gun")
 # the cuff his arm goes into
 cu = turned([(33, -46), (44, -47), (49, -44), (49, -37), (46, -35), (46, -18), (49, -16), (49, -8), (45, -4), (33, -5)], [1, 3, 2, 2, 1, 1, 2, 2, 2.5, 1], A(0), FW, seg=30, ring=True, arc=1); cu[0].push(nick(13, 1.6, 12)); add("cuff", cu, "trim", "gun", res=1.1); el = turned([(0, -78), (20, -76), (36, -66), (44, -50), (46, -34), (38, -28), (0, -28)], [0, 14, 14, 14, 3, 2, 0], A(0), FW, seg=24, arc=2); el[0].push(nick(14, 1.4, 16)); add("elbow", el, "bronze", "gun", res=.9); add("elbow_bolt", turned([(0, -84), (11, -83), (14, -78), (14, -70), (0, -70)], [0, 4, 3, 0, 0], A(0), FW, seg=14, arc=2), "trim", "gun")
-add("cuff_rivets", group([rivet(A(-26.5, 46 * math.cos(t), 46 * math.sin(t)), (math.cos(t), 0, math.sin(t)), 5.5) for t in np.arange(6) / 6 * math.tau + .5]), "trim", "gun")
 # carrying handle with a wrapped grip
 hp = [A(6, 0, 40), A(8, 0, 66), A(12, 0, 80), A(24, 0, 86), A(48, 0, 86), A(60, 0, 80), A(64, 0, 66), A(66, 0, 40)]
 h = limb(hp, [8.5] * 8, lo=11, seg=8); h[0].push(nick(15, 1.2, 10)); add("handle", h, "trim", "gun", res=.95)
@@ -56,11 +57,14 @@ for i, p in enumerate(bp[1:-1], 1):
     case.append(turned([(0, -17), (6.2, -17), (6.2, -14), (5.2, -13), (5.8, -11), (5.8, 7), (0, 7)], [0, 1, .6, .6, .6, 1, 0], c, d, seg=8, arc=1)); tip.append(turned([(5.2, 6), (5.0, 11), (3.2, 15.5), (0, 17.5)], [0, 2, 2, 0], c, d, seg=7, arc=1))
     if i < len(bp) - 1: lk.append(both(block((13.6, 8, 4.0), 1.2, (0, 0, 0)), lambda m, i=i, p=p: m.move(frame((0, -1, 0), np.cross(T[i], (0, 1, 0))) @ np.array([[1, 0, 0], [0, 0, 1], [0, 1, 0]]), p + T[i] * 0 + np.cross(T[i], (0, 1, 0)) * 5.0)))
 add("cases", group(case), "bronze", beltbone, res=.95); add("tips", group(tip), "glass", beltbone, res=.8, noao=True); add("links", group(lk), "dark", beltbone, res=.6)
+BODY = ("drum", "rail", "lugs", "slots", "receiver", "frame0", "frame1", "gem_ring_in", "gem_ring_out", "gem_in", "gem_out", "rivets", "handle", "grip", "grip_ends"); KB = 1.14
+gb.fat(parts, KB, BODY); gb.fat(parts, 1.10, ("cuff", "elbow", "elbow_bolt"))
 SCALE = 2.0 / 576
 _b = [("gun", None), ("barrels", "gun"), ("crank", "gun"), ("belt1", "gun"), ("belt2", "belt1"), ("belt3", "belt2")]; _i = {b[0]: i for i, b in enumerate(_b)}; BONES = [(n, _i[p] if p else -1, J[n]) for n, p in _b]
 import mats
-PAINT = {"gem_in": lambda t: mats.glass(t, A(44, 42, 14), (1, 0, 0), 13), "gem_out": lambda t: mats.glass(t, A(46, -42, 12), (-1, 0, 0), 13), "tips": lambda t: (np.tile([255., 176, 40], (len(t.p), 1)) * (.8 + .3 * t.n[:, 2:]), None, np.full(len(t.p), .8), np.full(len(t.p), .75), np.zeros(len(t.p)))}
+PAINT = {**{p.name: {"bronze": gb.BLUED, "trim": gb.BRASS, "ember": gb.ember()}[p.mat] for p in parts if p.mat in ("bronze", "trim", "ember")}, **{n: gb.BLUED for n in ("barrels", "frame0", "frame1", "handle", "lugs", "rail")}, "cases": gb.BRASS,
+         "gem_in": lambda t: mats.glass(t, A(44, 42 * KB, 14 * KB), (1, 0, 0), 13 * KB), "gem_out": lambda t: mats.glass(t, A(46, -42 * KB, 12 * KB), (-1, 0, 0), 13 * KB), "tips": lambda t: (np.tile([255., 176, 40], (len(t.p), 1)) * (.8 + .3 * t.n[:, 2:]), None, np.full(len(t.p), .8), np.full(len(t.p), .75), np.zeros(len(t.p)))}
 
 if __name__ == "__main__":
-    import look; print("light", sum(len(p.lo.F) for p in parts), {p.name: len(p.lo.F) for p in parts}); look.GRAY["wood"] = (.6, .35, .18)
+    import look; print("light", sum(len(p.lo.F) for p in parts), {p.name: len(p.lo.F) for p in parts}); look.GRAY.update(wood=(.6, .35, .18), ember=(1, .5, .1))
     look.sheet(parts, [(-90, 0), (90, 12), (-145, 30), (180, 38)], "/root/w/tmp/gun.png", px=480)

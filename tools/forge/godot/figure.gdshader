@@ -13,6 +13,7 @@ uniform vec4 coat : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 uniform float hit = 0.0;
 uniform float worn = 0.0;
 uniform float heat = 0.0;            // glow of the lit panes on top of the paint: 0 normal, 1 blazing
+uniform float away_ = 0.0;            // 1: the keeper himself
 uniform float studio = 0.0;          // 1: flat gray room, for judging against the art sheets
 uniform float thin = 0.3;
 varying vec3 v_w;
@@ -78,6 +79,8 @@ void fragment() {
 		float rim = smoothstep(0.45, 0.95, 1.0 - face);
 		o += rim * (vec3(0.16, 0.20, 0.42) + hall_night.rgb * 0.6) * edge * (0.25 + 0.75 * sky);
 		o += rim * warm * wf * 0.9 * amp;
+		// a cool edge in the color of the far end, so he is never lost on a floor of his own color
+		o += smoothstep(0.38, 0.80, 1.0 - face) * (hall_far.rgb * 0.9 + vec3(0.36, 0.42, 0.48)) * (0.35 + 0.65 * sky) * away_ * mix(1.0, 0.35, smoothstep(0.35, 1.1, max(o.r, max(o.g, o.b))));      // bright steel needs no more light
 		o += hall_light.rgb * bell_wave(v_w) * (0.15 + rim);
 	}
 	o = mix(o, paint.rgb * (1.25 + 0.5 * heat) + vec3(0.10, 0.05, 0.0), glow);

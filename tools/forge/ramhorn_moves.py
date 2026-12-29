@@ -31,9 +31,19 @@ class Ram(Four):
         a = TAU * (t + .06); p = s.b0(z=-.020 + .018 * S(a), y=-.05, lean=5 + 5.5 * C(a), roll=1.6 * S(a), sq=.03 * C(a)); p["head"] = R(12 - 6 * C(a - .5), 0, 2 * S(a)); p["tail"] = R(-34 + 14 * C(a)); s.set(p, sh, pt); return p
     def star(s, t):
         """Rears up on every beat and lands with its whole weight."""
-        b = t * 4; q = b % 1; o = math.sin(math.pi * q) ** .85; g = 1 if int(b) % 2 else -1; lo = 1 - o; a = -27 * o; p = s.b0(z=.115 * o - .03 * lo, y=.03 * o, lean=a, roll=4 * o * g, yaw=5 * g * o, sq=.05 * lo); p["head"] = R(14 * lo + 9 * o, 0, -6 * g * o); p["tail"] = R(-10 - 26 * o)
+        b = t * 4; q = b % 1; o = math.sin(math.pi * q) ** .85; g = -1 if int(b) % 2 else 1; lo = 1 - o; a = -27 * o; p = s.b0(z=.115 * o - .03 * lo, y=.03 * o, lean=a, roll=4 * o * g, yaw=5 * g * o, sq=.05 * lo); p["head"] = R(14 * lo + 9 * o, 0, -6 * g * o); p["tail"] = R(-10 - 26 * o)
         s.set(p, {"back_l": (.01, 0, 0), "back_r": (-.01, 0, 0)}); s.rear(p, min(1, o * 1.6), *(((-34, 44), (-58, 66)) if g > 0 else ((-58, 66), (-34, 44)))); return p
     def bang(s, t): p = Four.bang(s, t); return p
+    def pull(s, t):
+        """Two beats: leans its whole weight over one side with the far front hoof lifted, then the other, in step with the crowd's pull."""
+        b = t * 2; q = b % 1; k = (2 * ease(q / .24) - 1) * (-1 if b < 1 else 1); g = 1 if k > 0 else -1; up = abs(k) ** 2 * (.55 + .45 * (1 - q)); d = snap(q, .2)
+        p = s.b0(z=.01 * up - .03 * d, x=.045 * k, lean=-6 * up + 4 * d, roll=9 * k, yaw=8 * k, sq=.05 * d); p["head"] = R(-10 * up + 10 * d, 6 * k, 8 * k); p["tail"] = R(0, 0, -20 * k)
+        h = "leg_r" if g > 0 else "leg_l"; s.set(p, {h: (0, -.07 * up, .20 * up)}, {h: -14 * up}); return p
+    def stomp(s, t):
+        """Four beats: one hoof after the other comes down, always left then right, so the body rocks with everyone else's."""
+        b = t * 4; q = b % 1; up = math.sin(math.pi * min(1, q / .9)) if q < .9 else 0; o = ("leg_l", "back_r", "back_l", "leg_r")[int(b) % 4]; g = 1 if o.endswith("l") else -1; f = 1 if o.startswith("leg") else -1
+        p = s.b0(z=-.025 * (1 - up), x=-.045 * g * up, lean=-5 * f * up, roll=-7 * g * up, sq=.05 * (1 - up)); p["head"] = R(-8 + 14 * (1 - up), 0, 8 * g * up); p["tail"] = R(0, 0, 16 * g * up)
+        s.set(p, {o: (0, -.05 * up * (f > 0), .19 * up)}, {o: -12 * up}); return p
     def sway(s, t):
         """Heaves its front end up a little to one side, swings the horns across at the top, drops, and heaves to the other."""
         b = t * 4; a = math.pi * b; q = b % 1; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); o = math.sin(math.pi * q) ** .85; lo = 1 - o; p = s.b0(z=.050 * o - .035 * lo, x=.055 * side, y=.015 * o, lean=-13 * o + 2 * lo, roll=8 * side, yaw=8 * side, sq=.05 * lo); p["head"] = R(9 * lo - 8 * o, 13 * C(a - .5), 24 * C(a - .5)); p["tail"] = R(-16 * o, 0, -34 * C(a - .9))

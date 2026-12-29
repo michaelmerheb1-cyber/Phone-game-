@@ -109,6 +109,12 @@ def clips(bones):
         k = key(t, (0, 0), (.13, 1), (.45, .45), (.8, -.08), (1, 0)); q = key(t, (0, 0), (.17, 1), (.55, -.2), (1, 0)); pose = {"hips": (R(6 + 10 * k, 7 * q, 14 * q), np.array([10 * k, 20 * k, -15 - 30 * k])), "chest": R(6 + 24 * k, 10 * q, 20 * q)}; stand(rig, pose, (np.array([98., -52 + 20 * k, 0]), np.array([-108., -20 + 44 * ease(t * 4) * (1 - ease(t * 1.7 - .7)), 0])))
         pose["uarm_l"] = R(-26 * k, 6 * k - 8, 26 * k); pose["farm_l"] = R(-60 - 34 * k, 0, 26); pose["fing_l"] = R(-34); pose["pad_l"] = part(pose["uarm_l"], .3); gunarm(rig, pose, R(17 * q, 0, -12 * q), GUN + [16 * k, 12 * k, -10 * k]); look(rig, pose, R(20 * q, 12 * q, -16 * q), .65); skirts(rig, pose); return pose
     o["hit"] = bake(15, hit, False, SPR)
+    def boost(t):      # gathers himself, then the free fist goes straight up and his whole chest opens after it
+        c = key(t, (0, 0), (.20, 1), (.34, 0), (1, 0)); u = key(t, (0, 0), (.16, 0), (.38, 1.06), (.46, 1), (.66, .96), (1, 0)); shake = u * S(t * 30) * .5 * (1 if .4 < t < .7 else 0)
+        pose = {"hips": (R(6 + 5 * c - 4 * u, 0, -8 * c + 8 * u), np.array([0, 0, -15 - 14 * c + 8 * u])), "chest": R(6 + 16 * c - 15 * u, -5 * u, -16 * c + 14 * u)}; stand(rig, pose, (np.array([98., -60, 0]), np.array([-102., -24, 0])), yaw=(12, -14))
+        pose["uarm_l"] = R(26 * c - 168 * u, -16 - 8 * u, 0); pose["farm_l"] = R(-96 * c - 40 * (1 - u) + 14 * u + 5 * shake, 0, 10); pose["fing_l"] = R(-40); pose["pad_l"] = part(pose["uarm_l"], .30)
+        gunarm(rig, pose, R(), GUN); look(rig, pose, R(12 * c - 24 * u, 3 * shake, 6 * u), .85); skirts(rig, pose); return pose
+    o["boost"] = bake(27, boost, False, SPR)
     def die(t):      # staggers back, drops to his knees, sways, topples onto his side; the bell drags him over and rolls once
         s = t * 2.2; back = key(s, (0, 0), (.20, 1), (.55, .45), (.85, 0)); kn = ease(max(0, (s - .38) / .36)); land = key(s, (.70, 0), (.78, 1), (.95, 0)); tip = max(0., min(1., (s - 1.02) / .50)) ** 2.0; b = key(s, (1.52, 0), (1.64, 1), (1.78, 0), (1.86, .22), (1.95, 0)); wob = S(s * 8.5) * (1 - ease(s / 1.15))
         pose = {}; pit = 16 * kn - 18 * back + 9 * land + 62 * tip - 4 * b; side = 52 * tip - 7 * b
@@ -117,8 +123,9 @@ def clips(bones):
         pose["uarm_l"] = R(-24 * back + 20 * kn * (1 - tip) - 96 * tip, -34 * back - 12 - 14 * tip, 0); pose["farm_l"] = R(-44 * back - 22 + 6 * tip, 0, 10); pose["fing_l"] = R(16 - 26 * tip); pose["pad_l"] = part(pose["uarm_l"], .25)
         gunarm(rig, pose, R(0, side * .4, 0) @ R(-24 * back + 38 * kn * (1 - tip) + 24 * tip - 6 * b, 0, 24 * back - 22 * tip), GUN + [10 * tip, -10 * tip, -30 * kn + 34 * tip]); look(rig, pose, R(0, side * .75, 0) @ R(-22 * back + 24 * kn + 6 * land + 26 * tip, 8 * wob, 26 * tip), .8); skirts(rig, pose); return pose
     o["die"] = bake(66, die, False, [{**x, "k": x["k"] * .7} for x in SPR])
-    def cheer(p):
-        a = TAU * p; b = abs(S(a)) ** 1.0; up = .5 - .5 * C(2 * a); pose = {"hips": (R(2, 3 * S(a), 5 * S(a)), np.array([8 * S(a), 0, -18 + 12 * up])), "chest": R(-6 - 5 * up, 5 * S(a), 0)}
-        stand(rig, pose, (np.array([104., -54, 0]), np.array([-104., -40, 0])), yaw=(16, -16)); pose["uarm_l"] = R(-150 - 12 * up, -26 - 10 * S(a), 0); pose["farm_l"] = R(-30 - 38 * (1 - up), 0, 0); pose["fing_l"] = R(-34); pose["pad_l"] = part(pose["uarm_l"], .3); gunarm(rig, pose, R(-46 - 14 * up, 0, -10 + 6 * S(a)), [-158, -30, 392 + 10 * up]); look(rig, pose, R(-12 - 6 * up, 5 * S(a), 0), .85); skirts(rig, pose); return pose
+    def cheer(p):      # the win: legs apart, gun straight up in the air, the free fist pumps twice a bar and his whole chest goes with it
+        a = TAU * p; hit = max(0., S(2 * a)) ** .6; dn = max(0., -S(2 * a)); side = S(a); pose = {"hips": (R(3 - 6 * hit, 4 * side, 6 * side), np.array([13 * side, 0, -26 * dn - 8 * (1 - hit) - 4])), "chest": R(-3 - 9 * hit + 5 * dn, 5 * side, -6 * side)}
+        stand(rig, pose, (np.array([122., -50, 0]), np.array([-122., -34, 0])), yaw=(24, -24)); pose["uarm_l"] = R(-122 - 46 * hit + 10 * dn, -30 + 12 * hit, 0); pose["farm_l"] = R(-78 * (1 - hit) - 8, 0, 0); pose["fing_l"] = R(-40); pose["pad_l"] = part(pose["uarm_l"], .34)
+        gunarm(rig, pose, R(-70 - 10 * hit, 8 * side, 0), [-186, -40, 392 + 20 * hit - 8 * dn]); look(rig, pose, R(-10 - 12 * hit + 4 * dn, 6 * side, 0), .85); skirts(rig, pose); return pose
     o["cheer"] = bake(36, cheer, True, SPR)
     return o

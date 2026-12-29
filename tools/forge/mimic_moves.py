@@ -26,7 +26,7 @@ class Chest(Two):
         tl, tr = max(0, -C(a)), max(0, C(a)); return s.fin(p, "sway", t, (0, 0, .035 * tl ** 2), (0, 0, .035 * tr ** 2), (10 * tl, 10 * tr), (12, -12))
     def pull(s, t):
         """Two beats: swings to one side with the mouth open, snaps it shut on the beat, then the other."""
-        b = t * 2; q = b % 1; first = b < 1; k = (2 * ease(q / .24) - 1) * (1 if first else -1); d = snap(q, .16); p = s.base(z=-.035 * d, x=.03 * k, lean=5 * d, roll=6 * k, yaw=26 * k, sq=.06 * d); s.mouth(p, 1.0 - 1.45 * math.sin(math.pi * q) ** 1.2); p["top"] = R(-8 * (1 - d) + 6 * d, 6 * k)
+        b = t * 2; q = b % 1; first = b < 1; k = (2 * ease(q / .24) - 1) * (-1 if first else 1); d = snap(q, .16); p = s.base(z=-.035 * d, x=.03 * k, lean=5 * d, roll=6 * k, yaw=26 * k, sq=.06 * d); s.mouth(p, 1.0 - 1.45 * math.sin(math.pi * q) ** 1.2); p["top"] = R(-8 * (1 - d) + 6 * d, 6 * k)
         l, r = max(0, -k), max(0, k); return s.fin(p, "pull", t, (.01, -.02 * l, .035 * l * d), (-.01, -.02 * r, .035 * r * d), (0, 0), (10, -10))
     def star(s, t):
         b = t * 4; q = b % 1; o = math.sin(math.pi * q) ** .8; alt = 1 if int(b) % 2 == 0 else -1; low = 1 - o; h = .045 * o; p = s.base(z=h - .06 * low, lean=7 * low - 9 * o, roll=7 * alt * o, yaw=10 * alt * o, sq=.10 * low - .07 * o); s.mouth(p, .95 * low - .95 * o); p["coat"] = (np.eye(3), np.zeros(3), (1 + .10 * o, 1 + .10 * o, 1)); p["top"] = (R(-10 * o), np.array([0, 0, 16 * o]))

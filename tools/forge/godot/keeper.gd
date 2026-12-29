@@ -51,11 +51,13 @@ func setup(who: String, gun_name: String, dir := "res://models/") -> void:
 	add_child(s)
 	skel = s.find_children("*", "Skeleton3D", true, false)[0]
 	body_mat = paint(s, who, dir)
+	_load = PACK.get(who, 0.4)
 	_n = skel.get_bone_count()
 	_up.resize(_n); _q.resize(_n); _p.resize(_n); _rest.resize(_n)
 	for b in _n:
 		var id := skel.get_bone_name(b)
 		_ci[id] = b
+		if id in ["chest", "pad_r", "uarm_r", "farm_r", "gun"]: AIM[b] = 0.4 if id == "chest" else 0.12
 		_up[b] = 1 if id in UPPER else 0
 		_rest[b] = skel.get_bone_rest(b).origin
 	var pl: AnimationPlayer = s.find_children("*", "AnimationPlayer", true, false)[0]
@@ -72,6 +74,7 @@ static func paint(s: Node3D, id: String, dir: String) -> ShaderMaterial:
 	m.shader = preload("res://view/figure.gdshader")
 	m.set_shader_parameter("skin", load(dir + id + ".png"))
 	m.set_shader_parameter("detail", load(dir + id + "_n.png"))
+	m.set_shader_parameter("away_", 1.0)
 	for q in s.find_children("*", "MeshInstance3D", true, false):
 		q.material_override = m
 		q.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))      # the hall bends, so never cull by the straight box
@@ -113,6 +116,10 @@ func _read(a: Animation, id: String) -> Array:
 
 
 ## Mixes one move into the pose. at = 0..1 through it, w = share, upper = only above the belt
+## A blow or the bell never takes the gun off its line: his chest gives a little, the arm that holds it hardly
+var AIM := {}
+
+
 func _mix(id: String, at: float, w: float, upper := false) -> void:
 	if w < 0.002: return
 	var c: Array = _clip[id]
@@ -125,17 +132,36 @@ func _mix(id: String, at: float, w: float, upper := false) -> void:
 	var e := a + _n
 	for b in _n:
 		if upper and _up[b] == 0: continue
+		var part: float = w * float(AIM.get(b, 1.0)) if upper else w
 		var q := qs[a + b].slerp(qs[e + b], t)
 		var p := ps[a + b].lerp(ps[e + b], t)
-		_q[b] = _q[b].slerp(q, w) if w < 0.998 else q
+		_q[b] = _q[b].slerp(q, part) if part < 0.998 else q
 		_p[b] = _p[b].lerp(p, w)
 
 
 func shot(strength := 1.0) -> void: _kick.y += 5.2 * strength
-func hurt() -> void: _over["hit"] = 0.0
-func ring() -> void: _over["ring"] = 0.0
+func hurt() -> void:
+	if not _over.has("hit"): _over["hit"] = 0.0      # never started over half way, that would make him jump
+	_dip.y = minf(_dip.y + 2.5, 2.9)      # his knees give, his shoulders come up round his ears, the coat flies forward
+	_hunch.y += 7.5
+	_cloth.w += 5.5
+	_pack.w += 3.0
+func ring() -> void:
+	if not _over.has("ring"): _over["ring"] = 0.0
+	_dip.y += 1.3
+	_cloth.w -= 4.0
+func boost() -> void:      ## something great was picked up: he gathers himself, leaps, and punches the air with his free hand
+	if _clip.has("boost") and not _over.has("hit"): _over["boost"] = 0.0
+	_dip.y += 2.1
+	_air = 0.0
 func fall() -> void: _play("die")
 func cheer(on: bool) -> void: _play("cheer" if on else "")
+func win() -> void:      ## the hall is his: he leaps round to face you and cheers. May be called every picture.
+	if _full == "cheer": return
+	_play("cheer")
+	_about = 0.001
+	_air = 0.0
+	_dip.y += 2.1
 func home(on: bool) -> void: _play("home" if on else "")
 func stand() -> void:
 	_full = ""; _full_w = 0.0; _over.clear()
@@ -143,6 +169,19 @@ func _play(id: String) -> void:
 	if id == _full: return
 	if id != "": _full_t = 0.0
 	_full = id
+
+
+var _sway := Vector2.ZERO
+var _dip := Vector2.ZERO        ## how far his knees give, in metres, and how fast
+var _hunch := Vector2.ZERO
+var _about := 0.0        ## above zero: how long he has been turning round
+var _air := -1.0        ## how long ago the leap of a big pick-up began
+const LEAP := Vector3(0.20, 0.46, 0.34)      ## after how long he leaves the floor, for how long, how high
+var _cloth := Vector4.ZERO      ## where the hem hangs beside its rest: across, ahead, and how fast. It comes after everything he does
+var _pack := Vector4.ZERO       ## the same for the weight on his back
+var _was_v := 0.0
+const PACK := {"bellkeeper": 1.0, "grinder": 0.45, "sexton": 0.4, "cantor": 0.3, "glazier": 0.45}
+var _load := 1.0
 
 
 func tick(dt: float, speed: float, steer: float) -> void:
@@ -198,13 +237,102 @@ func tick(dt: float, speed: float, steer: float) -> void:
 	for b in _n:
 		skel.set_bone_pose_position(b, _p[b])
 		skel.set_bone_pose_rotation(b, _q[b])
+	if _about > 0.0 and _full != "cheer": _about = 0.0
+	if _about > 0.0: _about += dt
+	skel.rotation.y = 2.72 * smoothstep(LEAP.x - 0.05, LEAP.x + LEAP.y + 0.05, _about)
+	_loose(dt)
+	# his chest comes a little after his feet, and his head stays level
+	_sway.y += ((_side_v * 0.030 - _sway.x) * 190.0 - _sway.y * 17.0) * dt
+	_sway.x = clampf(_sway.x + _sway.y * dt, -0.24, 0.24)
+	if absf(_sway.x) > 0.002:
+		_turn("chest", Vector3.BACK, _sway.x)
+		_turn("head", Vector3.BACK, -_sway.x * 0.7)
 	if absf(kx) > 0.0005:
 		_turn("chest", Vector3.RIGHT, -kx * 0.55)
 		_turn("head", Vector3.RIGHT, kx * 0.35)
 		_turn("uarm_r", Vector3.RIGHT, kx * 1.1)
 		_turn("gun", Vector3.RIGHT, -kx * 1.5)
 		skel.set_bone_pose_position(_ci.gun, _p[_ci.gun] + _q[_ci.gun] * Vector3(0, 0, -kx))
+	if _full_w < 0.5: _straight(1.0 - 2.0 * _full_w)
 	_weapon(dt)
+
+
+func _swing(id: String, axis: Vector3, by: float) -> void:
+	var b: int = _ci.get(id, -1)
+	if b >= 0 and absf(by) > 0.002: skel.set_bone_pose_rotation(b, Quaternion(axis, by) * skel.get_bone_pose_rotation(b))
+
+
+## Everything on him that has a weight of its own: knees, shoulders, the hem of the coat, what he carries on his back.
+func _loose(dt: float) -> void:
+	var h := minf(dt, 0.034) / 2.0
+	var side := -_side_v      # his own left and right, he looks up the hall
+	var jerk := clampf((side - _was_v) / maxf(dt, 0.004), -60.0, 60.0)
+	_was_v = side
+	for i in 2:
+		_dip.y += (-_dip.x * 210.0 - _dip.y * 17.0) * h
+		_dip.x = clampf(_dip.x + _dip.y * h, -0.03, 0.12)
+		_hunch.y += (-_hunch.x * 170.0 - _hunch.y * 17.0) * h
+		_hunch.x = clampf(_hunch.x + _hunch.y * h, -0.1, 0.5)
+		_cloth.z += ((-side * 0.075 - _cloth.x) * 95.0 - _cloth.z * 8.5 - jerk * 0.10) * h
+		_cloth.w += (-_cloth.y * 95.0 - _cloth.w * 8.5 - _dip.y * 6.0) * h
+		_cloth.x = clampf(_cloth.x + _cloth.z * h, -0.62, 0.62)
+		_cloth.y = clampf(_cloth.y + _cloth.w * h, -0.45, 0.45)
+		_pack.z += ((-side * 0.034 - _pack.x) * 60.0 - _pack.z * 5.0 - jerk * 0.07) * h
+		_pack.w += (-_pack.y * 70.0 - _pack.w * 6.0 + _dip.y * 5.0) * h
+		_pack.x = clampf(_pack.x + _pack.z * h, -0.34, 0.34)
+		_pack.y = clampf(_pack.y + _pack.w * h, -0.22, 0.22)
+	var on := 1.0 - _full_w
+	if _air >= 0.0:      # up, the hem of the coat stays behind and then falls over him, and down on bent knees
+		var a := (_air - LEAP.x) / LEAP.y
+		_air += dt
+		if a > 0.0 and a < 1.0:
+			var up := 4.0 * a * (1.0 - a)
+			skel.set_bone_pose_position(_ci.hips, skel.get_bone_pose_position(_ci.hips) + Vector3(0, up * LEAP.z * (0.0 if _full == "die" else 1.0), 0))
+			_cloth.w -= (0.5 - a) * 90.0 * dt
+			_swing("thigh_l", Vector3.RIGHT, -0.5 * up * on)
+			_swing("shin_l", Vector3.RIGHT, 0.9 * up * on)
+			_swing("shin_r", Vector3.RIGHT, 0.5 * up * on)
+		elif a >= 1.0:
+			_air = -1.0
+			_dip.y = 2.2
+			_cloth.w -= 3.0
+			_pack.w += 2.0
+	var low := maxf(0.0, _dip.x) * on
+	if low > 0.001:      # hips go down, knees go out in front, the feet stay where they are
+		var b := sqrt(low / 0.22)
+		skel.set_bone_pose_position(_ci.hips, skel.get_bone_pose_position(_ci.hips) + Vector3(0, -low, 0))
+		for s in ["l", "r"]:
+			_swing("thigh_" + s, Vector3.RIGHT, -b * 0.87)
+			_swing("shin_" + s, Vector3.RIGHT, b * 1.87)
+			_swing("foot_" + s, Vector3.RIGHT, -b)
+	_swing("pad_l", Vector3.BACK, _hunch.x * 0.9 * on)
+	_swing("pad_r", Vector3.BACK, -_hunch.x * 0.5 * on)
+	_swing("head", Vector3.RIGHT, _hunch.x * 0.75 * on)
+	if absf(_hunch.x) > 0.004:      # he folds over the blow, the arm with the gun does not
+		var up_ := skel.get_bone_global_pose(skel.get_bone_parent(_ci.uarm_r)).basis.get_rotation_quaternion()
+		var was := up_ * skel.get_bone_pose_rotation(_ci.uarm_r)
+		_swing("chest", Vector3.RIGHT, _hunch.x * 0.8 * on)
+		up_ = skel.get_bone_global_pose(skel.get_bone_parent(_ci.uarm_r)).basis.get_rotation_quaternion()
+		skel.set_bone_pose_rotation(_ci.uarm_r, up_.inverse() * was)
+	for id in HEM:      # a panel flies out freely, but it can hardly go in, his legs are there
+		var o: Vector3 = HEM[id]
+		var d := (o.x * _cloth.x + o.z * _cloth.y) * on
+		_swing(id, Vector3.DOWN.cross(o).normalized(), d if d > 0.0 else d * 0.12)
+	_swing("bell", Vector3.DOWN.cross(Vector3.RIGHT), _pack.x * _load * on)
+	_swing("bell", Vector3.DOWN.cross(Vector3.BACK), minf(0.0, _pack.y) * _load * on)
+	_swing("clap", Vector3.DOWN.cross(Vector3.RIGHT), (_pack.x * 1.5 - _pack.z * 0.09) * _load * on)
+
+
+const HEM := {"sk_fl": Vector3(0.5, 0, 0.86), "sk_l": Vector3(1, 0, 0), "sk_bl": Vector3(0.5, 0, -0.86), "sk_br": Vector3(-0.5, 0, -0.86), "sk_r": Vector3(-1, 0, 0), "sk_fr": Vector3(-0.5, 0, 0.86)}
+
+
+## Turns the arm at the shoulder so that the barrel points straight up the hall, whatever the rest of him is doing.
+func _straight(w: float) -> void:
+	var f := skel.get_bone_global_pose(_ci.gun).basis.z
+	var off := atan2(f.x, f.z)
+	var up := skel.get_bone_global_pose(skel.get_bone_parent(_ci.uarm_r)).basis.get_rotation_quaternion()
+	var q := skel.get_bone_pose_rotation(_ci.uarm_r)
+	skel.set_bone_pose_rotation(_ci.uarm_r, up.inverse() * Quaternion(Vector3.UP, -off * w) * up * q)
 
 
 func _turn(id: String, axis: Vector3, by: float) -> void:
@@ -233,4 +361,4 @@ func _weapon(dt: float) -> void:
 
 
 ## Where the shots leave the gun.
-func muzzle() -> Vector3: return gun.global_transform * Vector3(0, 0, 1.02)
+func muzzle() -> Vector3: return skel.global_transform * skel.get_bone_global_pose(_ci.gun) * gun.transform * Vector3(0, 0, 1.02)      # from the bones as they stand now, the hand itself follows one picture later
