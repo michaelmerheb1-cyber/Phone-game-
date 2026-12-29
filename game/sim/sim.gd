@@ -2385,6 +2385,10 @@ func restore(data: Dictionary) -> bool:
 		if not data.has(key) or typeof(data[key]) != typeof(fields[key]): return false
 		if typeof(fields[key]) in [TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_FLOAT32_ARRAY] and fields[key].size() != data[key].size(): return false
 	if data.n < 0 or data.n > MAX_M or data.sn < 0 or data.sn > MAX_S or not DB.hall.has(data.hall_id): return false
+	if data.phase not in ["walk", "rush", "boss", "won", "spare", "keep", "shop", "door", "dead"]: return false
+	if data.boss < -1 or data.boss >= data.n or (data.phase == "boss" and data.boss < 0): return false
+	for i in data.n:
+		if data.mk[i] < 0 or data.mk[i] >= DB.monsters.size(): return false
 	for key in fields:
 		if key != "random_state": set(key, data[key])
 	rng.state = data.random_state

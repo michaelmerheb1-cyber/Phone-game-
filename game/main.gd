@@ -152,7 +152,7 @@ func _fit() -> void:
 # ------------------------------------------------------------------ runs
 
 func _demo() -> void:
-	if state == "menu" and FileAccess.file_exists(RUN_FILE) and _recover(): return
+	if state == "menu" and _recover(): return
 	if sim == null: sim = Sim.new()
 	_attach()
 	state = "title"
@@ -310,7 +310,6 @@ func _between() -> void:
 			_discard_run()
 			var best := sim.hall_no > int(save.best)
 			save.best = maxi(int(save.best), sim.hall_no)
-			if sim.revived or gain == 0: pass
 			_bank()
 			screens.dead(best, gain, _new_deeds, save)
 		_: return
@@ -529,8 +528,8 @@ func _on_exile() -> void:
 
 
 func _on_pause() -> void:
-	_from = "pause"
 	if state != "play": return
+	_from = "pause"
 	_down.clear()
 	drag = -1
 	_checkpoint()
@@ -753,14 +752,39 @@ func _sample_frame(dt: float) -> void:
 # ------------------------------------------------------------------ saving
 
 func _load() -> void:
-	if FileAccess.file_exists(SAVE):
-		var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-		if d is Dictionary: save.merge(d, true)
+	for path in [SAVE, SAVE + ".bak"]:
+		if not FileAccess.file_exists(path): continue
+		var json := JSON.new()
+		if json.parse(FileAccess.get_file_as_string(path)) != OK: continue
+		var profile = json.data
+		if not profile is Dictionary or not DB.keeper.has(profile.get("keeper", "")): continue
+		var valid := true
+		for key in save:
+			if not profile.has(key): continue  # older profiles lack newer settings
+			if typeof(save[key]) == TYPE_INT:
+				if typeof(profile[key]) not in [TYPE_INT, TYPE_FLOAT]: valid = false
+			elif typeof(profile[key]) != typeof(save[key]): valid = false
+		if valid:
+			save.merge(profile, true)
+			return
+
+
+# Never truncate the last good file. Mirror the committed bytes so recovery
+# after a revive cannot roll back the once-per-run flag to an earlier save.
+func _replace_file(path: String, bytes: PackedByteArray) -> bool:
+	var dest := ProjectSettings.globalize_path(path)
+	var f := FileAccess.open(dest + ".tmp", FileAccess.WRITE)
+	if not f: return false
+	var written := f.store_buffer(bytes)
+	f.flush()
+	var ok := written and f.get_error() == OK and f.get_length() == bytes.size()
+	f.close()
+	return ok and DirAccess.rename_absolute(dest + ".tmp", dest) == OK
 
 
 func _store() -> void:
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(save))
+	var bytes := JSON.stringify(save).to_utf8_buffer()
+	if _replace_file(SAVE, bytes): _replace_file(SAVE + ".bak", bytes)
 
 
 const RUN_FILE := "user://run-v1.bin"
@@ -768,30 +792,40 @@ var _until_save := 0.0
 
 
 func _discard_run() -> void:
-	if FileAccess.file_exists(RUN_FILE):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(RUN_FILE))
+	for path in [RUN_FILE, RUN_FILE + ".bak", RUN_FILE + ".tmp", RUN_FILE + ".bak.tmp"]:
+		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 func _checkpoint() -> void:
 	if sim == null or sim.phase == "dead" or state in ["test", "title", "warm"] or bot_plays: return
 	_until_save = 5.0
-	var path := ProjectSettings.globalize_path(RUN_FILE)
-	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
-	if not f: return
-	f.store_var({"sim": sim.checkpoint(), "bank": _banked if _run_of == sim else 0,
-		"deeds": _new_deeds if _run_of == sim else [], "exiled": _exiled_in, "runs": save.runs})
-	f.flush()
-	var ok := f.get_error() == OK
-	f.close()
-	if ok: DirAccess.rename_absolute(path + ".tmp", path)
+	var bytes := var_to_bytes({"sim": sim.checkpoint(), "bank": _banked if _run_of == sim else 0,
+		"deeds": _new_deeds if _run_of == sim else [], "exiled": _exiled_in, "runs": int(save.runs)})
+	# Same length-prefixed format as FileAccess.store_var in existing saves.
+	var size := bytes.size()
+	bytes = PackedByteArray([0, 0, 0, 0]) + bytes
+	bytes.encode_u32(0, size)
+	if _replace_file(RUN_FILE, bytes): _replace_file(RUN_FILE + ".bak", bytes)
 
 
 func _recover() -> bool:
-	if not FileAccess.file_exists(RUN_FILE): return false
-	var f := FileAccess.open(RUN_FILE, FileAccess.READ)
-	if not f: return false
+	for path in [RUN_FILE, RUN_FILE + ".bak"]:
+		if FileAccess.file_exists(path) and _resume_file(path): return true
+	return false
+
+
+func _resume_file(path: String) -> bool:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if not f or f.get_length() < 8 or f.get_32() != f.get_length() - 4: return false
+	f.seek(0)
 	var data = f.get_var(false)
+	f.close()
 	if not data is Dictionary or not data.get("sim") is Dictionary: return false
+	for key in ["bank", "exiled", "runs"]:
+		if not data.get(key) is int or data[key] < 0: return false
+	if not data.get("deeds") is Array: return false
+	for deed in data.deeds:
+		if not deed is Dictionary or not deed.has("embers"): return false
 	var resumed := Sim.new()
 	if not resumed.restore(data.sim) or resumed.phase == "dead": return false
 	sim = resumed
