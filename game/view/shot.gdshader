@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, blend_add, depth_draw_nev
 // A shot, always drawn facing you along its path. MODEL_MATRIX: x axis = width, length, sideways speed.
 // INSTANCE_CUSTOM: x = giant, y = surge, z = which gun, w = how far it has flown
 #include "common.gdshaderinc"
+uniform float dim = 1.0;
 varying flat vec4 c_;
 void vertex() {
 	c_ = INSTANCE_CUSTOM;
@@ -26,5 +27,5 @@ void fragment() {
 	vec3 col = c_.z < 0.5 ? vec3(1.0, 0.52, 0.12) : (c_.z < 1.5 ? vec3(1.0, 0.66, 0.16) : (c_.z < 2.5 ? vec3(1.0, 0.36, 0.20) : (c_.z < 3.5 ? vec3(1.0, 0.44, 0.08) : vec3(1.0, 0.80, 0.42))));
 	col = mix(col, vec3(0.55, 0.5, 1.0), c_.y);
 	if (c_.x > 0.5) col = vec3(1.0, 0.72, 0.25);
-	ALBEDO = (col * body * body * 1.1 + vec3(1.0, 0.93, 0.75) * core * core) * nose * tail;
+	ALBEDO = (col * body * body * (0.35 + 0.75 * dim) + vec3(1.0, 0.93, 0.75) * core * core * dim) * nose * tail * (0.35 + 0.65 * dim);
 }

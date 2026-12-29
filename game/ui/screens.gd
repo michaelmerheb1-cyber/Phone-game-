@@ -7,6 +7,7 @@ var top := 10.0
 var low := 0.0
 var _col: VBoxContainer
 var _name := ""
+var _scroll: ScrollContainer
 
 
 func _ready() -> void:
@@ -39,6 +40,8 @@ func _sheet(n: String, dim := 0.86, low := false) -> VBoxContainer:
 	s.offset_top = top
 	s.offset_bottom = -maxf(14.0, low)
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_scroll = s
 	add_child(s)
 	var m := MarginContainer.new()
 	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -173,6 +176,17 @@ func _head(big: String, small: String) -> VBoxContainer:
 	return c
 
 
+## The way out stays at the bottom, however long the list above it is.
+func _back() -> void:
+	_scroll.offset_bottom = -maxf(14.0, low) - 78.0
+	var b := _b("Back", "home", "", true, 24)
+	b.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	var side := maxf(18.0, (size.x - 430.0) * 0.5)
+	b.offset_left = side; b.offset_right = -side
+	b.offset_bottom = -maxf(14.0, low); b.offset_top = b.offset_bottom - 62.0
+	add_child(b)
+
+
 ## A row: words on the left, something on the right, a bar under it.
 func _row(name_: String, text: String, right: String, fill := -1.0, on := false, pic := "") -> PanelContainer:
 	var p := PanelContainer.new()
@@ -230,7 +244,7 @@ func keepers(save: Dictionary, own: Array) -> void:
 			continue
 		var rank := int(save.ranks.get(k.id, 0))
 		var p := _row(k.name, k.text, "Chosen" if save.keeper == k.id else "", -1.0, save.keeper == k.id, "res://textures/keeper-%s.jpg" % k.id)
-		var next: String = ["Learn: one more reroll", "Learn: start with %s" % DB.gem[k.gift].name, "Learn: start with %s" % DB.rune[k.rune].name, "Knows everything"][rank]
+		var next: String = ["Learn: " + k.learn, "Learn: start with %s" % DB.gem[k.gift].name, "Learn: start with %s" % DB.rune[k.rune].name, "Knows everything"][rank]
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
 		if save.keeper != k.id: h.add_child(_b("Choose", "wear", k.id, true, 17))
@@ -240,7 +254,7 @@ func keepers(save: Dictionary, own: Array) -> void:
 		for q in h.get_children(): q.custom_minimum_size.y = 48
 		p.get_child(0).add_child(h)
 		c.add_child(p)
-	c.add_child(_b("Back", "home", "", true, 24))
+	_back()
 
 
 ## Every pair of runes that turns into something new. Unknown ones only show what goes in once you hold it.
@@ -280,7 +294,7 @@ func book(save: Dictionary) -> void:
 		p.get_child(0).add_child(h)
 		c.add_child(p)
 	c.add_child(grid)
-	c.add_child(_b("Back", "home", "", true, 24))
+	_back()
 
 
 func vows(save: Dictionary) -> void:
@@ -292,7 +306,7 @@ func vows(save: Dictionary) -> void:
 		var p := _row(q.name, q.text if open_ else "Comes with a higher floor", "Sworn" if on else "", -1.0, on)
 		if open_: p.get_child(0).add_child(_b("Take it back" if on else "Swear it", "vow", q.id, not on, 18))
 		c.add_child(p)
-	c.add_child(_b("Back", "home", "", true, 24))
+	_back()
 
 
 func deeds(save: Dictionary) -> void:
@@ -301,7 +315,7 @@ func deeds(save: Dictionary) -> void:
 		var on: bool = d.id in save.deeds
 		var best := minf(float(save.marks.get(d.count, 0)), float(d.need))
 		c.add_child(_row(d.text, "", "Done" if on else "%d / %d" % [int(best), int(d.need)], 1.0 if on else best / d.need, on))
-	c.add_child(_b("Back", "home", "", true, 24))
+	_back()
 
 
 func pause(auto: bool, sound: bool, light := false) -> void:

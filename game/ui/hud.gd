@@ -143,7 +143,7 @@ func _draw() -> void:
 		var r := Rect2(70, top + 118, w - 140, 24)
 		_text(Vector2(w * 0.5, top + 112), sim.boss_def.name, 21, Color("#ffd9a8"), 1)
 		_bar(r, sim.mhp[sim.boss] / sim.mmax[sim.boss], Kit.RED)
-		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "Too strong for the bell: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
+		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "This one can not be stopped: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
 		elif sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "Ring on the beat to stop it", 17, Color("#ffe27a"), 1, Kit.TEXT, 5)
 	elif sim.phase in ["walk", "rush"]:
 		var r := Rect2(92, top + 14, maxf(60.0, w - 92 - 150), 9)
@@ -152,13 +152,14 @@ func _draw() -> void:
 	if sim.phase in ["walk", "rush", "boss"]:
 		var r := Rect2(110, top + 38, maxf(60.0, w - 92 - 168), 15)
 		var burning := sim.flare_on > 0.0
-		var lv: float = sim.flare_on / maxf(0.1, sim.S.flare_len) if burning else sim.light
+		var lv: float = 1.0 if burning else sim.light
 		var low_ := lv < 0.14 and not burning
 		_bar(r, lv, (Color("#fff0a0") if fposmod(clock, 0.24) < 0.12 else Kit.GOLD) if burning else (Color("#5a7dff") if low_ and fposmod(clock, 0.5) < 0.25 else Kit.FIRE))
 		var fc := Vector2(100, top + 45)
 		var fs := 1.0 + 0.12 * exp(-4.5 * fposmod(beat, 1.0))
 		_flame(fc + Vector2(0, 2), 13.0 * fs, Color("#ff7a26") if not low_ else Color("#4a62c8"))
 		_flame(fc + Vector2(0, 5), 7.0 * fs, Color("#ffe27a") if not low_ else Color("#a8b8ff"))
+		if burning: draw_arc(fc, 15.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(sim.flare_on / maxf(0.1, sim.S.flare_len), 0.0, 1.0), 32, Color("#fff6c8"), 4.0, true)      # how long it still burns
 		if low_: _text(Vector2(r.position.x + 6, top + 72), "The dark bites", 15, Color("#a8b8ff"), 0, Kit.TEXT, 4)
 	# the banner you would walk under now, in one line of plain words
 	for g in sim.gates:
@@ -174,23 +175,26 @@ func _draw() -> void:
 		if g.kind == "rune":
 			var e := sim.evolution_with(o)
 			var heavy: float = DB.rune[o].mods.get("weight", 0.0)
-			if not e.is_empty(): under = "Becomes %s: %s" % [e.name, e.text]
+			if not e.is_empty(): under = "Becomes %s" % e.name
 			elif heavy >= 18.0:
 				under = "Heavy: gun %d%% slower" % int(roundf(100.0 - 100.0 * (100.0 + sim.S.weight_now * 0.62) / (100.0 + (sim.S.weight_now + heavy) * 0.62)))
 				ucol = Color("#ff9d8a")
-		var r := Rect2(14, foot - 192.0 - (24.0 if under != "" else 0.0), w - 28.0, 46.0 + (24.0 if under != "" else 0.0))
+		# beside the bell, so it never lies over the hero
+		var r := Rect2(12, foot - 150.0, w - 126.0, 76.0)
 		draw_style_box(Kit.box(Color(info.color.darkened(0.55), 0.90 * show), Color(info.color.lightened(0.25), show), 13, 2, 0), r)
 		var tip := 9.0 * (1.0 if s == 1 else -1.0)
-		var mid := Vector2(r.position.x + 18 if s == 0 else r.end.x - 18, r.position.y + 23)
+		var mid := Vector2(r.position.x + 15 if s == 0 else r.end.x - 15, r.position.y + 38)
 		draw_colored_polygon(PackedVector2Array([mid + Vector2(tip, 0), mid + Vector2(-tip * 0.6, -9), mid + Vector2(-tip * 0.6, 9)]), Color(1, 0.9, 0.7, show))
-		var words: String = info.title if line == "" else info.title + (", " if g.kind == "gem" else ": ") + line
-		var ts := 21
-		while ts > 14 and Kit.TITLE.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > r.size.x - 66: ts -= 1
-		_text(Vector2(w * 0.5, r.position.y + 30), words, ts, Color(1, 1, 1, show), 1, Kit.TITLE, 4)
-		if under != "":
-			ts = 17
-			while ts > 13 and Kit.TEXT.get_string_size(under, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > r.size.x - 24: ts -= 1
-			_text(Vector2(w * 0.5, r.position.y + 54), under, ts, Color(ucol, show), 1, Kit.TEXT, 3)
+		var cx := r.get_center().x
+		var lines := [[info.title, Kit.TITLE, 22, Color(1, 1, 1, show)]]
+		if line != "": lines.append([line, Kit.TEXT, 17, Color(1.0, 0.90, 0.78, show)])
+		if under != "": lines.append([under, Kit.TEXT, 16, Color(ucol, show)])
+		var ly := r.position.y + (46.0 if lines.size() == 1 else (34.0 if lines.size() == 2 else 25.0))
+		for l in lines:
+			var ts: int = l[2]
+			while ts > 12 and l[1].get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > r.size.x - 50.0: ts -= 1
+			_text(Vector2(cx, ly), l[0], ts, l[3], 1, l[1], 4)
+			ly += 22.0
 		break
 	# the bell. When it is ready a ring closes in on it with every beat: tap when they meet
 	var b := Vector2(w - 56, foot - 92)
@@ -207,7 +211,8 @@ func _draw() -> void:
 	if _ring_t > 0.0:
 		var a := clampf(_ring_t * 4.0, 0.0, 1.0)
 		var up := (0.9 - _ring_t) * 26.0
-		_text(hero_px + Vector2(0, -18.0 - up), _ring_word, [18, 24, 32][_ring_good], Color([Color("#b8a8b8"), Color("#ffd98a"), Color("#fff2a0")][_ring_good], a), 1, Kit.TITLE, int(9 * a))
+		var rw := Kit.TITLE.get_string_size(_ring_word, HORIZONTAL_ALIGNMENT_LEFT, -1, [18, 24, 32][_ring_good]).x * 0.5 + 12.0
+		_text(Vector2(clampf(hero_px.x, rw, w - rw), hero_px.y - 18.0 - up), _ring_word, [18, 24, 32][_ring_good], Color([Color("#b8a8b8"), Color("#ffd98a"), Color("#fff2a0")][_ring_good], a), 1, Kit.TITLE, int(9 * a))
 	# surge
 	if sim.surge_t > 0.0:
 		var p := 1.0 + 0.08 * sin(clock * 22.0)
@@ -217,9 +222,9 @@ func _draw() -> void:
 	if note_t > 0.0:
 		var ny := h * (0.27 if sim.surge_t > 0.0 else 0.36)
 		if note == "":       # a hint: down by the thumb, on its own plate
-			ny = top + 98.0
+			ny = top + (98.0 if sim.boss < 0 else 172.0)
 			var hw := minf(w - 20.0, Kit.TEXT.get_string_size(note_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 30.0)
-			draw_style_box(Kit.box(Color(0.08, 0.03, 0.05, 0.96 * clampf(note_t * 3.0, 0.0, 1.0)), Kit.BRONZE, 12, 2, 0), Rect2(w * 0.5 - hw * 0.5, ny + 6, hw, 32))
+			draw_style_box(Kit.box(Color(0.08, 0.03, 0.05, 0.96 * clampf(note_t * 3.0, 0.0, 1.0)), Color(Kit.BRONZE, clampf(note_t * 3.0, 0.0, 1.0)), 12, 2, 0), Rect2(w * 0.5 - hw * 0.5, ny + 6, hw, 32))
 		var a := clampf(note_t * 3.0, 0.0, 1.0)
 		var fs := 46
 		while fs > 26 and Kit.TITLE.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40: fs -= 2

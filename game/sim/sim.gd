@@ -18,9 +18,9 @@ const BPM := 120.0
 const PIECE := 8.0         ## the hall is laid in pieces this long
 const BOSS_K := 55         ## the piece where the boss waits
 const GOLD := 0.12
-static var RAMP := 25.0
+static var RAMP := 22.0
 static var BEND := 1.8          ## above 1: the hall starts gentle and turns hard later
-static var FILL := 0.31      ## share of empty places that hold one anyway, at the door
+static var FILL := 0.30      ## share of empty places that hold one anyway, at the door
 static var FILL2 := 0.58     ## and what is added on the way to the boss
 static var BOSS := 45.0
 static var BOSS2 := 70.0
@@ -149,7 +149,7 @@ var boss_wind := 0.0       ## seconds left of a swing you can still break
 var boss_move := ""
 var boss_mad := false
 var boss_near := 0.0       ## seconds it stays close after it marched up
-var boss_worn := 0         ## how broken it looks, 0 to 2
+var boss_worn := 0         ## how broken it looks, 0 to 3
 var _boss_room := 0.0      ## how much more it can lose right now. Beyond that the wax holds
 var boss_guard := 0        ## swings that no bell can stop, after one was broken
 var tolls := 0             ## free bells still to ring, one each beat
@@ -342,6 +342,8 @@ func start_hall(id: String) -> void:
 	stun = 0.0
 	dice += 1 + int(stat("dice"))
 	hp = minf(S.hp, hp + S.hp * 0.35)
+	gust_n = 0
+	gust_t = 0.0
 	_lay_course()
 	_queue_wave()
 	row_t = 0.0
@@ -398,6 +400,8 @@ const LETTER := {"c": "cinderling", "g": "gilt", "l": "lead", "p": "censer", "r"
 
 
 var _odd := false
+var _big := ""
+var _big_t := -9.0
 
 
 func _spawn_row(z: float) -> void:
@@ -418,6 +422,11 @@ func _spawn_row(z: float) -> void:
 		elif ch == "c":
 			if rng.randf() < 0.012 * (1.0 + 2.0 * stat("gilts")): id = "gilt"
 			elif rng.randf() < 0.004 * (1.0 + 2.0 * stat("leads")): id = "lead"
+		if id in ["ramhorn", "powderback"]:      # early on never both kinds at once
+			if t < 75.0 and hall_no == 1 and _big != id and t - _big_t < 7.0: id = "cinderling"
+			else:
+				_big = id
+				_big_t = t
 		var j := spawn(DB.kind[id], (i - 4) * COL + rng.randf_range(-0.07, 0.07), z + rng.randf_range(-0.1, 0.1))
 		# deeper in, some can not wait: they break out of the row and run
 		if j >= 0 and id == "cinderling" and rng.randf() < RUNNERS * smoothstep(40.0, 85.0, t + (hall_no - 1) * 60.0): mv[j] += rng.randf_range(2.0, 4.0)
@@ -432,7 +441,7 @@ func spawn(k: int, px: float, pz: float, hp_mul := 1.0) -> int:
 	mhp[i] = maxf(1.0, roundf(crowd_hp() * d.hp * hp_mul))
 	mmax[i] = mhp[i]
 	mr[i] = d.radius; mv[i] = d.speed
-	mk[i] = k; ms[i] = S_WALK; mt[i] = 0.0; mhit[i] = 0.0; mstun[i] = 0.0; mage[i] = 9.0
+	mk[i] = k; ms[i] = S_WALK; mt[i] = 0.0; mhit[i] = -1.0; mstun[i] = 0.0; mage[i] = 9.0
 	mseed[i] = rng.randf() * 0.49 + (0.5 if _odd else 0.0)      # the upper half dances the other way round
 	mburn[i] = 0.0; mburnt[i] = 0.0; mrot[i] = 0.0; mrott[i] = 0.0; mmarks[i] = 0
 	mecho[i] = 0.0; mechot[i] = 0.0; mpop[i] = 0.0; mpopt[i] = 0.0; mpopk[i] = 0
@@ -499,7 +508,7 @@ func _fill_gate(g: Dictionary) -> void:
 	g.l = pool[rng.randi() % pool.size()]
 	# now and then one side finishes something you already carry
 	if g.kind == "rune": rune_gates += 1
-	if g.kind == "rune" and rng.randf() < (0.4 if rune_gates < 4 or shown_evolve else 1.0):
+	if g.kind == "rune" and rng.randf() < (0.4 if rune_gates < 4 or (shown_evolve and rune_gates != 5) else 1.0):
 		var done: Array = pool.filter(func(q): return not evolution_with(q).is_empty())
 		if not done.is_empty():
 			g.l = done[rng.randi() % done.size()]
@@ -556,6 +565,12 @@ func _take(g: Dictionary) -> void:
 				ev("surge", o.m)
 	elif g.kind == "gem":
 		add_gem(o)
+		match o:      # the safe side also helps right now
+			"damage": surge = 5.0; surge_t = 3.0; ev("surge", 5.0)
+			"rate": fire_t = maxf(fire_t, 6.0)
+			"healing": heal(S.hp * 0.35)
+			"armor": safe = maxf(safe, 3.0)
+			"charge": tolls = 3
 		ev("gem", x, 0.0, 0.0, o)
 	else:
 		var e := evolution_with(o)
@@ -584,7 +599,7 @@ func _hit(i: int, dmg: float, kind: int) -> void:
 		ev("shield", mx[i], mz[i])
 	if ms[i] == S_SHIELD and kind != HIT_BLAST:
 		mshield[i] -= 1.0
-		mhit[i] = 1.0
+		if mhit[i] <= -1.0: mhit[i] = 1.0
 		if mshield[i] <= 0.0:
 			ms[i] = S_CHARGE
 			ev("shield", mx[i], mz[i])
@@ -593,7 +608,7 @@ func _hit(i: int, dmg: float, kind: int) -> void:
 		dmg = _splash(dmg)
 	var left := mhp[i] - dmg
 	mhp[i] = left
-	mhit[i] = 1.0
+	if mhit[i] <= -1.0 or left <= 0.0: mhit[i] = 1.0      # one short flash, then its own colors again
 	mpop[i] += dmg
 	if kind != HIT_SHOT or mpopt[i] <= 0.0: mpopk[i] = kind
 	if mpopt[i] <= 0.0: mpopt[i] = 0.14
@@ -688,6 +703,7 @@ static var SOFT := 0.32        ## how weak the crowd is at the door of the first
 
 ## Kills relight the hall. When all of it burns, the crowd goes wild and so does the gun.
 func _brighten(v: float) -> void:
+	if gust_t > 0.0: return      # only the bell helps now
 	if flare_on > 0.0 and stat("flare_stack") <= 0.0: return
 	light = minf(1.0, light + v * GLOW * 14.0 / S.flare_kills)
 	if light >= 1.0:
@@ -703,6 +719,7 @@ func _close_kill(px: float, pz: float) -> void:
 
 
 func heal(v: float) -> void:
+	if phase == "boss": v *= 0.35      # no resting in front of it
 	hp = minf(S.hp, hp + v)
 
 
@@ -789,6 +806,11 @@ func _ring_now() -> void:
 	var power: float = {"weak": 0.45, "good": 1.0, "perfect": 1.7 + 0.25 * mini(toll, 6)}[rung]
 	var reach: float = S.bell_far * {"weak": 0.7, "good": 1.0, "perfect": 1.25 + 0.05 * mini(toll, 8)}[rung]
 	ev("bell", reach, power, toll, rung)
+	if gust_t > 0.0 and rung != "weak":
+		gust_t = 0.0
+		light = _gust_was + (0.25 if rung == "perfect" else 0.0)
+		count("relight")
+		ev("relight")
 	var f := -reach
 	var wide := 3.6 + 1.6 * stat("slam_wide")
 	for j in n:
@@ -964,7 +986,7 @@ func _boss_think(dt: float) -> void:
 	mz[boss] = move_toward(mz[boss], -15.0 if boss_near <= 0.0 else -9.2, dt * (9.0 if mz[boss] < -15.1 else 4.6))
 	_boss_room = minf(mmax[boss] / 9.0, _boss_room + mmax[boss] / 26.0 * dt)
 	if t > length + 75.0: mhp[boss] = maxf(1.0, mhp[boss] - mmax[boss] * 0.012 * dt)      # its candles burn down: no fight lasts forever
-	var third := 2 - int(clampf(mhp[boss] / mmax[boss] * 3.0, 0.0, 2.99))
+	var third := 3 - int(clampf(mhp[boss] / mmax[boss] * 4.0, 0.0, 3.99))
 	if third > boss_worn:
 		boss_worn = third
 		ev("crack", mx[boss], mz[boss], third)
@@ -1223,6 +1245,7 @@ func _timers(dt: float) -> void:
 			dark_t = 0.5
 			hurt(S.hp * 0.03 / (1.0 - minf(0.9, stat("tough"))), "dark")
 			if phase == "dead": return
+	_gusts(dt)
 	fire_t = maxf(0.0, fire_t - dt)
 	speed_t = maxf(0.0, speed_t - dt)
 	if surge_t > 0.0:
@@ -1278,6 +1301,26 @@ func _timers(dt: float) -> void:
 					if absf(mx[i] - l) < 0.4 + mr[i]:
 						_hit(i, S.damage * 0.8 * stat("beam"), HIT_BELL)
 						break
+
+
+## Twice in every hall a cold wind blows the lamps out. A bell on time brings the light back at once.
+const GUSTS: Array[float] = [36.0, 71.0]
+var gust_n := 0
+var gust_t := 0.0          ## seconds left to answer it
+var _gust_was := 0.0
+
+
+func _gusts(dt: float) -> void:
+	gust_t = maxf(0.0, gust_t - dt)
+	if gust_n < GUSTS.size() and t > GUSTS[gust_n] and phase == "walk":
+		gust_n += 1
+		gust_t = 5.0
+		_gust_was = maxf(light, 0.45)
+		flare_on = 0.0
+		light = 0.05
+		dark_t = 2.0
+		bell = maxf(bell, 0.72)
+		ev("gust")
 
 
 ## When the front is empty, some climb over the edge right beside you.
@@ -1450,7 +1493,7 @@ func _monsters(dt: float) -> void:
 			_pop(i)
 			_remove(i)
 			continue
-		if mhit[i] > 0.0: mhit[i] -= dt * 8.0
+		if mhit[i] > -1.0: mhit[i] -= dt * (16.0 if mhit[i] > 0.0 else 5.0)
 		if mpopt[i] > 0.0:
 			mpopt[i] -= dt
 			if mpopt[i] <= 0.0: _pop(i)
@@ -1688,7 +1731,7 @@ func _things(dt: float) -> void:
 				z.done = 0.35
 				ev("slam", z.x, z.w, 0.0, z.kind)
 				if absf(x - z.x) < z.w * 0.5 + 0.1 and not (stat("no_burn") > 0.0 and z.kind == "lane" and boss_def.id == "candlemaker"):
-					hurt(S.hp * 0.12 + 170.0 * HURT, boss_def.id)
+					hurt(S.hp * 0.15 + 190.0 * HURT, boss_def.id)
 					if phase == "dead": return
 		else:
 			z.done -= dt

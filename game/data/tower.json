@@ -1,11 +1,11 @@
 [
   {"name": "Lamp room", "cost": 5, "keeper": "grinder", "text": "New keeper: The Grinder"},
-  {"name": "Rope loft", "cost": 11, "runes": ["loaded", "wild"], "text": "New runes: Loaded Ring and Wild Fire Rate"},
+  {"name": "Rope loft", "cost": 11, "runes": ["loaded", "wild"], "text": "Two new runes"},
   {"name": "Dark stair", "cost": 20, "vow": "dark", "text": "New vow: Dark Hall"},
   {"name": "Organ room", "cost": 34, "keeper": "cantor", "text": "New keeper: The Cantor"},
-  {"name": "Wax cellar", "cost": 58, "runes": ["echo", "pool", "fever"], "text": "New runes: Echo, Wax Pool and Fever Ring"},
+  {"name": "Wax cellar", "cost": 58, "runes": ["echo", "pool", "fever"], "text": "Three new runes"},
   {"name": "Grave gate", "cost": 80, "keeper": "sexton", "text": "New keeper: The Sexton"},
   {"name": "Dance floor", "cost": 105, "vow": "full", "text": "New vow: Full House"},
   {"name": "Glass room", "cost": 135, "keeper": "glazier", "text": "New keeper: The Glazier"},
-  {"name": "Great bell", "cost": 180, "vow": "still", "text": "The bell hangs again. New vow: Still Bell"}
+  {"name": "Great bell", "cost": 180, "vow": "still", "text": "The bell hangs again"}
 ]

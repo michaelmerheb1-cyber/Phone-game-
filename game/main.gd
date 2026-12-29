@@ -56,7 +56,7 @@ func _ready() -> void:
 	die_b.flat = false
 	die_b.visible = false
 	die_b.add_theme_font_override("font", Kit.TITLE)
-	die_b.add_theme_font_size_override("font_size", 20)
+	die_b.add_theme_font_size_override("font_size", 19)
 	for st in ["normal", "hover", "pressed", "disabled"]: die_b.add_theme_stylebox_override(st, Kit.box(Color("#efe2c6"), Kit.BRONZE, 14, 4, 2))
 	for st in ["font_color", "font_hover_color", "font_pressed_color"]: die_b.add_theme_color_override(st, Color("#3a1a10"))
 	layer.add_child(screens)
@@ -130,8 +130,8 @@ func _fit() -> void:
 	view.fit(s)
 	bell_b.position = Vector2(s.x - 106, s.y - 142 - low)
 	bell_b.size = Vector2(100, 100)
-	die_b.position = Vector2(16, s.y - 128 - low)
-	die_b.size = Vector2(84, 64)
+	die_b.position = Vector2(12, s.y - 66 - low)
+	die_b.size = Vector2(118, 46)
 	pause_b.position = Vector2(s.x - 56, top)
 	pause_b.size = Vector2(48, 48)
 
@@ -174,7 +174,10 @@ func _start() -> void:
 	sim.hp = sim.S.hp
 	sim.light = 0.06 if "dark" in sim.vows else 0.16
 	var rank := int(save.ranks.get(save.keeper, 0))
-	if rank >= 1: sim.dice += 1
+	if rank >= 1:
+		sim.perks["learned"] = DB.keeper[save.keeper].learn_mods
+		sim.calc()
+		sim.hp = sim.S.hp
 	if rank >= 2: sim.add_gem(DB.keeper[save.keeper].gift)
 	if rank >= 3: sim.add_rune(DB.keeper[save.keeper].rune)
 	sim.auto_bell = save.auto
@@ -244,7 +247,7 @@ func _process(dt: float) -> void:
 	hud.tick(dt)
 	var g := sim.gates.filter(func(q): return not q.used and q.kind != "surge" and q.z > -44.0 and q.z < -3.0)
 	die_b.visible = state == "play" and sim.dice > 0 and not g.is_empty()
-	die_b.text = "Reroll\n%d left" % sim.dice
+	die_b.text = "Reroll (%d)" % sim.dice
 	if state == "play": _between()
 
 
@@ -459,7 +462,7 @@ func _heard(what: String, amount: float) -> void:
 	match what:
 		"rune":
 			for e in sim.events:
-				if e[0] == "rune": hud.tell(DB.rune[e[4]].name + (" x%d" % sim.runes[e[4]] if sim.runes[e[4]] > 1 else ""), [DB.rune[e[4]], HallView.rune_color(e[4])])
+				if e[0] == "rune" and not sim.events.any(func(q): return q[0] == "evolve"): hud.tell(DB.rune[e[4]].name + (" x%d" % sim.runes[e[4]] if sim.runes[e[4]] > 1 else ""), [DB.rune[e[4]], HallView.rune_color(e[4])])
 		"gem":
 			for e in sim.events:
 				if e[0] == "gem": hud.tell(DB.gem[e[4]].name)
@@ -475,10 +478,12 @@ func _heard(what: String, amount: float) -> void:
 		"break":
 			if amount > 0.5: hud.shout("Swing broken!")
 			else: hud.shout("It cracks!")
+		"gust": hud.say("", "The lamps are out! Ring the bell", 2.6)
+		"relight": hud.shout("Light!")
 		"rage": hud.shout("It is furious!")
 		"flare": hud.shout("Ablaze!")
 		"rush": hud.say("Rush!", "Gold is doubled")
-		"boss": hud.say(sim.boss_def.name, "Ring on the beat to break its swing")
+		"boss": hud.say("", "Ring on the beat to break its swing", 3.2)
 		"won": hud.say("It falls", "")
 		"steal": hud.tell("It took some of your gold")
 

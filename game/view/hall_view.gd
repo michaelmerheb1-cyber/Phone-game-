@@ -203,7 +203,7 @@ class Actor extends MultiMeshInstance3D:
 
 func _ready() -> void:
 	add_child(cam)
-	cam.far = 130.0
+	cam.far = 170.0
 	cam.near = 0.3
 	_make_hall()
 	_make_crowds()
@@ -221,7 +221,10 @@ func _ready() -> void:
 	add_child(gun)
 	set_gun("chain")
 	boss = Actor.new()
-	boss.setup("candlemaker", 1.25)
+	boss.setup("candlemaker", 1.02)
+	boss.mat.set_shader_parameter("calm", 0.62)
+	boss.mat.set_shader_parameter("edge", 0.55)
+	boss.mat.set_shader_parameter("deep", 0.25)
 	boss.mat.set_shader_parameter("thin", 0.22)
 	boss.visible = false
 	add_child(boss)
@@ -443,7 +446,7 @@ func enter_hall() -> void:
 	_boss_t = -1.0
 	_dead.clear()
 	_k0 = -99
-	lit = sim.light
+	lit = smoothstep(0.06, 1.0, sim.light)
 	lamps_on = lit * 9.0
 	scroll = floorf(scroll) + 1000.0 if scroll > 0.0 else 1000.0      # a jump clears what still lies about
 	look_at_build()
@@ -473,7 +476,7 @@ func draw(dt: float, beats: float) -> void:
 	var was := scroll
 	scroll = 1000.0 + sim.dist
 	if absf(scroll - was) > 3.0: scroll = 1000.0 + sim.dist
-	lit = lerpf(lit, sim.light, minf(1.0, dt * 2.5))
+	lit = lerpf(lit, smoothstep(0.06, 1.0, sim.light), minf(1.0, dt * (2.5 if sim.gust_t <= 0.0 else 9.0)))      # a third of the light still looks like night
 	party = move_toward(party, 1.0 if sim.flare_on > 0.0 or sim.phase == "won" else 0.0, dt * 3.0)
 	_bend(dt)
 	var g := RenderingServer
@@ -550,8 +553,8 @@ func light_up(at: Vector3, power: float) -> void:
 ## Lays the pieces that can be seen. How far the lamps burn follows the light you made.
 func _draw_hall(dt: float) -> void:
 	var before := lamps_on
-	var want := lit * 9.6 + 0.4
-	lamps_on = move_toward(lamps_on, want, dt * (5.0 if want > lamps_on else 3.0))
+	var want := sim.light * 9.6 + 0.4
+	lamps_on = move_toward(lamps_on, want, dt * (5.0 if want > lamps_on else (3.0 if sim.gust_t <= 0.0 else 26.0)))
 	if floorf(lamps_on) > floorf(before) and dt > 0.0: heard.emit("lamp", floorf(lamps_on))
 	var k0 := int(floorf(sim.dist / Sim.PIECE)) - 1
 	var n := {}
@@ -650,7 +653,7 @@ func _draw_crowd(dt: float) -> void:
 		_shadow(dark, px, pz, sim.mr[i] * (2.7 if i != sim.boss else 5.0))
 		dark += 1
 		if i == sim.boss: continue
-		var leave := smoothstep(1.5, 2.35, pz)      # what got past him sinks away, so nothing big covers the buttons
+		var leave := smoothstep(0.9, 1.9, pz)      # what got past him sinks away, so nothing big covers the buttons
 		if leave > 0.95: continue
 		var kd: Array = kinds[sim.mk[i]]
 		var c: Crowd = kd[0]
@@ -810,9 +813,12 @@ func _letters(buf: PackedFloat32Array, at: int, v: float, color: float) -> void:
 	buf[at + 3] = color
 
 
+var _thick := 0.0
+
+
 func _draw_shots() -> void:
 	var m := sim.sn
-	var off := 0.60 * gun_size
+	var off := 0.78 * gun_size
 	var style := float(["chain", "rapid", "fan", "heavy", "lens"].find(gun_kind))
 	for i in m:
 		var b := i * 16
@@ -830,6 +836,8 @@ func _draw_shots() -> void:
 		_sbuf[b + 14] = style
 		_sbuf[b + 15] = -0.9 - sim.sz[i]
 	shots.visible = m > 0
+	_thick = lerpf(_thick, smoothstep(50.0, 260.0, m), 0.1)      # many shots: each one thinner and dimmer, so the crowd behind stays in sight
+	shots.material_override.set_shader_parameter("dim", lerpf(1.0, 0.42, _thick))
 	if m > 0:
 		shots.multimesh.buffer = _sbuf
 		shots.multimesh.visible_instance_count = m
@@ -889,11 +897,11 @@ func _draw_hero(dt: float) -> void:
 	var k := gun_size * 0.98
 	gun.hit = 0.0
 	gun.visible = sim.phase != "dead"
-	gun.pose("still", 0.0, Transform3D(gb.scaled(Vector3.ONE * k), Vector3(arm.x, arm.y + 0.03, arm.z - 0.34 + recoil)))
+	gun.pose("still", 0.0, Transform3D(gb.scaled(Vector3.ONE * k), Vector3(arm.x + 0.18, arm.y + 0.03, arm.z - 0.40 + recoil)))
 
 
 func muzzle() -> Vector3:
-	return Vector3(sim.x + 0.60, 1.30, -1.55 * gun_size)
+	return Vector3(sim.x + 0.78, 1.30, -1.55 * gun_size)
 
 
 func _draw_boss(dt: float) -> void:
@@ -901,10 +909,13 @@ func _draw_boss(dt: float) -> void:
 		var i := sim.boss
 		var at := Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(sim.mx[i], 0, sim.mz[i]))
 		boss.hit = clampf(sim.mhit[i], 0.0, 1.0) * 0.30
-		_worn = lerpf(_worn, sim.boss_worn * 0.5, minf(1.0, dt * 4.0))
+		_flinch = maxf(0.0, _flinch - dt)
+		var jolt := maxf(0.0, sim.mhit[i]) * 0.10 + 1.1 * _flinch
+		at = Transform3D(Basis(Vector3.RIGHT, -0.16 * _flinch - 0.02 * maxf(0.0, sim.mhit[i])) * at.basis, at.origin + Vector3(0, 0, -jolt))
+		_worn = lerpf(_worn, sim.boss_worn * 0.34, minf(1.0, dt * 4.0))
 		boss.mat.set_shader_parameter("worn", _worn)
 		_roar = maxf(0.0, _roar - dt)
-		if sim.mstun[i] > 0.0: boss.pose("stun", beat * 0.5, at)
+		if sim.mstun[i] > 0.0 or _flinch > 0.35: boss.pose("stun", beat * 0.5, at)
 		elif _roar > 0.0: boss.pose("roar", 1.0 - _roar / 1.6, at)
 		elif sim.mt[i] > 0.0:
 			var q := clampf(sim.mt[i], 0.0, 1.4) / 1.4
@@ -929,6 +940,7 @@ func _draw_boss(dt: float) -> void:
 const BIG := 1.25         ## the boss fills the end of the hall
 var _boss_x := 0.0
 var _worn := 0.0
+var _flinch := 0.0
 
 
 func _draw_things(_dt: float) -> void:
@@ -942,13 +954,13 @@ func _draw_things(_dt: float) -> void:
 		var n: Node3D = gate_nodes[id]
 		var at := bent(Vector3(0, 0, g.z))
 		# close by they are pulled up like a curtain, so they never hide the fight
-		var up := 6.0 * smoothstep(-16.0, -7.5, g.z)
+		var up := 6.0 * smoothstep(-12.0, -6.0, g.z)
 		at.y += up
 		n.position = Vector3(0, up, g.z)
 		for t in n.get_meta("words"):
 			t.position = Vector3(t.get_meta("x") + at.x, t.get_meta("y") + at.y - up, 0.3)
-			var seen_ := smoothstep(-36.0, -30.0, g.z) if t.font_size > 60 else smoothstep(-25.0, -21.0, g.z)      # only once it can be read
-			seen_ *= 1.0 - smoothstep(-13.0, -10.5, g.z)
+			var seen_ := smoothstep(-54.0, -48.0, g.z) if t.font_size > 78 else smoothstep(-36.0, -30.0, g.z) if t.font_size > 60 else smoothstep(-25.0, -21.0, g.z)      # only once it can be read
+			seen_ *= 1.0 - smoothstep(-15.0, -12.8, g.z)
 			t.modulate.a = seen_
 			t.outline_modulate.a = seen_
 		var left := sim.x < 0.0
@@ -959,8 +971,8 @@ func _draw_things(_dt: float) -> void:
 				var q: float = n.get_meta("gone", 0.96) + _dt * (3.4 if (g.get("took", 0) == s) else 2.6)
 				if g.get("took", 0) == s: n.set_meta("gone", q)
 				m.set_shader_parameter("gone", minf(1.0, q))
-			elif g.z > -13.0:      # it burns away up there, before it could cover the health and the gold
-				m.set_shader_parameter("gone", smoothstep(-13.0, -8.6, g.z) * 0.96)
+			elif g.z > -15.0:      # it burns away up there, before it could cover the health and the gold
+				m.set_shader_parameter("gone", smoothstep(-15.0, -10.8, g.z) * 0.96)
 			else: m.set_shader_parameter("dim", (1.12 if mine else 0.62) if g.z > -16.0 else 0.95)
 		if g.used and not n.has_meta("used"):
 			n.set_meta("used", true)
@@ -1033,6 +1045,7 @@ func _pickup(d: Dictionary) -> Node3D:
 	mat.shader = preload("res://view/brass.gdshader")
 	mat.set_shader_parameter("color", Color(DB.gem[d.id].color) if d.kind == "gem" else (Color("#c4342c") if d.kind == "seal" else Color("#ff8a2a")))
 	mat.set_shader_parameter("glow", 0.25 if d.kind == "seal" else 0.7)
+	mat.set_shader_parameter("cut", 1.0 if d.kind == "gem" else 0.0)
 	m.material_override = mat
 	m.scale = Vector3.ONE * 1.35
 	add_child(m)
@@ -1200,7 +1213,7 @@ func _events() -> void:
 					heard.emit("die_big", 1.0)
 			"num":
 				# only what stands out gets a number
-				if clock - _num_t > 0.11 and e[2] > -15.0 and e[2] < -2.0 and e[3] > sim.crowd_hp() * 2.6 and (e[4] != Sim.HIT_BELL or randf() < 0.25):
+				if clock - _num_t > 0.24 and e[2] > -15.0 and e[2] < -5.0 and e[3] > sim.crowd_hp() * 2.6 and (e[4] != Sim.HIT_BELL or randf() < 0.25):
 					_pops += 1
 					_num_t = clock
 					if _pops <= 3: _num(e[1], 1.7, e[2], e[3], e[4], 0.5 + 0.12 * clampf(e[3] / maxf(1.0, sim.crowd_hp()) * 0.3, 0.0, 3.0))
@@ -1240,6 +1253,8 @@ func _events() -> void:
 				if good: heard.emit("hey", 1.0)
 			"crack":
 				var at := Vector3(e[1], 3.4, e[2] + 1.8)
+				_flinch = 0.9
+				scatter(at, 12, 1.15, 5)
 				scatter(at, 26, 0.55, 1)
 				scatter(at, 14, 0.4, 0)
 				for q in 4: burst(at + Vector3(randf_range(-1.6, 1.6), randf_range(-2.0, 1.6), 0.0), 1.9, q % 2, 0.35)
@@ -1247,6 +1262,14 @@ func _events() -> void:
 				light_up(at, 6.0)
 				shake = minf(1.0, shake + 0.7)
 				heard.emit("break", 0.0)
+			"gust":
+				shake = minf(1.0, shake + 0.35)
+				for q in 14: flash.add(Vector3(clock + q * 0.03, 0.5, 0), Vector3(randf_range(0.5, 1.1), 0, 0), Vector3(8, scroll, randf()), Vector3(randf_range(-4.5, 4.5), randf_range(0.6, 3.6), -2.0 - q * 1.6))
+				heard.emit("gust", 1.0)
+			"relight":
+				light_up(Vector3(sim.x, 2.4, -5.0), 5.0)
+				ring(Vector3(sim.x, 0.2, -1), 12.0, 1, 0.7)
+				heard.emit("relight", 1.0)
 			"break":
 				_num(sim.x, 3.0, -8.0, 0.0, 1, 0.01)
 				scatter(Vector3(sim.mx[sim.boss], 3.5, -13.5), 14, 0.5, 3)
@@ -1308,10 +1331,10 @@ func _events() -> void:
 			"surge": burst(Vector3(sim.x, 1.3, -1), 3.0, 2, 0.5); shake = minf(1.0, shake + 0.4); heard.emit("surge", 1.0)
 			"evolve":
 				look_at_build()
-				for q in 3: flash.add(Vector3(clock + q * 0.12, 0.7, 0), Vector3(3.6 - q * 0.8, 0, 0), Vector3(1, scroll, randf()), Vector3(sim.x + 0.4, 1.5, -0.6))
+				for q in 2: flash.add(Vector3(clock + q * 0.16, 0.5, 0), Vector3(1.7 - q * 0.6, 0, 0), Vector3(1, scroll, randf()), Vector3(sim.x + 0.4, 1.5, -0.6))
 				ring(Vector3(sim.x, 0.2, 0), 6.0, 1, 0.8)
-				flash.add(Vector3(clock, 0.9, 4), Vector3(1.6, 0, 0), Vector3(1, scroll, 0.3), Vector3(sim.x, 0, 0))
-				light_up(Vector3(sim.x, 2.0, -1.5), 8.0)
+				flash.add(Vector3(clock, 0.7, 4), Vector3(0.7, 0, 0), Vector3(1, scroll, 0.3), Vector3(sim.x, 0, 0))
+				light_up(Vector3(sim.x, 2.0, -1.5), 2.2)
 				shake = minf(1.0, shake + 0.6)
 				heard.emit("evolve", 1.0)
 			"rune":

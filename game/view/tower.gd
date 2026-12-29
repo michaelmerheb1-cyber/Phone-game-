@@ -31,6 +31,15 @@ func _ready() -> void:
 	mat.set_shader_parameter("skin", load("res://textures/hall.png"))
 	mat.set_shader_parameter("thin", 0.40)
 	_base = _piece("tower_base", mat, 1)
+	var g := MeshInstance3D.new()      # the square in front of it
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(260, 260)
+	g.mesh = pm
+	g.position = Vector3(0, 0.03, 0)
+	var gm := ShaderMaterial.new()
+	gm.shader = preload("res://view/ground.gdshader")
+	g.material_override = gm
+	add_child(g)
 	_floors = _piece("tower_floor", mat, FLOORS)
 	_ruin = _piece("tower_ruin", mat, 1)
 	_top = _piece("tower_top", mat, 1)
@@ -130,7 +139,7 @@ func draw(dt: float, beat: float, cam: Camera3D, fov: float) -> void:
 	_draw_halos(h)
 	# the camera steps back as the tower grows
 	_high = lerpf(_high, height() + (10.0 if done else 5.5), minf(1.0, dt * 1.5) if dt < 0.5 else 1.0)
-	var d := clampf((_high - 2.6) / 0.40, 17.0, 44.0)
+	var d := clampf((_high - 2.6) / 0.40, 17.0, 108.0)
 	var pitch := maxf(0.0, atan((_high - 2.6) / d) - 0.42)
 	var shake := maxf(0.0, 0.35 - absf(_new - 0.62)) * 0.5
 	cam.fov = fov
