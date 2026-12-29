@@ -108,7 +108,7 @@ func _warm() -> void:
 	for i in 3: await get_tree().process_frame
 	view.end_show()
 	sim = null
-	_demo()
+	if not _recover(): _demo()
 	await get_tree().process_frame
 	cover.queue_free()
 
@@ -150,6 +150,7 @@ func _fit() -> void:
 # ------------------------------------------------------------------ runs
 
 func _demo() -> void:
+	if state == "menu" and FileAccess.file_exists(RUN_FILE) and _recover(): return
 	if sim == null: sim = Sim.new()
 	_attach()
 	state = "title"
@@ -267,7 +268,10 @@ func _process(dt: float) -> void:
 	die_b.text = "Reroll (%d)" % sim.dice
 	exile_b.visible = state == "play" and sim.exiles > 0 and g.any(func(q): return q.kind == "rune")
 	exile_b.text = "Exile (%d)" % sim.exiles
-	if state == "play": _between()
+	if state == "play":
+		_between()
+		_until_save -= dt
+		if sim.phase != "dead" and (_until_save <= 0.0 or state == "menu"): _checkpoint()
 
 
 ## The music fills up as the hall lights up and the boss gets angry.
@@ -292,6 +296,7 @@ func _between() -> void:
 			else: screens.shop()
 		"door": screens.door()
 		"dead":
+			_discard_run()
 			var best := sim.hall_no > int(save.best)
 			save.best = maxi(int(save.best), sim.hall_no)
 			if sim.revived or gain == 0: pass
@@ -378,6 +383,7 @@ func _picked(what: String, id: String) -> void:
 				audio.play("unlock")
 			screens.keepers(save, opened("keeper", int(save.floors)))
 		"resume":
+			audio.begin()
 			state = "play"
 			screens.close()
 		"runes": screens.runes(id)
@@ -439,6 +445,7 @@ func _picked(what: String, id: String) -> void:
 			hud.say("Hall %d" % sim.hall_no, DB.hall[id].name)
 		"revive": _pretend_ad()
 		"test": _start_test()
+	if what in ["play", "buy", "restock", "exile", "favor", "door", "revive", "leave", "keep", "spare"]: _checkpoint()
 	_buttons()
 
 
@@ -481,6 +488,9 @@ func _on_exile() -> void:
 func _on_pause() -> void:
 	_from = "pause"
 	if state != "play": return
+	_down.clear()
+	drag = -1
+	_checkpoint()
 	state = "pause"
 	screens.pause(save.auto, save.sound, save.light)
 	_buttons()
@@ -668,3 +678,51 @@ func _load() -> void:
 func _store() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(save))
+
+
+const RUN_FILE := "user://run-v1.bin"
+var _until_save := 0.0
+
+
+func _discard_run() -> void:
+	if FileAccess.file_exists(RUN_FILE):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(RUN_FILE))
+
+
+func _checkpoint() -> void:
+	if sim == null or sim.phase == "dead" or state in ["test", "title", "warm"] or bot_plays: return
+	_until_save = 5.0
+	var path := ProjectSettings.globalize_path(RUN_FILE)
+	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if not f: return
+	f.store_var({"sim": sim.checkpoint(), "bank": _banked if _run_of == sim else 0,
+		"deeds": _new_deeds if _run_of == sim else [], "exiled": _exiled_in, "runs": save.runs})
+	f.flush()
+	var ok := f.get_error() == OK
+	f.close()
+	if ok: DirAccess.rename_absolute(path + ".tmp", path)
+
+
+func _recover() -> bool:
+	if not FileAccess.file_exists(RUN_FILE): return false
+	var f := FileAccess.open(RUN_FILE, FileAccess.READ)
+	if not f: return false
+	var data = f.get_var(false)
+	if not data is Dictionary or not data.get("sim") is Dictionary: return false
+	var resumed := Sim.new()
+	if not resumed.restore(data.sim) or resumed.phase == "dead": return false
+	sim = resumed
+	_run_of = sim
+	_banked = data.bank
+	_new_deeds = data.deeds
+	_exiled_in = data.exiled
+	save.runs = data.runs
+	sim.auto_bell = save.auto
+	view.home(null)
+	_attach()
+	hud.lesson = 9
+	hud.show_fps = false
+	state = "play"
+	_between()
+	if state == "play": _on_pause()
+	return true

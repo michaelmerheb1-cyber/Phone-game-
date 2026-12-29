@@ -2314,3 +2314,25 @@ func _things(dt: float) -> void:
 			if phase == "dead": return
 			if z.done <= 0.0: zones.remove_at(i)
 		i -= 1
+
+
+# Checkpoints contain only simulation data. Scratch grids rebuild on the next step.
+func checkpoint() -> Dictionary:
+	var data := {"random_state": rng.state}
+	for p in get_property_list():
+		if not (p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE): continue
+		if p.name in ["rng", "events", "_head", "_nxt", "_val"]: continue
+		data[p.name] = get(p.name)
+	return data
+
+
+func restore(data: Dictionary) -> bool:
+	var fields := checkpoint()
+	for key in fields:
+		if not data.has(key) or typeof(data[key]) != typeof(fields[key]): return false
+		if typeof(fields[key]) in [TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_FLOAT32_ARRAY] and fields[key].size() != data[key].size(): return false
+	if data.n < 0 or data.n > MAX_M or data.sn < 0 or data.sn > MAX_S or not DB.hall.has(data.hall_id): return false
+	for key in fields:
+		if key != "random_state": set(key, data[key])
+	rng.state = data.random_state
+	return true
