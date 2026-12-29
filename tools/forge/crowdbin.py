@@ -27,7 +27,7 @@ def far_mesh(V, N, uv, T, tris, W):
     P = np.ascontiguousarray(V.astype("f4")); t = np.ascontiguousarray(T.astype("u4").ravel()); o = np.zeros_like(t); at = np.ascontiguousarray(np.c_[N * 1.0, uv * 1.5].astype("f4"))
     try: n = meshoptimizer.simplify_with_attributes(o, t, P, at, np.ones(5, "f4") * .25, target_index_count=tris * 3, target_error=1.0)
     except Exception: n = meshoptimizer.simplify(o, t, P, target_index_count=tris * 3, target_error=1.0)
-    if n > tris * 3 * 1.25: o = np.zeros_like(t); n = meshoptimizer.simplify_sloppy(o, t, P, target_index_count=tris * 3, target_error=1.0)
+    # never the sloppy kind: it swaps texture places between patches and the far monsters came out speckled
     t = o[:n]; u, inv = np.unique(t, return_inverse=True); return u, inv.reshape(-1, 3)
 
 
