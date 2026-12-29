@@ -5,3 +5,11 @@ __pycache__/
 *.blend1
 *.zip
 *.tpz
+# Local device builds and signing material
+*.apk
+*.aab
+*.ipa
+*.keystore
+*.jks
+*.mobileprovision
+*.p12

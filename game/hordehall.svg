@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+<defs>
+ <radialGradient id="night" cx=".5" cy=".59" r=".68"><stop stop-color="#fb5721"/><stop offset=".55" stop-color="#5d1826"/><stop offset="1" stop-color="#130f23"/></radialGradient>
+ <linearGradient id="gold"><stop stop-color="#9a380e"/><stop offset=".24" stop-color="#ffb13d"/><stop offset=".4" stop-color="#fff08a"/><stop offset=".64" stop-color="#f9902d"/><stop offset=".84" stop-color="#ae3b0a"/><stop offset="1" stop-color="#ffca53"/></linearGradient>
+ <linearGradient id="fire" x1="0" y1="1" x2=".1" y2="0"><stop stop-color="#ff7719"/><stop offset=".6" stop-color="#ffda45"/><stop offset="1" stop-color="#fffeb1"/></linearGradient>
+</defs>
+<path fill="url(#night)" d="M0 0h256v256H0z"/>
+<g stroke="#e98945" fill="none" opacity=".45"><path stroke-width="5" d="M17 256V112Q17 41 128 1Q239 41 239 112V256"/><path stroke-width="2" d="M28 256V112Q28 48 128 13Q228 48 228 112V256"/><circle cx="128" cy="144" r="91"/></g>
+<path fill="url(#fire)" d="M128 18C136 44 110 45 124 66Q138 59 142 44C166 78 142 88 124 87Q89 75 110 43L111 54Q111 37 128 18Z"/>
+<g transform="rotate(-12 128 145)" stroke="#3c1020" stroke-width="7" stroke-linejoin="round">
+ <circle cx="128" cy="187" r="22" fill="url(#gold)"/>
+ <path fill="url(#gold)" d="M52 178Q51 169 64 159C87 135 60 77 128 74C196 77 169 135 192 159Q205 169 204 178Q128 197 52 178Z"/>
+ <path fill="#65251a" d="M54 178Q128 157 202 178Q128 199 54 178Z" stroke-width="4"/>
+ <path fill="url(#gold)" d="M105 72Q128 65 151 72L149 83L108 83Z" stroke-width="4"/>
+</g>
+<g transform="rotate(-12 128 145)">
+ <path fill="none" stroke="#ffe996" stroke-width="4" d="M64 163Q128 145 192 163M90 108Q91 94 110 88"/>
+ <path fill="#642017" d="M119 81L141 112L126 116L155 156L111 119L123 108Z"/>
+ <path fill="#fffbac" d="M127 91L145 113L132 118L155 156L123 116L139 111Z"/>
+ <path fill="#ffbf48" d="M108 192Q116 215 137 205Q145 202 148 192Z"/>
+</g>
+<path fill="#ffe476" d="M48 83L52 96L63 100L52 104L48 117L44 104L33 100L44 96ZM200 49L204 63L215 67L204 70L200 83L196 70L185 67L196 63Z"/>
+</svg>
