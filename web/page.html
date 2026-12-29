@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Hordehall</title>
-<meta name="claude:search" content="Hordehall, a phone game. A corridor roguelike: drag your thumb to steer a gunner down a candle-lit hall through a huge crowd of wax monsters, pick a rune at each gate, ring the bell, beat the boss, keep one rune and go on. Played upright with one thumb. First hall finished in its real art and music.">
+<meta name="description" content="Hordehall, a phone game. A corridor roguelike: drag your thumb to steer a gunner down a candle-lit hall through a huge crowd of wax monsters, pick a rune at each gate, ring the bell, beat the boss, keep one rune and go on. Played upright with one thumb. First hall finished in its real art and music.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
 html,body{margin:0;height:100%;background:#100404;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
@@ -18,7 +18,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;
 // ---------- anything that goes wrong is written on the screen
 const say = t => { document.getElementById('load').hidden = false; document.getElementById('load').style.display = 'flex'; document.getElementById('say').textContent = t };
 let started = false;
-const fail = e => { if (!started) say('This did not start. Please send Claude this line:\n' + (e && (e.message || e.reason?.message || e.reason) || e)) };
+const fail = e => { if (!started) say('Hordehall could not start. Reload or report this error:\n' + (e && (e.message || e.reason?.message || e.reason) || e)) };
 addEventListener('error', fail); addEventListener('unhandledrejection', fail);
 
 // ---------- sounds: the game asks, the page plays

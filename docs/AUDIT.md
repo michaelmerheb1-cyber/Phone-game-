@@ -23,3 +23,12 @@ Baseline fd77391 on Godot 4.8, Linux. Scripted tests and rendered gameplay. Stil
 | Death, revive, restart | Can't tell | Forced death and revive restored 70%. Banking across a restart unverified. |
 | Reopen | Broken | 1 profile JSON file, 0 active run checkpoints in save code. |
 | Endless | Works | 6 forced wins opened 2 endless doors. Bot reached 68 s in Hall 7. Base enemy health scales 3× per extra hall. |
+
+## Follow-up checks
+
+- The full suite passed on rerun with virtual display and network sockets available. 505 monsters held their lanes to 0.0 cm. Simulated boot ran 700 frames. The pack was 31,758,556 bytes.
+- First-minute averages fell to 3.2–3.4 over six seeds. Five peaked at six and one at eight. A large single hit now costs at most one third of full health.
+- 83 individual 180-tick smoke runs loaded all runes and items. All five carrier contacts granted their expected gems. These checks do not measure readability or every synergy.
+- An additional reroll path could draw an exiled visible weapon from a fixed list. It now draws from the eligible pool. Regression tests cover 500 rerolls, the five previously missing effects and checkpoint continuation in all six arenas.
+- Two of three post-change bots reached Hall 7. One died at 221 s in Hall 1. More samples are needed for balance.
+- Physical phone frame rate, haptics, speaker timing and long-session heat still need device testing.

@@ -383,7 +383,6 @@ func _picked(what: String, id: String) -> void:
 				audio.play("unlock")
 			screens.keepers(save, opened("keeper", int(save.floors)))
 		"resume":
-			audio.begin()
 			state = "play"
 			screens.close()
 		"runes": screens.runes(id)
