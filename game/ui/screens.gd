@@ -364,6 +364,30 @@ func deeds(save: Dictionary) -> void:
 	_back()
 
 
+func mixer(save: Dictionary) -> void:
+	var c := _sheet("mixer", 0.72)
+	_framed()
+	c.add_child(Kit.label("Audio", 42, Kit.INK, true))
+	c.add_child(_b("Mute all" if save.sound else "Unmute all", "mix", "sound", false, 20))
+	for pair in [["Music", "music_level"], ["Effects", "effects_level"]]:
+		var row := HBoxContainer.new()
+		var level := int(save[pair[1]])
+		for step in [-20, 20]:
+			if step > 0:
+				var label := Kit.label("%s  %d%%" % [pair[0], level], 18, Kit.INK, true)
+				label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				row.add_child(label)
+			var b := _b("−" if step < 0 else "+", "mix", "%s/%d" % [pair[1], step], false, 26)
+			b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			b.custom_minimum_size = Vector2(54, 54)
+			b.disabled = (level == 0 and step < 0) or (level == 100 and step > 0)
+			row.add_child(b)
+		c.add_child(row)
+	if OS.has_feature("mobile"):
+		c.add_child(_b("Vibration on" if save.vibration else "Vibration off", "mix", "vibration", false, 18))
+	c.add_child(_b("Done", "mix_done"))
+
+
 func pause(auto: bool, sound: bool, light := false) -> void:
 	var c := _sheet("pause", 0.62)
 	_framed()
@@ -500,7 +524,9 @@ func _build() -> Control:
 		h.add_child(l)
 		f.add_child(h)
 	for e in sim.evolved: v.add_child(Kit.label("%s: %s" % [DB.evolve[e].name, DB.evolve[e].text], 16, Color("#ffe27a"), true))
-	if sim.runes.is_empty(): v.add_child(Kit.label("No runes yet", 18, Kit.SOFT))
+	if sim.runes.is_empty():
+		f.free()
+		v.add_child(Kit.label("No runes yet", 18, Kit.SOFT))
 	else: v.add_child(f)
 	if not sim.items.is_empty():
 		var names: Array = []

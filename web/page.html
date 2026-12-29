@@ -25,46 +25,68 @@ addEventListener('error', fail); addEventListener('unhandledrejection', fail);
 const hordeAudio = window.hordeAudio = (() => {
 	const defs = /*SOUNDS*/{}, music = /*MUSIC*/{ cues: {}, pre: 1, beats: 64, bpm: 120 };
 	const AC = window.AudioContext || window.webkitAudioContext, bar = 240 / music.bpm, long = music.beats * 60 / music.bpm;
+	let musicGain = 1, fxGain = 1, musicBus, fxBus, request = 0;
 	let ctx, master, song, start = -1, muted = false, cue = '', playing = null, want = {}, voices = 0;
 	const buf = {}, packed = {}, decoding = {};
 	const lin = db => db <= -59 ? 0 : 10 ** (db / 20);
-	const grab = (n, ext) => packed[n] ??= fetch('sounds/' + n + ext).then(r => r.arrayBuffer()).catch(e => { delete packed[n]; throw e });
-	const load = (n, ext) => buf[n] ? Promise.resolve(buf[n]) : decoding[n] ??= grab(n, ext).then(b => ctx.decodeAudioData(b.slice(0))).then(b => buf[n] = b).catch(e => console.warn('sound', n, e)).finally(() => delete decoding[n]);
+	const grab = (n, ext) => packed[n] ??= fetch('sounds/' + n + ext).then(r => {
+		if (!r.ok) throw Error('Audio HTTP ' + r.status);
+		return r.arrayBuffer();
+	}).catch(e => { delete packed[n]; throw e });
+	const load = (n, ext) => buf[n] ? Promise.resolve(buf[n]) : decoding[n] ??= grab(n, ext).then(b => ctx.decodeAudioData(b.slice(0))).then(b => buf[n] = b).catch(e => { delete packed[n]; console.warn('sound', n, e) }).finally(() => delete decoding[n]);
 	const files = c => (music.cues[c]?.layers || []).map(l => l.file);
 	const ready = c => Promise.all(files(c).map(n => load(n, '.mp3')));
 	async function begin() {
 		try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
-		if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return }
+		if (ctx) { if (!cue && retryCue) api.cue(retryCue); if (ctx.state !== 'running') ctx.resume().catch(() => {}); return }
 		if (!AC) return;
 		ctx = new AC({ latencyHint: 'interactive' });
 		ctx.resume().catch(() => {});
 		const limit = ctx.createDynamicsCompressor();
 		limit.threshold.value = -5; limit.ratio.value = 16; limit.knee.value = 4; limit.attack.value = .003; limit.release.value = .16;
 		master = ctx.createGain(); master.gain.value = muted ? 0 : 1;
-		song = ctx.createGain(); song.connect(master);
+		musicBus = ctx.createGain(); musicBus.gain.value = musicGain; musicBus.connect(master);
+		fxBus = ctx.createGain(); fxBus.gain.value = fxGain; fxBus.connect(master);
+		song = ctx.createGain(); song.connect(musicBus);
 		master.connect(limit); limit.connect(ctx.destination);
-		for (const n of ['click', 'bell', 'rune', 'shot']) load(n, '.wav');
+		for (const n of ['click', 'bell', 'rune', 'shot', 'heavy', 'laser', 'windup', 'slam', 'hurt']) load(n, '.wav');
 		if (cue) { const c = cue; cue = ''; api.cue(c) }
 		for (const n in defs) await load(n, '.wav');       // one after another, so nothing stutters
 	}
 	for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, begin, true);
 	document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume().catch(() => {}) });
 	const api = {
+		mix(music, effects) {
+			musicGain = music; fxGain = effects;
+			if (!musicBus) return;
+			musicBus.gain.setTargetAtTime(music, ctx.currentTime, .025);
+			fxBus.gain.setTargetAtTime(effects, ctx.currentTime, .025);
+		},
 		mute(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .03) },
 		play(n, db, rate, first) {
-			if (!ctx || muted || !buf[n] || voices >= (first ? 16 : 12)) return;
+			if (ctx && !muted && fxGain && defs[n] && !buf[n]) { load(n, '.wav'); return }
+			if (!ctx || muted || !fxGain || voices >= (first ? 16 : 12)) return;
 			const s = ctx.createBufferSource(), g = ctx.createGain();
 			s.buffer = buf[n]; s.playbackRate.value = rate; g.gain.value = lin(db);
-			s.connect(g); g.connect(master); voices++; s.onended = () => { voices--; g.disconnect() }; s.start();
+			s.connect(g); g.connect(fxBus); voices++; s.onended = () => { voices--; g.disconnect() }; s.start();
 		},
 		// Enter combat on the next beat, keeping the same downbeat as the feet.
 		cue(c) {
 			if (c === cue || !music.cues[c]) return;
-			cue = c;
+			cue = c; retryCue = '';
 			if (c.startsWith('hall')) home = c;
 			if (!ctx) return;
-			ready(c).then(() => {
-				if (cue !== c) return;
+			const token = ++request;
+			const enter = attempt => ready(c).then(() => {
+				if (cue !== c || token !== request) return;
+				// Retain the previous music until the new downbeat is available.
+				if (!buf[files(c)[0]]) {
+					if (attempt < 3) setTimeout(() => {
+						if (cue === c && token === request) enter(attempt + 1);
+					}, 500 * 2 ** attempt);
+					else { cue = ''; retryCue = c }
+					return;
+				}
 				const now = ctx.currentTime;
 				if (start < 0) start = now + .12;
 				const grid = c === 'rush' || c === 'boss' ? bar / 4 : bar;
@@ -84,15 +106,16 @@ const hordeAudio = window.hordeAudio = (() => {
 				// what is not playing and not next is let go, it can be unpacked again
 				setTimeout(() => { const keep = [...files(cue), ...files(home), ...files(soon)]; for (const k in music.cues) for (const n of files(k)) if (!keep.includes(n)) delete buf[n] }, 4000);
 			});
+			enter(0);
 		},
-		forget() { cue = '' },
+		forget() { cue = retryCue = '' },
 		soon(c) { if (soon === c && files(c).every(n => buf[n] || decoding[n])) return; soon = c; if (ctx) ready(c) },
 		layer(i, db) { want[i] = db; if (playing?.cue !== cue) return; playing.gains[i]?.gain.setTargetAtTime(lin(db), ctx.currentTime, .3) },
 		fresh() { want = {} },
 		duck() { if (song) { const t = ctx.currentTime; song.gain.cancelScheduledValues(t); song.gain.setTargetAtTime(.62, t, .015); song.gain.setTargetAtTime(1, t + .5, .35) } },
 		at() { return start < 0 || ctx.currentTime < start ? -1 : ctx.currentTime - start - (ctx.outputLatency || ctx.baseLatency || 0) }
 	};
-	let soon = '', home = '';
+	let soon = '', home = '', retryCue = '';
 	return api;
 })();
 // never draw more than about twice the points of the screen: a 3x phone would push twice as many dots for nothing you can see

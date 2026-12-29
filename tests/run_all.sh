@@ -11,4 +11,5 @@ s=$(stat -c %s build/web/page/game.bin 2>/dev/null || echo 0); [ "$s" -gt 100000
 o=$(timeout 120 node tests/web_boot.mjs 700 195,745 2>&1 | tail -1); echo "$o" | grep -q "^ran 700 frames"; say "web build starts and runs: $o" $?
 python3 tools/check_data.py > /tmp/hh_data.txt; say "all effect keys referenced" $?; tail -n +2 /tmp/hh_data.txt
 o=$(timeout 30 godot4 --headless --path game -s tests/regression.gd 2>&1); echo "$o" | grep -q "^PASS effects"; say "effects and recovery" $?; if [[ "$o" != *"PASS effects"* ]]; then echo "$o"; fi
+node tests/web_audio.mjs > /tmp/hh_audio.txt; say "audio playback and recovery" $?
 exit $bad

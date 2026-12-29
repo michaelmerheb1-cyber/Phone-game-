@@ -59,6 +59,8 @@ func _ready() -> void:
 	_fans.split = -99.0
 	add_child(_fans.near)
 	add_child(_fans.far)
+	add_child(_fans.ghost)
+	_fans.ghost.hide()
 	add_child(_hero)
 	_hero.setup("bellkeeper", "gun_chain")
 	_hero.home(true)

@@ -256,6 +256,8 @@ class Actor extends MultiMeshInstance3D:
 
 func _ready() -> void:
 	add_child(cam)
+	add_child(_moth)
+	_moth.hide()
 	cam.far = 170.0
 	cam.near = 0.3
 	_make_hall()
@@ -1529,7 +1531,6 @@ func _draw_things(_dt: float) -> void:
 			_moth.region_rect = Rect2(int(r.cell) % 4 * cw, int(r.cell) / 4 * ch, cw, ch)
 			_moth.pixel_size = 0.95 / cw
 			_moth.shaded = false
-			add_child(_moth)
 		_moth.position = Vector3(sim.x + sin(clock * 2.1) * 1.15, 2.5 + sin(clock * 5.0) * 0.18, -0.3 + cos(clock * 2.1) * 0.6)
 		_moth.scale = Vector3(0.45 + 0.55 * absf(sin(clock * 17.0)), 1.0, 1.0)
 	var first := true

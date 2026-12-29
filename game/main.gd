@@ -17,7 +17,7 @@ var pause_b := Button.new()
 var exile_b := Button.new()
 var _exiled_in := 0           ## the hall after which he was last asked
 var state := "title"            ## title, play, pause, menu, test
-var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0, "marks": {}, "found": [], "ranks": {}, "light": false, "known": {}}
+var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "music_level": 100, "effects_level": 80, "vibration": true, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0, "marks": {}, "found": [], "ranks": {}, "light": false, "known": {}}
 var tower := Tower.new()
 var gain := 0                  ## embers the last run brought home
 var _down := {}                ## where and when each finger landed
@@ -71,7 +71,7 @@ func _ready() -> void:
 	layer.add_child(screens)
 	screens.picked.connect(_picked)
 	view.heard.connect(_heard)
-	audio.on = save.sound
+	_apply_mix()
 	get_viewport().size_changed.connect(_fit)
 	# very sharp phone screens draw the hall a little smaller; words and buttons stay sharp
 	_picture()
@@ -240,11 +240,13 @@ func _process(dt: float) -> void:
 			sim.beat_now = audio.beat
 			sim.step(STEP)
 			if state == "test": _test_step()
-	if state in ["play", "pause", "test"]:
+	if state == "title": audio.cue("menu")
+	elif state == "menu" and sim.phase in ["keep", "shop", "door", "spare"]: audio.cue("shop")
+	elif state in ["play", "pause", "test"]:
 		audio.cue({"rush": "rush", "boss": "boss", "won": "boss"}.get(sim.phase, "hall" if sim.hall_id == "crypt" else "hall_" + sim.hall_id))
 		if sim.phase == "walk" and sim.dist > 220.0: audio.soon("rush")
 		if sim.dist > Sim.STRETCH: audio.soon("boss")
-	audio.tick(dt, _loud(), state in ["pause", "menu"])
+	audio.tick(dt, _loud(), state == "pause" or (state == "menu" and sim.phase == "dead"))
 	view.titled = hud.note_t > 0.2
 	view.draw(dt if running or state == "title" else 0.0, audio.beat)
 	hud.beat = audio.beat
@@ -307,6 +309,7 @@ func _between() -> void:
 			screens.dead(best, gain, _new_deeds, save)
 		_: return
 	state = "menu"
+	if sim.phase in ["keep", "shop", "door", "spare"]: audio.cue("shop")
 	_buttons()
 
 
@@ -340,6 +343,11 @@ func _bank() -> void:
 
 
 var _run_of: Sim
+
+
+func _apply_mix() -> void:
+	audio.on = save.sound
+	audio.set_mix(float(save.music_level) / 100.0, float(save.effects_level) / 100.0)
 
 
 func _picked(what: String, id: String) -> void:
@@ -408,10 +416,19 @@ func _picked(what: String, id: String) -> void:
 			sim.auto_bell = save.auto
 			_store()
 			screens.pause(save.auto, save.sound, save.light)
-		"sound":
-			save.sound = not save.sound
-			audio.on = save.sound
+		"sound": screens.mixer(save)
+		"mix":
+			if id in ["sound", "vibration"]: save[id] = not save[id]
+			else:
+				var parts := id.split("/")
+				if parts[0] not in ["music_level", "effects_level"]: return
+				save[parts[0]] = clampi(int(save[parts[0]]) + int(parts[1]), 0, 100)
+			_apply_mix()
 			_store()
+			screens.mixer(save)
+			if id.begins_with("effects"): audio.play("shot")
+			if id == "vibration" and save.vibration and OS.has_feature("mobile"): Input.vibrate_handheld(30)
+		"mix_done":
 			if state == "pause": screens.pause(save.auto, save.sound, save.light)
 			else: screens.title(save)
 		"light":
@@ -483,7 +500,7 @@ func _ring() -> void:
 	if sim.bell < 1.0: return
 	sim.beat_now = audio.beat
 	sim.ring()
-	if OS.has_feature("mobile"): Input.vibrate_handheld(35 if sim.rung == "perfect" else 18)
+	if save.vibration and OS.has_feature("mobile"): Input.vibrate_handheld(35 if sim.rung == "perfect" else 18)
 	hud.rang(sim.rung, sim.toll)
 
 
@@ -557,7 +574,7 @@ func _heard(what: String, amount: float) -> void:
 				if e[0] == "gift": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.55), 25)
 		"pain":
 			hud.ouch(amount, sim.S.hp)
-			if OS.has_feature("mobile") and amount >= sim.S.hp * 0.1: Input.vibrate_handheld(25)
+			if save.vibration and OS.has_feature("mobile") and amount >= sim.S.hp * 0.1: Input.vibrate_handheld(25)
 		"gem":
 			for e in sim.events:
 				if e[0] == "gem": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.55), 28)

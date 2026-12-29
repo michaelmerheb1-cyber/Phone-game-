@@ -12,6 +12,8 @@ var on := true:
 		if _js: _js.mute(not v)
 		AudioServer.set_bus_mute(0, not v)
 const ALSO := {"rage": "boss", "break": "die_big", "snuff": "flame", "spite": "flame", "gust": "windup", "toll": "bell_weak", "relight": "flare", "double": "seal", "fits": "seal", "captain": "boss", "captain_down": "won", "stretch": "boss"}
+var _music_db := 0.0
+var _effects_db := 0.0
 var _def: Dictionary
 var _music: Dictionary
 var _players := {}
@@ -43,7 +45,15 @@ func _ready() -> void:
 		_players[k] = p
 
 
-## Phones only allow sound after a touch, so this is called from the first button.
+## Relative gain per group. Keep the beat running even at zero volume.
+func set_mix(music: float, effects: float) -> void:
+	_music_db = linear_to_db(maxf(music, 0.00001))
+	_effects_db = linear_to_db(maxf(effects, 0.00001))
+	if _js: _js.mix(music, effects)
+	elif effects <= 0:
+		for k in _players: _players[k].stop()
+
+
 func begin() -> void:
 	_started = true
 
@@ -123,10 +133,10 @@ func _one(k: String, louder: float, pitch := 1.0) -> void:
 	if _js:
 		_js.play(k, d.db + louder, pitch, d.has("first"))
 		return
-	if not _players.has(k): return
+	if _effects_db <= -99.0 or not _players.has(k): return
 	var p: AudioStreamPlayer = _players[k]
 	p.pitch_scale = pitch
-	p.volume_db = d.db + louder
+	p.volume_db = d.db + louder + _effects_db
 	p.play()
 
 
@@ -168,4 +178,5 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 				_js.layer(i, want)
 			continue
 		var p: AudioStreamPlayer = _songs[_cue][i]
-		p.volume_db = move_toward(p.volume_db, want, dt * (120.0 if want > p.volume_db else 40.0))
+		_want[i] = want
+		p.volume_db = move_toward(p.volume_db, want + _music_db, dt * (120.0 if want > p.volume_db else 40.0))
