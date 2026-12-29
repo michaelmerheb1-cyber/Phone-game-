@@ -31,6 +31,8 @@ static var FIRST := 1.0
 static var STAMPEDE := 45.0     ## how many more come in the last stretch
 static var FIRST_HURT := 0.68
 static var PRESS := 1.1
+static var HASTE := 2.2          ## in the rush and the last stretch they come this much faster, meters a second
+static var HASTY := 0.58         ## and each of them takes this much of the usual, so the gun keeps up
 static var STAND := 1.25         ## how much they take there
 static var FULL := 1.0          ## how many come
 static var HURT := 1.0
@@ -69,6 +71,7 @@ var keeper := "bell"
 var more_runes: Array = [] ## runes the tower has opened
 var vows: Array = []       ## promises that make a run harder and pay more
 var tally := {}            ## what this run did, for deeds
+var _hot_run := 0.0      ## how much of the haste has reached them
 var press := 0.0           ## how hard the crowd runs to fill an empty floor
 var hot := 0.0             ## 0: they walk. 1: the music has kicked in and they dance
 var clean := 0.0           ## seconds since the last hit
@@ -361,6 +364,7 @@ func start_hall(id: String) -> void:
 	grit = 1.0
 	hot = 0.0
 	press = 0.0
+	_hot_run = 0.0
 	cap = 0
 	cap_i = -1
 	_laid = 0.0
@@ -399,7 +403,7 @@ func wanted(m: float) -> float:
 	v = v * (1.0 + 0.30 * (mini(hall_no, 7) - 1)) + 4.0 * (mini(hall_no, 7) - 1)
 	if m > RUSH[0] - 2.0 and m < RUSH[1] + 20.0: v += 80.0 + 12.0 * mini(hall_no, 6)
 	elif m >= RUSH[1] + 20.0 and m < RUSH[1] + 40.0: v *= 0.45      # everyone breathes
-	elif m > STRETCH - 2.0: v += 44.0 + STAMPEDE + 10.0 * mini(hall_no, 6) + 40.0 * smoothstep(STRETCH, length * WALK, m) + (30.0 if hall_no in [3, 4] else 0.0)
+	elif m > STRETCH - 2.0: v += 44.0 + STAMPEDE + 10.0 * mini(hall_no, 6) + 40.0 * smoothstep(STRETCH, length * WALK, m) + (14.0 if hall_no in [3, 4] else 0.0)
 	return v * FULL * (1.3 if "full" in vows else 1.0)
 
 
@@ -597,8 +601,8 @@ func _spawn_row(z: float) -> void:
 		for q in 1 + int(hall_no > 1) + int(_laid > 400.0): rows.push_front("ccccccccc")
 	if rows.is_empty(): _queue_wave()
 	var tough := 1.0
-	if _laid > RUSH[0] - 4.0 and _laid < RUSH[1] + 20.0: tough = maxf(0.35, _match(0.85))      # many, and they fall like grass
-	elif _laid > STRETCH: tough = maxf(STAND, _match(MATCH + (0.12 if hall_no == 2 else (0.18 if hall_no == 1 else 0.33 * (hall_no - 2)))))      # a strong gun meets a strong crowd here
+	if _laid > RUSH[0] - 4.0 and _laid < RUSH[1] + 20.0: tough = maxf(0.35, _match(0.85)) * HASTY      # many, and they fall like grass
+	elif _laid > STRETCH: tough = maxf(STAND, _match(MATCH + (0.12 if hall_no == 2 else (0.18 if hall_no == 1 else 0.33 * (hall_no - 2))))) * HASTY      # a strong gun meets a strong crowd here
 	elif _laid > RUSH[1] + 40.0: tough = maxf(clampf(sqrt(power() / (crowd_hp() * PRESS)), 1.0, 2.8), minf(8.0, _match(WALK_MATCH if hall_no > 1 else 0.45)))      # they come closer, however strong the gun is
 	elif hall_no > 1: tough = clampf(_match(WALK_MATCH), 1.0, 8.0)
 	var r: String = rows.pop_front()
@@ -2012,6 +2016,7 @@ func _monsters(dt: float) -> void:
 		if mz[j] > -11.0 and mz[j] < 0.0 and j != boss: front += 1
 		elif mz[j] > lead and mz[j] < 0.0 and j != boss: lead = mz[j]
 	if front >= 9: lead = -5.5      # enough of them near already
+	_hot_run = move_toward(_hot_run, 1.0 if phase == "rush" else 0.0, dt * 0.8)
 	press = move_toward(press, clampf((-lead - 7.0) * 0.6, 0.0, 6.0) * smoothstep(0.30, 0.65, crowding(dist)) if phase in ["walk", "rush"] else 0.0, dt * 16.0)
 	var gloom := 2.2 * (1.0 - smoothstep(0.08, 0.26, light)) * (0.0 if hall_no == 1 and dist < STRETCH else 1.0)
 	var body: float = S.body
@@ -2068,7 +2073,9 @@ func _monsters(dt: float) -> void:
 			continue
 		var kind := mk[i]
 		var v := (mv[i] if phase != "boss" else mv[i] * 1.6) + walk
-		if ms[i] == S_WALK: v += gloom       # in the dark they run
+		if ms[i] == S_WALK:
+			v += gloom       # in the dark they run
+			if phase == "rush": v += HASTE * _hot_run
 		if mz[i] < -5.5: v += press * smoothstep(-5.5, -12.0, mz[i])      # nobody in front of them: they come running
 		if _run_t > 0.0 and mz[i] < -3.0 and mage[i] > 0.6: v += 1.5 if hall_no == 1 else 4.0
 		if i == cap_i:      # it keeps its distance and walks before him, until it has had enough

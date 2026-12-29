@@ -176,9 +176,11 @@ void fragment() {
 			vec3 gq = (v_w - vec3(lamp_a.x, 0.0, lamp_a.z - 1.1)) * vec3(0.46, 0.42, 0.34);
 			float gun = exp(-dot(gq, gq)) * gun_light * 0.62;
 			c = c * (1.0 + 0.7 * gun) + dot(paint.rgb, vec3(0.35, 0.50, 0.15)) * vec3(1.0, 0.56, 0.17) * gun * mix(0.42, 0.62, ground);
-			vec2 near_ = (v_w.xz - vec2(lamp_a.x, lamp_a.z + 0.5)) * vec2(1.05, 0.80);      // white-hot right under the barrel
+			vec2 near_ = (v_w.xz - vec2(lamp_a.x, lamp_a.z - 0.15)) * vec2(1.05, 0.80);      // white-hot right under the barrel
 			float hot_ = exp(-dot(near_, near_)) * gun_light * ground;
 			c = c * (1.0 + 0.6 * hot_) + dot(paint.rgb, vec3(0.35, 0.50, 0.15)) * vec3(1.0, 0.74, 0.36) * hot_ * 0.34;
+			vec2 feet = (v_w.xz - vec2(hero_at.x + 0.05, -0.24)) * vec2(1.55, 1.9);      // his own weight on the floor: dark right under the boots, soft round them
+			c *= 1.0 - ground * (0.62 * exp(-dot(feet, feet) * 1.1) + 0.16 * exp(-dot(feet, feet) * 0.3));
 		}
 		if (v_kind > 4.5) c = paint.rgb * own * mix(vec3(0.9, 1.0, 1.25), vec3(1.0), lit) * (0.85 + 0.5 * party * beat_pulse());
 		else c = mix(c, mix(paint.rgb, fire.rgb * (0.35 + 1.1 * paint.g), fire.a) * vec3(1.5, 1.25, 0.95), own * v_on);

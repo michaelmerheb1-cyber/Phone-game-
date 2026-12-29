@@ -704,7 +704,7 @@ func _lights(dt: float) -> void:
 	_kick = maxf(0.0, _kick - dt * 9.0)
 	var muzzle := bent(Vector3(sim.x + 0.55, 1.5, -1.6))
 	_fire = lerpf(_fire, 1.0 if _kick > 0.0 else 0.0, minf(1.0, dt * 4.0))
-	_lamp[0] = Vector4(muzzle.x, muzzle.y, muzzle.z - 1.2 * _fire, 1.5 * _fire + _kick * 3.2)
+	_lamp[0] = Vector4(muzzle.x, muzzle.y, muzzle.z - 1.2 * _fire, 1.5 * _fire + _kick * 1.8)
 	for i in [1, 2]: _lamp[i].w = maxf(0.0, _lamp[i].w - dt * (_lamp[i].w * 5.0 + 1.0))
 	if sim.boss >= 0 and _lamp[2].w < 1.5:      # its furnace lights the floor between them
 		var fire := bent(Vector3(sim.mx[sim.boss], 2.6, sim.mz[sim.boss] + 3.4))
@@ -720,7 +720,7 @@ func _lights(dt: float) -> void:
 	g.global_shader_parameter_set("lamp_a", _lamp[0])
 	g.global_shader_parameter_set("lamp_b", _lamp[1])
 	g.global_shader_parameter_set("lamp_c", _lamp[2])
-	g.global_shader_parameter_set("hero_at", Vector4(sim.x, 0.0, 0.0, (0.62 if sim.boss < 0 else 1.15) + 0.3 * party + 0.05 * sin(clock * 7.0)))
+	g.global_shader_parameter_set("hero_at", Vector4(sim.x - _side, 0.0, 0.0, (0.62 if sim.boss < 0 else 1.15) + 0.3 * party + 0.05 * sin(clock * 7.0)))
 
 
 func light_up(at: Vector3, power: float) -> void:
@@ -868,8 +868,12 @@ const STRIDE := 0.86       ## floor covered in one walk cycle, for a body one un
 
 func _draw_crowd(dt: float) -> void:
 	var hn := 0
-	_shadow(0, sim.x - _side, 0.1, 2.5)
-	var dark := 1
+	_shadow(0, sim.x - _side, -0.14, 2.5)
+	# a small dark spot under each boot while it stands
+	for k in 2:
+		var foot := hero.foot(k)
+		_shadow(1 + k, foot.x, foot.z, 0.95 * smoothstep(0.34, 0.14, foot.y))
+	var dark := 3
 	var dn := sim.dance()
 	# once the music kicks in, the whole hall does the same move and changes it every four bars
 	var move: String = DANCES[posmod(int(floorf(beat / 16.0)), 8)]
@@ -1382,16 +1386,17 @@ func _draw_hero(dt: float) -> void:
 	hero.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * size) * Basis.from_scale(BUILD.get(sim.keeper, Vector3.ONE) if _body != sim.keeper else Vector3.ONE), Vector3(sim.x - _side, 0, 0))      # he stands so that the barrel lies on the line the shots fly along
 	hero.firing = sim.fire_rate() if sim.phase in ["walk", "rush", "boss"] and sim.t > 0.5 else 0.0
 	if sim.phase == "dead": hero.fall()
-	elif sim.phase == "won": hero.cheer(true)
+	elif sim.phase == "won": hero.win()
 	elif hero._full != "": hero.stand()
 	var pace := (sim.dist - _was_dist) / maxf(dt, 0.001)
 	_was_dist = sim.dist
 	_pace = lerpf(_pace, clampf(pace, 0.0, 12.0), minf(1.0, dt * 9.0))
 	hero.tick(dt, _pace / size, want)
 	# his body gives way round the gun: however he leans, the barrel lies on the line the shots fly along, in this very picture
-	var off := hero.muzzle().x - sim.x
-	hero.position.x -= off
-	_side += off
+	if sim.phase in ["walk", "rush", "boss"]:      # when he cheers or falls he stays where he stood
+		var off := hero.muzzle().x - sim.x
+		hero.position.x -= off
+		_side += off
 	_barrel = hero.muzzle()
 	flash.material_override.set_shader_parameter("muzzle", _barrel)
 
@@ -2056,6 +2061,7 @@ func _events() -> void:
 				light_up(Vector3(sim.x, 2.0, -1.5), 2.2)
 				shake = minf(1.0, shake + 0.6)
 				heard.emit("evolve", 1.0)
+				hero.boost()
 			"rune":
 				look_at_build()
 				burst(Vector3(sim.x + 0.4, 1.4, -0.6), 2.2, 1, 0.4)
