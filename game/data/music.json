@@ -1,11 +1,21 @@
-{
-  "bpm": 128,
-  "beats": 32,
-  "layers": [
-    {"file": "music_drums", "from": 0.0, "db": -9},
-    {"file": "music_bass", "from": 0.12, "db": -9},
-    {"file": "music_hats", "from": 0.3, "db": -13},
-    {"file": "music_lead", "from": 0.5, "db": -13},
-    {"file": "music_rush", "from": 0.8, "db": -11}
-  ]
-}
+{"bpm": 120, "beats": 64, "pre": 1.0, "cues": {
+  "hall": {"layers": [
+    {"file": "m_hall_pulse", "db": -8.6, "from": 0.0, "pan": 0},
+    {"file": "m_hall_bass", "db": -10.4, "from": 0.15, "pan": 0},
+    {"file": "m_hall_clap", "db": -8.3, "from": 0.35, "pan": 0.1},
+    {"file": "m_hall_tune", "db": -9.7, "from": 0.55, "pan": 0},
+    {"file": "m_hall_choir", "db": -11.8, "from": 0.8, "pan": 0}]},
+  "rush": {"layers": [
+    {"file": "m_rush_drive", "db": -8.2, "from": 0.0, "pan": 0},
+    {"file": "m_rush_riff", "db": -11.0, "from": 0.0, "pan": 0},
+    {"file": "m_rush_high", "db": -10.9, "from": 0.5, "pan": 0}]},
+  "boss": {"layers": [
+    {"file": "m_boss_drums", "db": -7.3, "from": 0.0, "pan": 0},
+    {"file": "m_boss_low", "db": -11.3, "from": 0.0, "pan": 0},
+    {"file": "m_boss_choir", "db": -11.8, "from": 0.3, "pan": 0},
+    {"file": "m_boss_fast", "db": -11.9, "from": 0.6, "pan": 0}]},
+  "shop": {"layers": [
+    {"file": "m_shop_room", "db": -2.4, "from": 0.0, "pan": 0}]},
+  "menu": {"layers": [
+    {"file": "m_menu_air", "db": -4.1, "from": 0.0, "pan": 0}]}
+}}
