@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, blend_add, depth_draw_nev
 // The model matrix holds: [0] start time, life, kind  [1] size, end x, end z  [2] color number, scroll at start, seed  [3] place
 // kinds: 0 burst facing you, 1 ring on the floor, 2 arc between two points, 3 glowing pool on the floor, 4 pillar of light, 5 small spark
 #include "common.gdshaderinc"
+uniform vec3 muzzle;      // where the barrel is now. Kind 6 burns there, wherever he goes
 varying float q;
 varying flat int kind;
 varying flat vec3 col;
@@ -14,10 +15,12 @@ void vertex() {
 	vec3 c = MODEL_MATRIX[2].xyz;
 	vec3 at = MODEL_MATRIX[3].xyz;
 	kind = int(a.z + 0.5);
+	bool held = kind == 6;
+	if (held) { at = muzzle; kind = 0; }
 	seed = c.z;
 	q = (clock - a.x) / a.y;
 	float size = b.x;
-	at.z += (scroll - c.y) * (kind == 2 ? 0.0 : 1.0);
+	at.z += (scroll - c.y) * (kind == 2 || held ? 0.0 : 1.0);
 	vec4 v;
 	if (kind == 1 || kind == 3) {
 		float g = kind == 1 ? sqrt(clamp(q, 0.0, 1.0)) : min(1.0, q * 8.0);

@@ -225,7 +225,7 @@ func _ready() -> void:
 	add_child(boss)
 	bits.setup(_rock(), preload("res://view/bits.gdshader"), 1800)
 	add_child(bits)
-	litter.setup(_rock(), preload("res://view/bits.gdshader"), 1500)
+	litter.setup(_rock(), preload("res://view/bits.gdshader"), 2400)
 	litter.material_override.set_shader_parameter("stay", 9000.0)
 	add_child(litter)
 	flash.setup(_quad(), preload("res://view/flash.gdshader"), 180)
@@ -577,8 +577,9 @@ func _mood(dt: float) -> void:
 	var want := Color(h.lights[int(p)]).lerp(Color(h.lights[mini(last, int(p) + 1)]), next)
 	var night := Color(h.nights[int(p)]).lerp(Color(h.nights[mini(last, int(p) + 1)]), next)
 	if sim.phase == "rush" or (sim.boss >= 0 and sim.boss_mad):
-		want = want.lerp(Color(h.hot), 0.50)
-		night = night.lerp(Color(h.hot).darkened(0.62), 0.6)
+		var hot := Color(h.get("rush", h.hot) if sim.dist < 420.0 else h.hot)
+		want = want.lerp(hot, 0.50)
+		night = night.lerp(hot.darkened(0.62), 0.6)
 	var far_ := Color(h.fars[int(p)]).lerp(Color(h.fars[mini(last, int(p) + 1)]), next)
 	var k := minf(1.0, dt * 1.8) if _tone != Color.BLACK else 1.0
 	_away = _away.lerp(far_, k)
@@ -598,6 +599,7 @@ func _at_home(dt: float) -> void:
 
 
 var _cam_x := 0.0
+var _hero_x := 0.0
 var _jolt := 0.0
 var _boss_sum := 0.0
 var _boss_num := 0.0
@@ -709,7 +711,8 @@ func _draw_hall(dt: float) -> void:
 func _strew(k: int) -> void:
 	var far_ := clampf(k / float(Sim.BOSS_K), 0.0, 1.0)
 	var own: int = BIT.get(DB.hall[sim.hall_id].small, 0)
-	var many := int((36.0 + 150.0 * smoothstep(0.15, 0.85, far_)) * (1.0 + 0.08 * mini(sim.hall_no - 1, 5)))
+	var hot: bool = absf(k * Sim.PIECE - 0.5 * (Sim.RUSH[0] + Sim.RUSH[1])) < 50.0 or k * Sim.PIECE > Sim.STRETCH - 30.0      # where the crowds are, the floor has seen the most
+	var many := int((36.0 + 130.0 * smoothstep(0.10, 0.70, far_) + (150.0 if hot else 0.0)) * (1.0 + 0.08 * mini(sim.hall_no - 1, 5)))
 	var heap := randf_range(-3.0, 3.0)
 	for i in many:
 		var side := randf()
@@ -717,7 +720,7 @@ func _strew(k: int) -> void:
 		if side < 0.45: px = (3.6 - absf(randfn(0.0, 0.7))) * (1.0 if randf() < 0.5 else -1.0)      # swept against the walls
 		elif side < 0.65: px = clampf(heap + randfn(0.0, 0.5), -3.5, 3.5)
 		var big := randf()
-		litter.add(Vector3(clock - 5.0, 0.17 + 0.42 * big * big * big, [0, 2, 5, 5, own][randi() % 5]), Vector3.ZERO,
+		litter.add(Vector3(clock - 5.0, 0.18 + (0.44 if hot else 0.36) * big * big, [0, 2, 8, own, own, 5][randi() % 6]), Vector3.ZERO,
 			Vector3(randf_range(-40.0, 40.0), scroll, 0), Vector3(px, 0.06, sim.dist - k * Sim.PIECE - randf() * Sim.PIECE))
 	if k < 1: return
 	# heaps against the walls, higher the further in
@@ -798,6 +801,7 @@ func _draw_crowd(dt: float) -> void:
 		dark += 1
 		if i == sim.boss: continue
 		var leave := smoothstep(0.9, 1.9, pz) if kinds[sim.mk[i]][2] > 1.6 else smoothstep(0.9, 2.1, pz)      # what got past him sinks away, so nothing big covers the buttons
+		if kinds[sim.mk[i]][2] <= 1.6 and pz > -0.2: leave = maxf(leave, smoothstep(-0.2, 0.9, pz) * smoothstep(1.7, 1.1, absf(px - sim.x)))      # right beside him they go under at once, so they never cover him
 		if leave > 0.95: continue
 		var kd: Array = kinds[sim.mk[i]]
 		var c: Crowd = kd[0] if kd[0] != null else _crowd(sim.mk[i])
@@ -1199,7 +1203,7 @@ func _draw_shots() -> void:
 			_sbuf[b] = minf(_sbuf[b], 0.07 + gap * 0.92 * maxf(0.0, -sim.sz[i]))
 		_sbuf[b + 1] = clampf(_sbuf[b + 1], 0.7, maxf(0.9, apart))
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
-		_sbuf[b + 3] = sim.sx[i]      # straight up the hall from the barrel, no bend
+		_sbuf[b + 3] = sim.sx[i] + (from.x - sim.x) * clampf(1.0 - (from.z - sim.sz[i]) / 3.0, 0.0, 1.0)      # out of the barrel and straight up the hall
 		_sbuf[b + 5] = 1.0
 		_sbuf[b + 7] = lerpf(from.y, 0.85, smoothstep(from.z, -16.0, sim.sz[i])) + (aim_y * smoothstep(-3.0, -13.0, sim.sz[i]) if sim.boss >= 0 and absf(sim.sx[i] - sim.mx[sim.boss]) < 2.2 else 0.0)      # at the boss he aims for the chest
 		_sbuf[b + 10] = 1.0
@@ -1266,6 +1270,7 @@ var _side := 0.8           ## how far right of his middle the barrel is
 
 
 func _draw_hero(dt: float) -> void:
+	_hero_x = lerpf(_hero_x, sim.x, 1.0 - exp(-dt * 38.0))      # a fortieth of a second behind the finger: too short to feel, long enough to take the jerk out
 	var want := clampf((sim.tx - sim.x) * 0.5, -1.0, 1.0)
 	_lean = lerpf(_lean, want, minf(1.0, dt * 14.0))
 	_wave.x += dt * 34.0
@@ -1278,7 +1283,7 @@ func _draw_hero(dt: float) -> void:
 	hero.body_mat.set_shader_parameter("hit", glow)
 	var size: float = 0.92 + (sim.S.body / 0.55 - 1.0) * 0.6
 	hero.gun_size = 1.42 * (0.93 + 0.07 * gun_size)
-	hero.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * size) * Basis.from_scale(BUILD.get(sim.keeper, Vector3.ONE) if _body != sim.keeper else Vector3.ONE), Vector3(sim.x - _side, 0, 0))      # he stands so that the barrel lies on the line the shots fly along
+	hero.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * size) * Basis.from_scale(BUILD.get(sim.keeper, Vector3.ONE) if _body != sim.keeper else Vector3.ONE), Vector3(_hero_x - _side, 0, 0))      # he stands so that the barrel lies on the line the shots fly along
 	hero.firing = sim.fire_rate() if sim.phase in ["walk", "rush", "boss"] and sim.t > 0.5 else 0.0
 	if sim.phase == "dead": hero.fall()
 	elif sim.phase == "won": hero.cheer(true)
@@ -1288,7 +1293,8 @@ func _draw_hero(dt: float) -> void:
 	_pace = lerpf(_pace, clampf(pace, 0.0, 12.0), minf(1.0, dt * 9.0))
 	hero.tick(dt, _pace / size, want)
 	_barrel = hero.muzzle()
-	_side = lerpf(_side, _side + (_barrel.x - sim.x), minf(1.0, dt * 6.0))
+	flash.material_override.set_shader_parameter("muzzle", _barrel)
+	_side = lerpf(_side, _side + (_barrel.x - _hero_x), 1.0 - exp(-dt * 24.0))      # his body gives way round the gun, the barrel stays on its line
 
 
 func muzzle() -> Vector3:
@@ -1951,6 +1957,6 @@ func _events() -> void:
 		_kick = 1.0
 		hero.shot(clampf(9.0 / maxf(4.0, sim.fire_rate()), 0.18, 1.0))
 		var m := muzzle()
-		flash.add(Vector3(clock, 0.07, 0), Vector3(0.40 * gun_size + 0.10 * randf(), 0, 0), Vector3(0 if randf() < 0.5 else 1, scroll, randf()), m)
+		flash.add(Vector3(clock, 0.07, 6), Vector3(0.40 * gun_size + 0.10 * randf(), 0, 0), Vector3(0 if randf() < 0.5 else 1, scroll, randf()), m)
 		heard.emit("shot", float(sim.fired))
 	sim.fired = 0

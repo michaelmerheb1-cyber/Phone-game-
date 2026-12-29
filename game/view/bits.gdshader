@@ -24,7 +24,7 @@ void vertex() {
 	float pick = fract(a.x * 37.7 + v.x * 5.3 + MODEL_MATRIX[3].x * 3.71);
 	int k = int(a.z + 0.5);
 	// a chunk, a slab or a length of arm or leg. Petals, shards of ice, coins and rags where that is what they were made of
-	vec3 form = pick < 0.35 ? vec3(0.55, 1.35, 0.60) : (pick < 0.70 ? vec3(1.15, 0.55, 0.95) : vec3(0.90));
+	vec3 form = pick < 0.35 ? vec3(0.68, 1.15, 0.66) : (pick < 0.70 ? vec3(1.15, 0.55, 0.95) : vec3(0.90));
 	float tip = pick < 0.35 ? 0.75 : 0.9;
 	bool own_ = pick > 0.30;
 	if (k == 9 && own_) { form = vec3(0.95, 1.7, 0.16); tip = 0.10; }
@@ -37,7 +37,7 @@ void vertex() {
 	if (lies) r = 1.5708;                        // it comes to rest on its side
 	vec3 p = VERTEX;
 	p.xz *= mix(1.0, tip, p.y + 0.5);
-	size *= mix(1.0, 0.62, smoothstep(-5.0, 0.5, at.z) * (1.0 - smoothstep(0.0, 0.05, rest)));      // only crumbs close to him
+	size *= mix(1.0, 0.78, smoothstep(-5.0, 0.5, at.z) * (1.0 - smoothstep(0.0, 0.05, rest)));      // only crumbs close to him
 	p *= form * size;
 	vec3 n = normalize(NORMAL / form);
 	float c1 = cos(r), s1 = sin(r), c2 = cos(yaw), s2 = sin(yaw);
@@ -52,7 +52,7 @@ void vertex() {
 	vec3 pal[14] = vec3[](vec3(0.50, 0.30, 0.22), vec3(1.0, 0.32, 0.04), vec3(0.62, 0.5, 0.32), vec3(0.9, 0.55, 0.08), vec3(0.3, 0.33, 0.4), vec3(0.40, 0.22, 0.13), vec3(0.55, 0.75, 0.95), vec3(0.45, 0.9, 0.3), vec3(0.78, 0.36, 0.14),
 		vec3(0.52, 0.10, 0.38), vec3(0.34, 0.52, 0.78), vec3(0.08, 0.34, 0.36), vec3(0.20, 0.13, 0.24), vec3(1.0, 0.66, 0.10));
 	col = pal[clamp(k, 0, 13)];
-	col *= (k == 1 || k == 13 ? 1.0 : 0.80) * (0.70 + 0.6 * fract(pick * 7.3));      // no two pieces quite the same
+	col *= (k == 1 || k == 13 ? 1.0 : 0.58) * (0.70 + 0.6 * fract(pick * 7.3));      // no two pieces quite the same
 	if (k == 1) col *= max(0.25, 1.6 - age * 0.9);
 	far = -at.z;
 	w_ = at + p;
@@ -66,5 +66,5 @@ void vertex() {
 void fragment() {
 	vec3 to = bent(w_) - CAMERA_POSITION_WORLD;
 	float d = length(to);
-	ALBEDO = mix(one_hue(col * mix(light_ * 3.3 * mix(1.0, 0.30, smoothstep(-6.0, 1.0, w_.z)), vec3(0.75 + 0.6 * max(0.0, up_)), hot_), 0.55 * (1.0 - hot_), d), haze_color(to / d), haze_amount(d));
+	ALBEDO = mix(one_hue(col * mix(light_ * 3.3 * mix(1.0, 0.55, smoothstep(-6.0, 1.0, w_.z)), vec3(0.75 + 0.6 * max(0.0, up_)), hot_), 0.32 * (1.0 - hot_), d), haze_color(to / d), haze_amount(d));
 }

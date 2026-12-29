@@ -1715,7 +1715,7 @@ func step(dt: float) -> void:
 
 func _hero(dt: float) -> void:
 	var v: float = S.steer * (1.35 if speed_t > 0.0 else 1.0)
-	if stun <= 0.0: x = move_toward(x, clampf(tx, LEFT, HALF), minf(v, 0.8 + absf(clampf(tx, LEFT, HALF) - x) * 26.0) * dt)      # he slows into the spot, he does not hit a wall there
+	if stun <= 0.0: x = move_toward(x, clampf(tx, LEFT, HALF), v * dt)
 
 
 func _timers(dt: float) -> void:
@@ -2195,7 +2195,7 @@ func _queue(i: int, pz: float) -> float:
 			if m == i or m >= n or m == boss or mhp[m] <= 0.0: continue
 			var dz := mz[m] - pz
 			if dz <= 0.0 or absf(mx[m] - px) > mr[i] + mr[m] - 0.12: continue
-			var want := (mr[i] + mr[m]) * 0.92
+			var want := (mr[i] + mr[m]) * (1.18 if pz > -7.0 else 0.92)      # near him they leave each other room
 			if dz >= want: continue
 			if charging and mr[m] < 0.4:
 				mhp[m] = 0.0

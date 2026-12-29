@@ -525,7 +525,7 @@ func _heard(what: String, amount: float) -> void:
 			for e in sim.events:
 				if e[0] == "gift": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.55), 25)
 		"pain":
-			hud.ouch(amount)
+			hud.ouch(amount, sim.S.hp)
 		"gem":
 			for e in sim.events:
 				if e[0] == "gem": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.55), 28)

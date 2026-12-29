@@ -63,6 +63,7 @@ func tick(dt: float) -> void:
 	omen_t = maxf(0.0, omen_t - dt)
 	clock += dt
 	for q in floats: q[2] -= dt
+	_count(dt)
 	floats = floats.filter(func(q): return q[2] > 0.0)
 	note_t -= dt
 	toast_t -= dt
@@ -267,18 +268,29 @@ var floats: Array = []
 ## What a hit cost. Hits that come close together add up in one number, so a crowd does not leave a ladder of them.
 var _ow := 0.0
 var _ow_t := -9.0      ## when this number began. After a second a new one starts, so it never says more than one blow cost
-func ouch(amount: float) -> void:
+var _ow_shown := 0.0      ## it counts up to what the hits together cost
+var _ow_big := 0.0        ## the worst single hit in it, as a part of all his health: only that makes it big
+func ouch(amount: float, all: float) -> void:
 	for q in floats:
 		if q[0].begins_with("-") and q[2] > 0.7 and clock - _ow_t < 0.9:
 			_ow += amount
-			q[0] = "-%d" % int(_ow)
+			_ow_big = maxf(_ow_big, amount / all)
 			q[2] = 1.5
-			q[3] = mini(36, 24 + int(_ow / 14.0))
 			return
 	_ow = amount
 	_ow_t = clock
+	_ow_big = amount / all
+	_ow_shown = amount * 0.4
 	floats = floats.filter(func(q): return not q[0].begins_with("-"))      # one pain number at a time
-	rise("-%d" % int(amount), Color("#ff5a48"), mini(36, 24 + int(amount / 14.0)))
+	rise("-%d" % int(_ow_shown), Color("#ff5a48"), 22)
+
+
+func _count(dt: float) -> void:
+	_ow_shown = minf(_ow, _ow_shown + (_ow * 2.5 + 20.0) * dt)
+	for q in floats:
+		if q[0].begins_with("-"):
+			q[0] = "-%d" % int(_ow_shown)
+			q[3] = lerpf(q[3], 22.0 + 16.0 * clampf(_ow_big / 0.25, 0.0, 1.0), minf(1.0, dt * 14.0))
 
 
 func rise(t: String, c: Color, sz := 24) -> void:

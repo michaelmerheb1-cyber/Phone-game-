@@ -148,6 +148,9 @@ func _play(id: String) -> void:
 	_full = id
 
 
+var _sway := Vector2.ZERO
+
+
 func tick(dt: float, speed: float, steer: float) -> void:
 	# steering is a weight on a spring, so he leans in and rolls out of it. How fast he really slides sideways sets his step
 	var x := global_position.x
@@ -201,6 +204,12 @@ func tick(dt: float, speed: float, steer: float) -> void:
 	for b in _n:
 		skel.set_bone_pose_position(b, _p[b])
 		skel.set_bone_pose_rotation(b, _q[b])
+	# his chest comes a little after his feet, and his head stays level
+	_sway.y += ((_side_v * 0.030 - _sway.x) * 190.0 - _sway.y * 17.0) * dt
+	_sway.x = clampf(_sway.x + _sway.y * dt, -0.24, 0.24)
+	if absf(_sway.x) > 0.002:
+		_turn("chest", Vector3.BACK, _sway.x)
+		_turn("head", Vector3.BACK, -_sway.x * 0.7)
 	if absf(kx) > 0.0005:
 		_turn("chest", Vector3.RIGHT, -kx * 0.55)
 		_turn("head", Vector3.RIGHT, kx * 0.35)
@@ -236,4 +245,4 @@ func _weapon(dt: float) -> void:
 
 
 ## Where the shots leave the gun.
-func muzzle() -> Vector3: return gun.global_transform * Vector3(0, 0, 1.02)
+func muzzle() -> Vector3: return skel.global_transform * skel.get_bone_global_pose(_ci.gun) * gun.transform * Vector3(0, 0, 1.02)      # from the bones as they stand now, the hand itself follows one picture later
