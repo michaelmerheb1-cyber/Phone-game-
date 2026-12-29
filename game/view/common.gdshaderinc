@@ -1,5 +1,7 @@
 // Shared by everything in the hall: how the world bends, how it is lit and how it fades into the haze.
 global uniform float beat;
+global uniform float crowd_lean;           // how far the crowd leans right now, -1..1, with the move it is doing
+global uniform float gun_light;      // 0..1.2: the warm light the gun throws while it fires
 global uniform float dance;          // how hard the crowd dances, 0..1
 global uniform float clock;
 global uniform float scroll;

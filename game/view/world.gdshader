@@ -134,7 +134,7 @@ void fragment() {
 		}
 		// dark closes in from the edges, so the eye stays on the lane where he fights
 		vec2 sc_ = (SCREEN_UV - vec2(0.5, 0.52)) * vec2(1.25, 0.95);
-		c *= 1.0 - 0.34 * smoothstep(0.30, 0.85, length(sc_));
+		c *= 1.0 - 0.46 * smoothstep(0.28, 0.85, length(sc_));
 		if (grime > 0.0 && ground > 0.01) {      // trodden in, flat and dark: it hides no warning and no monster
 			vec2 fl = vec2(v_w.x, v_w.z - scroll);
 			float spread = grime * (0.55 + 0.45 * sin(fl.y * 0.31 + sin(fl.x * 0.7)));
@@ -171,6 +171,11 @@ void fragment() {
 		c = c / (1.0 + 0.32 * c);
 		float cool_ = crooked > 0.0 ? exp(-dot((v_w.xz - vec2(hero_at.x, -0.25)) * vec2(1.0, 0.85), (v_w.xz - vec2(hero_at.x, -0.25)) * vec2(1.0, 0.85)) * 0.55) * ground : 0.0;
 		if (crooked > 0.0) c = one_hue(c, mix(0.62, 0.55, ground) * (1.0 - 0.8 * cool_), dist);      // the tower keeps its own colors
+		if (crooked > 0.0) {      // the gun throws its own warm light ahead of him, brighter with every shot, on floor, rubble and the foot of the walls
+			vec3 gq = (v_w - vec3(lamp_a.x, 0.0, lamp_a.z - 1.1)) * vec3(0.46, 0.42, 0.34);
+			float gun = exp(-dot(gq, gq)) * gun_light * 0.62;
+			c = c * (1.0 + 0.7 * gun) + dot(paint.rgb, vec3(0.35, 0.50, 0.15)) * vec3(1.0, 0.56, 0.17) * gun * mix(0.42, 0.62, ground);
+		}
 		if (v_kind > 4.5) c = paint.rgb * own * mix(vec3(0.9, 1.0, 1.25), vec3(1.0), lit) * (0.85 + 0.5 * party * beat_pulse());
 		else c = mix(c, mix(paint.rgb, fire.rgb * (0.35 + 1.1 * paint.g), fire.a) * vec3(1.5, 1.25, 0.95), own * v_on);
 		c *= 1.0 - 0.82 * own * (1.0 - v_on);      // glass with no flame behind it is dark

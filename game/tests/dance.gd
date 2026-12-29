@@ -45,10 +45,11 @@ func _go() -> void:
 				for j in part[0].multimesh.visible_instance_count:
 					var o: int = j * 20
 					var f0 := int(part[1][o + 16])
+					var add: float = v.leaning * g.dance() * (0.16 if c.tall < 1.7 else 0.10) * 0.95      # what the picture adds on top of the pose
 					for id in ["sway", "star", "pull", "bang", "stomp"]:
 						var cl: Array = c.model.clip[id]
 						if f0 < cl[0] or f0 >= cl[0] + cl[1]: continue
-						var x := lerpf(_x(c.model, f0), _x(c.model, int(part[1][o + 17])), part[1][o + 19])
+						var x := lerpf(_x(c.model, f0), _x(c.model, int(part[1][o + 17])), part[1][o + 19]) + add
 						var bin := int(fposmod(beat, 4.0) * 16.0)
 						if not lean.has(id): lean[id] = {}
 						if not lean[id].has(k): lean[id][k] = {}

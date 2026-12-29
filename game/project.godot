@@ -40,6 +40,14 @@ dance={
 "type": "float",
 "value": 0.0
 }
+crowd_lean={
+"type": "float",
+"value": 0.0
+}
+gun_light={
+"type": "float",
+"value": 0.0
+}
 clock={
 "type": "float",
 "value": 0.0

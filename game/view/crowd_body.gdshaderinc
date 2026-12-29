@@ -55,8 +55,7 @@ void vertex() {
 	p.y *= 1.0 - v_hit * 0.13;
 	p.xz *= 1.0 + v_hit * 0.13;
 	// once the music kicks in the whole hall leans left and right as one. The feet stay in their lane
-	float swing = sin(beat * PI);
-	swing = sign(swing) * pow(abs(swing), 0.65) * dance * (1.0 - hero) * (tall < 1.7 ? 0.16 : 0.10);
+	float swing = crowd_lean * dance * (1.0 - hero) * (tall < 1.7 ? 0.16 : 0.10);
 	p.x += p.y * swing;
 	p.y *= 1.0 - 0.07 * dance * (1.0 - hero) * abs(cos(beat * PI));
 	v_high = p.y / tall;
@@ -70,17 +69,15 @@ void vertex() {
 #ifdef GHOST
 	vec3 where = MODEL_MATRIX[3].xyz;
 	float room = 0.75 + 0.45 * tall * MODEL_MATRIX[1].y;
-	v_veil = 0.80 * smoothstep(-0.3 - 1.5 * fallen, 0.3 - 1.0 * fallen, where.z) * smoothstep(room, room * 0.72, abs(where.x - hero_x));
+	v_veil = smoothstep(-0.3 - 1.5 * fallen, 0.3 - 1.0 * fallen, where.z) * smoothstep(room, room * 0.72, abs(where.x - hero_x));
 #endif
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(bent(w), 1.0);
 }
 
+#ifdef DEPTH_ONLY
+void fragment() { ALBEDO = vec3(0.0); ALPHA = 0.0; }
+#else
 void fragment() {
-#ifdef GHOST
-	ivec2 px = ivec2(FRAGCOORD.xy) % 4;
-	float grain[16] = float[](0.03, 0.53, 0.16, 0.66, 0.78, 0.28, 0.91, 0.41, 0.22, 0.72, 0.09, 0.59, 0.97, 0.47, 0.84, 0.34);
-	if (grain[px.y * 4 + px.x] < v_veil) discard;
-#endif
 	vec4 paint = texture(skin, UV);
 	float own = 1.0 - paint.a;
 	vec3 c = paint.rgb;
@@ -142,4 +139,8 @@ void fragment() {
 	o += own * o * 1.4 * deep_in;
 	o += line_ * mix(hall_night.rgb * 2.2 + hall_light.rgb * 0.25, hall_light.rgb * 0.5, lit) * smoothstep(12.0, 26.0, dist) * (1.0 - hero);      // a thin edge of light, so nobody is a black hole
 	ALBEDO = mix(o, haze * (1.0 - 0.75 * deep_in * (1.0 - own)), f * (1.0 - own * 0.8));
+#ifdef GHOST
+	ALPHA = mix(1.0, 0.13 + 0.50 * pow(1.0 - max(0.0, dot(n, -dir)), 1.5), v_veil);      // a clear outline with a light fill
+#endif
 }
+#endif

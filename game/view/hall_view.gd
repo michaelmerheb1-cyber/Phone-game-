@@ -113,7 +113,14 @@ class Crowd:
 		_one(far, fb, "far", model.skin_far, tall)
 		_one(ghost, gb, "near", model.skin, tall)
 		ghost.multimesh.instance_count = GHOSTS
-		ghost.material_override.shader = preload("res://view/crowd_ghost.gdshader")
+		var clear: ShaderMaterial = ghost.material_override
+		clear.shader = preload("res://view/crowd_ghost.gdshader")
+		var first: ShaderMaterial = clear.duplicate()
+		first.shader = preload("res://view/crowd_ghost_depth.gdshader")
+		first.render_priority = 8
+		clear.render_priority = 9
+		first.next_pass = clear
+		ghost.material_override = first
 		nb.resize(cap * 20); fb.resize(cap * 20); gb.resize(GHOSTS * 20)
 
 	func _one(node: MultiMeshInstance3D, _b: PackedFloat32Array, which: String, skin: Texture2D, tall: float) -> void:
@@ -178,6 +185,7 @@ class Crowd:
 		ghost.visible = gn > 0
 		if gn > 0:
 			ghost.material_override.set_shader_parameter("hero_x", hero_x)
+			ghost.material_override.next_pass.set_shader_parameter("hero_x", hero_x)
 			ghost.multimesh.buffer = gb
 			ghost.multimesh.visible_instance_count = gn
 		nn = 0
@@ -687,6 +695,8 @@ func _camera(dt: float) -> void:
 	cam.rotate_object_local(Vector3.FORWARD, _lean * 0.012)
 
 
+var _gun_on := 0.0
+var _since := 9.0      ## seconds since the last shot
 var _fire := 0.0      ## how long the gun has been going: it lights the floor around him
 
 
@@ -703,6 +713,10 @@ func _lights(dt: float) -> void:
 		var near_ := bent(Vector3(sim.mx[sim.cap_i], 3.6, sim.mz[sim.cap_i] + 2.6))
 		_lamp[2] = Vector4(near_.x, near_.y, near_.z, 1.8 + 0.2 * sin(clock * 8.0))
 	var g := RenderingServer
+	# the pool on the floor stays lit while he keeps firing and only breathes with the shots: a big light must never flicker
+	_since = 0.0 if _kick > 0.5 else _since + dt
+	_gun_on = lerpf(_gun_on, 1.0 if _since < 0.45 else 0.0, 1.0 - exp(-dt * 6.0))
+	g.global_shader_parameter_set("gun_light", _gun_on + 0.15 * _kick * _gun_on)
 	g.global_shader_parameter_set("lamp_a", _lamp[0])
 	g.global_shader_parameter_set("lamp_b", _lamp[1])
 	g.global_shader_parameter_set("lamp_c", _lamp[2])
@@ -845,6 +859,7 @@ func _halos(k0: int) -> void:
 			mm.set_instance_transform(j, Transform3D(Basis(Vector3(randf_range(0.05, 0.12), 1, 1.0), Vector3(0, 0.01, 0), Vector3(randf(), 0, 0.01)), Vector3(randf_range(-6, 6), randf() * 8.0, -randf() * 38.0)))
 
 
+var leaning := 0.0
 const BLOW := 0.60      ## how far into its move an attack lands
 const DANCES := ["sway", "star", "sway", "pull", "sway", "bang", "sway", "stomp"]
 const NONE := Color(1, 1, 1, 0)
@@ -859,6 +874,13 @@ func _draw_crowd(dt: float) -> void:
 	# once the music kicks in, the whole hall does the same move and changes it every four bars
 	var move: String = DANCES[posmod(int(floorf(beat / 16.0)), 8)]
 	var held := _held()
+	# the whole hall leans with the move it does: at the ends of a sway on the beat, at the top of a jump between two
+	var want: float = cos(beat * PI)
+	if move in ["star", "bang"]: want = sin(beat * PI)
+	elif move == "stomp": want = cos((beat - 1.5) * PI * 0.5)
+	want = signf(want) * pow(absf(want), 0.65)
+	leaning = want if dt <= 0.0 else lerpf(leaning, want, clampf(fposmod(beat, 16.0) / 0.8, 0.05, 1.0))      # flows into the next move
+	RenderingServer.global_shader_parameter_set("crowd_lean", leaning)
 	_heads()
 	_boxes(dt)
 	Crowd.hero_x = sim.x - _side * 0.5
@@ -1398,7 +1420,13 @@ func _draw_boss(dt: float) -> void:
 			if z.t > 0.0: next = minf(next, z.t + maxf(0.0, z.wait))
 		if _enter > 0.0 and sim.mt[i] <= 0.0: boss.pose("enter", 1.0 - _enter / 3.0, at)
 		elif sim.mstun[i] > 0.0 or _flinch > 0.35: boss.pose("stun", beat * 0.5, at)
-		elif sim.boss_def.id == "paymaster" and sim.door > 0.02: boss.pose("roar", lerpf(0.29, 0.58 + 0.10 * sin(beat * PI * 0.5), sim.door), at)      # the door stands open: now shots bite
+		elif sim.boss_def.id == "paymaster" and sim.door > 0.02:
+			# with the door open he throws his whole body into every blow: back for the last half second, down as it lands
+			var back_ := smoothstep(0.55, 0.12, next) if next < 9.0 else 0.0
+			var down := smoothstep(0.45, 0.05, clock - _blow)
+			var tilt := lerpf(-0.13 * back_, 0.26, down) if down > 0.0 else -0.13 * back_
+			at = Transform3D(Basis(Vector3.RIGHT, tilt) * at.basis, at.origin + Vector3(0, 0, 1.1 * down - 0.5 * back_ * (1.0 - down)))
+			boss.pose("roar", lerpf(0.29, 0.58 + 0.10 * sin(beat * PI * 0.5), sim.door), at)      # the door stands open: now shots bite
 		elif _roar > 0.0: boss.pose("roar", 1.0 - _roar / 1.6, at)
 		elif sim.mt[i] > 0.0 or next < 1.2 or clock - _blow < 0.35:
 			# every blow has its own swing: the ladle comes down exactly when the wax lands, and goes up again for the next one

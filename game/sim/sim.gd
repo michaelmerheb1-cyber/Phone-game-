@@ -598,7 +598,7 @@ func _spawn_row(z: float) -> void:
 	if rows.is_empty(): _queue_wave()
 	var tough := 1.0
 	if _laid > RUSH[0] - 4.0 and _laid < RUSH[1] + 20.0: tough = maxf(0.35, _match(0.85))      # many, and they fall like grass
-	elif _laid > STRETCH: tough = maxf(STAND, _match(MATCH + (0.12 if hall_no == 2 else 0.33 * clampi(hall_no - 2, 0, 4))))      # a strong gun meets a strong crowd here
+	elif _laid > STRETCH: tough = maxf(STAND, _match(MATCH + (0.12 if hall_no == 2 else (0.18 if hall_no == 1 else 0.33 * (hall_no - 2)))))      # a strong gun meets a strong crowd here
 	elif _laid > RUSH[1] + 40.0: tough = maxf(clampf(sqrt(power() / (crowd_hp() * PRESS)), 1.0, 2.8), minf(8.0, _match(WALK_MATCH if hall_no > 1 else 0.45)))      # they come closer, however strong the gun is
 	elif hall_no > 1: tough = clampf(_match(WALK_MATCH), 1.0, 8.0)
 	var r: String = rows.pop_front()
@@ -1301,7 +1301,7 @@ func _start_boss() -> void:
 	boss = i
 	boss_id = mid[i]
 	# half of its health is fixed, half follows your gun: a weak build has a longer fight, never an endless one
-	mhp[i] = roundf((crowd_hp() * BOSS + power() * BOSS2) * float(boss_def.hp))
+	mhp[i] = roundf((crowd_hp() * BOSS + power() * BOSS2) * float(boss_def.hp) * (1.25 if hall_no == 1 else 1.0))
 	mmax[i] = mhp[i]
 	mr[i] = 1.5
 	mv[i] = 0.0
