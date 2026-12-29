@@ -40,7 +40,7 @@ func _go() -> void:
 			steps += 1
 			t += 1.0 / 60.0
 			main.audio.tick(1.0 / 60.0, 0, true)
-			if m - t < 1.5 or steps % 30 == 0: main.view.draw(1.0 / 60.0, main.audio.beat)
+			if m - t < 1.5 or steps % 30 == 0 or g.events.any(func(e): return e[0] in ["boss", "won"]): main.view.draw(1.0 / 60.0, main.audio.beat)
 			else: main.view.clock += 1.0 / 60.0; main.view.scroll += Sim.WALK / 60.0
 			main.hud.tick(1.0 / 60.0)
 			g.events.clear()
@@ -65,4 +65,4 @@ func _snap(n: String) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("%s_%s.png" % [a.out, n])
-	print("saved ", n, " monsters ", main.sim.n, " shots ", main.sim.sn, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " hp ", int(main.sim.hp))
+	print("saved ", n, " ", main.sim.phase, " t ", int(main.sim.t), " monsters ", main.sim.n, " shots ", main.sim.sn, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " hp ", int(main.sim.hp))

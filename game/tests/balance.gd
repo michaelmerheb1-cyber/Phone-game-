@@ -5,6 +5,7 @@ func _init() -> void:
 	for s in OS.get_cmdline_user_args():
 		var q := s.split("=")
 		a[q[0]] = float(q[1])
+	Sim.RAMP = a.get("ramp", Sim.RAMP); Sim.FILL = a.get("fill", Sim.FILL); Sim.BOSS = a.get("boss", Sim.BOSS); Sim.FIRST = a.get("first", Sim.FIRST)
 	var fell := {}
 	var secs := 0.0
 	var by := {}
@@ -28,7 +29,7 @@ func _init() -> void:
 			steps += 1
 		fell[g.hall_no] = fell.get(g.hall_no, 0) + 1
 		secs += g.time
-		if r < 6: print(log_line, " end H%d %s t=%d runes=%s" % [g.hall_no, g.phase, int(g.t), str(g.runes)])
+		if r < int(a.get("show", 6)): print(log_line, " end H%d %s t=%d runes=%s" % [g.hall_no, g.phase, int(g.t), str(g.runes)])
 	print("ended in hall ", fell, "  avg run ", int(secs / a.runs), "s   step ", snappedf((Time.get_ticks_usec() - t0) / 1000.0 / steps, 0.001), " ms")
-	print("hurt by ", by)
+	if OS.get_cmdline_user_args().has("why=1"): print("hurt by ", by)
 	quit()

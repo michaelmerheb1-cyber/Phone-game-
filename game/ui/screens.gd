@@ -58,7 +58,7 @@ func _b(t: String, what: String, id := "", main := true, sz := 26) -> Button:
 
 
 ## A wide card: picture, name, one line, and what it costs.
-func _card(kind: String, what: String, id: String, name_: String, text: String, right := "", off := false, badge := "") -> Button:
+func _card(kind: String, what: String, id: String, name_: String, text: String, right := "", off := false, pic := "") -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 78)
 	b.disabled = off
@@ -71,14 +71,14 @@ func _card(kind: String, what: String, id: String, name_: String, text: String, 
 	h.add_theme_constant_override("separation", 11)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(h)
-	h.add_child(Icon.make(kind, id, 56))
+	h.add_child(Icon.make(kind, pic if pic != "" else id, 56))
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", -5)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(v)
-	v.add_child(Kit.label(name_ + badge, 21, Kit.INK, true, false))
+	v.add_child(Kit.label(name_, 21, Kit.INK, true, false))
 	v.add_child(Kit.label(text, 16, Kit.SOFT, false, false))
 	if right != "":
 		var r := Kit.label(right, 21, Kit.GOLD if not off else Color("#8a6a58"), true)
@@ -174,10 +174,8 @@ func shop() -> void:
 		var o: Dictionary = sim.offers[i]
 		var poor: bool = (sim.seals if o.seals else sim.gold) < o.price
 		var cost := "Sold" if o.sold else ("%d seals" % o.price if o.seals else ("Free" if o.price == 0 else DB.short(o.price)))
-		if o.kind == "gem": c.add_child(_card("gem", "buy", str(i), DB.rune[o.id].name + " gem", "Only works with %s. %s" % [DB.rune[o.id].name, DB.rune[o.id].gem_text], cost, o.sold or poor))
-		else: c.add_child(_card("item", "buy", str(i), DB.item[o.id].name, DB.item[o.id].text, cost, o.sold or poor))
-	for card in c.get_children():
-		if card is Button: (card.get_child(0).get_child(0) as Icon).set_what("item" if sim.offers[int(card.get_index()) - 2].kind == "item" else "gem", sim.offers[int(card.get_index()) - 2].id)
+		if o.kind == "gem": c.add_child(_card("gem", "buy", str(i), DB.rune[o.id].name + " gem", "Only works with %s. %s" % [DB.rune[o.id].name, DB.rune[o.id].gem_text], cost, o.sold or poor, o.id))
+		else: c.add_child(_card("item", "buy", str(i), DB.item[o.id].name, DB.item[o.id].text, cost, o.sold or poor, o.id))
 	var r := _b("New goods: 1 die, you have %d" % sim.dice, "restock", "", false, 20)
 	r.disabled = sim.dice <= 0
 	c.add_child(r)

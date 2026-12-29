@@ -636,7 +636,7 @@ func _events() -> void:
 				if _pops <= 14:
 					var v: float = e[3]
 					var share := clampf(v / maxf(1.0, sim.crowd_hp()), 0.0, 4.0)
-					_num(e[1], 1.5 if e[4] != Sim.HIT_BURN else 1.0, e[2], v, NUM_COLOR[e[4]], 0.55 + 0.16 * share)
+					_num(e[1], 1.5 if e[4] != Sim.HIT_BURN else 1.0, e[2], v, NUM_COLOR[e[4]], 0.42 + 0.12 * share)
 			"spark": burst(Vector3(e[1], 0.8, e[2]), 0.3 + e[3] * 0.5, 1, 0.13)
 			"arc":
 				_arcs += 1

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Hordehall</title>
+<meta name="claude:search" content="Hordehall, a phone game. A corridor roguelike: drag your thumb to steer a gunner down a candle-lit hall through a huge crowd of wax monsters, pick a rune at each gate, ring the bell, beat the boss, keep one rune and go on. Played upright with one thumb. Early version with stand-in shapes and sounds.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#100404;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#ffeedd;font:700 18px/1.4 "Baloo 2",system-ui,sans-serif;text-align:center;padding:24px;background:radial-gradient(circle at 50% 42%,#7a2a10,#2a0b06 55%,#100404)}
+#load b{font-size:54px;line-height:1;font-weight:900}
+#bar{width:220px;height:14px;border-radius:9px;border:3px solid #b8773a;background:#1d0d0b;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#ff7f2a}
+#say{max-width:320px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+</style></head><body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="load"><b>Hordehall</b><div id="bar"><i></i></div><div id="say">Loading</div></div>
+<script>
+// ---------- anything that goes wrong is written on the screen
+const say = t => { document.getElementById('load').hidden = false; document.getElementById('load').style.display = 'flex'; document.getElementById('say').textContent = t };
+let started = false;
+const fail = e => { if (!started) say('This did not start. Please send Claude this line:\n' + (e && (e.message || e.reason?.message || e.reason) || e)) };
+addEventListener('error', fail); addEventListener('unhandledrejection', fail);
+
+// ---------- sounds: the game asks, the page plays
+const hordeAudio = window.hordeAudio = (() => {
+	const names = /*SOUNDS*/[], layers = /*LAYERS*/[];
+	const AC = window.AudioContext || window.webkitAudioContext;
+	let ctx, master, start = -1, loop = 15, muted = false;
+	const buf = {}, gains = [], want = [];
+	const get = async n => { try { const r = await fetch('sounds/' + n + '.wav'); buf[n] = await ctx.decodeAudioData(await r.arrayBuffer()) } catch (e) { console.warn('sound', n, e) } };
+	const lin = db => db <= -59 ? 0 : 10 ** (db / 20);
+	async function begin() {
+		try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
+		if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return }
+		if (!AC) return;
+		ctx = new AC({ latencyHint: 'interactive' });
+		ctx.resume().catch(() => {});
+		const squash = ctx.createDynamicsCompressor();
+		squash.threshold.value = -14; squash.ratio.value = 6;
+		master = ctx.createGain(); master.gain.value = muted ? 0 : 1;
+		master.connect(squash); squash.connect(ctx.destination);
+		names.forEach(get);
+		await Promise.all(layers.map(get));
+		start = ctx.currentTime + 0.1;
+		layers.forEach((n, i) => {
+			if (!buf[n]) return;
+			const s = ctx.createBufferSource(), g = ctx.createGain();
+			s.buffer = buf[n]; s.loop = true; s.loopEnd = loop; g.gain.value = lin(want[i] ?? -60);
+			s.connect(g); g.connect(master); s.start(start); gains[i] = g;
+		});
+	}
+	for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, begin, true);
+	document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume().catch(() => {}) });
+	return {
+		setup(s) { loop = s },
+		mute(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .03) },
+		play(n, db, rate) {
+			if (!ctx || muted || !buf[n]) return;
+			const s = ctx.createBufferSource(), g = ctx.createGain();
+			s.buffer = buf[n]; s.playbackRate.value = rate; g.gain.value = lin(db);
+			s.connect(g); g.connect(master); s.start();
+		},
+		layer(i, db) { want[i] = db; if (gains[i]) gains[i].gain.setTargetAtTime(lin(db), ctx.currentTime, .25) },
+		at() { return start < 0 || ctx.currentTime < start ? -1 : (ctx.currentTime - start - (ctx.outputLatency || ctx.baseLatency || 0) + loop) % loop }
+	};
+})();
+for (const e of ['touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(e, x => x.preventDefault(), { passive: false });
+</script>
+<script>/*ENGINE*/</script>
+<script>
+{
+	const bar = document.querySelector('#bar i'), sizes = /*SIZES*/{};
+	const total = Object.values(sizes).reduce((a, b) => a + b, 0);
+	const missing = Engine.getMissingFeatures({ threads: false });
+	if (missing.length) fail('This browser is missing: ' + missing.join(', '));
+	else {
+		const engine = new Engine({ executable: 'engine', mainPack: 'game.PACK', args: [], canvasResizePolicy: 2, focusCanvas: true, experimentalVK: false, fileSizes: sizes, ensureCrossOriginIsolationHeaders: false,
+			onPrintError: (...a) => console.error(...a) });
+		engine.startGame({ onProgress: n => { bar.style.width = Math.min(100, n / total * 100) + '%'; document.getElementById('say').textContent = n >= total ? 'Lighting the candles' : 'Loading' } })
+			.then(() => { started = true; document.getElementById('load').style.display = 'none' }, fail);
+	}
+}
+</script>
+</body></html>

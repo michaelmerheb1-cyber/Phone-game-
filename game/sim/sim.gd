@@ -15,6 +15,10 @@ const BASE_RATE := 6.5
 const SHOT_SPEED := 40.0
 const BPM := 128.0
 const GOLD := 0.28
+static var RAMP := 0.85
+static var FILL := 0.13
+static var BOSS := 300.0
+static var FIRST := 16.0
 const GX := 9
 const GZ := 64
 
@@ -244,9 +248,9 @@ func _recalc_keep() -> void:
 
 ## Health of one Cinderling right now. Doubles every hall and grows inside a hall.
 func crowd_hp() -> float:
-	var h := 18.0 * pow(2.0, mini(hall_no, 6) - 1)
+	var h := FIRST * pow(2.0, mini(hall_no, 6) - 1)
 	if hall_no > 6: h *= pow(3.0, hall_no - 6)
-	return h * (1.0 + 1.3 * minf(1.0, t / length))
+	return h * (1.0 + RAMP * minf(1.0, t / length))
 
 
 # ------------------------------------------------------------------ hall
@@ -308,7 +312,7 @@ func _spawn_row(z: float) -> void:
 	for i in 9:
 		var ch := r[i]
 		# empty places fill up as the hall goes on
-		if ch == "." and rng.randf() < 0.05 + 0.3 * t / length + 0.05 * (hall_no - 1): ch = "c"
+		if ch == "." and rng.randf() < FILL * t / length + 0.05 * (hall_no - 1): ch = "c"
 		if ch == ".": continue
 		var id: String = LETTER.get(ch, "")
 		if ch == "s":
@@ -720,7 +724,7 @@ func _start_boss() -> void:
 		i = spawn(0, 0.0, -30.0)
 	boss = i
 	boss_id = mid[i]
-	mhp[i] = roundf(crowd_hp() * 170.0 * float(boss_def.hp))
+	mhp[i] = roundf(crowd_hp() * BOSS * float(boss_def.hp))
 	mmax[i] = mhp[i]
 	mr[i] = 1.5
 	mv[i] = 0.0

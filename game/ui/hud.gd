@@ -94,11 +94,11 @@ func _draw() -> void:
 	draw_circle(Vector2(w - 66 - Kit.TITLE.get_string_size(DB.short(_gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x - 14, top + 24), 8, Kit.GOLD)
 	var sx := sim.streak_x()
 	if sx > 1.0: _text(Vector2(w - 66, top + 56), "gold x%s" % str(sx).trim_suffix(".0"), 17, Color("#ffe39a"), 2)
-	if sim.seals > 0: _text(Vector2(w - 66, top + 78), "%d seals" % sim.seals, 15, Color("#c9d3e6"), 2, Kit.TEXT)
+	if sim.seals > 0: _text(Vector2(w - 66, top + 78), "%d seal%s" % [sim.seals, "" if sim.seals == 1 else "s"], 15, Color("#c9d3e6"), 2, Kit.TEXT)
 	# way to the boss
 	if sim.boss >= 0:
-		var r := Rect2(88, top + 98, w - 176, 22)
-		_text(Vector2(w * 0.5, top + 92), sim.boss_def.name, 21, Color("#ffd9a8"), 1)
+		var r := Rect2(70, top + 118, w - 140, 24)
+		_text(Vector2(w * 0.5, top + 112), sim.boss_def.name, 21, Color("#ffd9a8"), 1)
 		_bar(r, sim.mhp[sim.boss] / sim.mmax[sim.boss], Kit.RED)
 		_text(Vector2(w * 0.5, r.end.y - 4), DB.short(sim.mhp[sim.boss]), 16, Color.WHITE, 1, Kit.TITLE, 4)
 	elif sim.phase in ["walk", "rush"]:
@@ -155,11 +155,12 @@ func _draw() -> void:
 		_bar(Rect2(w * 0.5 - 60, h * 0.5 - 48, 120, 12), sim.surge_t / 6.0, Kit.BLUE)
 	# words
 	if note_t > 0.0:
+		var ny := h * (0.27 if sim.surge_t > 0.0 else 0.36)
 		var a := clampf(note_t * 3.0, 0.0, 1.0)
 		var fs := 54
 		while fs > 26 and Kit.TITLE.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40: fs -= 2
-		_text(Vector2(w * 0.5, h * 0.36), note, fs, Color(1, 0.9, 0.72, a), 1, Kit.TITLE, int(12 * a))
-		if note_small != "": _text(Vector2(w * 0.5, h * 0.36 + 28), note_small, 20, Color(1, 0.85, 0.65, a), 1, Kit.TEXT, int(7 * a))
+		_text(Vector2(w * 0.5, ny), note, fs, Color(1, 0.9, 0.72, a), 1, Kit.TITLE, int(12 * a))
+		if note_small != "": _text(Vector2(w * 0.5, ny + 28), note_small, 20, Color(1, 0.85, 0.65, a), 1, Kit.TEXT, int(7 * a))
 	if toast_t > 0.0:
 		var a := clampf(toast_t * 3.0, 0.0, 1.0)
 		var tw := Kit.TITLE.get_string_size(toast, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x

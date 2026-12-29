@@ -34,7 +34,7 @@ static func paint(on: CanvasItem, r: Rect2, info_: Dictionary, tint_: Color, let
 	var c := r.get_center()
 	var rad := minf(r.size.x, r.size.y) * 0.5
 	on.draw_circle(c, rad, Kit.BRONZE)
-	on.draw_circle(c, rad * 0.88, Color("#1a0c0a"))
+	on.draw_circle(c, rad * 0.88, Color("#1a0c0a").lerp(tint_, 0.3))
 	var sheet: String = info_.get("sheet", "")
 	if sheet != "":
 		if not _sheets.has(sheet):
@@ -44,7 +44,7 @@ static func paint(on: CanvasItem, r: Rect2, info_: Dictionary, tint_: Color, let
 		if t:
 			var cell := Vector2(t.get_width() / 4.0, t.get_height() / 3.0)
 			var n := int(info_.cell)
-			on.draw_texture_rect_region(t, Rect2(c - Vector2.ONE * rad * 0.8, Vector2.ONE * rad * 1.6), Rect2(Vector2(n % 4, n / 4) * cell + Vector2((cell.x - cell.y) * 0.5, 0), Vector2(cell.y, cell.y)))
+			on.draw_texture_rect_region(t, Rect2(c - Vector2.ONE * rad * 0.88, Vector2.ONE * rad * 1.76), Rect2(Vector2(n % 4, n / 4) * cell, cell))
 			return
 	on.draw_circle(c, rad * 0.8, tint_)
 	on.draw_circle(c - Vector2(0, rad * 0.25), rad * 0.5, Color(1, 1, 1, 0.12))

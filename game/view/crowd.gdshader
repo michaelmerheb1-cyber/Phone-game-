@@ -105,13 +105,13 @@ void fragment() {
 	vec3 n = normalize(v_n);
 	float key = max(0.0, dot(n, normalize(vec3(0.25, 0.75, 0.65))));
 	float edge = max(0.0, dot(n, normalize(vec3(-0.7, 0.35, -0.55))));
-	vec3 lit = c * (0.5 + key * 1.05) * mix(vec3(1.0), hall_light.rgb, 0.35) + hall_light.rgb * edge * 0.55 + hall_light.rgb * pow(1.0 - clamp(n.y * 0.6 + n.z * 0.7, 0.0, 1.0), 3.0) * 0.12;
+	vec3 lit = c * (0.72 + key * 1.1) * mix(vec3(1.0), hall_light.rgb, 0.35) + hall_light.rgb * edge * 0.55 + hall_light.rgb * pow(1.0 - clamp(n.y * 0.6 + n.z * 0.7, 0.0, 1.0), 3.0) * 0.12;
 	lit *= 0.7 + 0.45 * clamp(v_up, 0.0, 1.0);
 	vec3 hot = mix(flame.rgb, c, 0.35) * 1.5;
 	lit = mix(lit, hot, glow);
 	lit = mix(lit, vec3(1.0, 0.42, 0.08), clamp(v_burn, 0.0, 1.0) * 0.45);
 	lit = mix(lit, vec3(0.4, 0.95, 0.25), clamp(v_burn - 1.0, 0.0, 1.0) * 0.45);
 	lit = mix(lit, vec3(1.0, 0.95, 0.85), v_hit * 0.75);
-	float f = smoothstep(16.0, 50.0, v_far) * (1.0 - glow * 0.55);
+	float f = smoothstep(22.0, 62.0, v_far) * (1.0 - glow * 0.55);
 	ALBEDO = mix(lit, hall_fog.rgb, f);
 }

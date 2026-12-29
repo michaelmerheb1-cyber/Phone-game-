@@ -56,7 +56,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	# very sharp phone screens draw the hall a little smaller; words and buttons stay sharp
 	var dpr := DisplayServer.screen_get_scale()
-	if OS.has_feature("web"): dpr = float(JavaScriptBridge.eval("window.devicePixelRatio || 1", true))
+	if OS.has_feature("web"): dpr = float(JavaScriptBridge.get_interface("window").devicePixelRatio)
 	_scale = 0.7 if dpr >= 2.6 else (0.85 if dpr >= 1.8 else 1.0)
 	get_viewport().scaling_3d_scale = _scale
 	_demo()
@@ -118,7 +118,7 @@ func _attach() -> void:
 
 func _buttons() -> void:
 	var on := state == "play"
-	hud.visible = on or state in ["pause", "menu", "test"]
+	hud.visible = on or state in ["test"]
 	bell_b.visible = on
 	pause_b.visible = on
 
