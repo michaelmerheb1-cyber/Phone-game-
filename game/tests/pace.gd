@@ -4,8 +4,16 @@ const NEW := ["gate", "boon", "gift", "captain", "captain_down", "gust", "religh
 func _init() -> void:
 	var gaps := {}
 	var show_ := 0
+	var no := 1
+	for q in OS.get_cmdline_user_args():
+		if q.begins_with("no="): no = int(q.substr(3))
 	for sd in 10:
 		var g := Sim.new(sd + 1)
+		if no > 1:
+			g.hall_no = no
+			g.start_hall(["crypt", "choir", "orangery", "vault", "treasury", "belfry"][no - 1])
+			for r in ["heavy", "crank"]: g.add_rune(r, no)
+			g.calc()
 		var last := 0.0
 		var walls: Array = g._walls.duplicate()
 		var line := ""
@@ -32,7 +40,7 @@ func _init() -> void:
 					line += "  %d-%d s" % [int(last), int(g.t)]
 					for q in range(int(last), int(g.t)): gaps[q / 5 * 5] = gaps.get(q / 5 * 5, 0) + 1
 				last = g.t
-				if sd == 0: print("%5.1f  %s" % [g.t, ", ".join(now)])
+				if sd == 0 and no == 1: print("%5.1f  %s" % [g.t, ", ".join(now)])
 		print("seed ", sd + 1, " dull:", line if line != "" else " none")
 	print("dull seconds by time: ", gaps)
 	quit()

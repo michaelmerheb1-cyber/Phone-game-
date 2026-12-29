@@ -83,6 +83,7 @@ class Crowd:
 	var fn := 0
 	var cap := 0
 	var split := -14.0
+	static var full := 0.0        ## the same, when the hall is packed
 	static var closer := 0.0      ## light picture: the full model only very near
 
 	func _init(name: String, count: int, tall: float) -> void:
@@ -113,7 +114,7 @@ class Crowd:
 
 	## one monster: place, size, turn, pose
 	func add(px: float, py: float, pz: float, size: float, yaw: float, f0: float, f1: float, t: float, state: float, tint: Color) -> void:
-		var is_far := pz < split + closer
+		var is_far := pz < split + maxf(closer, full)
 		var i := fn if is_far else nn
 		if i >= cap: return
 		var o := i * 20
@@ -746,6 +747,7 @@ func _draw_crowd(dt: float) -> void:
 	var held := _held()
 	_heads()
 	_boxes(dt)
+	Crowd.full = 5.5 * smoothstep(110.0, 200.0, float(sim.n))
 	for i in sim.n:
 		var pz := sim.mz[i]
 		var px := sim.mx[i]
@@ -1060,6 +1062,14 @@ const SHAPES := {"drill": 1, "ahead": 1, "bore": 2, "loaded": 2, "cannon": 3, "h
 const WIDER: Array[float] = [1.0, 0.95, 1.55, 1.75, 1.45, 1.5, 1.6, 2.0, 1.45, 1.5, 1.05, 0.95]
 const LONGER: Array[float] = [1.0, 1.6, 2.0, 2.5, 1.15, 1.75, 1.6, 1.5, 1.35, 1.5, 0.95, 0.85]
 var _shape_a := 0
+const SAFE_Y := 6.3      ## the middle of the open safe
+
+
+## The Paymaster's door stands open: now every shot counts.
+func _safe_open() -> bool:
+	return sim.boss >= 0 and sim.boss_def.id == "paymaster" and sim.door > 0.5
+
+
 var _shape_b := 0
 
 
@@ -1094,6 +1104,7 @@ func _draw_shots() -> void:
 	var pairs_ := mini(10, int(sim.stat("side")) + (int(sim.stat("flare_side")) if sim.flare_on > 0.0 else 0))
 	var gap := 2.0 * Sim.FAN_W[pairs_] / 20.0 / maxf(1.0, Sim.FAN[pairs_] - 1.0)      # how fast the shots of a fan draw apart
 	var covered := 0.0
+	var aim_y := SAFE_Y - 0.6 if _safe_open() else 2.3
 	for i in m:
 		var b := i * 16
 		var r := sim.sr[i]
@@ -1114,7 +1125,7 @@ func _draw_shots() -> void:
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
 		_sbuf[b + 3] = sim.sx[i]      # straight up the hall from the barrel, no bend
 		_sbuf[b + 5] = 1.0
-		_sbuf[b + 7] = lerpf(from.y, 0.85, smoothstep(from.z, -16.0, sim.sz[i])) + (2.3 * smoothstep(-3.0, -13.0, sim.sz[i]) if sim.boss >= 0 and absf(sim.sx[i] - sim.mx[sim.boss]) < 2.2 else 0.0)      # at the boss he aims for the chest
+		_sbuf[b + 7] = lerpf(from.y, 0.85, smoothstep(from.z, -16.0, sim.sz[i])) + (aim_y * smoothstep(-3.0, -13.0, sim.sz[i]) if sim.boss >= 0 and absf(sim.sx[i] - sim.mx[sim.boss]) < 2.2 else 0.0)      # at the boss he aims for the chest
 		_sbuf[b + 10] = 1.0
 		_sbuf[b + 11] = minf(sim.sz[i], from.z)
 		_sbuf[b + 12] = 1.0 if sim.sk[i] == Sim.HIT_GIANT else 0.0
@@ -1542,7 +1553,7 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		if g.kind == "gem":
 			var but: String = info.text
 			many = [[info.sign[0], 200 if info.sign[0].length() < 4 else 168, 2.06], [info.sign[1], 104, 1.12 if but != "" else 0.78]]
-			if but != "": many.append([but, 84 if but.length() < 14 else 74, 0.50])      # the catch, on a line of its own, in yellow
+			if but != "": many.append([but, 100 if but.length() < 13 else (88 if but.length() < 16 else 78), 0.50])      # the catch, on a line of its own, in yellow
 		elif g.kind == "surge" and not o.has("do"): many = [[info.title, 230, 1.95], ["gun power", 88, 0.95], ["for %s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), 74, 0.48]]
 		elif g.kind == "surge": many = [[info.get("sign", info.title), 120, 1.6]]
 		else: many = [[info.title, 88 if info.title.length() < 11 else 74, 0.62]]
@@ -1672,8 +1683,14 @@ func _events() -> void:
 				if on_boss:
 					if _pops < 5:
 						var hit_at := Vector3(e[1] + randf_range(-0.7, 0.7), randf_range(2.2, 4.0), e[2] + 1.0)
-						burst(hit_at, 0.75, 1, 0.12)
-						if _pops < 3: scatter(hit_at, 1, 0.3, 1)
+						if _safe_open():      # the gold takes it, and coins fly
+							hit_at = Vector3(sim.mx[sim.boss] + randf_range(-0.8, 0.8), SAFE_Y + randf_range(-0.7, 0.7), e[2] + 1.6)
+							burst(hit_at, 1.1, 1, 0.16)
+							for q in 2: bits.add(Vector3(clock, randf_range(0.22, 0.36), 13), Vector3(randf_range(-4.5, 4.5), randf_range(2.0, 7.0), randf_range(3.0, 9.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), hit_at)
+							if _pops == 1: light_up(hit_at, 3.0)
+						else:
+							burst(hit_at, 0.75, 1, 0.12)
+							if _pops < 3: scatter(hit_at, 1, 0.3, 1)
 				elif _pops < 14 - int(9.0 * _thick): burst(Vector3(e[1], 0.8, e[2] + 0.3), (0.26 + e[3] * 0.4) * (1.0 - 0.5 * _thick) * (1.0 - 0.35 * smoothstep(-6.0, -16.0, e[2])), 1, 0.11)
 				heard.emit("hit", 1.0)
 			"arc":

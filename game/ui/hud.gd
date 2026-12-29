@@ -301,7 +301,6 @@ func _stats(w: float, foot: float) -> void:
 func _offer(w: float, foot: float) -> void:
 	for g in sim.gates:
 		if g.z > 3.0 or g.z < -46.0: continue
-		if g.kind != "rune": break      # the banner itself says all of it. Only a rune needs more words
 		var show := smoothstep(-46.0, -44.0, g.z)
 		if g.used: show = 1.0 - smoothstep(1.4, 3.0, g.z)
 		var r := Rect2(12, foot - 162.0, w - 128.0, 94.0)
@@ -317,19 +316,22 @@ func _offer(w: float, foot: float) -> void:
 			draw_style_box(Kit.box(Color(i.color.darkened(0.30), 0.95 * a), Color(i.color.lightened(0.35) if not took else Color("#fff2b0"), a), 12, 3 if took else 2, 0), t)
 			var text: String = i.text
 			var extra := ""
+			var title: String = i.title
+			var catch_: bool = g.kind == "gem"      # what a banner takes from him stands in yellow, readable long before he is there
+			if catch_: title = "%s %s" % [i.sign[0], i.sign[1]]
 			if g.kind == "rune":
 				var e := sim.evolution_with(o)
 				if not e.is_empty(): extra = "Makes %s" % e.name
 				elif DB.rune[o].mods.get("weight", 0.0) >= 50.0: extra = "Heavy: slower gun"
 			var ts := 19
-			while ts > 14 and Kit.TITLE.get_string_size(i.title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > half - 10.0: ts -= 1
-			var lines := _wrap(text, 15, half - 12.0)
+			while ts > 14 and Kit.TITLE.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > half - 10.0: ts -= 1
+			var lines := _wrap(text, 16 if catch_ else 15, half - 12.0)
 			var all := 22.0 + lines.size() * 17.0 + (17.0 if extra != "" else 0.0)
 			var y := t.get_center().y - all * 0.5 + 17.0
-			_text(Vector2(t.get_center().x, y), i.title, ts, Color(1, 1, 1, a), 1, Kit.TITLE, 5)
+			_text(Vector2(t.get_center().x, y), title, ts, Color(1, 1, 1, a), 1, Kit.TITLE, 5)
 			y += 20.0
 			for l in lines:
-				_text(Vector2(t.get_center().x, y), l, 15, Color(1.0, 0.95, 0.88, a), 1, Kit.TEXT, 4)
+				_text(Vector2(t.get_center().x, y), l, 16 if catch_ else 15, Color(1.0, 0.95, 0.88, a) if not catch_ else Color(Color("#ffd84a"), a), 1, Kit.TEXT, 4)
 				y += 17.0
 			var xs := 14
 			while xs > 11 and Kit.TEXT.get_string_size(extra, HORIZONTAL_ALIGNMENT_LEFT, -1, xs).x > half - 8.0: xs -= 1

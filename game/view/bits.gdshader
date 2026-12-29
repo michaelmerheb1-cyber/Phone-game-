@@ -28,7 +28,7 @@ void vertex() {
 	bool own_ = pick > 0.30;
 	if (k == 9 && own_) { form = vec3(0.95, 1.7, 0.16); tip = 0.10; }
 	if (k == 10 && own_) { form = vec3(0.50, 1.9, 0.50); tip = 0.05; }
-	if (k == 3 && own_) { form = vec3(1.0, 1.0, 0.24); tip = 1.0; }
+	if (k == 13 || (k == 3 && own_)) { form = vec3(1.0, 1.0, 0.24); tip = 1.0; }
 	if (k == 12 && own_) { form = vec3(1.5, 1.1, 0.13); tip = 0.6; }
 	form *= vec3(1.12);
 	float r = MODEL_MATRIX[2].x * air, yaw = pick * 43.0;
@@ -47,16 +47,16 @@ void vertex() {
 	float gone = smoothstep(stay, stay + 1.0, age);
 	p *= (1.0 - gone) * step(0.0, age);
 	if (age > stay + 1.0) p *= 0.0;
-	vec3 pal[13] = vec3[](vec3(0.30, 0.17, 0.13), vec3(1.0, 0.32, 0.04), vec3(0.62, 0.5, 0.32), vec3(0.9, 0.55, 0.08), vec3(0.3, 0.33, 0.4), vec3(0.2, 0.09, 0.04), vec3(0.55, 0.75, 0.95), vec3(0.45, 0.9, 0.3), vec3(0.78, 0.36, 0.14),
-		vec3(0.52, 0.10, 0.38), vec3(0.34, 0.52, 0.78), vec3(0.08, 0.34, 0.36), vec3(0.20, 0.13, 0.24));
-	col = pal[clamp(k, 0, 12)];
-	col *= (k == 1 ? 1.0 : 0.62) * (0.70 + 0.6 * fract(pick * 7.3));      // no two pieces quite the same
+	vec3 pal[14] = vec3[](vec3(0.30, 0.17, 0.13), vec3(1.0, 0.32, 0.04), vec3(0.62, 0.5, 0.32), vec3(0.9, 0.55, 0.08), vec3(0.3, 0.33, 0.4), vec3(0.2, 0.09, 0.04), vec3(0.55, 0.75, 0.95), vec3(0.45, 0.9, 0.3), vec3(0.78, 0.36, 0.14),
+		vec3(0.52, 0.10, 0.38), vec3(0.34, 0.52, 0.78), vec3(0.08, 0.34, 0.36), vec3(0.20, 0.13, 0.24), vec3(1.0, 0.66, 0.10));
+	col = pal[clamp(k, 0, 13)];
+	col *= (k == 1 || k == 13 ? 1.0 : 0.62) * (0.70 + 0.6 * fract(pick * 7.3));      // no two pieces quite the same
 	if (k == 1) col *= max(0.25, 1.6 - age * 0.9);
 	far = -at.z;
 	w_ = at + p;
 	light_ = moving_light(at, vec3(0.0, 1.0, 0.0)) * (0.45 + 0.65 * n.y) + mix(hall_night.rgb, hall_light.rgb * 0.8, lit) * (0.42 + 0.75 * n.y);
 	light_ = max(light_, vec3(0.03)) * mix(0.35, 1.0, smoothstep(-0.02, size * 0.5, p.y));      // dark where it meets the floor
-	hot_ = k == 1 ? 1.0 : 0.0;
+	hot_ = k == 1 ? 1.0 : (k == 13 ? 0.6 : 0.0);
 	up_ = n.y;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(bent(w_), 1.0);
 }

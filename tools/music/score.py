@@ -361,7 +361,7 @@ def rush_drive():
     put(d, giant(1, 62.), LAND, .5); put(d, thump(3, 215., 2400., .6, .3, .08), LAND, .5)                  # the landing
     low_ = duck(eq(bs, ("hp", 55), ("pk", 820, 4, .7)), rush_kicks(), .5, .015, .06)
     x = d * .9 + rev(sn, .13, 1.1, lo=350) + rev(h, .08, 1.1, lo=600) + rev(low_, .05, 1.0, lo=300)
-    x = eq(x, ("hp", 42), ("ls", 100, -.5), ("pk", 1700, 1.5, .7), ("hs", 6000, 3)) + .95 * eq(rev(w, .22, 1.5, lo=300), ("hp", 60))
+    x = eq(x, ("hp", 42), ("ls", 120, 6), ("pk", 260, 2, .8), ("hs", 5000, -3)) + .95 * eq(rev(w, .22, 1.5, lo=300), ("hp", 60))
     return limit(sat(comp(x, -10, 2.5, .008, .07), 1.4), .92)
 def rush_riff2(): return rush_riff(RIFFB, True)
 def rush_riff(text=RIFF, B=False):

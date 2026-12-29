@@ -29,7 +29,7 @@ static var BOSS := 60.0
 static var BOSS2 := 16.0
 static var FIRST := 1.0
 static var STAMPEDE := 45.0     ## how many more come in the last stretch
-static var FIRST_HURT := 0.68
+static var FIRST_HURT := 0.58
 static var PRESS := 1.1
 static var STAND := 1.25         ## how much they take there
 static var FULL := 1.0          ## how many come
@@ -1042,7 +1042,7 @@ func armor() -> float:
 func hurt(raw: float, why := "") -> void:
 	if safe > 0.0 or phase == "won": return
 	raw *= 1.0 - stat("tough")
-	raw *= [FIRST_HURT, 0.86, 0.94, 1.0][mini(hall_no, 4) - 1]      # the first halls forgive more
+	raw *= [FIRST_HURT, 0.78, 0.92, 1.0][mini(hall_no, 4) - 1]      # the first halls forgive more
 	var a := armor()
 	var d := maxf(raw * 0.1, raw - a)
 	if stat("debt") > 0.0: debt += minf(raw, a) * 0.4 * stat("debt") * 4.0
@@ -1827,7 +1827,7 @@ func _call_storm(dt: float) -> void:
 	if _storm_t > 0.0: return
 	_storm_t += 0.16
 	var many := 6.5 / 0.16
-	var tough := clampf(STORM * (1.0 if hall_no > 1 else 0.4) * maxf(_best, power() * 0.45) * storm / (many * crowd_hp()), 1.0, 60.0)
+	var tough := clampf(STORM * [0.35, 0.6, 0.8, 1.0][mini(hall_no, 4) - 1] * maxf(_best, power() * 0.45) * storm / (many * crowd_hp()), 1.0, 60.0)
 	var small: int = DB.kind[DB.hall[hall_id].small] if DB.hall[hall_id].small != "" else 0
 	for q in 9:
 		if rng.randf() > 0.72: continue
@@ -1909,12 +1909,13 @@ func _shots(dt: float) -> void:
 						c = _nxt[c]
 						if mhp[m] <= 0.0 or mid[m] <= 0: continue
 						if mid[m] == sl[i]: continue
+						if door > 0.5 and boss >= 0 and m != boss and pz < -6.5 and absf(px - mx[boss]) < 1.8 and boss_def.id == "paymaster": continue      # the safe is open: over their heads and in
 						if absf(mx[m] - px) > r + mr[m]: continue
 						if mz[m] < pz - r - mr[m] or mz[m] > pz + vz + r + mr[m]: continue
 						var d := sd[i]
 						if ahead > 0.0 and absf(mx[m] - x) < 0.6: d += ahead
 						var had := mhp[m]
-						if had > d * 0.5 and randf() < 0.35: ev("spark", px, mz[m], r)
+						if had > d * 0.5 and (randf() < 0.35 or (m == boss and door > 0.5)): ev("spark", px, mz[m], r)
 						if echo > 0.0:
 							mecho[m] += d * echo
 							if mechot[m] <= 0.0: mechot[m] = 0.8 if stat("echo_fast") <= 0.0 else 0.4
