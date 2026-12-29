@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Hordehall</title>
 <meta name="claude:search" content="Hordehall, a phone game. A corridor roguelike: drag your thumb to steer a gunner down a candle-lit hall through a huge crowd of wax monsters, pick a rune at each gate, ring the bell, beat the boss, keep one rune and go on. Played upright with one thumb. Early version with stand-in shapes and sounds.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
 html,body{margin:0;height:100%;background:#100404;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
@@ -90,6 +90,18 @@ const hordeAudio = window.hordeAudio = (() => {
 	let soon = '';
 	return api;
 })();
+// never draw more than about twice the points of the screen: a 3x phone would push twice as many dots for nothing you can see
+{
+	const d = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio') || Object.getOwnPropertyDescriptor(Window.prototype, 'devicePixelRatio');
+	window.hordeCap = 2.2;
+	if (d && d.get) try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => Math.min(d.get.call(window), window.hordeCap) }) } catch { }
+	// what the island and the home bar cover, when the page fills the whole phone
+	const probe = document.createElement('div');
+	probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;top:0;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)';
+	document.documentElement.append(probe);
+	const look = () => { const s = getComputedStyle(probe); window.hordeSafe = { top: parseFloat(s.paddingTop) || 0, bottom: parseFloat(s.paddingBottom) || 0 } };
+	look(); addEventListener('resize', look);
+}
 for (const e of ['touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(e, x => x.preventDefault(), { passive: false });
 </script>
 <script>

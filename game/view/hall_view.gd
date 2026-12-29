@@ -59,6 +59,7 @@ var _roar := 0.0
 var _arcs := 0
 var _pops := 0
 var _num_t := 0.0
+var _boom_t := -1.0
 var _wave := Vector4.ZERO
 var _k0 := -99
 var _halo_for := -1.0
@@ -98,7 +99,8 @@ class Crowd:
 	var nn := 0
 	var fn := 0
 	var cap := 0
-	var split := -17.0
+	var split := -14.0
+	static var closer := 0.0      ## light picture: the full model only very near
 
 	func _init(name: String, count: int, tall: float) -> void:
 		model = Model.get_(name)
@@ -120,14 +122,14 @@ class Crowd:
 		mat.set_shader_parameter("bones", model.bones)
 		mat.set_shader_parameter("skin", skin)
 		mat.set_shader_parameter("tall", tall)
-		mat.set_shader_parameter("calm", 0.45 if tall > 1.3 else 0.12)
+		mat.set_shader_parameter("calm", 0.72 if tall > 1.3 else 0.12)
 		mat.set_shader_parameter("deep", {1.8: 0.85, 3.4: 0.35, 2.6: 0.3, 2.4: 0.3}.get(tall, 0.0))
 		node.material_override = mat
 		node.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
 
 	## one monster: place, size, turn, pose
 	func add(px: float, py: float, pz: float, size: float, yaw: float, f0: float, f1: float, t: float, state: float, tint: Color) -> void:
-		var is_far := pz < split
+		var is_far := pz < split + closer
 		var i := fn if is_far else nn
 		if i >= cap: return
 		var o := i * 20
@@ -648,6 +650,8 @@ func _draw_crowd(dt: float) -> void:
 		_shadow(dark, px, pz, sim.mr[i] * (2.7 if i != sim.boss else 5.0))
 		dark += 1
 		if i == sim.boss: continue
+		var leave := smoothstep(0.7, 2.2, pz)      # what got past him sinks away, so nothing big covers the buttons
+		if leave > 0.95: continue
 		var kd: Array = kinds[sim.mk[i]]
 		var c: Crowd = kd[0]
 		var clips: Dictionary = c.model.clip
@@ -675,14 +679,14 @@ func _draw_crowd(dt: float) -> void:
 			t = f - f0
 		else:
 			var b := beat * (2.0 if st == Sim.S_CHARGE else 1.0)
-			if sim.mseed[i] > 0.5: b += 1.0 if id == "walk" else (2.0 if id == "sway" else 0.0)
+			if sim.mseed[i] > 0.5: b += 2.0 if id in ["sway", "star"] else 1.0
 			if st == Sim.S_WALK: hop = 0.30 * hopping
 			var f: float = fposmod(b / cl[3], 1.0) * cl[1]
 			f0 = int(f)
 			f1 = (f0 + 1) % int(cl[1])
 			t = f - f0
 		var status := 2.0 if sim.mrott[i] > 0.0 else (1.0 if sim.mburnt[i] > 0.0 else 0.0)
-		c.add(px, hop, pz, (0.94 + 0.12 * sim.mseed[i]) * (0.8 if kd[2] > 3.0 else 1.0), (sim.mseed[i] - 0.5) * 0.12, cl[0] + f0, cl[0] + f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
+		c.add(px, hop, pz, (0.94 + 0.12 * sim.mseed[i]) * (0.8 if kd[2] > 3.0 else 1.0) * (1.0 - leave), (sim.mseed[i] - 0.5) * 0.12, cl[0] + f0, cl[0] + f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
 		# only the big ones wear their health
 		if kd[2] >= 1.7 and hn < 60 and pz > -34.0 and sim.mhp[i] > 0.0 and (st == Sim.S_SHIELD or sim.mhp[i] < sim.mmax[i] * 0.995):
 			var h := hn * 16
@@ -804,6 +808,7 @@ func _letters(buf: PackedFloat32Array, at: int, v: float, color: float) -> void:
 
 func _draw_shots() -> void:
 	var m := sim.sn
+	var off := 0.60 * gun_size
 	var style := float(["chain", "rapid", "fan", "heavy", "lens"].find(gun_kind))
 	for i in m:
 		var b := i * 16
@@ -811,7 +816,7 @@ func _draw_shots() -> void:
 		_sbuf[b] = (0.34 + r * 1.35) * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, sim.sz[i] + (8.0 if sim.boss >= 0 else 0.0))                 # width
 		_sbuf[b + 1] = 1.5 + r * 1.4               # length
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
-		_sbuf[b + 3] = sim.sx[i]
+		_sbuf[b + 3] = sim.sx[i] + off * exp((sim.sz[i] + 0.9) * 0.42)      # they leave the barrel, then swing into line
 		_sbuf[b + 5] = 1.0
 		_sbuf[b + 7] = 1.25 - 0.45 * smoothstep(0.0, -14.0, sim.sz[i])
 		_sbuf[b + 10] = 1.0
@@ -892,6 +897,8 @@ func _draw_boss(dt: float) -> void:
 		var i := sim.boss
 		var at := Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(sim.mx[i], 0, sim.mz[i]))
 		boss.hit = clampf(sim.mhit[i], 0.0, 1.0) * 0.30
+		_worn = lerpf(_worn, sim.boss_worn * 0.5, minf(1.0, dt * 4.0))
+		boss.mat.set_shader_parameter("worn", _worn)
 		_roar = maxf(0.0, _roar - dt)
 		if sim.mstun[i] > 0.0: boss.pose("stun", beat * 0.5, at)
 		elif _roar > 0.0: boss.pose("roar", 1.0 - _roar / 1.6, at)
@@ -917,6 +924,7 @@ func _draw_boss(dt: float) -> void:
 
 const BIG := 1.25         ## the boss fills the end of the hall
 var _boss_x := 0.0
+var _worn := 0.0
 
 
 func _draw_things(_dt: float) -> void:
@@ -930,10 +938,14 @@ func _draw_things(_dt: float) -> void:
 		var n: Node3D = gate_nodes[id]
 		var at := bent(Vector3(0, 0, g.z))
 		# close by they are pulled up like a curtain, so they never hide the fight
-		var up := 2.7 * smoothstep(-13.0, -4.5, g.z)
+		var up := 6.0 * smoothstep(-16.0, -7.5, g.z)
 		at.y += up
 		n.position = Vector3(0, up, g.z)
-		for t in n.get_meta("words"): t.position = Vector3(t.get_meta("x") + at.x, t.get_meta("y") + at.y - up, 0.3)
+		for t in n.get_meta("words"):
+			t.position = Vector3(t.get_meta("x") + at.x, t.get_meta("y") + at.y - up, 0.3)
+			var seen_ := smoothstep(-36.0, -30.0, g.z) if t.font_size > 60 else smoothstep(-25.0, -21.0, g.z)      # only once it can be read
+			t.modulate.a = seen_
+			t.outline_modulate.a = seen_
 		var left := sim.x < 0.0
 		for s in 2:
 			var m: ShaderMaterial = n.get_meta("cloth")[s]
@@ -1129,7 +1141,7 @@ static func rune_color(id: String) -> Color:
 # ------------------------------------------------------------------ events
 
 func burst(at: Vector3, size: float, color: int, life := 0.32) -> void:
-	if at.z > -5.0: size *= 0.6
+	if at.z > -5.0: size *= 0.5
 	flash.add(Vector3(clock, life, 0), Vector3(size, 0, 0), Vector3(color, scroll, randf()), at)
 
 
@@ -1137,7 +1149,15 @@ func ring(at: Vector3, size: float, color: int, life := 0.5) -> void:
 	flash.add(Vector3(clock, life, 1), Vector3(size, 0, 0), Vector3(color, scroll, randf()), at)
 
 
+## A thin ring of light round his feet on every beat while the bell can be rung.
+func pulse() -> void:
+	ring(Vector3(sim.x, 0.12, 0.0), 2.3, 1, 0.34)
+
+
 func scatter(at: Vector3, count: int, size: float, color: int) -> void:
+	if at.z > -3.5:      # close to him only crumbs, so he is never buried
+		size *= 0.6
+		count = (count + 1) / 2
 	for i in count:
 		bits.add(Vector3(clock, size * randf_range(0.6, 1.4), color if randf() < 0.72 else 1),
 			Vector3(randf_range(-3.4, 3.4), randf_range(2.0, 6.5), randf_range(-6.0, 1.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), at)
@@ -1187,12 +1207,15 @@ func _events() -> void:
 				if _arcs == 1: heard.emit("zap", 1.0)
 			"boom":
 				var at := Vector3(e[1], 1.0, e[2])
-				burst(at, e[3] * 1.15, 0, 0.4)
-				burst(at + Vector3(0, 0.6, 0), e[3] * 0.7, 1, 0.25)
-				ring(Vector3(e[1], 0.1, e[2]), e[3] * 1.3, 3)
-				scatter(at, 12, 0.3, 5)
-				light_up(at, 4.5)
-				shake = minf(1.0, shake + 0.4)
+				# one big blast at a time. The others that go off with it only spit sparks, so the crowd stays in sight
+				var lead := clock - _boom_t > 0.30
+				if lead: _boom_t = clock
+				burst(at, e[3] * (0.95 if lead else 0.42), 0, 0.34 if lead else 0.2)
+				scatter(at, 10 if lead else 3, 0.26, 5)
+				if lead:
+					ring(Vector3(e[1], 0.1, e[2]), e[3] * 1.3, 3)
+					light_up(at, 3.4)
+					shake = minf(1.0, shake + 0.3)
 				heard.emit("boom", 1.0)
 			"mark", "strike":
 				burst(Vector3(e[1], 1.0, e[2]), 1.0, 6, 0.28)
@@ -1208,6 +1231,15 @@ func _events() -> void:
 				shake = minf(1.0, shake + (0.85 if good else 0.3))
 				heard.emit("bell_perfect" if good else ("bell" if e[4] == "good" else "bell_weak"), 1.0)
 				if good: heard.emit("hey", 1.0)
+			"crack":
+				var at := Vector3(e[1], 3.4, e[2] + 1.8)
+				scatter(at, 26, 0.55, 1)
+				scatter(at, 14, 0.4, 0)
+				for q in 4: burst(at + Vector3(randf_range(-1.6, 1.6), randf_range(-2.0, 1.6), 0.0), 1.9, q % 2, 0.35)
+				ring(Vector3(e[1], 0.2, e[2]), 7.0, 0, 0.5)
+				light_up(at, 6.0)
+				shake = minf(1.0, shake + 0.7)
+				heard.emit("break", 0.0)
 			"break":
 				_num(sim.x, 3.0, -8.0, 0.0, 1, 0.01)
 				scatter(Vector3(sim.mx[sim.boss], 3.5, -13.5), 14, 0.5, 3)

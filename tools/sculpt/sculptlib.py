@@ -277,6 +277,12 @@ class Sculpt:
             dist, j = cKDTree(feat(a)).query(feat(h), k=6)
             w = 1 / (dist + 3) ** 2; w /= w.sum(1)[:, None]
             rgb[h] = (rgb[a][j] * w[..., None]).sum(1); glow[h] = (glow[a][j] * w).sum(1) * .6
+        for i, p in enumerate(s.parts):     # a brighter coat, and a small ember painted on one spot
+            q = part == i
+            if p.paint and "lift" in p.paint: rgb[q] = np.minimum(255, rgb[q] * p.paint["lift"] + np.array(p.paint.get("warm", (0, 0, 0)), np.float32))
+            if p.paint and "ember" in p.paint:
+                x, r, y, R = p.paint["ember"]; w = np.clip((R - np.linalg.norm(pos[q] - s.P(x, r, y), axis=1)) / (R * .45), 0, 1)
+                rgb[q] = rgb[q] * (1 - w[:, None]) + np.array([255, 150, 40], np.float32) * w[:, None]; glow[q] = np.maximum(glow[q] * (w <= 0), w)
         ao = s._ao(pos, nor); keep = np.clip(glow, 0, 1)
         rgb = rgb * (ao * (1 - keep) + keep)[:, None]
         img = np.zeros((S, S, 4), np.float32); img[yy, xx, :3] = rgb; img[yy, xx, 3] = 255 - np.clip(glow, 0, 1) * 250

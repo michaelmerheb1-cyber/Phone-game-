@@ -15,7 +15,7 @@ def land(t):
     return S(math.pi * (t % 1)) ** .8
 
 
-def small(s, H=1.2, arm=1.0, lean=1.0, hop=1.0, arms=(1, 1), stretch=1.0, extra=None, slim=1.0):
+def small(s, H=1.2, arm=1.0, lean=1.0, hop=1.0, arms=(1, 1), stretch=1.0, extra=None, slim=1.0, groove=False):
     """H = body height. Bones: body head arm_l fore_l arm_r fore_r leg_l leg_r (flame)."""
     def P(y=0, sq=1, body=(0, 0, 0), head=(0, 0, 0), al=(0, 0, 0), fl=(0, 0, 0), ar=(0, 0, 0), fr=(0, 0, 0), ll=(0, 0, 0), lr=(0, 0, 0), root=(0, 0, 0), x=0, z=0, lly=0, lry=0, fm=0, fs=1, hs=1, long=1, lit=0):
         y, sq = y * hop, 1 + (sq - 1) * hop ** .5; w = 1 / math.sqrt(max(.2, sq)); long = 1 + (long - 1) * stretch
@@ -74,6 +74,42 @@ def small(s, H=1.2, arm=1.0, lean=1.0, hop=1.0, arms=(1, 1), stretch=1.0, extra=
     def stun(t):
         a = PI2 * t
         return P(sq=.82, body=(12, 8 * S(a), 7 * C(a)), head=(16 + 8 * S(a), 30 * S(a), 16 * C(a)), al=(-10, 0, -12), ar=(-10, 0, 12), fs=.5, fm=20 * S(a))
+
+    # ---- the little crowd: both arms in the air nearly all the time, so any single picture reads as a dance floor.
+    # Every clip is the same turned the other way after half its length, so a row that starts half way leans against the next.
+    def G(up=1.0, tilt=0.0, e=1.0, open_=0.0, bend=16, **kw):
+        """up 0..1 raises both arms, tilt swings them sideways, e stretches the forearms, open_ spreads them."""
+        a = 106 * up - open_; d = P(al=(-10, 0, -a - tilt), ar=(-10, 0, a - tilt), fl=(0, 0, -bend * up - tilt * .5), fr=(0, 0, bend * up - tilt * .5), long=1 + .5 * up, **kw); q = .125 * H * e * up
+        d["fore_l"]["t"], d["fore_r"]["t"] = (-q, -q, 0), (q, -q, 0)
+        for h in ("hand_l", "hand_r"): d[h] = dict(s=1 + .28 * up)
+        return d
+    def beat_(t):
+        """One beat: down on it with bent knees, a clear hop, land. Gives (height, squash 0..1)."""
+        b = t % 1; return max(0.0, S(math.pi * min(1, max(0, (b - .14) / .72)))) ** .8, max(0.0, 1 - b / .20, (b - .84) / .16)
+    def side(t):
+        """-1..1 and stays at the ends most of the time."""
+        v = S(PI2 * t); return math.copysign(min(1, abs(v) * 1.7) ** .8, v) if abs(v) > 1e-6 else 0.0
+    def legs(q, h, c): return dict(ll=(-16 * c, 0, 15 * q - 12 * c - 10 * h), lr=(-16 * c, 0, 15 * q + 12 * c + 10 * h), lly=.13 * max(0, q) + .05 * c, lry=.13 * max(0, -q) + .05 * c)
+    def g_walk(t):
+        """Comes up the hall with its hands up, stepping and pumping one arm at a time."""
+        a = PI2 * t; h, c = beat_(t * 2); q = side(t + .10); d = G(.96, -4 * q, .9, y=.09 * h, sq=1.04 - .14 * c + .03 * h, x=.05 * q, root=(0, 0, -12 * q), body=(5, 10 * q, -5 * q), head=(-5, 0, -8 * q),
+            ll=(-34 * S(a), 0, 0), lr=(34 * S(a), 0, 0), lly=.10 * max(0, C(a)), lry=.10 * max(0, -C(a)), fm=22 * S(a - .8), fs=1 + .15 * h)
+        for n, sg in (("fore_l", -1), ("fore_r", 1)): k = .10 * H * (1 + .5 * sg * q); d[n]["t"] = (sg * k, -k, 0)
+        return d
+    def g_pull(t):
+        """Up, up, up: hands stay high, the whole body leans one way on one beat and the other way on the next."""
+        h, c = beat_(t * 2); q = side(t + .06)
+        return G(1 - .06 * c, -9 * q, 1.0 + .12 * c, y=.18 * h, sq=1.06 - .18 * c + .03 * h, x=.09 * q, root=(0, 0, -19 * q), body=(6 * c, 12 * q, -7 * q), head=(-6 - 2 * c, 0, -10 * q), fm=30 * side(t - .06), fs=1 + .25 * h - .1 * c, **legs(q, h, c))
+    def g_sway(t):
+        """A slow concert wave: two beats over to one side, two to the other, a bounce on each."""
+        h, c = beat_(t * 4); q = side(t + .05)
+        return G(1.0, -12 * q, 1.05 + .08 * c, y=.09 * h, sq=1.05 - .15 * c, x=.13 * q, root=(0, 0, -24 * q), body=(4 * c, 16 * q, -9 * q), head=(-6 - 2 * c, 0, -14 * q), fm=36 * side(t - .05), fs=1.05 + .15 * h, **legs(q, h, c * .8))
+    def g_star(t):
+        """A star jump on each beat, with a spin one way, then the other."""
+        h, c = beat_(t * 4); u = t * 2 % 1; g = 1 if t < .5 else -1; turn = ease((u - .5) / .5); q = g * (1 - turn) * min(1, u * 5)
+        d = G(1 - .04 * c, -3 * q, 1.0 + .12 * c, 12 * h, y=.22 * h, sq=1.06 - .18 * c + .03 * h, root=(0, 360 * turn * g, -13 * q), head=(-8 * h - 6 * c, 0, -8 * q), fm=20 * q, fs=1 + .35 * h - .1 * c)
+        d["leg_l"], d["leg_r"] = dict(r=(-14 * c, 0, -30 * h - 10 * c)), dict(r=(-14 * c, 0, 30 * h + 10 * c)); return d
+    if groove: walk, pull, sway, star = g_walk, g_pull, g_sway, g_star
 
     names = {b[0] for b in s.bones}
     for name, n, fn, kw in (("walk", 16, walk, dict(beats=2)), ("pull", 16, pull, dict(beats=2)), ("sway", 24, sway, dict(beats=4)), ("star", 32, star, dict(beats=4)), ("lunge", 12, lunge, dict(loop=False)),

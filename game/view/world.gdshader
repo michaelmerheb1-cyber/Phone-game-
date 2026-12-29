@@ -56,7 +56,7 @@ void fragment() {
 		vec3 c = paint.rgb * mix(stone.rgb, vec3(1.0), step(0.5, v_kind));
 		float own = max(1.0 - paint.a, v_light.a * step(v_kind, 1.5));
 		float air = v_light.g * v_light.g;
-		vec3 night = mix(hall_night.rgb, vec3(0.17, 0.09, 0.27), lit);
+		vec3 night = mix(hall_night.rgb, vec3(0.19, 0.12, 0.42), lit);
 		vec3 l = night * (0.28 + 0.62 * air) + night * vec3(1.1, 1.35, 1.7) * v_light.b * 1.15;
 		float glowing = v_on * (1.0 + 0.22 * beat_pulse() * (0.3 + dance) + 0.5 * party * beat_pulse());
 		l += hall_light.rgb * (v_light.r * 2.5 * glowing + air * 0.16 * lit);
@@ -64,7 +64,7 @@ void fragment() {
 		c = c * c * (1.4 - 0.4 * c) * 1.15;      // deeper paint, so light has something to do
 		// the floor is darker and redder than the walls, so the crowd and the lamps stand out on it
 		float ground = smoothstep(0.7, 0.95, v_n.y) * smoothstep(0.15, 0.0, v_w.y) * step(v_kind, 0.5);
-		c *= mix(vec3(1.0), vec3(0.66, 0.50, 0.46), ground);
+		c *= mix(vec3(1.0), vec3(0.50, 0.38, 0.38), ground);
 		l += hall_light.rgb * vec3(1.0, 0.85, 0.6) * v_wave * 1.7;
 		c *= l;
 		c = c / (1.0 + 0.32 * c);

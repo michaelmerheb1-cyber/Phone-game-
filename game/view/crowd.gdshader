@@ -10,6 +10,7 @@ uniform float bright = 1.0;
 uniform float deep = 0.0;           // darker, richer paint
 uniform float hero = 0.0;
 uniform float calm = 0.0;           // 1: keeps its own colors in the orange light
+uniform float worn = 0.0;           // cracks that glow, for the boss as it breaks
 uniform float thin = 0.66;           // how much of the haze reaches it
 varying vec3 v_w;
 varying vec3 v_n;
@@ -69,11 +70,19 @@ void fragment() {
 	l = mix(l, vec3(dot(l, vec3(0.42, 0.42, 0.16))) * vec3(1.02, 0.98, 1.06), calm);
 	vec3 o = c * l * bright;
 	o += rim * (haze * 0.85 + hall_light.rgb * 0.16 * lit) * (0.35 + 0.65 * sky);
+	o *= 1.0 / (1.0 + 0.42 * (1.0 - hero) * smoothstep(0.2, 0.6, calm) * max(o.r, o.g));      // big ones keep their paint under strong light
 	float edge_on = pow(1.0 - max(0.0, dot(n, -dir)), 1.3);
 	vec3 hot = mix(c * vec3(1.6, 1.35, 1.1) + vec3(0.12, 0.06, 0.0), vec3(1.0, 0.34, 0.05), clamp(edge_on * 1.15 - 0.12, 0.0, 0.85) * (1.0 - hero)) * (1.0 + 0.35 * beat_pulse() * dance);
 	o = mix(o, hot, own);
 	if (v_state > 0.5) o = mix(o, v_state < 1.5 ? vec3(1.0, 0.42, 0.08) : (v_state < 2.5 ? vec3(0.4, 0.95, 0.25) : vec3(0.45, 0.7, 1.0)), 0.38);
 	o = mix(o, mix(vec3(1.0, 0.80, 0.50), vec3(1.0, 0.25, 0.12), hero), v_hit * mix(mix(0.42, 0.16, smoothstep(0.15, 0.4, calm)), 0.40, hero));
+	if (worn > 0.01) {
+		vec2 q = v_w.xy * 1.7 + vec2(UV.x * 9.0, UV.y * 7.0);
+		q += 0.55 * sin(q.yx * 2.3 + vec2(0.0, 1.7));
+		float line = min(abs(sin(q.x * 1.9 + sin(q.y * 1.3))), abs(sin(q.y * 1.6 + 1.1 * sin(q.x * 1.7))));
+		float crack = smoothstep(0.03 + 0.12 * worn, 0.0, line) * worn;
+		o = mix(o, vec3(1.0, 0.50, 0.10) * (1.1 + 0.4 * beat_pulse()), crack);
+	}
 	float f = haze_amount(dist) * thin;
 	ALBEDO = mix(o, haze, f * (1.0 - own * 0.7));
 }

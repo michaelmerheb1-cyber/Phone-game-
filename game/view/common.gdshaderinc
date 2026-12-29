@@ -30,7 +30,7 @@ float beat_pulse() { float f = fract(beat); return exp(-f * 4.5); }
 // The air far away. The same colors as the backdrop, so far things melt into it.
 vec3 haze_color(vec3 dir) {
 	vec3 low = mix(hall_night.rgb * 1.05, hall_light.rgb * vec3(0.40, 0.17, 0.17), lit);
-	vec3 high = mix(hall_night.rgb * 0.20, hall_light.rgb * vec3(0.15, 0.06, 0.11) + hall_night.rgb * 0.12, lit);
+	vec3 high = mix(hall_night.rgb * 0.20, hall_light.rgb * vec3(0.09, 0.03, 0.10) + hall_night.rgb * 0.30, lit);
 	float up = dir.y + 0.03;
 	vec3 c = mix(high, low, exp(-abs(up) * (up > 0.0 ? 3.6 : 5.5)));
 	vec2 g = vec2(dir.x - bend.z, dir.y - 0.02);

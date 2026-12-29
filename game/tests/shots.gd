@@ -17,7 +17,9 @@ func _init() -> void:
 func _go() -> void:
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
+	if a.has("safe"): main._pretend_safe = Vector2(float(a.safe.split(",")[0]), float(a.safe.split(",")[1]))
 	for i in 8: await process_frame
+	main._fit()
 	main.set_process(false)
 	main.save.keeper = a.get("keeper", "bell")
 	main.save.merge({"found": ["grinder", "needle"], "marks": {"kills": 312, "toll": 2, "blaze": 1}, "floors": int(a.get("floors", "4")), "embers": 30, "deeds": ["ring3"]}, true)
@@ -63,7 +65,7 @@ func _go() -> void:
 				main._demo()
 				for q in 90: main.audio.tick(1.0 / 30.0, 0, true); main.view.draw(1.0 / 30.0, main.audio.beat)
 				if a.has("wait"): await create_timer(0.1).timeout
-			"pause": main.screens.pause(true, true)
+			"pause": main.screens.pause(true, true, false)
 			"deeds": main.screens.deeds(main.save)
 			"keepers": main.screens.keepers(main.save, main.opened("keeper", int(a.get("floors", "4"))))
 			"book": main.screens.book(main.save)

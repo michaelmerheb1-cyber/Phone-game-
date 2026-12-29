@@ -2,6 +2,7 @@ class_name Hud
 extends Control
 ## Everything drawn over the hall while playing. Laid out for a 390 wide upright phone.
 var sim: Sim
+var low := 0.0             ## space for the home bar
 var top := 10.0            ## space for the notch
 var show_fps := false
 var note := ""             ## big words in the middle
@@ -73,9 +74,9 @@ func tick(dt: float) -> void:
 ## The first two runs explain themselves, one line at a time.
 func _teach() -> void:
 	if sim == null or lesson >= 9 or note_t > 0.0: return
-	if lesson == 0 and sim.t > 0.4: lesson = 1; say("", "Drag anywhere to walk. The gun fires by itself.", 3.0)
-	elif lesson == 1 and sim.bell >= 1.0: lesson = 2; say("", "Tap when the ring closes on the bell", 5.0)
-	elif lesson == 2 and sim.t > 16.0: lesson = 3; say("", "Walk under a banner to take it", 3.0)
+	if lesson == 0 and sim.t > 0.2: lesson = 1; say("", "Drag to walk under the banner you want", 3.4)
+	elif lesson == 1 and sim.bell >= 1.0 and sim.t > 5.0: lesson = 2; say("", "Tap when the ring closes on the bell", 5.0)
+	elif lesson == 2 and sim.t > 16.0: lesson = 3; say("", "In the dark they run. Kills relight the lamps", 3.0)
 	elif lesson == 3 and sim.light < 0.15: lesson = 9; say("", "Monsters that slip past put out the lamps", 3.5)
 
 
@@ -101,10 +102,11 @@ func _bar(r: Rect2, q: float, c: Color, back := Color("#1d0d0bdd")) -> void:
 
 
 func _draw() -> void:
-	if sim == null: return
+	if sim == null or sim.phase in ["spare", "keep", "shop", "door"]: return
 	var w := size.x
 	var h := size.y
 	draw_texture_rect(_dark, Rect2(0, 0, w, h), false)
+	var foot := h - low
 	# red edge when hurt or low
 	var low := 0.35 * (0.6 + 0.4 * sin(clock * 6.0)) if _hp < 0.3 and sim.phase != "dead" else 0.0
 	var red := maxf(_hurt * 0.55, low)
@@ -127,7 +129,9 @@ func _draw() -> void:
 	var ar := sim.armor()
 	if ar > 0.0:
 		draw_style_box(Kit.box(Color("#1d0d0bdd"), Color("#9aa3b5"), 9, 2, 0), Rect2(c.x - 27, top + 72, 54, 20))
-		_text(Vector2(c.x, top + 88), "%d" % int(ar), 15, Color("#dfe6f2"), 1, Kit.TITLE, 0)
+		var sc_ := Vector2(c.x - 15, top + 82)
+		draw_colored_polygon(PackedVector2Array([sc_ + Vector2(-6, -6), sc_ + Vector2(0, -8), sc_ + Vector2(6, -6), sc_ + Vector2(5, 2), sc_ + Vector2(0, 7), sc_ + Vector2(-5, 2)]), Color("#b9c4d8"))
+		_text(Vector2(c.x + 8, top + 88), "%d" % int(ar), 15, Color("#dfe6f2"), 1, Kit.TITLE, 0)
 	# gold and seals, left of the pause button
 	_text(Vector2(w - 66, top + 32), DB.short(_gold), 25, Kit.GOLD, 2)
 	draw_circle(Vector2(w - 66 - Kit.TITLE.get_string_size(DB.short(_gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x - 14, top + 24), 8, Kit.GOLD)
@@ -158,8 +162,9 @@ func _draw() -> void:
 		if low_: _text(Vector2(r.position.x + 6, top + 72), "The dark bites", 15, Color("#a8b8ff"), 0, Kit.TEXT, 4)
 	# the banner you would walk under now, in one line of plain words
 	for g in sim.gates:
-		if g.used or g.z < -40.0: continue
-		var show := clampf((g.z + 40.0) / 4.0, 0.0, 1.0)
+		if g.used and g.z < 3.0: break      # still between the walls of the last one
+		if g.used or g.z < -36.0: continue
+		var show := clampf((g.z + 36.0) / 4.0, 0.0, 1.0)
 		var s := 0 if sim.x < 0.0 else 1
 		var o = g.l if s == 0 else g.r
 		var info := HallView.gate_info(g.kind, o)
@@ -173,7 +178,7 @@ func _draw() -> void:
 			elif heavy >= 18.0:
 				under = "Heavy: gun %d%% slower" % int(roundf(100.0 - 100.0 * (100.0 + sim.S.weight_now * 0.62) / (100.0 + (sim.S.weight_now + heavy) * 0.62)))
 				ucol = Color("#ff9d8a")
-		var r := Rect2(14, h - 192.0 - (24.0 if under != "" else 0.0), w - 28.0, 46.0 + (24.0 if under != "" else 0.0))
+		var r := Rect2(14, foot - 192.0 - (24.0 if under != "" else 0.0), w - 28.0, 46.0 + (24.0 if under != "" else 0.0))
 		draw_style_box(Kit.box(Color(info.color.darkened(0.55), 0.90 * show), Color(info.color.lightened(0.25), show), 13, 2, 0), r)
 		var tip := 9.0 * (1.0 if s == 1 else -1.0)
 		var mid := Vector2(r.position.x + 18 if s == 0 else r.end.x - 18, r.position.y + 23)
@@ -188,7 +193,7 @@ func _draw() -> void:
 			_text(Vector2(w * 0.5, r.position.y + 54), under, ts, Color(ucol, show), 1, Kit.TEXT, 3)
 		break
 	# the bell. When it is ready a ring closes in on it with every beat: tap when they meet
-	var b := Vector2(w - 56, h - 92)
+	var b := Vector2(w - 56, foot - 92)
 	var on_beat := sim.off_beat() <= 0.17
 	draw_texture_rect(PLATE, Rect2(b - Vector2(44, 44), Vector2(88, 88)), false, Color.WHITE if sim.bell >= 1.0 else Color(0.55, 0.50, 0.52))
 	if sim.bell < 1.0: draw_arc(b, 39, -PI * 0.5, -PI * 0.5 + TAU * sim.bell, 40, Kit.FIRE, 7, true)
@@ -214,7 +219,7 @@ func _draw() -> void:
 		if note == "":       # a hint: down by the thumb, on its own plate
 			ny = top + 98.0
 			var hw := minf(w - 20.0, Kit.TEXT.get_string_size(note_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 30.0)
-			draw_style_box(Kit.box(Color(0.08, 0.03, 0.05, 0.86 * clampf(note_t * 3.0, 0.0, 1.0)), Kit.BRONZE, 12, 2, 0), Rect2(w * 0.5 - hw * 0.5, ny + 6, hw, 32))
+			draw_style_box(Kit.box(Color(0.08, 0.03, 0.05, 0.96 * clampf(note_t * 3.0, 0.0, 1.0)), Kit.BRONZE, 12, 2, 0), Rect2(w * 0.5 - hw * 0.5, ny + 6, hw, 32))
 		var a := clampf(note_t * 3.0, 0.0, 1.0)
 		var fs := 46
 		while fs > 26 and Kit.TITLE.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40: fs -= 2
@@ -228,7 +233,7 @@ func _draw() -> void:
 			Icon.paint(self, Rect2(hero_px + Vector2(-z * 0.5, -z - 8.0 - age * 26.0), Vector2(z, z)), toast_icon[0], toast_icon[1], toast_icon[0].name.left(1))
 		var tx := clampf(hero_px.x, 90.0, w - 90.0)
 		_text(Vector2(tx, hero_px.y - (14.0 if toast_icon.is_empty() or age >= 0.62 else -12.0) - (66.0 if _ring_t > 0.0 else 0.0) - age * 8.0), toast, 21, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
-	if show_fps: _text(Vector2(8, h - 12), fps_text, 13, Color("#b9ffb0"), 0, Kit.TEXT, 4)
+	if show_fps: _text(Vector2(8, foot - 12), fps_text, 13, Color("#b9ffb0"), 0, Kit.TEXT, 4)
 
 
 func _flame(c: Vector2, r: float, col: Color) -> void:

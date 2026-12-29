@@ -15,7 +15,7 @@ var bell_b := Button.new()
 var die_b := Button.new()
 var pause_b := Button.new()
 var state := "title"            ## title, play, pause, menu, test
-var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0, "marks": {}, "found": [], "ranks": {}}
+var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0, "marks": {}, "found": [], "ranks": {}, "light": false}
 var tower := Tower.new()
 var gain := 0                  ## embers the last run brought home
 var _down := {}                ## where and when each finger landed
@@ -28,6 +28,8 @@ var _scale := 1.0
 var _ms := 16.0
 var _test := {}
 var _kick := 0
+var _stomp_b := 0
+var _pretend_safe := Vector2.ZERO      ## tests: how much the phone covers, top and bottom
 
 
 func _ready() -> void:
@@ -63,11 +65,22 @@ func _ready() -> void:
 	audio.on = save.sound
 	get_viewport().size_changed.connect(_fit)
 	# very sharp phone screens draw the hall a little smaller; words and buttons stay sharp
-	var dpr := DisplayServer.screen_get_scale()
-	if OS.has_feature("web"): dpr = float(JavaScriptBridge.get_interface("window").devicePixelRatio)
-	_scale = 0.7 if dpr >= 2.6 else (0.85 if dpr >= 1.8 else 1.0)
-	get_viewport().scaling_3d_scale = _scale
+	_picture()
 	_warm()
+
+
+## How sharp and how rich the hall is drawn. The page never gives more than twice the points of the screen (web/page.html),
+## words and buttons are drawn at that size, the hall a little smaller. "Light" is for older phones.
+func _picture() -> void:
+	var dpr := DisplayServer.screen_get_scale()
+	if OS.has_feature("web"):
+		var page := JavaScriptBridge.get_interface("window")
+		page.hordeCap = 1.5 if save.light else 2.2
+		dpr = float(page.devicePixelRatio)
+	_scale = (0.72 if dpr >= 2.6 else (0.86 if dpr >= 1.8 else 1.0)) if not save.light else (0.5 if dpr >= 2.6 else (0.7 if dpr >= 1.8 else 0.85))
+	get_viewport().scaling_3d_scale = _scale
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if save.light else Viewport.MSAA_2X
+	HallView.Crowd.closer = 6.0 if save.light else 0.0
 
 
 ## Draws one of everything behind a dark sheet, so nothing has to be prepared in the middle of a fight.
@@ -94,17 +107,30 @@ func _warm() -> void:
 func _fit() -> void:
 	var s: Vector2 = get_viewport().get_visible_rect().size
 	var top := 10.0
+	var low := 0.0       # the home bar at the bottom, the island at the top
 	if OS.has_feature("mobile"):
 		var safe := DisplayServer.get_display_safe_area()
-		top = maxf(10.0, safe.position.y * s.y / maxf(1.0, DisplayServer.window_get_size().y))
+		var k := s.y / maxf(1.0, DisplayServer.window_get_size().y)
+		top = maxf(10.0, safe.position.y * k)
+		low = maxf(0.0, s.y - safe.end.y * k)
+	elif OS.has_feature("web"):
+		var page := JavaScriptBridge.get_interface("window")
+		if page.hordeSafe != null:
+			top = maxf(10.0, float(page.hordeSafe.top) + 4.0)
+			low = float(page.hordeSafe.bottom)
+	if _pretend_safe != Vector2.ZERO:
+		top = _pretend_safe.x + 4.0
+		low = _pretend_safe.y
+	hud.low = low
+	screens.low = low
 	hud.top = top
 	screens.top = top
 	hud.size = s
 	screens.size = s
 	view.fit(s)
-	bell_b.position = Vector2(s.x - 106, s.y - 142)
+	bell_b.position = Vector2(s.x - 106, s.y - 142 - low)
 	bell_b.size = Vector2(100, 100)
-	die_b.position = Vector2(16, s.y - 128)
+	die_b.position = Vector2(16, s.y - 128 - low)
 	die_b.size = Vector2(84, 64)
 	pause_b.position = Vector2(s.x - 56, top)
 	pause_b.size = Vector2(48, 48)
@@ -201,6 +227,12 @@ func _process(dt: float) -> void:
 	audio.tick(dt, _loud(), state in ["pause", "menu"])
 	view.draw(dt if running or state == "title" else 0.0, audio.beat)
 	hud.beat = audio.beat
+	if state == "play" and int(floorf(audio.beat)) != _stomp_b:      # the crowd's feet, once they really dance
+		_stomp_b = int(floorf(audio.beat))
+		if sim.n > 40 and sim.dance() > 0.62 and sim.phase in ["walk", "rush"]:
+			if _stomp_b % 2 == 0: audio.play("stomp")
+			if _stomp_b % 8 == 7: audio.play("hey")
+		if sim.bell >= 1.0: view.pulse()
 	if state == "play" and save.runs <= 4 and not _door_told and hud.note_t <= 0.0:
 		for i in sim.n:
 			if sim.ms[i] == Sim.S_SHIELD and sim.mz[i] > -20.0:
@@ -221,7 +253,7 @@ func _loud() -> float:
 	if state == "title": return 1.0
 	if sim.boss >= 0: return 1.0 - sim.mhp[sim.boss] / maxf(1.0, sim.mmax[sim.boss]) * 0.85
 	if sim.flare_on > 0.0: return 1.0
-	return clampf(sim.light * 0.75 + sim.t / sim.length * 0.45, 0.0, 1.0)
+	return clampf(sim.light * 0.70 + minf(1.0, sim.t / 45.0) * 0.22 + sim.t / sim.length * 0.18, 0.0, 1.0)
 
 
 ## Opens the right screen when a hall ends.
@@ -324,13 +356,18 @@ func _picked(what: String, id: String) -> void:
 			save.auto = not save.auto
 			sim.auto_bell = save.auto
 			_store()
-			screens.pause(save.auto, save.sound)
+			screens.pause(save.auto, save.sound, save.light)
 		"sound":
 			save.sound = not save.sound
 			audio.on = save.sound
 			_store()
-			if state == "pause": screens.pause(save.auto, save.sound)
+			if state == "pause": screens.pause(save.auto, save.sound, save.light)
 			else: screens.title(save)
+		"light":
+			save.light = not save.light
+			_store()
+			_picture()
+			screens.pause(save.auto, save.sound, save.light)
 		"quit":
 			sim.hp = 0.0
 			sim.revived = true
@@ -388,7 +425,7 @@ func _on_die() -> void:
 func _on_pause() -> void:
 	if state != "play": return
 	state = "pause"
-	screens.pause(save.auto, save.sound)
+	screens.pause(save.auto, save.sound, save.light)
 	_buttons()
 
 
@@ -435,7 +472,9 @@ func _heard(what: String, amount: float) -> void:
 		"evolve":
 			for e in sim.events:
 				if e[0] == "evolve": hud.say(DB.evolve[e[4]].name, DB.evolve[e[4]].text, 2.4)
-		"break": hud.shout("Swing broken!")
+		"break":
+			if amount > 0.5: hud.shout("Swing broken!")
+			else: hud.shout("It cracks!")
 		"rage": hud.shout("It is furious!")
 		"flare": hud.shout("Ablaze!")
 		"rush": hud.say("Rush!", "Gold is doubled")
@@ -460,7 +499,9 @@ func _watch_speed(dt: float) -> void:
 	if avg > 0.021:
 		if _scale > 0.5:
 			_scale = maxf(0.5, _scale - 0.1)
+			if _scale < 0.65: HallView.Crowd.closer = 5.0
 			get_viewport().scaling_3d_scale = _scale
+		elif get_viewport().msaa_3d != Viewport.MSAA_DISABLED: get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 		else: sim.shot_cap = maxi(160, sim.shot_cap - 50)
 
 

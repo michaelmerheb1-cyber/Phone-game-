@@ -15,12 +15,12 @@ def biped(s, hip, neck, sh_l, sh_r, el_l, el_r, leg_l, leg_r, flame=None):
 ROOTB, BODY, HEAD, ARM_L, FORE_L, ARM_R, FORE_R, LEG_L, LEG_R, FLAME = range(10)
 
 
-def hands(s, l, r, stamp, size=1.0):
-    """A candle flame in each hand. The clips keep them out of sight until the crowd dances."""
-    for n, c, b in (("hand_l", l, "fore_l"), ("hand_r", r, "fore_r")):
-        i = s.bone(n, b, *c); q = 78 * size
-        s.part(n, i, 44, k=10, lod=16, step=5, hull=None, paint=dict(stamp=stamp, planar=1, noao=1))
-        s.ball((c[0], c[1] + 26 * size, c[2]), 34 * size); s.cap((c[0], c[1] + 30 * size, c[2]), (c[0] + 8 * size, c[1] + 122 * size, c[2]), 28 * size, 4 * size)
+def mitts(s, l, r, size=44, tris=62, lod=18, ember=17):
+    """A round dark mitten on each wrist, thumb inwards, a little ember in the palm. The clips swell them when the arms go up."""
+    for n, c, b, sg in (("hand_l", l, "fore_l", 1), ("hand_r", r, "fore_r", -1)):
+        i = s.bone(n, b, *c)
+        s.part(n, i, tris, k=14, lod=lod, step=4, hull=None, paint=dict(lift=1.8, warm=(26, 14, 10), ember=(c[0], c[1], c[2] - size, ember)))
+        s.ball((c[0], c[1], c[2]), size); s.ball((c[0] + sg * 6, c[1] - size * .92, c[2] - 10), size * .42)
 
 
 def cinderling():
@@ -32,16 +32,16 @@ def cinderling():
     s.loft([(548, 222, 370, 690, 832), (600, 190, 400, 652, 870), (670, 166, 424, 638, 883), (722, 184, 406, 658, 864), (762, 236, 354, 706, 816)], n=2.1, rnd=8)
     for q, b, c, sg in ((0, ARM_L, FORE_L, 1), (1, ARM_R, FORE_R, -1)):
         m = (lambda x: x) if q == 0 else (lambda x: 590 - x)
-        s.part("arm%d" % q, dict(a=b, b=c, axis=(-.7 * sg, 0, -.7), soft=60, at=(m(140), 632, 770)), 110, k=16, lod=26, hull="f")
-        s.ball((m(176), 598, 772), (40, 42, 54)); s.ball((m(138), 618, 773), (40, 42, 54)); s.ball((m(123), 652, 772), (42, 44, 56))
+        s.part("arm%d" % q, dict(a=b, b=c, axis=(-.7 * sg, 0, -.7), soft=46, at=(m(150), 626, 770)), 92, k=14, lod=24, hull=None, paint=dict(lift=1.8, warm=(26, 14, 10)))
+        s.ball((m(178), 600, 772), 40); s.cap((m(170), 606, 772), (m(122), 654, 772), 34, 29)
     for q, b in ((0, LEG_L), (1, LEG_R)):
         m = (lambda x: x) if q == 0 else (lambda x: 591 - x)
         s.part("leg%d" % q, b, 80, k=16, lod=22, hull="f")
         s.loft([(728, *sorted((m(180), m(276))), 708, 822), (775, *sorted((m(168), m(277))), 690, 830), (818, *sorted((m(162), m(278))), 675, 832)], n=2.6, rnd=9)
     s.part("flame", FLAME, 130, k=10, lod=34, paint=dict(noao=1), hull=None)
     s.loft([(102, 291, 297, 788, 794), (125, 300, 326, 796, 826), (165, 306, 360, 795, 857), (200, 270, 356, 752, 846), (238, 227, 350, 711, 826), (275, 234, 362, 722, 834), (301, 262, 340, 742, 818)], n=2, rnd=3)
-    hands(s, (118, 672, 773), (472, 672, 773), (226, 102, 362, 300), .72)
-    moves.small(s, 1.2)
+    mitts(s, (116, 660, 772), (474, 660, 772), 46)
+    moves.small(s, 1.2, groove=True)
     s.build()
 
 
@@ -310,28 +310,28 @@ def raiser():
 
 def candlemaker():
     s = Sculpt(P("11-candlemaker"), "candlemaker", 6.4, 303, 790, 1238, 180, 831, 1024, [(272, 276, 334, 338), (704, 280, 733, 335), (222, 412, 395, 500), (636, 420, 688, 500),
-        (40, 170, 170, 330), (580, 170, 700, 315), (1370, 170, 1485, 318), (220, 178, 385, 254), (720, 178, 872, 258), (1138, 180, 1305, 262)], gain=1.25)
+        (40, 170, 170, 330), (580, 170, 700, 315), (1370, 170, 1485, 318), (220, 178, 385, 254), (720, 178, 872, 258), (1138, 180, 1305, 262), (345, 596, 425, 708)], gain=1.25)
     biped(s, (303, 700, 790), (303, 345, 790), (150, 440, 800), (450, 430, 820), (60, 490, 720), (500, 540, 810), (206, 720, 790), (407, 720, 790)); s.bone("ladle", "fore_l", 97, 460, 645); LAD = 9
-    s.part("belly", BODY, 1100, k=8, step=6)
+    s.part("belly", BODY, 800, k=8, step=6)
     s.loft([(360, 190, 416, 690, 890), (430, 142, 464, 662, 926), (540, 116, 480, 642, 956), (650, 126, 478, 640, 946), (712, 152, 466, 660, 910)], n=2.15, rnd=14)
     s.loft([(534, 112, 484, 640, 960), (566, 112, 484, 640, 960)], n=2.15, rnd=5, k=2); s.loft([(672, 128, 482, 642, 942), (704, 138, 474, 650, 930)], n=2.15, rnd=5, k=2)
     s.loft([(348, 160, 446, 688, 878), (386, 156, 450, 684, 880)], n=2.05, rnd=7, k=2)
     for i in range(12): a = math.tau * i / 12; s.ball((303 + 146 * math.cos(a), 368, 782 + 97 * math.sin(a)), 8, k=1)
     s.part("apron", BODY, 520, k=6, hull="fs", step=5); s.loft([(540, 180, 440, 636, 700), (640, 166, 458, 624, 712), (732, 156, 466, 619, 716)], n=4, rnd=8)
-    s.part("furnace", BODY, 520, k=4, hull=None, step=4)
+    s.part("furnace", BODY, 420, k=4, hull=None, step=4)
     s.loft([(402, 262, 348, 676, 740), (424, 236, 376, 660, 740), (470, 220, 394, 648, 740), (516, 214, 402, 640, 740)], n=4, rnd=6); s.loft([(424, 262, 350, 630, 690), (450, 244, 372, 620, 684), (498, 232, 384, 620, 676)], n=4, rnd=6, cut=True, k=3)
     s.rod((214, 506, 646), (402, 506, 646), 10, k=3)
-    s.part("fire", BODY, 200, k=6, hull=None, step=5, paint=dict(stamp=(226, 452, 392, 498), planar=1, noao=1)); s.box((308, 484, 678), (76, 18, 18), 8)
+    s.part("fire", BODY, 150, k=6, hull=None, step=5, paint=dict(stamp=(226, 452, 392, 498), planar=1, noao=1)); s.box((308, 484, 678), (76, 18, 18), 8)
     for x, r in ((268, 466), (306, 462), (342, 468)): s.ball((x, r, 672), 14, k=4)
-    s.part("tap", BODY, 360, k=6, hull="f", step=3.5); s.rod((308, 570, 646), (308, 570, 626), 32, rnd=5); s.cap((308, 566, 640), (308, 568, 604), 19); s.cap((308, 568, 604), (308, 602, 600), 18, 15); s.cap((276, 526, 612), (342, 526, 612), 9); s.ball((276, 526, 612), 13); s.ball((342, 526, 612), 13); s.cap((308, 526, 612), (308, 556, 612), 12)
-    s.part("straps", BODY, 520, k=3, hull=None, step=4)
+    s.part("tap", BODY, 280, k=6, hull="f", step=3.5); s.rod((308, 570, 646), (308, 570, 626), 32, rnd=5); s.cap((308, 566, 640), (308, 568, 604), 19); s.cap((308, 568, 604), (308, 602, 600), 18, 15); s.cap((276, 526, 612), (342, 526, 612), 9); s.ball((276, 526, 612), 13); s.ball((342, 526, 612), 13); s.cap((308, 526, 612), (308, 556, 612), 12)
+    s.part("straps", BODY, 440, k=3, hull=None, step=4)
     for q in (0, 1):
         m = (lambda x: x) if q == 0 else (lambda x: 606 - x)
         s.path([(m(190), 540, 640), (m(200), 470, 662), (m(222), 400, 690), (m(228), 372, 760), (m(224), 380, 860), (m(214), 440, 930), (m(208), 520, 958), (m(206), 580, 955)], 15); s.ball((m(190), 545, 636), 17); s.ring((m(188), 528, 634), 20, 6, "y"); s.ring((m(214), 505, 952), 22, 7, "y")
-    s.part("head", HEAD, 900, k=4, step=4)
+    s.part("head", HEAD, 650, k=4, step=4)
     s.loft([(262, 232, 376, 724, 860), (330, 228, 384, 720, 866), (350, 214, 392, 712, 872)], n=2.05, rnd=6); s.loft([(258, 222, 383, 717, 870), (282, 222, 383, 717, 870)], n=2.05, rnd=8, k=2)
     s.rod((303, 307, 735), (303, 307, 704), 34, inner=24, rnd=4, k=2); s.ball((303, 307, 728), 27, k=2)
-    s.part("crown", HEAD, 1100, k=9, step=3.5, hull=None, paint=dict(stamp=(281, 218, 323, 262), planar=0, rep=5, axis=2, flip=1, noao=1))
+    s.part("crown", HEAD, 850, k=9, step=3.5, hull=None, paint=dict(stamp=(281, 218, 323, 262), planar=0, rep=5, axis=2, flip=1, noao=1))
     s.ring((303, 256, 794), 70, 15, "z")
     C = []
     for i in range(9):
@@ -339,22 +339,36 @@ def candlemaker():
         s.rod((x, 262, y), (x, 262 - h, y), 19, rnd=5); s.cap((303 + 82 * math.cos(a + .3), 262, 794 + 80 * math.sin(a + .3)), (303 + 82 * math.cos(a + .3), 292 + 14 * (i % 3), 794 + 80 * math.sin(a + .3)), 9, 6); C.append((x, 262 - h, y))
     for i, c in enumerate(C):
         s.part("flame%d" % i, HEAD, 50, k=8, hull=None, step=3.5, paint=dict(stamp=(287, 180, 317, 220), planar=1, noao=1)); s.ball((c[0], c[1] - 12, c[2]), 11); s.cap((c[0], c[1] - 14, c[2]), (c[0], c[1] - 40, c[2]), 9, 1.5)
-    s.part("arm0", ARM_L, 560, k=16, hull="f", step=5); s.cap((160, 440, 805), (84, 486, 740), 58, 52); s.cap((84, 486, 740), (66, 490, 700), 54, 50); s.rod((70, 488, 726), (52, 492, 694), 64, rnd=8, k=4)
+    s.part("arm0", ARM_L, 480, k=16, hull="f", step=5); s.cap((160, 440, 805), (84, 486, 740), 58, 52); s.cap((84, 486, 740), (66, 490, 700), 54, 50); s.rod((70, 488, 726), (52, 492, 694), 64, rnd=8, k=4)
     s.part("fist0", FORE_L, 420, k=8, hull=None, step=4); s.ball((92, 458, 664), (46, 54, 40))
     for i, r in enumerate((424, 446, 468, 490)): s.cap((78, r, 624), (124, r, 616), 14, 13, k=5)
-    s.part("ladle", LAD, 760, k=3, hull=None, step=4)
+    s.part("ladle", LAD, 620, k=3, hull=None, step=4)
     s.rod((94, 290, 646), (94, 645, 642), 15); s.rod((94, 380, 646), (94, 402, 646), 23, rnd=5); s.rod((94, 624, 642), (94, 645, 642), 22, rnd=5); s.ring((97, 672, 642), 28, 9, "y"); s.turned((93, 288, 648), (93, 262, 648), [(0, 18), (1, 24)])
     s.ball((93, 206, 650), (74, 74, 68)); s.ball((93, 178, 638), (62, 62, 58), cut=True, k=4)
     s.box((93, 116, 640), (110, 38, 110), 2, rot=(16, 0, 0), cut=True, k=4)
     s.part("molten", LAD, 160, k=8, hull=None, step=4, paint=dict(stamp=(60, 200, 150, 250), planar=1, noao=1)); s.ball((94, 206, 640), (58, 16, 54)); s.cap((132, 224, 612), (134, 300, 606), 13, 9); s.ball((134, 306, 606), 11)
-    s.part("arm1", ARM_R, 620, k=18, hull="fs", step=5); s.loft([(385, 424, 470, 780, 880), (470, 436, 528, 752, 886), (560, 474, 561, 746, 882)], n=2.1, rnd=20); s.loft([(504, 456, 556, 744, 890), (550, 470, 562, 742, 888)], n=2.1, rnd=7, k=4)
-    s.part("fist1", FORE_R, 420, k=9, hull="fs", step=4); s.loft([(560, 484, 556, 742, 850), (600, 484, 564, 730, 846), (635, 488, 566, 728, 842)], n=2.1, rnd=16)
+    s.part("arm1", ARM_R, 520, k=18, hull="fs", step=5); s.loft([(385, 424, 470, 780, 880), (470, 436, 528, 752, 886), (560, 474, 561, 746, 882)], n=2.1, rnd=20); s.loft([(504, 456, 556, 744, 890), (550, 470, 562, 742, 888)], n=2.1, rnd=7, k=4)
+    s.part("fist1", FORE_R, 360, k=9, hull="fs", step=4); s.loft([(560, 484, 556, 742, 850), (600, 484, 564, 730, 846), (635, 488, 566, 728, 842)], n=2.1, rnd=16)
     for i, y in enumerate((742, 768, 794, 820)): s.cap((538, 630, y), (528, 672 - 4 * abs(i - 1.5), y), 15, 12)
     s.cap((498, 600, 736), (494, 640, 730), 14, 11)
     for x, y in ((166, 800), (470, 806)): s.part("ring%d" % (x > 300), BODY, 160, k=3, hull=None, step=4, paint=dict(stamp=(135, 385, 195, 425))); s.path([(x - 28, 400, y), (x, 386, y + 44), (x + 26, 408, y + 50), (x + 24, 430, y + 10), (x - 4, 428, y - 20), (x - 28, 402, y - 6)], 11)
     for q in (0, 1):
         a, b = ((132, 280), (332, 482))[q]; s.part("leg%d" % q, (LEG_L, LEG_R)[q], 420, k=4, step=5)
         s.loft([(690, a + 18, b - 8, 725, 858), (780, a + 8, b - 6, 714, 862)], n=2.3, rnd=8); s.loft([(770, a, b, 706, 868), (806, a, b, 706, 868)], n=2.3, rnd=6, k=2); s.loft([(806, a - 1, b + 1, 703, 870), (831, a - 1, b + 1, 703, 870)], n=2.4, rnd=5, k=2)
+    # the heavy pieces that make him wide: iron shoulder caps with brass rims, a thick riveted collar
+    for n, sh, arm in (("cap0", (126, 418, 806), ARM_L), ("cap1", (482, 414, 818), ARM_R)):
+        d = -1 if sh[0] < 300 else 1; s.part(n, arm, 270, k=5, hull=None, step=5)
+        s.ball(sh, (84, 68, 86)); s.box((sh[0] - d * 6, sh[1] + 66, sh[2]), (120, 40, 120), 6, rot=(0, 0, d * -16), cut=True, k=5)
+        s.path([(sh[0] + 85 * math.cos(u), sh[1] + 20 + d * 20 * math.cos(u), sh[2] + 86 * math.sin(u)) for u in np.linspace(0, math.tau, 13)], 11, k=3)
+    s.part("collar", BODY, 300, k=3, hull=None, step=5); s.ring((303, 368, 784), 152, 17, "z", squash=.69)
+    for i in range(10): u = math.tau * (i + .5) / 10; s.ball((303 + 158 * math.cos(u), 362, 784 + 111 * math.sin(u)), 13, k=2)
+    # the front: a rolled brass arch round the pot, wax running over its lip, a hem and wax spills that stand off the leather
+    s.part("mouth", BODY, 260, k=3, hull=None, step=4, paint=dict(noside=1)); s.path([(212, 508, 640), (214, 462, 640), (236, 424, 646), (272, 402, 652), (308, 395, 654), (344, 402, 652), (380, 424, 646), (402, 462, 640), (404, 508, 640)], 13)
+    s.part("spill", BODY, 150, k=9, hull=None, step=4, paint=dict(stamp=(226, 452, 392, 498), planar=1, noao=1))
+    for x, r, w in ((232, 552, 10), (256, 520, 8), (384, 572, 11)): s.cap((x, 500, 632), (x, r, 624), w, w * .75); s.ball((x, r, 624), w * 1.15)
+    s.cap((236, 500, 636), (380, 500, 636), 9)
+    s.part("hem", BODY, 240, k=6, hull=None, step=5, paint=dict(noside=1)); s.path([(172, 600, 632), (160, 700, 622), (166, 728, 618), (308, 734, 612), (450, 728, 618), (460, 700, 622), (446, 600, 632)], 9)
+    s.cap((399, 618, 624), (399, 682, 616), 11, 13); s.cap((384, 640, 622), (414, 640, 622), 9); s.ball((362, 672, 616), 11)
     boss_moves(s, 6.4)
     for p in s.parts: p.lod = False
     s.build()

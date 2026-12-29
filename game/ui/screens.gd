@@ -4,6 +4,7 @@ extends Control
 signal picked(what: String, id: String)
 var sim: Sim
 var top := 10.0
+var low := 0.0
 var _col: VBoxContainer
 var _name := ""
 
@@ -36,7 +37,7 @@ func _sheet(n: String, dim := 0.86, low := false) -> VBoxContainer:
 	var s := ScrollContainer.new()
 	s.set_anchors_preset(Control.PRESET_FULL_RECT)
 	s.offset_top = top
-	s.offset_bottom = -14
+	s.offset_bottom = -maxf(14.0, low)
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(s)
 	var m := MarginContainer.new()
@@ -173,7 +174,7 @@ func _head(big: String, small: String) -> VBoxContainer:
 
 
 ## A row: words on the left, something on the right, a bar under it.
-func _row(name_: String, text: String, right: String, fill := -1.0, on := false) -> PanelContainer:
+func _row(name_: String, text: String, right: String, fill := -1.0, on := false, pic := "") -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Kit.box(Kit.PANEL if not on else Color("#5a3414"), Kit.GOLD if on else Kit.BRONZE, 12, 2, 9))
 	var v := VBoxContainer.new()
@@ -185,7 +186,20 @@ func _row(name_: String, text: String, right: String, fill := -1.0, on := false)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	h.add_child(l)
 	v.add_child(h)
-	if text != "": v.add_child(Kit.label(text, 16, Kit.SOFT, false, false))
+	if pic != "" and ResourceLoader.exists(pic):
+		var both := HBoxContainer.new()
+		both.add_theme_constant_override("separation", 10)
+		var t := TextureRect.new()
+		t.texture = load(pic)
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		t.custom_minimum_size = Vector2(76, 76)
+		both.add_child(t)
+		var l2 := Kit.label(text, 16, Kit.SOFT, false, false)
+		l2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		both.add_child(l2)
+		v.add_child(both)
+	elif text != "": v.add_child(Kit.label(text, 16, Kit.SOFT, false, false))
 	if fill >= 0.0: v.add_child(_fill(fill))
 	p.add_child(v)
 	return p
@@ -210,10 +224,12 @@ func keepers(save: Dictionary, own: Array) -> void:
 			var where_ := 0
 			for i in DB.tower.size():
 				if DB.tower[i].get("keeper", "") == k.id: where_ = i + 1
-			c.add_child(_row(k.name, "Comes with floor %d of the tower" % where_, ""))
+			var q_ := _row(k.name, "Comes with floor %d of the tower" % where_, "", -1.0, false, "res://textures/keeper-%s.jpg" % k.id)
+			q_.modulate = Color(0.55, 0.5, 0.62)
+			c.add_child(q_)
 			continue
 		var rank := int(save.ranks.get(k.id, 0))
-		var p := _row(k.name, k.text, "Chosen" if save.keeper == k.id else "", -1.0, save.keeper == k.id)
+		var p := _row(k.name, k.text, "Chosen" if save.keeper == k.id else "", -1.0, save.keeper == k.id, "res://textures/keeper-%s.jpg" % k.id)
 		var next: String = ["Learn: one more reroll", "Learn: start with %s" % DB.gem[k.gift].name, "Learn: start with %s" % DB.rune[k.rune].name, "Knows everything"][rank]
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
@@ -230,18 +246,40 @@ func keepers(save: Dictionary, own: Array) -> void:
 ## Every pair of runes that turns into something new. Unknown ones only show what goes in once you hold it.
 func book(save: Dictionary) -> void:
 	var c := _head("Rune book", "Two runes that belong together become one. Found %d of %d." % [save.found.size(), DB.evolves.size()])
+	var grid := GridContainer.new()      # what is still unknown stands two by two
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
 	for e in DB.evolves:
 		var on: bool = e.id in save.found
-		var p := _row(e.name if on else "?", e.text if on else "", "", -1.0, on)
+		if not on:
+			var q := PanelContainer.new()
+			q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			q.add_theme_stylebox_override("panel", Kit.box(Kit.PANEL, Kit.BRONZE, 12, 2, 8))
+			var r := HBoxContainer.new()
+			r.alignment = BoxContainer.ALIGNMENT_CENTER
+			r.add_theme_constant_override("separation", 6)
+			for w in [e.needs[0], "+", e.needs[1]]:
+				if w == "+":
+					var plus := Kit.label("+", 22, Kit.SOFT, true)
+					plus.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+					r.add_child(plus)
+				else:
+					var i := Icon.make("rune", w, 46)
+					i.modulate = Color(0.78, 0.68, 0.74)
+					r.add_child(i)
+			q.add_child(r)
+			grid.add_child(q)
+			continue
+		var p := _row(e.name, e.text, "", -1.0, true)
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
 		for id in e.needs:
-			var i := Icon.make("rune", id, 34)
-			if not on: i.modulate = Color(0.30, 0.22, 0.26, 0.85)
-			h.add_child(i)
-			if on: h.add_child(Kit.label(DB.rune[id].name, 14, Kit.SOFT, false, false))
+			h.add_child(Icon.make("rune", id, 40))
+			h.add_child(Kit.label(DB.rune[id].name, 14, Kit.SOFT, false, false))
 		p.get_child(0).add_child(h)
 		c.add_child(p)
+	c.add_child(grid)
 	c.add_child(_b("Back", "home", "", true, 24))
 
 
@@ -266,7 +304,7 @@ func deeds(save: Dictionary) -> void:
 	c.add_child(_b("Back", "home", "", true, 24))
 
 
-func pause(auto: bool, sound: bool) -> void:
+func pause(auto: bool, sound: bool, light := false) -> void:
 	var c := _sheet("pause")
 	c.add_child(Kit.label("Paused", 46, Kit.INK, true))
 	c.add_child(_build())
@@ -278,9 +316,10 @@ func pause(auto: bool, sound: bool) -> void:
 	c.add_child(r)
 	var last := HBoxContainer.new()
 	last.add_theme_constant_override("separation", 10)
-	last.add_child(_b("End this run", "quit", "", false, 18))
+	last.add_child(_b("Picture: %s" % ("light" if light else "rich"), "light", "", false, 18))
 	last.add_child(_b("Speed test", "test", "", false, 18))
 	c.add_child(last)
+	c.add_child(_b("End this run", "quit", "", false, 18))
 
 
 ## What the run is made of right now.

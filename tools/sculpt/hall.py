@@ -53,11 +53,35 @@ def atlas():
     # plain cloth folds, dark wood and a soot-black to fade into
     x = np.linspace(0, 1, 256); f = .72 + .2 * np.sin(x * 21) + .1 * np.sin(x * 47 + 1); g = np.random.default_rng(1).normal(size=(256, 256)); cl = f[None] * (1 + nd.gaussian_filter(g, (6, 1)) * .25) * (1.05 - .25 * np.linspace(0, 1, 256)[:, None]); put("cloth", np.repeat(np.clip(cl * 215, 0, 255)[..., None], 3, 2), (0, 656))
     put("dark", np.full((32, 32, 3), 26.), (864, 312)); put("wood", quad(Image.open(f"{DIR}/08-doorman.png").convert("RGB"), R(120, 460, 440, 640), (256, 160)), (256, 656))
+    keeper_paint(put, quad, R, crypt)
     Image.fromarray(np.clip(A, 0, 255).astype(np.uint8)).save(f"{ROOT}/game/textures/hall.png", optimize=True)
 
 
+def keeper_paint(put, quad, R, crypt):
+    """What the other four keepers carry: organ front and pipes from the organ sheet, a coffin lid from the doorman's planks, three glass panes."""
+    organ, door = (Image.open(f"{DIR}/{n}.png").convert("RGB") for n in ("18-organ", "08-doorman"))
+    put("organ", quad(organ, R(1112, 424, 1416, 646), (256, 192)), (256, 820))
+    pipe, cap = quad(organ, R(1206, 224, 1314, 398), (96, 176)), quad(organ, R(1201, 194, 1319, 232), (96, 32)); put("pipe", pipe, (512, 692)); put("cap", cap, (512, 872))
+    def patina(im):
+        a = np.asarray(im).astype(np.float32); g = a.mean(2, keepdims=True) / 95; w = np.clip(1.25 - (g - 1) * .9, .35, 1); return np.clip(a * (1 - w) * 1.2 + np.array([62, 148, 132]) * g * w, 0, 255)
+    put("pipe2", patina(pipe), (612, 692)); put("cap2", patina(cap) * .5 + np.asarray(cap) * .8, (612, 872))
+    w = np.asarray(quad(door, R(120, 460, 440, 640), (160, 256)).convert("RGB")).astype(np.float32); g = w.mean(2, keepdims=True); w = (w * .45 + g * .55) * np.array([.62, .60, .78]); yy, xx = np.mgrid[0:256, 0:160]
+    strap = np.asarray(quad(door, R(112, 656, 468, 712), (160, 26)).convert("RGB")).astype(np.float32)
+    for y in (30, 206): w[y + 24:y + 32] *= .55; w[y:y + 26] = strap
+    m = ((np.abs(xx - 80) < 11) & (yy > 66) & (yy < 196)) | ((np.abs(yy - 104) < 11) & (np.abs(xx - 80) < 38)); d = nd.distance_transform_edt(m); sh = nd.gaussian_filter(np.roll(m, (4, 3), (0, 1)).astype(float), 3)[..., None]; w *= 1 - .6 * sh
+    gold = np.array([214, 148, 66]) * (.55 + .6 * np.clip(d / 6, 0, 1))[..., None] * (1 + .10 * nd.gaussian_filter(np.random.default_rng(4).normal(size=(256, 160)), 3)[..., None] * 5); w = np.where(m[..., None], gold, w); put("coffin", np.clip(w, 0, 255), (712, 692))
+    def pane(wd, h, pal, seed, top):
+        """A leaded pane: big plain cells you can still make out at phone size. top = pointed."""
+        r = np.random.default_rng(seed); s = 3; yy, xx = np.mgrid[0:h, 0:wd]; cx, cy = np.meshgrid(np.arange(-1, wd // 34 + 2), np.arange(-1, h // 38 + 2)); P = np.stack([(cx.ravel() + .5 * (cy.ravel() % 2)) * 34 + r.uniform(-9, 9, cx.size), cy.ravel() * 38 + r.uniform(-9, 9, cx.size)], 1); C = np.array(pal, float)[r.integers(0, len(pal), len(P))]
+        d = np.sqrt((xx[..., None] - P[:, 0]) ** 2 + (yy[..., None] - P[:, 1]) ** 2); o = np.argsort(d, 2)[..., :2]; d0, d1 = (np.take_along_axis(d, o[..., i:i + 1], 2)[..., 0] for i in (0, 1)); lead = np.clip((d1 - d0 - 1.5) / 2.5, 0, 1)
+        im = C[o[..., 0]] * np.clip(1.28 - d0 / 48, .6, 1.3)[..., None] * (1 + .5 * nd.gaussian_filter(r.normal(size=(h, wd)), 4)[..., None]); return np.clip(im * lead[..., None] + np.array([26, 18, 22]) * (1 - lead[..., None]), 0, 255), lead
+    B, R_, G_, A_, V_ = (58, 118, 240), (226, 52, 44), (60, 190, 110), (255, 190, 60), (150, 70, 210)
+    for n, sz, pal, seed, at in (("pane1", (128, 300), [B, B, (110, 180, 255), A_, V_, R_], 2, (876, 692)), ("pane2", (100, 140), [R_, R_, (255, 120, 50), A_], 5, (236, 514)), ("pane3", (100, 140), [G_, G_, (150, 220, 90), A_, B], 9, (340, 514))):
+        im, lead = pane(*sz, pal, seed, 0); put(n, im, at, glow=lambda a, l=lead: l * .92)
+
+
 class H:
-    def __init__(s): s.V, s.N, s.U, s.F, s.K, s.G, s.S, s.lamps, s.smooth = [], [], [], [], [], [], [], [], []
+    def __init__(s): s.V, s.N, s.U, s.F, s.K, s.G, s.S, s.lamps, s.smooth = [], [], [], [], [], [], [], [], []; s.dusk = None
     def face(s, p, uv, kind=0, glow=0.0, shade=1.0, n=None):
         """One flat piece, corners in order. Normal comes from the order unless given."""
         p = [np.array(q, float) for q in p]; m = np.cross(p[1] - p[0], p[2] - p[0]); l = np.linalg.norm(m)
@@ -92,9 +116,9 @@ class H:
             for a, b in zip(C, C[1:] + C[:1]):      # worn edges catch the light
                 n = [pt(*a, h[k] - bev, 0), pt(*b, h[k] - bev, 0), pt(*b, h[k], bev), pt(*a, h[k], bev)]
                 s.face(n, [uv[a], uv[b], lerp(uv[b], (uv[(-1, -1)][0] * .5 + uv[(1, 1)][0] * .5, uv[(-1, -1)][1] * .5 + uv[(1, 1)][1] * .5), .08), lerp(uv[a], (uv[(-1, -1)][0] * .5 + uv[(1, 1)][0] * .5, uv[(-1, -1)][1] * .5 + uv[(1, 1)][1] * .5), .08)], kind, 0, shade * 1.12)
-    def lathe(s, c, prof, name, seg=8, kind=1, planar=False, glow=0.0, shade=1.0, turn=0.0):
+    def lathe(s, c, prof, name, seg=8, kind=1, planar=False, glow=0.0, shade=1.0, turn=0.0, spread=0):
         """prof = [(height, radius)] bottom to top. planar: the picture is seen straight on from every side."""
-        c = np.array(c, float); y0, y1 = prof[0][0], prof[-1][0]; R = max(r for _, r in prof); x0, v0, x1, v1 = where[name]
+        c = np.array(c, float); y0, y1 = prof[0][0], prof[-1][0]; y1 = y0 + spread if spread else y1; R = max(r for _, r in prof); x0, v0, x1, v1 = where[name]
         for (ya, ra), (yb, rb) in zip(prof, prof[1:]):
             for i in range(seg):
                 a, b = turn + T * i / seg, turn + T * (i + 1) / seg; P = [(ra, a, ya), (ra, b, ya), (rb, b, yb), (rb, a, yb)]
@@ -154,6 +178,7 @@ class H:
         A[:, 3] = s.G; return A
     def write(s, name, moon=(), period=True, extra=()):
         A = s.light(extra, moon, period); A[:, 1] *= np.array(s.S) / 1.25
+        if s.dusk: y = np.array(s.V)[:, 1]; k = np.clip((y - s.dusk[0]) / (s.dusk[1] - s.dusk[0]), 0, 1); A[:, :3] *= (1 - .9 * k * k * (3 - 2 * k) * (np.array(s.K) < .5))[:, None]     # tops go up into the dark
         vert = np.concatenate([np.array(s.V), np.array(s.N), np.array(s.U), A, np.array(s.K, float)[:, None]], 1).astype("<f4")
         # shared corners are stored once
         _, first, inv = np.unique(np.round(vert, 4), axis=0, return_index=True, return_inverse=True); vert = vert[first]; F = inv.ravel()[np.array(s.F)][:, ::-1].astype("<i4")
@@ -220,12 +245,48 @@ def openside(s, g):
             s.stone((X(4.6), 2.2, z), (.10, 1.5, .10), "fblr", "iron", .02, .9, kind=1); s.stone((X(4.32), 3.72, z), (.42, .06, .06), "fbtdlr", "iron", .02, .9, kind=1); s.lantern(X(4.02), 3.72, z, 1.0)
         else: s.lathe((X(4.5), .74, z), [(0, .50), (.05, .47), (.1, .28), (.12, .05)], "wax", 8, glow=.30); s.candle(X(4.45), .8, z + .12, .55, .15); s.candle(X(4.72), .8, z - .16, .36, .12)
 
+def side(s, p, want, name, shade=1.0, kind=0, uv=None):
+    """A plain painted piece turned to face the way we want."""
+    p = [np.array(q, float) for q in p]; m = np.cross(p[1] - p[0], p[2] - p[0]); u = (uv or s.uvq(name, rnd.random() < .5))[:len(p)]
+    if m @ np.array(want, float) < 0: p, u = p[::-1], u[::-1]
+    s.face(p, u, kind, 0, shade)
+def spire(s, c, w, h, name=1, faces=((0, 0, 1), (-1, 0, 0), (1, 0, 0)), shade=.8):
+    """A tapering stone point, so nothing ends in a cut edge."""
+    c = np.array(c, float)
+    for d in faces:
+        d = np.array(d, float); k = np.array([d[2], 0, -d[0]]); side(s, [c + (d + k) * w, c + (d - k) * w, c + (0, h, 0)], d + (0, .3, 0), name, shade)
+
 def abyss(s, g, bell):
-    """Far things over the drop: a leaning pillar and a bell on its chain."""
-    X = lambda x: g * x
-    for i in range(9): s.stone((X(11.0), -6 + i * 2.6, -5.5), (1.2 - .02 * i, 1.28, 1.2), "fl" if g > 0 else "fr", None, .12, .85)
+    """Far things over the drop: a row of great pointed arches, a dark front with tall windows behind it, a bell on its chain."""
+    X = lambda x: g * x; inw = (-g, 0, 0); f, dep, zp, w, y0 = 9.8, 1.5, -4.0, 1.05, 8.6; half = 4 - w; n = 4
+    for i in range(5):       # the pillar: plain tall blocks, they are far away
+        a, b = -7 + i * 3.12, -7 + (i + 1) * 3.12; sh = .92 - .05 * (i % 2); j = .03 * (i % 2)
+        side(s, [(X(f - j), a, zp - w - j), (X(f - j), a, zp + w + j), (X(f - j), b, zp + w + j), (X(f - j), b, zp - w - j)], inw, i % 6, sh); side(s, [(X(f - j), a, zp + w + j), (X(f + dep), a, zp + w + j), (X(f + dep), b, zp + w + j), (X(f - j), b, zp + w + j)], (0, 0, 1), (i + 2) % 6, sh)
+    s.stone((X(f + dep / 2), y0 + .1, zp), (dep / 2 + .22, .30, w + .22), "fd" + ("l" if g > 0 else "r"), 2, .1, .9)
+    R = 2 * half; arc = lambda u: y0 + .3 + math.sqrt(max(0, R * R - (R - u) ** 2)); top = lambda u: 14.6 + 1.5 * (u / half) ** 1.5
+    for sg in (-1, 1):       # half an arch to each side; the next piece brings the other half
+        Z = lambda u: zp + sg * (w + u); U_ = [0, half * .12, half * .36, half * .66, half]
+        side(s, [(X(f), arc(0), zp), (X(f), arc(0), Z(0)), (X(f), top(0), Z(0)), (X(f), top(0), zp)], inw, 1, .85)
+        for i in range(n):
+            a, b = U_[i], U_[i + 1]; side(s, [(X(f), arc(a), Z(a)), (X(f), arc(b), Z(b)), (X(f), top(b), Z(b)), (X(f), top(a), Z(a))], inw, (i + 1) % 6, .85)
+            if sg < 0: side(s, [(X(f), arc(a), Z(a)), (X(f), arc(b), Z(b)), (X(f + dep), arc(b), Z(b)), (X(f + dep), arc(a), Z(a))], (0, -1, .6), 3, 1.0)
+    spire(s, (X(f + .5), 14.3, zp), .85, 4.6, 1, ((0, 0, 1), inw))
+    x = 15.5         # the far front
+    side(s, [(X(x), -9, 0), (X(x), -9, -L), (X(x), 11, -L), (X(x), 11, 0)], inw, "dark"); side(s, [(X(x), 11, -.6), (X(x), 11, -L + .6), (X(x), 16.5, -L / 2)], inw, "dark")
+    side(s, [(X(x - .1), 1.5, -2.9), (X(x - .1), 1.5, -5.1), (X(x - .1), 9.5, -5.1), (X(x - .1), 9.5, -2.9)], inw, "lancet", kind=5, uv=s.uvq("lancet"))
     if bell:
         y, z, x = 2.6, -2.5, X(7.9); s.lathe((x, y, z), [(0, 1.0), (.10, .98), (.30, .80), (.8, .64), (1.25, .52), (1.45, .34), (1.52, .02)], "bell", 12, kind=3); s.lathe((x, y - .22, z), [(0, .02), (.08, .16), (.22, .18), (.34, .05)], "brass2", 7, kind=3); s.chain(x, z, y + 1.5, 14, .09, kind=3)
+        s.stone((X(8.75), 14.1, z), (1.15, .22, .22), "fd", "wood", .03, .8, kind=0); s.dusk = (9.5, 17.0)
+    s.dusk = (9.5, 17.0)
+
+def broken(s, g):
+    """Above a wall with no roof left: the first stones of the fallen vault, and a jagged top that thins out."""
+    r, y, n = 5.05, 7.95, 13
+    for i in range(4):
+        a = math.pi * (i + .5) / n; a = math.pi - a if g < 0 else a; c, d = math.cos(a), math.sin(a); M = np.array([[c, -d, 0], [d, c, 0], [0, 0, 1]]); k = 1 - .13 * i
+        s.stone((c * (r - .02), y + d * (r - .02), -1.0), (.48 * k, math.pi * r / n / 2 - .012, .52 * k), "fb" + "l", None, .06, M=M)
+    Z, Y = [0, -.9, -1.0, -2.3, -2.5, -4.4, -5.6, -5.7, -7.1, -8], [1.5, 1.7, 1.1, .9, .35, .15, .5, 1.0, 1.35, 1.5]
+    for i in range(9): side(s, [(g * 5.85, 12.1, Z[i]), (g * 5.85, 12.1, Z[i + 1]), (g * 5.85, 12.2 + Y[i + 1], Z[i + 1]), (g * 5.85, 12.2 + Y[i], Z[i])], (-g, 0, 0), i % 6, .7)
 
 def arch(s, z=-1.0, r=5.05, y=7.95):
     n = 13
@@ -241,14 +302,19 @@ def vault(s):
             s.face([(r * math.cos(b), y + r * math.sin(b), z0), (r * math.cos(b), y + r * math.sin(b), z1), (r * math.cos(a), y + r * math.sin(a), z1), (r * math.cos(a), y + r * math.sin(a), z0)][::-1], s.uvq((i + q * 2) % 6), 0, 0, .7)
 
 def portal(s):
-    """A wall across the hall with a great pointed doorway, where the nave meets the open air."""
-    for r in range(13):
-        y = .55 + r * 1.1; half = 4.75 if y < 5.4 else max(0, 4.75 * math.sqrt(max(0, 1 - ((y - 5.4) / 5.6) ** 2)))
+    """A gabled front across the hall with a great pointed doorway, where the nave meets the open air."""
+    edge = lambda y: float(np.interp(y, [6.2, 12.6, 17.2], [11.4, 6.9, .9]))
+    for r in range(15):
+        y = .55 + r * 1.1; half = 4.75 if y < 5.4 else max(0, 4.75 * math.sqrt(max(0, 1 - ((y - 5.4) / 5.6) ** 2))); e = edge(y)
         for g in (-1, 1):
             x = half + rnd.uniform(0, .08)
-            while x < 15:
-                w = rnd.uniform(1.3, 2.4); s.stone((g * (x + w / 2), y, -.6), (w / 2 - .01, .54, .55), "fb" + ("l" if g > 0 else "r") if x < half + .2 else "f", None, .06, rnd.uniform(.8, 1.0)); x += w
-    for g in (-1, 1): s.stone((g * 5.1, 1.2, .15), (.42, 1.25, .42), "flrt", None, .08); s.lathe((g * 5.0, 2.46, .15), [(0, .42), (.06, .38), (.1, .05)], "wax", 8, glow=.30); s.candle(g * 5.0, 2.5, .22, .7, .17)
+            while x < e - .3:
+                w = rnd.uniform(1.4, 2.5); w = e - x if e - x - w < .7 else w; s.stone((g * (x + w / 2), y, -.6), (w / 2 - .01, .54, .55), ("fb" if x < 7 else "f") + (("l" if g > 0 else "r") if x < half + .2 else "") + ("t" if x + w > e - .1 and y > 6 else ""), None, .06, rnd.uniform(.8, 1.0)); x += w
+    for g in (-1, 1):
+        for i in range(3): s.stone((g * 7.9, -1.1 - i * 2.2, -.6), (3.5, 1.09, .55), "f", None, .1, .75 - .15 * i)
+        s.stone((g * 11.0, 7.6, -.5), (.62, 1.0, .62), "f" + ("r" if g < 0 else "l"), None, .1, .8); spire(s, (g * 11.0, 8.5, -.5), .72, 3.6); s.stone((g * 7.1, 13.3, -.5), (.5, .9, .6), "f" + ("r" if g < 0 else "l"), None, .1, .8); spire(s, (g * 7.1, 14.1, -.5), .58, 3.0)
+        s.stone((g * 5.1, 1.2, .15), (.42, 1.25, .42), "flrt", None, .08); s.lathe((g * 5.0, 2.46, .15), [(0, .42), (.06, .38), (.1, .05)], "wax", 8, glow=.30); s.candle(g * 5.0, 2.5, .22, .7, .17)
+    spire(s, (0, 16.4, -.5), .7, 3.6); s.dusk = (10.5, 18.5)
 
 
 def apse(s):
@@ -370,37 +436,87 @@ def tower_top(s):
 
 
 # ---- what each keeper wears, in the hero's own space (2 m tall, looks toward +z, bell on the back), and what monsters drop
+# ---- what each keeper wears, seen from behind and a little above. x > 0 is the side away from the gun, z < 0 is behind.
+def along(a, b, c=None):
+    """Turns y into the way from a to b."""
+    d = np.array(b, float) - np.array(a, float); l = np.linalg.norm(d); d /= l; k = np.array([0, 0, 1.0]) if abs(d[2]) < .9 else np.array([1.0, 0, 0]); u = np.cross(d, k); u /= np.linalg.norm(u); return np.stack([u, d, np.cross(u, d)], 1), l
+def tube(s, a, b, prof, name, seg=10, **k):
+    """Turned along the line a to b. prof = [(0..1, radius)]"""
+    M, l = along(a, b); i = len(s.V); s.lathe((0, 0, 0), [(q * l, r) for q, r in prof], name, seg, **k); place(s, i, M, a)
+def place(s, i, M, c):
+    for q in range(i, len(s.V)): s.V[q] = M @ s.V[q] + np.array(c, float); s.N[q] = M @ s.N[q]
+def snug(s, i, k, c=(0, 1.35, -.6), up=0.0, back=0.0):
+    """Draws the load in towards his back, so boots, arms and gun stay in sight."""
+    c = np.array(c, float); place(s, i, np.eye(3) * k, c * (1 - k) + np.array([0, up, back]))
+def bar(s, a, b, w, d=None, name="wood", shade=1.0, bev=.012):
+    M, l = along(a, b); s.stone((np.array(a, float) + np.array(b, float)) / 2, (w, l / 2, d or w), "fbtdlr", name, bev, shade, M=M, kind=1)
+def hoop(s, c, R, r, w, name, seg=18, M=np.eye(3)):
+    """A wheel rim round z: R middle, r half its thickness, w half its width."""
+    i = len(s.V); s.lathe((0, 0, 0), [(-w * 1.001, R - r), (-w * .6, R + r), (w * .6, R + r), (w, R - r), (w * .6, R - r * 1.6), (-w * .6, R - r * 1.6), (-w, R - r)], name, seg, spread=w * 2); X = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float); place(s, i, M @ X, c)
+def pipe(s, a, b, r, pat="", seg=10, flare=1.0):
+    tube(s, a, b, [(0, r * .82), (.08, r), (1, r)], "pipe" + pat, seg); a, b = np.array(a, float), np.array(b, float); d = (b - a) / np.linalg.norm(b - a)
+    tube(s, b - d * r * .25, b + d * r * .62, [(0, r), (.12, r * 1.24 * flare), (.85, r * 1.28 * flare), (1, r * 1.12 * flare)], "cap" + pat, seg); tube(s, b + d * r * .54, b + d * r * .56, [(0, r * 1.14 * flare), (1, .004)], "dark", seg)
+
+
 def gear_grinder(s):
-    """Organ pipes fanned over the bell, a flat brass cap."""
-    for i, h in enumerate((.62, .86, 1.05, .86, .62)):
-        x = (i - 2) * .19; s.lathe((x * 1.25, 1.42 - abs(i - 2) * .05, -.52), [(0, .07), (.05, .095), (h * .8, .085), (h * .84, .11), (h, .10), (h - .02, .06), (h - .1, .01)], "brass2", 9)
-    s.stone((0, 1.62, -.52), (.58, .05, .13), "fbtdlr", "wood", .02, 1.0, kind=1); s.lathe((0, 1.93, -.02), [(0, .34), (.05, .36), (.09, .30), (.13, .28), (.24, .25), (.27, .02)], "brass", 12)
+    """A street organ on his back: carved front, three fat pipes, and a great crank wheel out to the side."""
+    s.stone((0, 1.02, -.86), (.60, .44, .30), "tlrd", "wood", .05, 1, kind=1); u = s.uvq("organ"); z = -1.17
+    s.face([(.60, .58, z), (-.60, .58, z), (-.60, 1.46, z), (.60, 1.46, z)], u, 1)
+    bar(s, (-.68, .56, -.87), (.68, .56, -.87), .07, .36, "brass"); bar(s, (-.66, 1.48, -.87), (.66, 1.48, -.87), .055, .35, "brass")
+    for x in (-.52, .52): tube(s, (x, .50, -1.0), (x, .36, -1.0), [(0, .09), (.5, .10), (1, .03)], "brass", 8)
+    for x, h, r in ((-.37, .30, .15), (0, .56, .19), (.37, .40, .16)): pipe(s, (x, 1.44, -.84), (x, 1.58 + h, -.84), r)
+    M = np.array([[math.cos(.42), 0, math.sin(.42)], [0, 1, 0], [-math.sin(.42), 0, math.cos(.42)]]); c = np.array([1.02, 1.02, -.92]); W_ = lambda x, y, zz: c + M @ np.array([x, y, zz])
+    bar(s, (.55, 1.02, -.80), W_(0, 0, .02), .055, name="iron"); hoop(s, c, .46, .055, .06, "brass", 20, M)
+    for i in range(3): a = math.pi * i / 3 + .3; bar(s, W_(-.43 * math.cos(a), -.43 * math.sin(a), 0), W_(.43 * math.cos(a), .43 * math.sin(a), 0), .038, name="brass")
+    tube(s, W_(0, 0, .10), W_(0, 0, -.13), [(0, .10), (.6, .13), (1, .05)], "brass", 10); h = (.46 * math.cos(.95), .46 * math.sin(.95)); tube(s, W_(*h, 0), W_(*h, -.34), [(0, .035), (.25, .035), (.35, .075), (.8, .10), (1, .03)], "wood", 8)
+    snug(s, 0, .80, up=.02)
 
 
 def gear_cantor(s):
-    """A crown of lit candles and a wide ruff."""
+    """A peacock fan of tall green organ pipes, a wide ruff and a crown of candles."""
     s.lathe((0, 1.50, -.02), [(0, .30), (.05, .50), (.09, .52), (.13, .34)], "cloth", 14, kind=1); s.lathe((0, 1.92, -.02), [(0, .29), (.06, .31), (.12, .28), (.13, .10)], "brass", 12)
-    for i in range(7): a = T * i / 7; s.candle(.24 * math.sin(a), 2.02, -.02 + .24 * math.cos(a), .26 if i % 2 else .36, .055)
-    for x in (-.40, .40): s.lathe((x, 1.50, -.62), [(0, .05), (.06, .20), (.12, .22), (.50, .08), (.62, .13), (.66, .02)], "bell", 9)
+    for i in range(5): a = T * i / 5; s.candle(.22 * math.sin(a), 2.02, -.02 + .22 * math.cos(a), .26 if i % 2 else .34, .06)
+    i0 = len(s.V); o = np.array([0, .74, -1.02])
+    for i, (a, l, r) in enumerate(((-50, 1.02, .10), (-29, 1.38, .115), (-9.5, 1.62, .13), (10.5, 1.70, .13), (30, 1.46, .115), (51, 1.12, .10))):
+        d = np.array([math.sin(math.radians(a)), math.cos(math.radians(a)), 0]); zz = np.array([0, 0, -.05 * (i % 2)]); pipe(s, o + d * .34 + zz, o + d * l + zz, r, "2", 9)
+    for r, zz, w in ((.62, -1.16, .05), (.98, -1.18, .04)):       # two brass bands hold the fan together
+        P_ = [o + np.array([r * math.sin(q), r * math.cos(q), zz - o[2]]) for q in np.radians(np.linspace(-57, 57, 6))]
+        for a, b in zip(P_, P_[1:]): bar(s, a, b, w, .03, "brass")
+    tube(s, (0, .78, -.62), (0, .78, -1.26), [(0, .27), (.75, .27), (.88, .24), (.9, .19), (1, .17)], "cap", 14); tube(s, (0, .78, -1.2), (0, .78, -1.36), [(0, .20), (.5, .17), (1, .02)], "brass", 12)
+    snug(s, i0, .78, up=.03)
 
 
 def gear_sexton(s):
-    """A wide black hat, a headstone on the back and a spade."""
-    s.lathe((0, 1.86, -.02), [(0, .58), (.03, .60), (.06, .34), (.10, .30), (.38, .25), (.42, .22), (.43, .02)], "dark", 14); s.lathe((0, 1.93, -.02), [(0, .325), (.07, .315)], "brass", 14)
-    s.stone((0, 1.40, -.88), (.46, .50, .09), "fbtlr", 1, .05, 1.1, kind=1); s.stone((0, 1.92, -.88), (.30, .10, .09), "fbtlr", 1, .06, 1.1, kind=1)
-    M = np.array([[math.cos(.55), -math.sin(.55), 0], [math.sin(.55), math.cos(.55), 0], [0, 0, 1]]); s.stone((0, 1.45, -1.02), (.035, 1.0, .035), "fbtlr", "wood", .01, 1, M=M, kind=1); s.stone(M @ np.array([0, 1.12, 0]) + np.array([0, 1.45, -1.02]), (.19, .22, .03), "fbtlr", "iron", .02, 1.2, M=M, kind=1)
+    """A coffin lid with a brass cross, a spade and a pick crossed behind it, a lantern swinging from the spade, a wide black hat."""
+    s.lathe((0, 1.86, -.02), [(0, .49), (.03, .51), (.06, .33), (.10, .29), (.31, .25), (.34, .22), (.35, .02)], "dark", 14); s.lathe((0, 1.93, -.02), [(0, .325), (.07, .315)], "brass", 14)
+    i0 = len(s.V); O = [(-.27, .42), (.27, .42), (.50, 1.52), (.27, 1.96), (-.27, 1.96), (-.50, 1.52)]; zb, zf = -1.16, -.98; x0, y0, x1, y1 = where["coffin"]
+    U = lambda x, y: (x0 + (x1 - x0) * (.5 - x / 1.0), y1 - (y1 - y0) * (y - .42) / 1.54)
+    q = [(x * .90, 1.18 + (y - 1.18) * .93, zb - .05) for x, y in O][::-1]; s.face(q, [U(x, y) for x, y, _ in q], 1)
+    for (ax, ay), (bx, by) in zip(O, O[1:] + O[:1]):
+        k = lambda x, y, m, z: (x * m, 1.18 + (y - 1.18) * (1 - (1 - m) * .7), z); s.face([k(bx, by, 1, zb), k(ax, ay, 1, zb), k(ax, ay, .90, zb - .05), k(bx, by, .90, zb - .05)], s.uvq("brass"), 1); s.face([(ax, ay, zb), (bx, by, zb), (bx, by, zf), (ax, ay, zf)], s.uvq("wood"), 1)
+    a, b = np.array([-.62, .52, -.92]), np.array([.72, 2.06, -.92]); d = (b - a) / np.linalg.norm(b - a); bar(s, a, b, .042); M, _ = along(a, b)
+    s.stone(b + d * .20, (.19, .24, .035), "fbtdlr", 1, .03, 1, M=M, kind=1); s.stone(b + d * .48, (.12, .07, .03), "fbtdlr", 1, .03, 1, M=M, kind=1); bar(s, a - M[:, 0] * .15, a + M[:, 0] * .15, .04)
+    a, b = np.array([.62, .52, -.86]), np.array([-.70, 2.16, -.86]); d = (b - a) / np.linalg.norm(b - a); bar(s, a, b, .042); M, _ = along(a, b); e = b - d * .06
+    for g in (-1, 1): tube(s, e, e + M[:, 0] * g * .46 - d * .13, [(0, .075), (.5, .06), (1, .012)], 1, 6)
+    s.chain(.80, -1.0, 1.60, 1.98, .035); i = len(s.V); s.lantern(0, 0, 0, .62); s.lamps.clear(); place(s, i, np.eye(3), (.80, 1.64, -1.0))
+    snug(s, i0, .80, up=.04)
 
 
 def gear_glazier(s):
-    """Stained-glass wings and a round pane behind the helmet."""
-    for g in (-1, 1):
-        p = [(g * .16, 1.02, -.86), (g * .92, 1.18, -1.0), (g * 1.12, 2.16, -1.06), (g * .20, 1.92, -.88)]; u = s.uvq("lancet", v=(.32, .95)); s.face(p, u, 1, 1.0); s.face(p[::-1], u[::-1], 1, 1.0)
-        for a, b in zip(p, p[1:] + p[:1]):
-            a, b = np.array(a), np.array(b); c, d = (a + b) / 2, (b - a) / 2; l = np.linalg.norm(d); ax = d / l; zz = np.array([0, 0, 1.0]); zz = zz - ax * (zz @ ax); zz /= np.linalg.norm(zz); s.stone(c, (l, .03, .03), "fbtd", "brass", .01, 1.1, M=np.stack([ax, np.cross(zz, ax), zz], 1), kind=1)
-    x0, y0, x1, y1 = where["rose"]; cx, cy, rx, ry = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2; n = 16
-    for sg in (1, -1):
-        for i in range(n):
-            a, b = T * i / n, T * (i + 1) / n; a, b = (a, b) if sg > 0 else (b, a); q = lambda t: ((.46 * math.cos(t), 1.92 + .46 * math.sin(t), -.36), (cx + rx * math.cos(t), cy - ry * math.sin(t))); (p1, u1), (p2, u2) = q(a), q(b); s.face([(0, 1.92, -.36), p1, p2], [(cx, cy), u1, u2], 1, 1.0)
+    """The glass he carries to the windows: a tall pointed pane between two lower ones, in a wooden rack."""
+    s.lathe((0, 1.97, -.02), [(0, .33), (.03, .35), (.10, .30), (.13, .28)], "brass", 12)
+    i0 = len(s.V); z = -1.10
+    def pane(name, P, bend, c, frame=.045):
+        """P = corners seen from the front, left foot first. bend turns the pane round the upright at x = c."""
+        M = np.array([[math.cos(bend), 0, math.sin(bend)], [0, 1, 0], [-math.sin(bend), 0, math.cos(bend)]]); at = lambda x, y, d=0.0: np.array([c, 0, z]) + M @ np.array([x - c, y, d]); xs, ys = [p[0] for p in P], [p[1] for p in P]; x0, y0, x1, y1 = where[name]
+        U = lambda x, y: (x0 + (x1 - x0) * (x - min(xs)) / (max(xs) - min(xs)), y1 - (y1 - y0) * (y - min(ys)) / (max(ys) - min(ys))); s.face([at(x, y) for x, y in P], [U(x, y) for x, y in P], 1); s.face([at(x, y) for x, y in P[::-1]], [U(x, y) for x, y in P[::-1]], 1)
+        for a, b in zip(P, P[1:] + P[:1]): bar(s, at(*a), at(*b), frame, .05, "wood", 1.0)
+    pane("pane1", [(-.33, .62), (.33, .62), (.33, 1.86), (.22, 2.22), (0, 2.52), (-.22, 2.22), (-.33, 1.86)], 0, 0, .05)
+    pane("pane2", [(.40, .70), (.92, .70), (.92, 1.66), (.66, 1.98), (.40, 1.66)], .50, .38)
+    pane("pane3", [(-.86, .70), (-.40, .70), (-.40, 1.52), (-.63, 1.80), (-.86, 1.52)], -.50, -.38)
+    bar(s, (-.80, .60, -.98), (.84, .60, -.98), .07, .16); bar(s, (-.36, 1.30, -1.16), (.36, 1.30, -1.16), .035, .03, "brass")
+    for x in (-.30, .30): bar(s, (x, .60, -.92), (x, 1.72, -.62), .05); s.lathe((x, 1.30, -1.20), [(0, .03), (.03, .055), (.06, .03)], "brass", 6)
+    snug(s, i0, .78, up=.04)
 
 
 def drop_gem(s): s.lathe((0, -.34, 0), [(0, .02), (.36, .30), (.50, .24), (.56, .02)], "brass", 6)
@@ -419,12 +535,13 @@ if __name__ == "__main__":
     def make(name, fn, **k):
         if only and name not in only: return
         s = H(); fn(s); s.write(name, **k)
+    OPEN = [((x, 9, z), 1.1) for x in (-14, 14) for z in (0, -8)]
     WM = lambda g: (g * 6.0, 5.0, -4.0); OM = lambda g: (g * 12, 9, -4)
     make("nave", lambda s: (floor(s), wallside(s, -1), wallside(s, 1), arch(s), vault(s)), moon=[(*WM(-1)[:1], 5, -4.0, .9), (6, 5, -4, .9)] and [((-5.8, 5, -4), .9), ((5.8, 5, -4), .9)])
-    make("bridge", lambda s: (floor(s, ragged=(1, 1)), openside(s, -1), openside(s, 1), abyss(s, -1, True), abyss(s, 1, False)), moon=[((-12, 10, -4), 1.6), ((12, 10, -4), 1.6)])
-    make("fork", lambda s: (floor(s, gap=True, ragged=(1, 1)), openside(s, -1), openside(s, 1), abyss(s, -1, False), abyss(s, 1, True)), moon=[((-12, 10, -4), 1.6), ((12, 10, -4), 1.6)])
+    make("bridge", lambda s: (floor(s, ragged=(1, 1)), openside(s, -1), openside(s, 1), abyss(s, -1, True), abyss(s, 1, False)), moon=OPEN)
+    make("fork", lambda s: (floor(s, gap=True, ragged=(1, 1)), openside(s, -1), openside(s, 1), abyss(s, -1, False), abyss(s, 1, True)), moon=OPEN)
     make("navefork", lambda s: (floor(s, gap=True), wallside(s, -1), wallside(s, 1), arch(s), vault(s)), moon=[((-5.8, 5, -4), .9), ((5.8, 5, -4), .9)])
-    make("gallery", lambda s: (floor(s, ragged=(0, 1)), wallside(s, -1), openside(s, 1), abyss(s, 1, True)), moon=[((-5.8, 5, -4), .7), ((12, 10, -4), 1.8)])
+    make("gallery", lambda s: (floor(s, ragged=(0, 1)), wallside(s, -1), openside(s, 1), abyss(s, 1, True), broken(s, -1)), moon=[((-5.8, 5, -4), .7), ((14, 9, 0), 1.2), ((14, 9, -8), 1.2)])
     make("portal", portal, period=False, moon=[((0, 9, 14), 2.0)])
     make("apse", apse, period=False, moon=[((0, 12.5, -31), 3.2), ((-14, 12, -10), 1.6), ((14, 12, -10), 1.6)])
     N4 = [((9, 12, 9), 2.4)]
