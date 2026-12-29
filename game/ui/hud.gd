@@ -161,7 +161,9 @@ func _draw() -> void:
 	elif sim.boss >= 0 and sim.boss_def.id == "paymaster" and sim.boss_wind <= 0.0 and sim.door < 0.5 and sim.fight < 12.0:
 		_text(Vector2(w * 0.5 + 24, top + 74), "Shut tight. Wait until its door opens", 17, Color("#ffd9a8"), 1, Kit.TEXT, 5)
 	_omen(w, top)
-	if sim.phase in ["walk", "rush"]: _road(Rect2(17, top + 122, 13, foot - 190.0 - top - 122.0))
+	if sim.phase in ["walk", "rush"]:
+		_build(w, top)
+		_road(Rect2(17, top + 122, 13, foot - 190.0 - top - 122.0))
 	if sim.cap_i >= 0 and sim.boss < 0:
 		var r := Rect2(w * 0.5 - 96, top + 74, 192, 16)
 		if note_t <= 0.0: _text(Vector2(w * 0.5, top + 68), sim.captain().name, 18, Color("#ffd9a8"), 1)
@@ -338,6 +340,31 @@ var omen_t := 0.0          ## the boss looks in from the side for this long
 
 
 ## Its picture slides in from the right when the last stretch begins, and out again.
+## The build so far, down the right side: every rune he carries, how many, and a gold ring round what they grew into.
+var _had := {}
+func _build(w: float, top: float) -> void:
+	var y := top + 74.0
+	var k := 0
+	var past := 0
+	for id in sim.runes:
+		var many: int = sim.runes[id]
+		if many > _had.get(id, 0): _had[id] = many + 0.0; _had[id + "!"] = clock
+		var new_ := clampf(1.0 - (clock - _had.get(id + "!", -9.0)) / 0.7, 0.0, 1.0)
+		if k >= 9:
+			past += 1
+			continue
+		var r := Rect2(w - 41, y, 29, 29).grow(9.0 * new_)
+		draw_circle(r.get_center(), r.size.x * 0.5 + 2.0, Color(0.08, 0.03, 0.03, 0.72))
+		Icon.paint(self, r, DB.rune[id], HallView.rune_color(id), DB.rune[id].name.left(1))
+		var grown := false
+		for e in sim.evolved: grown = grown or id in DB.evolve[e].needs
+		if grown: draw_arc(r.get_center(), r.size.x * 0.5 + 1.5, 0, TAU, 28, Kit.GOLD, 2.5, true)
+		if many > 1: _text(Vector2(w - 14, y + 30), str(many), 15, Color("#fff3df"), 1, Kit.TITLE, 6)
+		y += 34.0
+		k += 1
+	if past > 0: _text(Vector2(w - 27, y + 14), "+%d" % past, 14, Color("#ffd9b0"), 1, Kit.TEXT, 4)
+
+
 func _omen(w: float, top: float) -> void:
 	if omen_t <= 0.0 or _whole == null: return
 	var q := smoothstep(0.0, 0.35, omen_t) * smoothstep(0.0, 0.3, 1.9 - omen_t)

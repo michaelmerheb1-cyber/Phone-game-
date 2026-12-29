@@ -47,6 +47,6 @@ void fragment() {
 	vec4 t = textureLod(digits, (cell + q) / 4.0, 0.5);
 	vec3 ink[10] = vec3[](vec3(1.0, 0.93, 0.8), vec3(1.0, 0.8, 0.2), vec3(0.45, 0.85, 1.0), vec3(1.0, 0.5, 0.12), vec3(0.5, 0.95, 0.3), vec3(0.8, 0.6, 1.0), vec3(1.0, 0.85, 0.35), vec3(1.0, 0.62, 0.25), vec3(1.0, 0.35, 0.35), vec3(1.0, 0.7, 0.4));
 	int k = clamp(int(code.w + 0.5), 0, 9);
-	ALBEDO = mix(vec3(0.05, 0.01, 0.01), mix(vec3(1.0, 0.97, 0.90), ink[k], 0.35), t.r);
+	ALBEDO = mix(vec3(0.05, 0.01, 0.01), mix(vec3(1.0, 0.97, 0.90), ink[k], k == 3 ? 0.95 : 0.35), t.r);
 	ALPHA = t.a * fade;
 }

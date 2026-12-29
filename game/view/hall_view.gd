@@ -1237,6 +1237,7 @@ func _draw_things(_dt: float) -> void:
 
 
 ## What hangs over a marked spot comes down on it: wax, ice, coins, or the clapper of the great bell.
+var _tick_t := 0.0
 var _heavy: Array = []
 var _props := {}
 var _thorns: MultiMeshInstance3D      ## what stays standing in a lane after the blow: walls of ice, roots
@@ -1493,8 +1494,11 @@ func _events() -> void:
 					light_up(at, 1.6)
 					heard.emit("die_big", 1.0)
 			"num":
-				# only what stands out gets a number
-				if clock - _num_t > 0.24 and e[2] > -15.0 and e[2] < -5.0 and e[3] > sim.crowd_hp() * 2.6 and (e[4] != Sim.HIT_BELL or randf() < 0.25):
+				# every hit jumps off as a small number, what stands out gets a big one
+				if e[4] != Sim.HIT_BELL and clock - _tick_t > 0.05 and e[2] > -19.0 and e[2] < -2.5 and e[3] <= sim.crowd_hp() * 2.6:
+					_tick_t = clock
+					_num(e[1] + randf_range(-0.25, 0.25), 1.15, e[2] + 0.3, e[3], e[4] if e[4] != Sim.HIT_SHOT else 3, 0.27)
+				elif clock - _num_t > 0.24 and e[2] > -15.0 and e[2] < -5.0 and e[3] > sim.crowd_hp() * 2.6 and (e[4] != Sim.HIT_BELL or randf() < 0.25):
 					_pops += 1
 					_num_t = clock
 					if _pops <= 3: _num(e[1], 1.7, e[2], e[3], e[4], 0.5 + 0.12 * clampf(e[3] / maxf(1.0, sim.crowd_hp()) * 0.3, 0.0, 3.0))
