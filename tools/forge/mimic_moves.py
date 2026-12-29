@@ -13,7 +13,7 @@ class Chest(Two):
         fl, hl, pl = step(t); fr, hr, pr = step(t + .5); a = TAU * t; q = 1.25 if run else 1
         p = s.base(z=-.018 - .012 * C(2 * a - .5), x=.035 * S(a + .15), lean=(9 if run else 3) + 1.5 * C(2 * a), roll=7.5 * q * S(a + .15), yaw=9 * q * C(a), sq=.018 * C(2 * a - .5))
         if run: s.mouth(p, .30 + .85 * math.tanh(3.0 * C(2 * a - .4)) , .5)
-        else: s.mouth(p, .34 + .20 * C(2 * a - .8))
+        else: s.mouth(p, .06 + .26 * C(2 * a - .8))
         p["top"] = R(2.5 * C(2 * a - 1.2), -5 * S(a - .3)); return s.fin(p, "walk", t, (0, -fl, hl), (0, -fr, hr), (pl, pr))
     def run(s, t): return s.walk(t, True)
     def hide(s, t):
@@ -59,10 +59,10 @@ def far_heap(V, N, uv, T, tris, W):
     for i, p in enumerate(mimic.parts):
         t = T[pid == i]; n = g[pid == i]
         if p.name.startswith("row") or p.name == "top":
-            row = mimic.TOP if p.name == "top" else mimic.CO[int(p.name[3:])]; c = V[t].mean(1); k = np.argmin(np.linalg.norm(c[:, None] - np.array([x[0] for x in row])[None], axis=2), 1); D = np.array([x[1] for x in row])[k]; t = t[(n * D).sum(1) > .8]; want = .34
+            row = mimic.TOP if p.name == "top" else mimic.CO[int(p.name[3:])]; c = V[t].mean(1); k = np.argmin(np.linalg.norm(c[:, None] - np.array([x[0] for x in row])[None], axis=2), 1); D = np.array([x[1] for x in row])[k]; t = t[(n * D).sum(1) > .8]; want = .27
         elif p.name in ("back", "bstr", "bband", "bhin", "bst", "core"): t = t[(n[:, 1] > -.6) | (p.name == "core")]; want = .4      # the shut lid behind
         elif p.name in ("well", "under", "lst", "hinge"): t = t[n[:, 1] < .1]; want = .45
-        else: t = t[n[:, 1] < .55]; want = .4
+        else: t = t[n[:, 1] < .55]; want = .37
         if not len(t): continue
         a = np.ascontiguousarray(t.astype("u4").ravel()); o = np.zeros_like(a); k = meshoptimizer.simplify(o, a, P, target_index_count=int(len(t) * want) * 3, target_error=.05); keep.append(o[:k].reshape(-1, 3))
     t = np.concatenate(keep); u, inv = np.unique(t, return_inverse=True); return u, inv.reshape(-1, 3)

@@ -30,13 +30,13 @@ A = arm()
 parts = [Part("disc", disc, "copper", "body", 1.0), Part("eye_l", eye(1), "glow", "body", 1.3), Part("eye_r", eye(-1), "glow", "body", 1.3), Part("brow", brow, "gold", "body", 1.0), Part("nose", nose, "gold", "body", 1.0),
          Part("arm_l", A, "copper", bend_weights((-.1, -.55, -.8), (220, -42, 356), 14, "arm_l", "fore_l"), .8), Part("arm_r", mirrored(A), "copper", bend_weights((.1, -.55, -.8), (-220, -42, 356), 14, "arm_r", "fore_r"), .8), Part("leg_l", leg, "gold", "leg_l", .8), Part("leg_r", mirrored(leg), "gold", "leg_r", .8)]
 from mimic import metal
-CUT = [(74, 24, 8), (158, 66, 24), (214, 104, 44), (252, 162, 88)]; GOT = [(104, 42, 2), (204, 112, 10), (250, 166, 28), (255, 212, 80)]
-CO_ = lambda t: metal(t, CUT, (255, 196, 116), (44, 13, 3), vein=.30, vsize=60, pct=92, soft=.16, hi=.18, gloss=.7, ek=.6, chip=2); GO = lambda t: metal(t, GOT, (255, 234, 132), (92, 34, 0), vein=.0, pct=90, soft=.2, hi=.1, gloss=.7, ek=.7, chip=2)
+CUT = [(54, 20, 12), (116, 46, 26), (164, 74, 42), (214, 124, 78)]; GOT = [(74, 58, 18), (166, 142, 52), (236, 214, 104), (255, 248, 184)]      # pale silver gold rims: hall 5 turns every warm gold the same orange
+CO_ = lambda t: metal(t, CUT, (255, 196, 116), (44, 13, 3), vein=.30, vsize=60, pct=92, soft=.16, hi=.18, gloss=.7, ek=.6, chip=2); GO = lambda t: metal(t, GOT, (255, 252, 206), (54, 36, 10), vein=.0, pct=90, soft=.2, hi=.1, gloss=.7, ek=.7, chip=2)
 def discp(t):
     c, *z = CO_(t); g = GO(t)[0]; x, y, h = t.p[:, 0], t.p[:, 1], t.p[:, 2] - ZC; r = np.hypot(x, h); a = np.arctan2(h, x); L = (.66 + .44 * sun(t.n))[:, None]; fr = y < 0; w = RC * 1.0
     for a0, wd, d in NICK: w = w - np.clip(1 - np.abs((a - a0 + math.pi) % math.tau - math.pi) / wd, 0, 1) * d
     face = np.abs(y) > TH - 24; rim = smooth(RC - 50, RC - 44, r); c = mix(c, g, rim)      # gold rim round a copper face
-    br = .4 + .6 * smooth(.3, .55, noise(t.p, 34, 71, 2)); c = mix(c, np.array([255., 238, 142]) * L, smooth(9, 3, np.hypot(r - (w - 7), np.abs(y) - (TH - 5))) * br * .9); c = mix(c, np.array([70., 24, 4]), smooth(7, 2, np.abs(r - (RC - 46))) * face * .75)
+    br = .4 + .6 * smooth(.3, .55, noise(t.p, 34, 71, 2)); c = mix(c, np.array([255., 250, 200]) * L, smooth(9, 3, np.hypot(r - (w - 7), np.abs(y) - (TH - 5))) * br * .9); c = mix(c, np.array([70., 24, 4]), smooth(7, 2, np.abs(r - (RC - 46))) * face * .75)
     mill = np.abs(((a * 30 / math.tau) % 1) - .5); c = mix(c, c * .52, smooth(.36, .46, mill) * smooth(TH - 14, TH - 24, np.abs(y)) * .8)      # milled edge
     dots = np.hypot((((a * 26 / math.tau) % 1) - .5) * math.tau * (RC - 66) / 26, r - (RC - 66)); c = mix(c, np.array([255., 186, 96]) * L, smooth(9, 6, dots) * face * .8); c = mix(c, np.array([92., 32, 8]), smooth(13, 9.5, dots) * smooth(6, 9, dots) * face * .5)
     e = np.zeros(len(x)); m = fr * face; mz = h + 86 + 22 * (np.abs(x) / 90) ** 2      # the slot, turned down at the corners

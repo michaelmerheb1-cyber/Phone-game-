@@ -15,16 +15,17 @@ def door_sdf(P, d):
     x, y, z = P.T; e = arch(x, z); j = np.searchsorted(SEAM, x); foot = np.array([99, 106, 101, 105, 98.])[j]; r = 9; g = -e - IN * smooth(ZA - 6, ZA + 6, z); face = np.array([0, -2.5, 1.5, -1.5, 1.])[j]      # broad boards, each a little out of line with the next
     s = np.min([np.abs(x - q - 2 * np.sin(z / 70 + q)) for q in SEAM], 0); round_ = 9 * np.clip(1 - s / 11, 0, 1) ** 2 + 5 * (s < 2.2)
     a, b = np.maximum(-g, foot - z) + r, np.abs(y - DY) - DH + 5 - face + round_ + r; o = np.hypot(np.maximum(a, 0), np.maximum(b, 0)) + np.minimum(np.maximum(a, b), 0) - r
-    slot = np.maximum(np.abs(x - 1) - 71, np.abs(z - 502) - 25); return np.maximum(o, -np.maximum(slot, y - (DY - DH + 44)))
+    slot = np.maximum(np.abs(x - 1) - 98, np.abs(z - 470) - 42); return np.maximum(o, -np.maximum(slot, y - (DY - DH + 44)))
 c = Clay(0).box((0, DY, 426), (186, DH + 4, 330), 1); c.also(door_sdf); door = clay(c, 400, 2.7, 0)
 _q = [(-168, ZA - 14)] + [(168 * math.cos(a), ZA + 168 * math.sin(a)) for a in np.linspace(math.pi, 0, 11)] + [(168, ZA - 14)]
-rim = sweep([(x, DY, z) for x, z in _q], [(-DH - 11, -17), (DH + 11, -17), (DH + 11, 15), (-DH - 11, 15)], 6, lambda p: unit((p - [0, DY, ZA - 30]) * [1, 0, 1]), lo=13, arc=0)
-def iband(z, arch): return sweep([(-203, DY, z), (-100, DY, z + arch * .72), (0, DY, z + arch), (100, DY, z + arch * .72), (203, DY, z)], [(-DH - 10, -28), (DH + 10, -28), (DH + 10, 28), (-DH - 10, 28)], 7, (0, 0, 1), lo=5 if arch else 2, arc=1)
-bands = group([iband(570, 16), iband(206, 0)]); Fy = DY - DH - 10
-bolts = group([rivet((x, Fy, z), (0, -1, 0), 17, 13, seg=6) for z in (588, 207) for x in (-132, 2, 131)] + [rivet((s * 203, DY, z), (s, 0, 0), 14, 13, seg=5) for z in (572, 206) for s in (1, -1)])
-frame_ = sweep([(-80, Fy + 6, 456), (88, Fy + 6, 456), (88, Fy + 6, 540), (-80, Fy + 6, 540)], [(-9, -7), (9, -7), (9, 7), (-9, 7)], 4, (0, -1, 0), closed=True, smooth_=False, arc=0)
-fb = group([rivet((x, Fy, z), (0, -1, 0), 6, 5, seg=5) for x in (-76, 84) for z in (460, 536)])
-eyes = group([turned([(15, -3), (13, 3), (0, 5)], [0, 3, 0], (x, DY - 12, 500), (0, -1, 0), (0, 0, 1), seg=11, squash=(1, .86), arc=0) for x in (-34, 36)])
+rim = sweep([(x, DY, z) for x, z in _q], [(-DH - 5, -17), (DH + 5, -17), (DH + 5, 15), (-DH - 5, 15)], 6, lambda p: unit((p - [0, DY, ZA - 30]) * [1, 0, 1]), lo=13, arc=0)
+def iband(z, arch): return sweep([(-203, DY, z), (-100, DY, z + arch * .72), (0, DY, z + arch), (100, DY, z + arch * .72), (203, DY, z)], [(-DH - 13, -31), (DH + 13, -31), (DH + 13, 31), (-DH - 13, 31)], 7, (0, 0, 1), lo=5 if arch else 2, arc=1)
+bands = group([iband(570, 16), iband(206, 0)]); Fy = DY - DH - 13
+bolts = group([rivet((x, Fy, z), (0, -1, 0), 21, 15, seg=6) for z in (588, 207) for x in (-132, 2, 131)] + [rivet((s * 203, DY, z), (s, 0, 0), 14, 13, seg=5) for z in (572, 206) for s in (1, -1)])
+frame_ = sweep([(-107, Fy + 6, 420), (109, Fy + 6, 420), (109, Fy + 6, 520), (-107, Fy + 6, 520)], [(-13, -11), (13, -11), (13, 11), (-13, 11)], 4, (0, -1, 0), closed=True, smooth_=False, arc=0)
+fb = group([rivet((x, Fy - 5, z), (0, -1, 0), 9, 7, seg=5) for x in (-104, 106) for z in (423, 517)])
+EY = [(-46, 470), (48, 470)]
+eyes = group([turned([(30, -3), (26, 4), (0, 7)], [0, 3, 0], (x, DY - 14, z), (0, -1, 0), (0, 0, 1), seg=11, squash=(1, .92), arc=0) for x, z in EY])
 hand = group([sweep([(s * 190, DY + 30, 317), (s * 190, DY + 30, 467)], [(-7, -30), (7, -30), (7, 30), (-7, 30)], 6, (0, 1, 0), lo=2, arc=0) for s in (1, -1)])
 def dwax(s):
     """Melt that lies over the top of the door and runs down both faces."""
@@ -63,7 +64,7 @@ belt = turned([(140, 268), (156, 266), (157, 306), (140, 306)], [0, 5, 5, 0], (0
 bb = group([rivet((156 * math.cos(a), 8 + 122 * math.sin(a), 286), (math.cos(a), math.sin(a), 0), 12, 8, seg=6) for a in (.05, .65, 1.55, 2.5, 3.1)])
 def arm():
     c = Clay(14).line([(168, 24, 384), (196, -20, 344), (204, -72, 338), (206, -112, 348)], [46, 52, 47, 40]); c.ball((210, 6, 318), 28, k=12).ball((216, -40, 306), 24, k=12).ball((176, 0, 388), 34)
-    for i in range(4): c.line([(222, -128, 398 - i * 27), (208, -164, 396 - i * 27), (186, -172, 394 - i * 27)], [16, 16, 13], k=5)
+    for i in range(4): c.line([(222, -128, 398 - i * 27), (216, -196, 396 - i * 27), (172, -212, 392 - i * 27)], [16, 17, 14], k=4)
     c.line([(196, -110, 398), (180, -124, 418)], [15, 12], k=6); return clay(c, 335, 2.5, 1)
 sleeve = clay(Clay(12).line([(110, 14, 436), (150, 20, 420), (178, 8, 380)], [48, 58, 60]).cap((176, 6, 372), (206, -26, 330), 48, 60, k=4, cut=True), 200, 2.6, 1); cuff = sweep([(178 + 56 * (math.cos(a) * .80), 6 + 62 * math.sin(a), 380 + 40 * math.cos(a)) for a in np.linspace(0, math.tau, 20, endpoint=False)], [(-9, -9), (9, -9), (9, 9), (-9, 9)], 6, (.6, -.3, -.7), closed=True, lo=12, arc=0)
 def leg():
@@ -78,20 +79,25 @@ parts = [Part("door", door, "wood", "door", 1.05), Part("rim", rim, "wood", "doo
 for p in parts:
     if isinstance(p.bone, str) and p.bone.startswith("body_"): p.bone = "arm_" + p.bone[-1]
 PALE = [(140, 80, 34), (204, 146, 84), (240, 198, 136), (255, 236, 190)]; pale = lambda t: wax(t, PALE, (226, 132, 54), (128, 70, 30), soft=.25); yel = lambda t: wax(t, [(150, 72, 14), (218, 134, 36), (250, 186, 70), (255, 224, 126)])
-COATB = [(34, 16, 10), (68, 34, 22), (102, 54, 36), (142, 82, 56)]; ir = lambda t: iron(t, [(38, 24, 20), (72, 52, 46), (108, 82, 74), (150, 118, 106)], (206, 160, 134), (24, 12, 8), rust=.22); bol = lambda t: iron(t, [(70, 36, 22), (120, 74, 52), (166, 112, 82), (214, 156, 118)], (246, 190, 148), (36, 16, 10), rust=.1)
+COATB = [(34, 16, 10), (68, 34, 22), (102, 54, 36), (142, 82, 56)]; ir = lambda t: iron(t, [(58, 52, 54), (120, 112, 112), (182, 174, 170), (236, 230, 222)], (255, 250, 244), (26, 20, 26), rust=.10); bol = lambda t: iron(t, [(112, 60, 14), (190, 120, 34), (244, 180, 70), (255, 226, 140)], (255, 244, 196), (48, 22, 8), rust=.0)
 def coatp(t):
     c, *r = heavy(t, COATB, (186, 104, 62), (18, 8, 5)); e = smooth(152, 144, t.p[:, 2]); s = smooth(5, 2, np.abs(t.p[:, 0]) - 4 * smooth(260, 140, t.p[:, 2])) * (t.p[:, 1] > 0) * (t.p[:, 2] < 262); c = mix(c, np.array([176., 98, 58]), smooth(13, 6, np.abs(t.p[:, 0])) * (t.p[:, 1] > 0) * (t.p[:, 2] < 262) * .45); return (mix(c, np.array([16., 7, 5]), s * .9), *r)
 def wood(t, axis=2):
     """Broad clean boards: a calm warm face, long soft grain, bright worn edges."""
     q = np.ones(3); q[axis] = .045; w = noise(t.p * q, 17, t.seed, 2); l = noise(t.p * q, 8, t.seed + 1, 1); big = noise(t.p * [1, 1, .5], 80, t.seed + 2, 2); f = np.clip(rel(t.fine, 95), -1, 1); v = .10 + .58 * sun(t.n) ** 1.2 + .20 * (w - .5) + .16 * (big - .5); v = v * (.25 + .75 * smooth(.10, .95, t.ao))
-    c = ramp(v, (0, (62, 22, 8)), (.32, (124, 52, 20)), (.60, (176, 82, 34)), (.95, (226, 122, 58))).astype(float); c = mix(c, np.array([74., 28, 10]), smooth(.70, .82, l) * .38); c = mix(c, np.array([232., 130, 64]), smooth(.62, .70, l) * smooth(.78, .70, l) * .22)
+    c = ramp(v, (0, (58, 16, 6)), (.32, (132, 46, 16)), (.60, (196, 82, 30)), (.95, (248, 136, 62))).astype(float); c = mix(c, np.array([74., 28, 10]), smooth(.70, .82, l) * .38); c = mix(c, np.array([232., 130, 64]), smooth(.62, .70, l) * smooth(.78, .70, l) * .22)
     c = mix(c, np.array([34., 11, 5]), np.clip(smooth(.2, .9, -f) * .55 + smooth(.42, .12, t.near) * .5, 0, 1)); e = smooth(.20, .7, f + .16 * (noise(t.p, 26, t.seed + 7, 1) - .5)) * smooth(.25, .6, t.ao); return mix(c, np.array([250., 150, 76]), e * .62)
 def doorp(t):
-    c = wood(t); z0 = 0 * t.ao; r = (None, z0, z0, z0); s = np.min([np.abs(t.p[:, 0] - q - 2 * np.sin(t.p[:, 2] / 70 + q)) for q in SEAM], 0); side = np.abs(t.n[:, 1]) > .3; c = mix(c, np.array([246., 144, 72]), smooth(4.5, 7, s) * smooth(12, 8, s) * side * .42); c = mix(c, np.array([26., 8, 4]), smooth(4.6, 2.8, s) * side * .92)
-    q = (np.abs(t.p[:, 0] - 1) < 72.5) & (np.abs(t.p[:, 2] - 502) < 26.5) & (t.p[:, 1] < DY + 8); d = np.minimum(np.linalg.norm(t.p[:, [0, 2]] - [-34, 500], axis=1), np.linalg.norm(t.p[:, [0, 2]] - [36, 500], axis=1)); c = np.where(q[:, None], mix(np.tile([12., 5, 3], (len(c), 1)), np.array([170., 66, 6]), smooth(34, 12, d) * .8), c); return (c, *r)
+    c = wood(t); z0 = 0 * t.ao; s = np.min([np.abs(t.p[:, 0] - q - 2 * np.sin(t.p[:, 2] / 70 + q)) for q in SEAM], 0); side = np.abs(t.n[:, 1]) > .3; j = np.searchsorted(SEAM, t.p[:, 0]); c = c * np.array([.80, 1.08, .92, 1.10, .82])[j][:, None]      # every board its own shade
+    c = mix(c, np.array([255., 160, 86]), smooth(4.5, 7, s) * smooth(13, 8, s) * side * .5); c = mix(c, np.array([26., 8, 4]), smooth(5.4, 3.2, s) * side * .95)
+    # the boards have split in a long ragged grin under the slot
+    x, z = t.p[:, 0], t.p[:, 2]; fr = t.n[:, 1] < -.3; saw = np.abs(((x + 400) / 40) % 1 - .5) * 2; mid = 316 + 46 * (x / 130) ** 2 + 24 * (saw - .5); th = 18 * np.sqrt(np.clip(1 - (x / 138) ** 2, 0, 1)) + 3 * (noise(t.p, 16, 8, 1) - .5); g = np.abs(z - mid) - th; on = fr * (np.abs(x) < 138)
+    c = mix(c, np.array([255., 170, 96]), smooth(8, 2, g) * smooth(-1, 1, g) * on * .85); hot = smooth(1, -1.5, g) * on; c = mix(c, np.array([30., 8, 4]), hot); core = smooth(-3, -10, g) * on; c = mix(c, np.array([250., 112, 14]), core * .9)
+    q = (np.abs(x - 1) < 100) & (np.abs(z - 470) < 44) & (t.p[:, 1] < DY + 8); d = np.min([np.hypot(x - ex, z - ez) for ex, ez in EY], 0); c = np.where(q[:, None], mix(np.tile([12., 5, 3], (len(c), 1)), np.array([190., 74, 6]), smooth(56, 24, d) * .85), c); return c, None, z0, .60 * core * ~q, z0
 def rimp(t):
     c = wood(t, 0); a = np.arctan2(t.p[:, 2] - ZA, t.p[:, 0]); d = np.min([np.abs(a - q) for q in (.62, 1.57, 2.5)], 0) * 170; c = mix(c, np.array([30., 10, 4]), smooth(3.4, 1.8, d) * .8); z0 = 0 * t.ao; return c, None, z0, z0, z0
-def eyep(t): s = np.where(t.p[:, :1] > 0, 36, -34); d = np.hypot(t.p[:, 0] - s[:, 0], t.p[:, 2] - 500) / 14; return ramp(d, (0, (255, 214, 70)), (.6, (255, 176, 20)), (1, (248, 118, 4))).astype(float), None, 0 * d, 1 + 0 * d, 0 * d
+def eyep(t):      # hot, with a heavy slanted lid, so the door scowls
+    k = t.p[:, 0] > 0; u = np.where(k, t.p[:, 0] - EY[1][0], EY[0][0] - t.p[:, 0]); z = t.p[:, 2] - 470; d = np.hypot(u, z) / 28; c = ramp(d, (0, (255, 244, 170)), (.45, (255, 206, 50)), (.8, (255, 146, 10)), (1.05, (226, 84, 2))).astype(float); lid = smooth(-1.5, 1.5, z - (6 + .55 * u)); return mix(c, np.array([24., 8, 4]), lid), None, 0 * d, .78 * (1 - lid), 0 * d
 strap_ = lambda t: heavy(t, [(44, 20, 12), (88, 44, 28), (124, 66, 44), (166, 98, 66)], (214, 124, 74), (20, 9, 5))
 def patchp(t): c, *r = strap_(t); a = np.arctan2(t.p[:, 2] - 200, t.p[:, 1] + 44); d = np.hypot(t.p[:, 2] - 200, t.p[:, 1] + 44); k = smooth(.12, .05, np.abs((a * 8 / math.tau) % 1 - .5) / 1.6) * (d > 28); return (mix(c, np.array([214., 130, 60]), k * .8), *r)
 PAINT = {"door": doorp, "rim": rimp, "bands": ir, "bolts": bol, "frame": ir, "fb": bol, "eyes": eyep, "hand": ir, "dwax_l": yel, "dwax_r": yel, "head": pale, "cap": yel, "coat": coatp, "hemring": strap_, "belt": strap_, "collar": strap_, "bb": bol, "patch": patchp, **{n + s: f for s in "lr" for n, f in (("arm_", pale), ("sleeve_", lambda t: heavy(t, COATB, (186, 104, 62), (18, 8, 5))), ("cuff_", strap_), ("leg_", pale))}}

@@ -47,8 +47,11 @@ eL, eR = edge(1), edge(-1)
 def edgeriv(s): return group([rivet(edgept(np.float64(z), s, 10), (.18 * s, -1, .1), r, r * .8, seg=8) for z, r in ((84, 13.5), (201, 13), (320, 12), (437, 11))])
 # dark cloth deep inside, down to the floor
 def innerfn(u, v): x = (u - .5) * 2; z = 470 * (1 - v) + 3 * v; w = 126 + 62 * v; f = .55 + .45 * np.cos(x * math.pi * 2) ** 2 * 0 + .45 * smooth(0, .5, np.abs(x)); return np.stack([x * w, 66 - 116 * v ** 1.6 * (1 - .55 * x ** 2) + 22 * (1 - f) * v, z], -1)
-inner = shell(innerfn, 15, 6, 5, (200, 200)); q_ = np.linspace(.12, .88, 24); ih = [innerfn(np.linspace(a, b, 12), np.full(12, .97)) + np.array([0, -5, -2.]) for a, b in ((.13, .49), (.51, .87))]
-innerhem = group([sweep(np.c_[p[:, :2], np.full(12, 13.)], [(-5, -13), (5, -13), (5, 13), (-5, 13)], 3, (0, 0, 1), lo=6, arc=0) for p in ih])
+inner = shell(innerfn, 15, 6, 5, (200, 200)); 
+_k = [edgept(np.float64(14.), 1, -7), innerfn(np.float64(.90), np.float64(.97)) * [.80, 1, 0] + [0, -52, 0], innerfn(np.float64(.76), np.float64(.97)) * [1, 1, 0] + [0, -9, 0], innerfn(np.float64(.62), np.float64(.97)) * [1, 1, 0] + [0, -6, 0], innerfn(np.float64(.5), np.float64(.97)) * [1, 1, 0] + [0, -5, 0]]
+_k = np.array(_k + [q * [-1, 1, 1] for q in _k[-2::-1]]); _k[:, 2] = 14; ih = CubicSpline(np.linspace(0, 1, 9), _k)(np.linspace(0, 1, 40)); ih[:, 2] = 14.
+innerhem = sweep(ih, [(-6, -14), (6, -14), (6, 14), (-6, 14)], 3, (0, 0, 1), lo=16, arc=0)
+def ihw(V): x = V[:, 0]; k = smooth(-60, -140, V[:, 1]); return [("p_b", 1 - k), ("p_fl", k * (x > 0)), ("p_fr", k * (x <= 0))]
 # ---- two capes over the shoulders
 def cape(rows, ztop, hemz, g0, nu, nv, fold, lipr=5.0):
     f = table2(rows)
@@ -77,7 +80,8 @@ def hoodmesh(hi):
 def outward2(m):
     N = m.normals(); i = np.argmax(m.V[:, 2]); return m if N[i, 2] > 0 else Mesh(m.V, m.F[:, ::-1])
 hood = pair(hoodmesh)
-eyes = group([turned([(8.5, -2), (6.5, 3), (0, 4.5)], [0, 2, 0], (s * 20, 26, 662), (s * .10, -1, 0), seg=8, arc=0, squash=(1, .62)) for s in (1, -1)])
+EX, EZ, ET = 23., 656., .44      # two slanted slits
+eyes = group([turned([(20, -2), (16, 3), (0, 4.5)], [0, 2, 0], (s * EX, 26, EZ), (s * .10, -1, 0), (math.cos(ET), 0, s * math.sin(ET)), seg=10, arc=0, squash=(.36, 1)) for s in (1, -1)])
 # ---- clasp, chain, the tongue of the bell
 CY = -143; CZ = 576; clasp = sweep([(a * x, CY, CZ + z) for a, x, z in ((-1, 29, -17), (-1, 26.5, -23), (-1, 20, -26), (1, 20, -26), (1, 26.5, -23), (1, 29, -17), (1, 29, 16), (1, 26.5, 22), (1, 20, 25), (-1, 20, 25), (-1, 26.5, 22), (-1, 29, 16))], [(-9.5, -8.5), (9.5, -8.5), (9.5, 8.5), (-9.5, 8.5)], 3.5, (0, -1, 0), closed=True, smooth_=False, arc=2)
 ears = group([turned([(13, -8), (13, 3), (10, 6), (0, 6)], [0, 2.5, 2.5, 0], (s * 50, CY + 5, CZ - 1), (s * .25, -1, 0), seg=10, arc=0) for s in (1, -1)] + [rivet((s * 50, CY, CZ - 1), (s * .25, -1, 0), 7, 5, seg=8) for s in (1, -1)])
@@ -115,7 +119,7 @@ def capew(k0):
     def f(V): x = np.abs(V[:, 0]); k = smooth(70, 190, x) * k0; s = V[:, 0] > 0; return [("body", 1 - k), ("arm_l", k * s), ("arm_r", k * ~s)]
     return f
 bdL = bend_weights((.43, 0, -.9), (152, -4, 450), 46, "arm_l", "fore_l"); bdR = bend_weights((-.43, 0, -.9), (-152, -4, 450), 46, "arm_r", "fore_r")
-parts = [Part("robe", rb, "robe", panels, 1.0, sheet=70), Part("hem", hem, "bronze", panels, 1), Part("edge_l", eL, "bronze", "p_fl", 1.05), Part("edge_r", eR, "bronze", "p_fr", 1.05), Part("eriv_l", edgeriv(1), "stud", "p_fl", 1), Part("eriv_r", edgeriv(-1), "stud", "p_fr", 1), Part("inner", inner, "inner", "p_b", .6, sheet=70), Part("innerhem", innerhem, "ihem", "p_b", .7),
+parts = [Part("robe", rb, "robe", panels, 1.0, sheet=70), Part("hem", hem, "bronze", panels, 1), Part("edge_l", eL, "bronze", "p_fl", 1.05), Part("edge_r", eR, "bronze", "p_fr", 1.05), Part("eriv_l", edgeriv(1), "stud", "p_fl", 1), Part("eriv_r", edgeriv(-1), "stud", "p_fr", 1), Part("inner", inner, "inner", "p_b", .6, sheet=70), Part("innerhem", innerhem, "ihem", ihw, .7),
          Part("cape1", cap1, "robe", capew(.5), 1.05, sheet=70), Part("cape2", cap2, "robe", capew(.72), 1.05, sheet=70), Part("roll1", rol1, "robe", capew(.5), .9), Part("roll2", rol2, "robe", capew(.72), .9), Part("hood", hood, "hood", "head", 1.25), Part("eyes", eyes, "eyes", "eyes", 1.2, noao=True),
          Part("clasp", clasp, "gold", "body", 1.4), Part("ears", ears, "gold", "body", 1.2), Part("link", link, "gold", "chain", 1.1), Part("chain", chain, "gold", "chain", .6, noao=True), Part("tong", tong, "gold", "clap", 1.2), Part("ball", ball, "ball", "clap", 1.45),
          *[Part(n + s, q if s == "l" else mirrored(q), m, w if s == "l" else w2, r) for s in "lr" for n, q, m, w, w2, r in (("sleeve_", slL, "sleeve", bdL, bdR, .95), ("cuff_", cfL, "bronze", "fore_l", "fore_r", 1.1))]]
@@ -123,21 +127,21 @@ parts = [Part("robe", rb, "robe", panels, 1.0, sheet=70), Part("hem", hem, "bron
 def CLOTH(t):
     """Calm dark plum, rubbed to bare orange thread along the ridges."""
     t.ao = .34 + .66 * t.ao; t.near = .35 + .65 * t.near
-    c, *r = heavy(t, [(13, 9, 11), (35, 26, 29), (61, 47, 48), (106, 80, 74)], (170, 104, 72), (8, 5, 6), fuzz=.05); b = np.clip(rel(t.broad, 95.5), -1, 1); f = np.clip(rel(t.fine, 97), 0, 1)
-    st = noise(t.p * [1, 1, .4], 22, t.seed + 11, 3); q = smooth(.54, .72, st) * smooth(.1, .8, b) * smooth(.35, .8, t.ao); c = mix(c, np.array([134., 80, 54]) * (.45 + .75 * sun(t.n))[:, None], q * .38 + .22 * smooth(.35, .95, b))
-    c = c * (1 - .42 * smooth(.1, .9, -b))[:, None]; fl = smooth(130, 20, t.p[:, 2]) * smooth(.46, .66, noise(t.p * [1, 1, .5], 24, t.seed + 5, 3)) * smooth(.3, .7, t.ao) * smooth(-.2, .5, b); r[1] = r[1] * .4; return (mix(c, np.array([150., 86, 48]) * (.45 + .7 * sun(t.n))[:, None], fl * .42), *r)
-def RIM(t): c, *r = CLOTH(t); return (mix(c, np.array([186., 112, 72]) * (.45 + .6 * sun(t.n))[:, None], 0.06 + .34 * smooth(.40, .70, noise(t.p, 24, t.seed, 3))), *r)
+    c, *r = heavy(t, [(8, 6, 12), (21, 17, 30), (39, 33, 53), (72, 65, 94)], (150, 148, 192), (5, 3, 8), fuzz=.05); b = np.clip(rel(t.broad, 95.5), -1, 1); f = np.clip(rel(t.fine, 97), 0, 1)
+    st = noise(t.p * [1, 1, .4], 22, t.seed + 11, 3); q = smooth(.54, .72, st) * smooth(.1, .8, b) * smooth(.35, .8, t.ao); c = mix(c, np.array([84., 76, 108]) * (.45 + .75 * sun(t.n))[:, None], q * .38 + .22 * smooth(.35, .95, b))
+    c = c * (1 - .42 * smooth(.1, .9, -b))[:, None]; fl = smooth(130, 20, t.p[:, 2]) * smooth(.46, .66, noise(t.p * [1, 1, .5], 24, t.seed + 5, 3)) * smooth(.3, .7, t.ao) * smooth(-.2, .5, b); r[1] = r[1] * .4; return (mix(c, np.array([128., 100, 116]) * (.45 + .7 * sun(t.n))[:, None], fl * .42), *r)
+def RIM(t): c, *r = CLOTH(t); return (mix(c, np.array([176., 182, 224]) * (.45 + .6 * sun(t.n))[:, None], .22 + .40 * smooth(.40, .70, noise(t.p, 24, t.seed, 3))), *r)
 def dark(c, k, col=(8, 5, 7)): return mix(c, np.asarray(col, float), np.clip(k, 0, 1))
 def ROBE(t):
-    c, h, g, e, m = CLOTH(t); a = t.p[:, :2] - [0, 9]; ins = (t.n[:, :2] * unit(a)).sum(1) < -.12; z = t.p[:, 2]; cy = (RB[1](z) + RB[2](z)) / 2; an = np.arctan2((t.p[:, 1] - cy) / (RB[2](z) - RB[1](z)) * 2, t.p[:, 0] / RB[0](z)); s_ = np.abs(np.sin(foldx(an, z))); w = np.clip((560 - z) / 300, 0, 1) * smooth(.05, .22, adist(an, F) - gap(z)); c = c * (1 - w * (.62 - .66 * smooth(.0, .62, s_)))[:, None]; c = mix(c, np.array([168., 102, 68]) * (.5 + .6 * sun(t.n))[:, None], smooth(.90, 1, s_) * w * (.18 + .30 * smooth(.42, .62, noise(t.p * [1, 1, .3], 30, 77, 2)))); k = np.where(ins, .86 - .25 * smooth(120, 10, t.p[:, 2]), 0); return dark(c, k), h, g * (1 - k), e, m
-def INNER(t): c, h, g, e, m = CLOTH(t); return dark(c, .62 + .34 * smooth(20, 190, t.p[:, 2])), h, g * .2, e, m
+    c, h, g, e, m = CLOTH(t); a = t.p[:, :2] - [0, 9]; ins = (t.n[:, :2] * unit(a)).sum(1) < -.12; z = t.p[:, 2]; cy = (RB[1](z) + RB[2](z)) / 2; an = np.arctan2((t.p[:, 1] - cy) / (RB[2](z) - RB[1](z)) * 2, t.p[:, 0] / RB[0](z)); s_ = np.abs(np.sin(foldx(an, z))); w = np.clip((560 - z) / 300, 0, 1) * smooth(.05, .22, adist(an, F) - gap(z)); c = c * (1 - w * (.62 - .66 * smooth(.0, .62, s_)))[:, None]; c = mix(c, np.array([134., 128, 176]) * (.5 + .6 * sun(t.n))[:, None], smooth(.90, 1, s_) * w * (.18 + .30 * smooth(.42, .62, noise(t.p * [1, 1, .3], 30, 77, 2)))); k = np.where(ins, .86 - .25 * smooth(120, 10, t.p[:, 2]), 0); q, own = lining(t, c); w = np.where(ins, 1., 0.); return mix(c, q * .10, w), h, g * (1 - w), e + 0 * own, m
+def INNER(t): c, h, g, e, m = CLOTH(t); k, own = lining(t, c); return k, h, g * 0, own, m
 def HOOD(t):
     c, h, g, e, m = CLOTH(t); x, y, z = t.p.T; k = smooth(.60, .98, np.maximum(0, -((t.n * unit(t.p - np.array([0, -20, 655.]))).sum(1))) + .75) * (y > -134); k = np.maximum(k, (np.abs(x) < 56) * (y > -98) * (y < -68) * (z > 600) * (z < 716) * (t.n[:, 1] < -.3)); ry = np.interp(z, [589, 610, 650, 706, 738], [-115, -96, -100, -132, -145]); rim = smooth(16, 3, np.abs(y - ry - 1)) * (1 - k) * (t.n[:, 1] < .2)
-    c = mix(c, np.array([206., 128, 82]) * (.5 + .6 * sun(t.n))[:, None], smooth(.3, .9, np.clip(rel(t.fine, 95), 0, 1)) * .45 * (1 - k)); c = mix(c, np.array([190., 116, 76]) * (.5 + .55 * sun(t.n))[:, None], rim * .55); return dark(c, k * .985, (3, 2, 4)), h, g * (1 - k), e, m
+    c = mix(c, np.array([166., 166, 208]) * (.5 + .6 * sun(t.n))[:, None], smooth(.3, .9, np.clip(rel(t.fine, 95), 0, 1)) * .45 * (1 - k)); c = mix(c, np.array([190., 200, 240]) * (.55 + .5 * sun(t.n))[:, None], rim * .85); return dark(c, k * .985, (3, 2, 4)), h, g * (1 - k), e, m
 def SLV(t):
     c, h, g, e, m = CLOTH(t); p = t.p * [np.sign(t.p[:, 0].mean()), 1, 1]; n = t.n * [np.sign(t.p[:, 0].mean()), 1, 1]; u = np.clip(((p - SA) @ (SB - SA)) / ((SB - SA) @ (SB - SA)), 0, 1.1); ax = SA + np.outer(u, SB - SA) + np.outer(4 * u * (1 - u), [16, -2, 14.]); ins = (n * unit(p - ax)).sum(1); k = smooth(.0, -.35, ins) * (u > .4) * .93; return dark(c, k), h, g * (1 - k), e, m
 BRZ = lambda t: iron(t, [(58, 24, 7), (122, 62, 18), (186, 104, 36), (240, 158, 72)], (255, 200, 110), (26, 10, 4), plate=30, gloss=.9, rust=.17); GOLD = lambda t: iron(t, [(70, 30, 6), (142, 74, 18), (206, 120, 38), (252, 180, 84)], (255, 216, 128), (32, 12, 4), plate=50, gloss=1.1, rust=.14)
-def IHEM(t): c, *r = BRZ(t); return (c * .42, *r)
+def IHEM(t): c, *r = BRZ(t); return (c * .80, *r)
 CR = [[(262, 560), (268, 575), (282, 583), (292, 593), (299, 602), (316, 617)], [(292, 593), (311, 570), (318, 563)], [(290, 597), (276, 616), (270, 628), (256, 634)], [(276, 616), (292, 630), (292, 643)], [(299, 602), (306, 612), (309, 622)]]
 CRK = [np.array([(x - 287, z_, 0) for x, z_ in ((a, 615 - b) for a, b in l)], float) for l in CR]
 def BALLP(t):
@@ -145,7 +149,19 @@ def BALLP(t):
     for l in CRK: d = np.minimum(d, line_dist(s, l)[0])
     d = np.where(fr, d, 99); d = np.minimum(d, np.where(fr, 99, np.minimum(d * 0 + 99, 99))); r = np.linalg.norm(s[:, :2], axis=1); sh = 1.14 - .58 * smooth(10, 80, r - 12 * unit(q)[:, 2]) ; c = c * sh[:, None]
     c = mix(c, np.array([255., 206, 112]), smooth(4.5, 2, d) * .30); return mix(c, np.array([34., 13, 4]), smooth(1.9, .8, d) * .92), h, g * (1 - smooth(2, 1, d)), e, m
-def EYEP(t): d = np.hypot(np.abs(t.p[:, 0]) - 20, (t.p[:, 2] - 662) * 1.5) / 8.5; return ramp(d, (0, (255, 250, 226)), (.6, (222, 226, 236)), (1.1, (140, 150, 190))).astype(float), None, 0 * d, 1 + 0 * d, 0 * d
+def EYEP(t): sg = np.sign(t.p[:, 0]); x, z = t.p[:, 0] - sg * EX, t.p[:, 2] - EZ; a = x * math.cos(ET) + z * sg * math.sin(ET); b = -x * sg * math.sin(ET) + z * math.cos(ET); d = np.hypot(a / 20, b / 7.2); return ramp(d, (0, (214, 246, 255)), (.55, (150, 214, 255)), (1.05, (70, 120, 236))).astype(float), None, 0 * d, .78 + 0 * d, 0 * d
+FACES = [(-52, 206, 60, -.16), (56, 132, 64, .14), (-46, 74, 50, .10), (44, 326, 42, .12), (-36, 376, 34, -.10)]
+def lining(t, c):
+    """What is in there: black, a cold light that rises from the floor, and long faces of the voices it swallowed, pressing through the cloth."""
+    x, y, z = t.p.T; g = smooth(250, 0, z) ** 1.3; fd = .5 + .5 * np.cos(x * .115 + 1.6 * np.sin(z * .008) + y * .02); st = noise(t.p * [1, 1, .25], 16, 77, 2)
+    k = ramp(np.clip(g * (.45 + .55 * fd) + .10 * (st - .5), 0, 1), (0, (1, 1, 4)), (.25, (8, 8, 34)), (.6, (24, 34, 104)), (1, (66, 112, 196))).astype(float); own = .62 * g * (.5 + .5 * fd)
+    for fx, fz, r, tl in FACES:
+        u, w = (x - fx) * math.cos(tl) - (z - fz) * math.sin(tl), (x - fx) * math.sin(tl) + (z - fz) * math.cos(tl); u, w = u / r, w / r; hw = .60 - .20 * smooth(.0, -1, w) + .04 * smooth(.2, .7, w); d = np.hypot(u / hw, (w + .05) / 1.18); on = smooth(1.15, .35, d)
+        # brow, cheekbones, the ridge of the nose, lit from below; hollow slanted eyes and a long open mouth
+        L = .30 * smooth(.62, .40, np.abs(w - .46 - .10 * np.cos(u * 4))) + .50 * np.exp(-(((np.abs(u) - .34) / .13) ** 2 + ((w + .04) / .20) ** 2)) + .45 * np.exp(-((u / .07) ** 2)) * smooth(-.22, -.05, w) * smooth(.42, .2, w) + .42 * np.exp(-((d - .72) / .16) ** 2) * smooth(.1, -.6, w) + .16
+        eye = smooth(1.0, .55, np.hypot((np.abs(u) - .25) / .155, (w - .20 - .22 * (np.abs(u) - .25)) / .13)); mouth = smooth(1.0, .6, np.hypot(u / .17, (w + .56) / .34)); hole = np.maximum(eye, mouth); far = .30 + .70 * smooth(420, 90, z)
+        k = mix(k, np.array([150., 205, 250]), np.clip(on * L * 1.6, 0, 1) * far); k = mix(k, np.array([1., 1, 4]), on ** .5 * hole * .97); own = np.maximum(own, np.clip(on * L * 1.4, 0, .76) * far) * (1 - on ** .5 * hole * .9)
+    return k, np.clip(own, 0, .74)
 PAINT = {"robe": ROBE, "hem": BRZ, "edge_l": BRZ, "edge_r": BRZ, "eriv_l": GOLD, "eriv_r": GOLD, "inner": INNER, "innerhem": IHEM, "cape1": CLOTH, "cape2": CLOTH, "roll1": RIM, "roll2": RIM, "hood": HOOD, "eyes": EYEP, "clasp": GOLD, "ears": GOLD, "link": GOLD, "chain": GOLD, "tong": GOLD, "ball": BALLP, "sleeve_l": SLV, "sleeve_r": SLV, "cuff_l": BRZ, "cuff_r": BRZ}
 PZ = 566.
 def ppt(a): p = oval(RB, np.array([a]), np.array([PZ]), .75)[0]; return tuple(p)

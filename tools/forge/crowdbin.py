@@ -33,10 +33,12 @@ def far_mesh(V, N, uv, T, tris, W):
 
 def write(path, name, m, rig, clips, far, extra):
     s = m["scale"]; wi, ww = m["wi"]; b0, b1 = wi[:, 0], wi[:, 1]; w0, w1 = ww[:, 0], ww[:, 1]; sh = w0 / (w0 + w1); b1 = np.where(sh > .995, b0, b1); sh = np.where(sh > .995, 1, sh)
-    A = np.c_[m["V"] @ C.T * s, m["N"] @ C.T, m["uv"][:, 0], 1 - m["uv"][:, 1], b0 + 64 * b1, sh].astype("<f4"); T = m["T"]; u, tf = far_mesh(m["V"], m["N"], m["uv"], T, far, None)
+    A = np.c_[m["V"] @ C.T * s, m["N"] @ C.T, m["uv"][:, 0], 1 - m["uv"][:, 1], b0 + 64 * b1, sh].astype("<f4"); T = m["T"]
+    if "far" in m: g = m["far"]; q = g["src"]; Af = np.c_[g["V"] @ C.T * s, g["N"] @ C.T, g["uv"][:, 0], 1 - g["uv"][:, 1], (b0 + 64 * b1)[q], sh[q]].astype("<f4"); tf = g["T"]
+    else: u, tf = far_mesh(m["V"], m["N"], m["uv"], T, far, None); Af = A[u]
     M, meta = poses(rig, clips, s); top = float((m["V"][:, 2] * s).max())
     head = {"name": name, "bones": rig.names, "pivots": (rig.at @ C.T * s).tolist(), "clips": meta, "frames": len(M), "meshes": {}, "height": top, "deep": 0.0, "forge": 1, **extra}; blob = b""
-    for k, v, t in (("near", A, T), ("far", A[u], tf)):
+    for k, v, t in (("near", A, T), ("far", Af, tf)):
         t = t[:, ::-1].astype("<i4"); head["meshes"][k] = [len(blob), len(v), len(blob) + v.nbytes, len(t) * 3]; blob += v.tobytes() + np.ascontiguousarray(t).tobytes()
     head["anim"] = len(blob); blob += M.tobytes(); h = json.dumps(head).encode(); h += b" " * (-(len(h) + 4) % 4)
     import slim; open(path, "wb").write(slim.pack(gzip.compress(struct.pack("<I", len(h)) + h + blob, 1, mtime=0))); return len(T), len(tf), len(M), len(rig.names)
@@ -53,7 +55,10 @@ def main(name, size=1024, again=False, moves_only=False):
         if getattr(mod, "GLOSS", 0):      # which way every spot faces in the rest pose, and how it shines
             b = bk.picture(G, np.c_[(N @ C.T) * .5 + .5, np.clip(g * (1 - e), 0, 1)]); q = Image.fromarray((np.clip(b, 0, 1) * 255 + .5).astype(np.uint8)); k = mod.GLOSS; Image.merge('RGBA', [x.resize((k, k), Image.BOX) for x in q.split()]).save(f"{make.OUT}/{name}_gloss.png")
         pickle.dump(dict(V=M["V"], N=M["N"], T=M["T"], uv=M["uv"], pid=M["pid"], tan=M["tan"], sgn=M["sgn"], bones=mod.BONES, wi=make.weights(mod.parts, mod.BONES, M["V"], M["pid"]), scale=mod.SCALE), open(mf, "wb"))
-    m = pickle.load(open(mf, "rb")); mv = importlib.import_module(name + "_moves"); rig = Rig(mod.BONES); rig.dense = 2.5; rig.dense_loop = getattr(mod, 'DENSE', 1); clips, extra = mv.clips(rig)
+    m = pickle.load(open(mf, "rb"))
+    if not getattr(mod, "GLOSS", 0):
+        import farmesh; m["far"], fa = farmesh.build(m, Image.open(f"{make.OUT}/{name}_big.png"), min(mod.FAR, 850)); fa.save(f"{make.OUT}/{name}_far.png")
+    mv = importlib.import_module(name + "_moves"); rig = Rig(mod.BONES); rig.dense = 2.5; rig.dense_loop = getattr(mod, 'DENSE', 1); clips, extra = mv.clips(rig)
     r = write(f"{make.OUT}/{name}.bin", name, m, rig, clips, mod.FAR, extra); print(name, "tris near %d far %d, frames %d, bones %d" % r, round(time.time() - t0), "s")
 
 
