@@ -11,17 +11,21 @@ class Shade(Two):
         p["tail1"] = R(-L * .45 + 7 * w * S(q - .6), -r * .55 + 9 * w * S(q * (1 if n in ("walk", "run") else .5) - .9), 10 * C(q)); p["tail2"] = R(-L * .25 + 13 * w * S(q - 1.7), -r * .25 + 17 * w * S(q * (1 if n in ("walk", "run") else .5) - 2.0), 14 * C(q - 1))
     def _x(s, p, n, t): s.tail(p, n, t); return p
     def walk(s, t):
-        """Glides, slow waves running down the tail, claws groping ahead one after the other."""
-        a = TAU * t; p = s.base(z=.012 + .010 * S(2 * a), x=.012 * S(a), lean=11 + 1.5 * C(2 * a), roll=3.5 * S(a), yaw=7 * C(a)); p["head"] = R(-24 + 2 * C(2 * a), -4 * S(a + .4), -6 * C(a))
-        for sd, g in (("l", 1), ("r", -1)): q = .5 + .5 * S(a) * g; s.arm(p, sd, slerp3((.85, .25, -.45), (.70, .75, -.10), q), slerp3((.35, .55, -.75), (.10, 1, -.25), q))
-        return s._x(p, "walk", t)
+        """One long slow wave: it hangs back, gathers, then pours itself forward. One hand gropes ahead, then the other; the tail comes after."""
+        a = TAU * t; y = -.075 * S(a); sp = C(a)      # sp: how fast it is pouring forward
+        p = s.base(z=.014 + .016 * S(a - .6), y=y, lean=13 + 12 * sp, roll=4 * S(a / 1 + .6), yaw=9 * S(a), sq=.05 * sp); p["head"] = R(-25 - 7 * C(a - .7), -5 * S(a + .4), -8 * S(a - .3)); L = 13 + 12 * sp
+        p["tail1"] = R(-L * .55 + 15 * C(a - 1.0), 9 * S(a - .9), 10 * S(a)); p["tail2"] = R(-L * .25 + 24 * C(a - 1.9), 17 * S(a - 1.9), 14 * S(a - 1))
+        for sd, g in (("l", 0), ("r", .5)):
+            u = (t + g) % 1; q = ease(u / .42) if u < .42 else 1 - ease((u - .42) / .58); h = math.sin(math.pi * np.clip(u / .5, 0, 1))      # reach out over the top, close on nothing, draw back low
+            s.arm(p, sd, slerp3((.80, -.10, -.55), (.62, .95, -.05 + .30 * h), q), slerp3((.45, .30, -.80), (.05, 1, -.10 + .45 * h), q))
+        return p
     def run(s, t):
         a = TAU * t; p = s.base(z=.03 + .008 * S(2 * a), lean=40 + 2 * C(2 * a), roll=5 * S(a)); p["head"] = R(-26); 
         for sd, g in (("l", 1), ("r", -1)): s.arm(p, sd, (.75, .75, .30 + .12 * S(a) * g), (.12, 1, .22 - .12 * S(a) * g))
         return s._x(p, "run", t)
     def lunge(s, t):
         """Draws itself up tall and wide with both claws high, hangs, then falls on him."""
-        c = key(t, (0, 0.), (.42, 1.), (.54, 1.06), (.64, 0.)); f = key(t, (.52, 0.), (.68, 1.), (.85, 1.), (1, .85)); j = c * math.sin(t * 70) * .7
+        c = key(t, (0, 0.), (.42, 1.), (.54, 1.06), (.64, 0.)); f = key(t, (.52, 0.), (.66, 1.12), (.74, .94), (.82, 1.), (1, .45)); j = c * math.sin(t * 70) * .7
         p = s.base(z=.10 * c - .05 * f, y=.09 * c - .27 * f, lean=-22 * c + 52 * f, roll=j, sq=-.12 * c); p["head"] = (R(-10 * c - 30 * f), np.zeros(3), (1 + .10 * f, 1 + .14 * f, 1 + .08 * c)); p["tail1"] = R(24 * c - 34 * f); p["tail2"] = R(30 * c - 26 * f, 12 * c); p["crest"] = R(-20 * c + 34 * f)
         for sd in "lr": s.arm(p, sd, slerp3(slerp3((.85, .25, -.45), (.95, -.25, .75), c), (.45, 1, -.05), f), slerp3(slerp3((.35, .55, -.75), (.55, .15, 1), c), (.0, 1, -.50), f))
         return p
@@ -45,4 +49,4 @@ class Shade(Two):
         return p
 def clips(rig):
     m = Shade(rig, H, stride=.62, foot=(40, 0, 0), hand=(.55, -.72, -.62), springs=[dict(bone="crest", tip=(20, 20, 90), k=130, c=8, g=0, wind=.5, max=34)], lift=0, lean=8, aw=.75, squash=1.0); m.grow = 1.3
-    c, x = m.all(1.6 / 2 * H); c["walk"] = (rig.bake(28, m.walk, True, m.sp, speed=780, fps=30), 2); c["run"] = (rig.bake(16, m.run, True, m.sp, speed=1500, fps=36), 2); c["die"] = (rig.bake(28, m.die, False, [], fps=24), 2); c["lunge"] = (rig.bake(20, m.lunge, False, [], fps=24), 2); c["rise"] = (rig.bake(16, m.rise, False, [], fps=22), 2); x["deep"] = .0; return c, x
+    c, x = m.all(1.6 / 2 * H); c["walk"] = (rig.bake(36, m.walk, True, m.sp, speed=780, fps=30), 2); c["run"] = (rig.bake(16, m.run, True, m.sp, speed=1500, fps=36), 2); c["die"] = (rig.bake(28, m.die, False, [], fps=24), 2); c["lunge"] = (rig.bake(20, m.lunge, False, [], fps=24), 2); c["rise"] = (rig.bake(16, m.rise, False, [], fps=22), 2); x["deep"] = .0; x["stride"] = 1.7; x["run_stride"] = 2.4; return c, x

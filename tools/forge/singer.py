@@ -20,7 +20,7 @@ cafold = lambda a, z: .035 * np.sin(np.asarray(a) * 11 + 1) * smooth(660, 580, z
 mantle = drape(CA, cahem, 25, 4, 9, lambda v: math.pi / 2 - math.tau, lambda v: math.pi / 2, cafold, hi_n=(460, 160))
 # drops running down the cloth: [angle, top, bottom, half width]
 O_ = math.tau / NF
-RD = [(F + O_ * k, a, b, w) for k, a, b, w in ((-1, 440, 262, 15), (1, 400, 300, 13), (2, 330, 190, 15), (-2, 430, 210, 15), (3, 440, 300, 14), (-3, 380, 200, 15), (4, 450, 330, 14), (-4, 420, 250, 15), (0, 470, 400, 11))]
+RD = [(F + O_ * k, a, b, w) for k, a, b, w in ((-1, 470, 210, 21), (1, 470, 250, 20), (2, 330, 190, 15), (-2, 430, 210, 15), (3, 440, 300, 14), (-3, 380, 200, 15), (4, 450, 330, 14), (-4, 420, 250, 15), (0, 470, 330, 16))]
 MD = [(F, 560, 462, 13), (F - .95, 610, 552, 12), (F + 2.3, 600, 540, 12), (F - 2.3, 610, 536, 12), (F + 1.3, 620, 570, 11), (F + .55, 610, 566, 10)]
 def runs(p, L, cy=8):
     """How much of a wet drop is on each spot, 0..1, thin tail above and a full bulb at the end."""
@@ -47,18 +47,24 @@ def shell_(s):
         d = 21 * np.sqrt(np.clip(np.sin(np.clip(Q, 0, 1) * math.pi * .94) + .06, 0, 1)) * (.72 + .28 * rib) * np.cos(T * .9) ** .5 * np.sqrt(np.clip(1 - (T / 1.12) ** 8, 0, 1)); f = np.stack([x, y, d], -1); b = np.stack([x, y, -d], -1); g = np.concatenate([f, b[::-1]]); return outward(skin(np.concatenate([g, g[:0]]), wv=False).move(R, o))
     m = pair(one)
     return group([m, moved(block((40, 15, 20), 5), frame(n, (0, 0, 1)), o + R @ [0, 2, 0])])
-HC = np.array([0, -8, 780.]); MO = np.array([0, -74, 760.]); MD_ = unit(np.array([0, -1, .0]))
+HC = np.array([0, -8, 780.]); MO = np.array([0, -74, 737.]); MD_ = unit(np.array([0, -1, .0]))
 def head():
-    c = Clay(12).ball(HC, (66, 70, 76)).cap((0, 4, 740), (0, 6, 690), 32, 34); c.cap(MO + [0, 40, 0], MO + [0, 60, 0], 38, 44, k=12); return clay(c, 170, 2.6, 1)
-mouth = turned([(30, -4), (34, 34), (42, 41), (50, 34), (51, 22), (42, 4)], [0, 5, 5, 6, 6, 0], MO, MD_, seg=13, arc=0)
-throat = turned([(37, 20), (24, 22), (0, 23)], 0, MO, MD_, seg=12, arc=0)
+    c = Clay(12).ball(HC, (66, 70, 76)).cap((0, 4, 740), (0, 6, 690), 32, 34); c.cap(MO + [0, 40, 0], MO + [0, 60, 0], 34, 40, k=12); return clay(c, 170, 2.6, 1)
+mouth = turned([(23, -4), (26, 24), (32, 30), (38, 24), (39, 14), (32, 0)], [0, 5, 5, 6, 6, 0], MO, MD_, (0, 0, 1), seg=12, squash=(1, 1.32), arc=0)
+throat = turned([(28, 12), (18, 13), (0, 14)], 0, MO, MD_, (0, 0, 1), seg=11, squash=(1, 1.32), arc=0)
+EY = {s: np.array([s * 31., -8 - 70 * math.sqrt(1 - (31 / 66) ** 2 - (27 / 76) ** 2) - 3, 807]) for s in (1, -1)}
+def eyeball(s): return turned([(17, -8), (16, 3), (0, 8)], [0, 4, 0], EY[s], unit(np.array([.42 * s, -1, .16])), (0, 0, 1), seg=10, squash=(1, 1.12), arc=0)
 def cap():
     c = Clay(16).cap((0, 2, 962), (0, 2, 890), 34, 38).ball((0, 0, 862), (84, 84, 38)).ball((0, 0, 852), (87, 85, 17))
-    L = [(-90, -8, 800, 17), (-64, -52, 796, 16), (-79, -14, 726, 14), (-2, -80, 836, 13), (30, -76, 844, 10), (50, -64, 818, 15), (67, -24, 724, 14), (90, 0, 792, 17), (66, 44, 776, 16), (-68, 40, 780, 16), (14, 88, 764, 18), (-28, 84, 800, 15)]
+    L = [(-90, -8, 800, 17), (-66, -48, 812, 14), (-79, -14, 726, 14), (-2, -80, 832, 13), (28, -76, 846, 9), (56, -58, 826, 13), (67, -24, 724, 14), (90, 0, 792, 17), (66, 44, 776, 16), (-68, 40, 780, 16), (14, 88, 764, 18), (-28, 84, 800, 15)]
     for x, y, z, w in L: u = np.array([x, y]) / math.hypot(x, y); c.line([[u[0] * 62, u[1] * 62, 862], [x * .97, y * .97, 850], [x, y, (846 + z) / 2 + 4], [x, y, z + w]], [24, 17, w * .84, w * 1.05], k=13)
     for x, y, z, w in ((-50, -4, 684, 17), (48, 6, 680, 17), (0, 80, 668, 22), (40, 58, 700, 16), (-40, 58, 700, 16)): c.line([[x * .9, y * .9, 810], [x, y, 750], [x * 1.05, y * 1.05, z]], [24, 20, w], k=14)
     for a, z in ((F + .3, 926), (F - 1.2, 940), (.4, 922), (1.9, 930), (3.2, 936)): c.line([[36 * math.cos(a), 2 + 36 * math.sin(a), 958], [38 * math.cos(a), 2 + 38 * math.sin(a), z]], [7, 9], k=7)
-    c.cap((0, 2, 975), (0, 2, 958), 24, 20, k=3, cut=True); c.box((0, 0, 1000), (70, 70, 30), 3, rot("y", -7) @ rot("x", 4), k=4, cut=True); return clay(c, 690, 2.2, 1)
+    c.cap((0, 2, 975), (0, 2, 958), 24, 20, k=3, cut=True); c.box((0, 0, 976), (70, 70, 30), 3, rot("y", -7) @ rot("x", 4), k=4, cut=True); return clay(c, 690, 2.2, 1)
+K_, KO = 1.36, np.array([0, 6, 694.])
+def big(p):
+    for m in p: m.V = KO + (m.V - KO) * K_
+    return p
 SP, EP = np.array([66, 4, 612.]), np.array([172, 14, 392.])
 def slv(u, v):
     a = u * math.tau; c, s = np.cos(a), np.sin(a); e = smooth(0, 1, v) * .35 + .65 * v; cc = SP[None, None] + (EP - SP)[None, None] * v[..., None]; w = 1 + (.10 * np.sin(a * 5 + 1) * v ** 2); out = 34 + 26 * e; dep = 36 + 32 * e ** 1.2; return cc + np.stack([out * c * (.75 + .25 * v) * w, dep * s * w, (22 * (1 - v) + 62 * v ** 1.2) * c - 40 * s * v ** 1.5], -1)
@@ -78,18 +84,18 @@ def robe_w(V):
     k = smooth(520, 170, V[:, 2]) * .95; l = smooth(-70, 70, V[:, 0]); return [("body", 1 - k), ("hem_l", k * l), ("hem_r", k * (1 - l))]
 SL, HA, FO = sleeve(), hand(), foot(); BW = bend_weights((.43, 0, -.9), (112, 4, 516), 34, "arm_l", "fore_l"); BWR = bend_weights((-.43, 0, -.9), (-112, 4, 516), 34, "arm_r", "fore_r")
 parts = [Part("robe", robe, "robe", robe_w, 1.0, sheet=60), Part("inner", inner, "robe", robe_w, .5), Part("hdrips", hdrips, "wax", robe_w, .8), Part("mantle", mantle, "robe", "body", 1.15, sheet=60, reach=42), Part("mdrips", mdrips, "wax", "body", .8), Part("goo", neckgoo(), "wax", "body", 1.0), Part("shell_l", shell_(1), "shell", "body", 1.1), Part("shell_r", shell_(-1), "shell", "body", 1.1),
-         Part("head", head(), "wax", "head", 1.0), Part("mouth", mouth, "wax", "head", 1.2), Part("throat", throat, "dark", "head", .8), Part("cap", cap(), "wax", "head", 1.1, reach=20),
+         Part("head", big(head()), "wax", "head", 1.0), Part("mouth", big(mouth), "wax", "head", 1.1), Part("throat", big(throat), "dark", "head", .7, noao=True), Part("eye_l", big(eyeball(1)), "dark", "head", .8, noao=True), Part("eye_r", big(eyeball(-1)), "dark", "head", .8, noao=True), Part("cap", big(cap()), "wax", "head", 1.0, reach=20),
          Part("sleeve_l", SL, "robe", BW, 1, sheet=50), Part("sleeve_r", mirrored(SL), "robe", BWR, 1, sheet=50), Part("hand_l", HA, "wax", "fore_l", 1.05), Part("hand_r", mirrored(HA), "wax", "fore_r", 1.05), Part("foot_l", FO, "wax", "leg_l", .9), Part("foot_r", mirrored(FO), "wax", "leg_r", .9)]
 GRN = [(112, 108, 92), (180, 182, 154), (228, 228, 204), (255, 252, 236)]; YEL = [(140, 100, 34), (208, 172, 84), (240, 216, 138), (255, 242, 192)]
 green = lambda t: wax(t, GRN, (206, 190, 130), (66, 58, 64), soft=.24)
 def cloth(t):
-    c, *r = heavy(t, [(22, 7, 20), (58, 18, 44), (100, 36, 70), (158, 78, 108)], (214, 146, 156), (14, 2, 12), k=1.0); big = noise(t.p * [1, 1, .5], 46, t.seed + 9, 2); wet = smooth(.55, .60, big); c = mix(c, c * 1.16 + [8, 3, 6], wet * .45); s = shine(t.n, 12) * smooth(.4, .8, t.ao) * .5; return (c + s[:, None] * np.array([96, 62, 84.]), *r)
-GOLD = np.array([222., 150, 40])
+    c, *r = heavy(t, [(40, 10, 40), (98, 24, 74), (156, 50, 104), (214, 104, 142)], (214, 146, 156), (14, 2, 12), k=1.0); big = noise(t.p * [1, 1, .5], 46, t.seed + 9, 2); wet = smooth(.55, .60, big); c = mix(c, c * 1.16 + [8, 3, 6], wet * .45); s = shine(t.n, 12) * smooth(.4, .8, t.ao) * .5; return (c + s[:, None] * np.array([96, 62, 84.]), *r)
+GOLD = np.array([232., 176, 120]); PALE = np.array([255., 236, 206])
 def edged(base, edge_fn, L=None, w=14, spread=70):
     """Cloth with a pale worn lip and yellow soaking up from it, and green drops running down."""
     def f(t):
         c, *r = base(t); k = edge_fn(t.p) + 14 * (noise(t.p, 34, t.seed + 3, 2) - .5) * 2; L_ = (.34 + .76 * sun(t.n))[:, None]
-        c = mix(c, GOLD * L_, smooth(spread * .62, 4, k) * (.62 + .3 * noise(t.p * [1, 1, .4], 22, t.seed + 4, 2))); c = mix(c, np.array([255., 212, 104]) * L_, smooth(w, w * .5, k) * .8)
+        c = mix(c, GOLD * L_, smooth(spread * .62, 4, k) * (.62 + .3 * noise(t.p * [1, 1, .4], 22, t.seed + 4, 2))); c = mix(c, PALE * (L_ * .9 + .1), smooth(w * 1.9, w * 1.5, k) * .92)
         if L is not None: q = runs(t.p, L); inn = outside(t.p, t.n); g = green(t)[0] * .55 + c * .55; c = mix(c, c * .5, smooth(.0, .25, runs(t.p + [0, 0, 5], [(a, z0, z1, w_ * 1.5) for a, z0, z1, w_ in L])) * (1 - smooth(0, .3, q)) * .6 * inn); c = mix(c, g + (smooth(.75, .95, q) * 60)[:, None], smooth(.05, .4, q) * .9 * inn)
         return (c, *r)
     return f
@@ -110,14 +116,29 @@ def slvp(sg):
     def g(t): c, *r = f(t); q = t.p * [sg, 1, 1]; cc = SP + (EP - SP) * np.clip(((q - SP) @ (EP - SP)) / ((EP - SP) @ (EP - SP)), 0, 1)[:, None]; inn = smooth(.1, -.3, (t.n * [sg, 1, 1] * unit(q - cc)).sum(1)) * smooth(6, 16, edge2(t.p)); return (mix(c, np.array([60., 16, 42]) * (.5 + .6 * t.ao)[:, None], inn * .8), *r)
     return g
 def capp(t): a = green(t); b = wax(t, YEL, (226, 170, 70), (120, 84, 26), soft=.3); k = smooth(805, 885, t.p[:, 2] + 40 * (noise(t.p, 50, 5, 2) - .5)); c = mix(a[0], b[0], k); hole = smooth(28, 22, np.hypot(t.p[:, 0], t.p[:, 1] - 2)) * smooth(970, 962, t.p[:, 2]) * (t.p[:, 2] > 935); return (mix(c, np.array([150., 104, 40]), hole * .8), *a[1:])
-def headp(t): c, *r = green(t); return (c * (.80 + .20 * smooth(860, 780, t.p[:, 2]))[:, None], *r)
-def throatp(t): d = np.hypot(t.p[:, 0], t.p[:, 2] - MO[2]) / 34; c = ramp(d, (0, (255, 250, 214)), (.45, (255, 214, 110)), (.8, (240, 140, 40)), (1.1, (170, 70, 20))).astype(float); return c, None, 0 * d, .76 * smooth(1.1, .7, d), 0 * d
+def unbig(f):
+    def g(t):
+        p = t.p; t.p = KO + (p - KO) / K_
+        try: return f(t)
+        finally: t.p = p
+    return g
+DEEP = np.array([44., 6, 34])
+def headp(t):
+    c, *r = green(t); c = c * (.84 + .16 * smooth(860, 780, t.p[:, 2]))[:, None]; f = smooth(-20, -40, t.p[:, 1])
+    for s in (1, -1):
+        d = np.hypot(t.p[:, 0] - EY[s][0], (t.p[:, 2] - EY[s][2]) / 1.12); c = mix(c, DEEP, smooth(26, 20, d) * f)      # dark round the eyes
+        x = t.p[:, 0] * s; tr = smooth(7, 4.5, np.abs(x - 34 - 2 * np.sin(t.p[:, 2] / 9))) * smooth(724, 742, t.p[:, 2]) * smooth(796, 784, t.p[:, 2]) * f; c = mix(c, np.array([92., 40, 96]), tr * .85)      # it has wept
+    d = np.hypot(t.p[:, 0], (t.p[:, 2] - MO[2]) / 1.3); c = mix(c, DEEP, smooth(47, 38, d) * f * .7); return (c, *r)
+def eyep(t):
+    s = 1 if t.p[:, 0].mean() > 0 else -1; q = t.p - EY[s]; x, z = q[:, 0] * s, q[:, 2]; lid = z - (9 - .62 * (x + 3)); c = ramp(np.hypot(x, z) / 18, (0, (255, 252, 220)), (.6, (255, 226, 130)), (1.1, (250, 160, 60))).astype(float); k = smooth(-1.5, 1.5, lid); pu = smooth(7.5, 5.5, np.hypot(x + 2, z + 3)); c = mix(c, np.array([70., 14, 44]), pu)
+    return mix(c, np.array([196., 176, 150]) * (.5 + .5 * sun(t.n))[:, None], k), None, 0 * x, .78 * (1 - k) * (1 - pu), 0 * x      # heavy lids that slope down to the outside
+def throatp(t): d = np.hypot(t.p[:, 0], (t.p[:, 2] - MO[2]) / 1.32) / 27; low = smooth(8, -30, t.p[:, 2] - MO[2]); c = ramp(d - .25 * low, (0, (255, 250, 214)), (.42, (255, 206, 96)), (.78, (236, 116, 40)), (1.1, (120, 24, 40))).astype(float); return c, None, 0 * d, .78 * smooth(1.05, .6, d - .25 * low), 0 * d
 def mouthp(t):      # the song lights the inside of the ring
-    c, *r = green(t); d = np.hypot(t.p[:, 0], t.p[:, 2] - MO[2]); k = smooth(43, 34, d); return (mix(c, np.array([255., 190, 90]), k * .8), r[0], r[1], .45 * k, r[3])
+    c, *r = green(t); d = np.hypot(t.p[:, 0], (t.p[:, 2] - MO[2]) / 1.32); k = smooth(33, 26, d); return (mix(c, np.array([255., 180, 84]), k * .85), r[0], r[1], .5 * k, r[3])
 def shellp(t):
     s = 1 if t.p[:, 0].mean() > 0 else -1; n = unit(np.array([.52 * s, -.82, .22])); R = frame(n, (0, 0, 1)); q = (t.p - [107 * s, -10, 638.]) @ R; th = np.arctan2(q[:, 0], q[:, 1] + 2); r = np.hypot(q[:, 0], q[:, 1] + 2) / 70; rib = np.abs(np.cos(th / 1.12 * math.pi * 4))
     c, *z = wax(t, [(168, 108, 66), (226, 176, 126), (250, 220, 176), (255, 242, 214)], (226, 150, 90), (140, 80, 46), soft=.35, gloss=.6); c = c * (.60 + .42 * smooth(.02, .5, rib))[:, None]; c = mix(c, np.array([226., 156, 100]), smooth(.03, .0, np.abs((r * 3.2) % 1 - .5) - .42) * .25); return (c, *z)
-PAINT = {"robe": robep, "inner": lambda t: heavy(t, [(12, 3, 10), (34, 8, 24), (58, 16, 38), (86, 32, 56)]), "mantle": mantlep, "goo": green, "hdrips": green, "mdrips": green, "shell_l": shellp, "shell_r": shellp, "head": headp, "mouth": mouthp, "throat": throatp, "cap": capp, "sleeve_l": slvp(1), "sleeve_r": slvp(-1), **{k: green for k in ("hand_l", "hand_r", "foot_l", "foot_r")}}
+PAINT = {"robe": robep, "inner": lambda t: heavy(t, [(12, 3, 10), (34, 8, 24), (58, 16, 38), (86, 32, 56)]), "mantle": mantlep, "goo": green, "hdrips": green, "mdrips": green, "shell_l": shellp, "shell_r": shellp, "head": unbig(headp), "mouth": unbig(mouthp), "throat": unbig(throatp), "eye_l": unbig(eyep), "eye_r": unbig(eyep), "cap": unbig(capp), "sleeve_l": slvp(1), "sleeve_r": slvp(-1), **{k: green for k in ("hand_l", "hand_r", "foot_l", "foot_r")}}
 def rich(f):      # the hall's strong teal light washes color out, so it goes in richer than on the sheet
     def g(t): c, *r = f(t); l = c @ np.array([.35, .5, .15]); return (np.clip(l[:, None] + (c - l[:, None]) * 1.28, 0, 255), *r)
     return g

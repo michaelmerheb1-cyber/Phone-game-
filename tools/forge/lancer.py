@@ -63,7 +63,7 @@ chest = crystal(CHF, 60, 2, 1.8); back = crystal(CHB, 50, 2, 1.8)
 belt = hoop(body, 484, 518, 11, 16, r=4); buckle = turned([(27, -8), (27, 3), (22, 8), (12, 12), (0, 13)], [0, 4, 3, 6, 0], (0, -77, 501), (0, -1, 0), seg=10, arc=0)
 studs = group([rivet(*on(body, 501, F + a, 10), 8, 6, seg=5) for a in (.85, -.85, math.pi, math.pi + .75, math.pi - .75)])
 # the skirt of plates: a long blade in front and behind, two layers at each side
-TF = [slab([(0, -72, 482), (24, -62, 482), (-24, -62, 482), (0, -96, 366), (38, -80, 368), (-38, -80, 368), (0, -84, 308)], (0, 11, 2))]; TB = [slab([(0, 60, 482), (24, 50, 482), (-24, 50, 482), (0, 84, 366), (50, 66, 368), (-50, 66, 368), (0, 72, 308)], (0, -11, 2))]; TF, TB = gh(TF, KC, KS_), gh(TB, KC, KS_)
+TF = [slab([(0, -74, 492), (40, -60, 490), (-40, -60, 490), (0, -100, 366), (52, -84, 350), (-52, -84, 350), (0, -92, 262)], (0, 11, 2))]; TB = [slab([(0, 62, 490), (38, 50, 488), (-38, 50, 488), (0, 88, 366), (56, 68, 352), (-56, 68, 352), (0, 78, 272)], (0, -11, 2))]; TF, TB = gh(TF, KC, KS_), gh(TB, KC, KS_)
 tf = crystal(TF, 44, 2, 1.6); tb = crystal(TB, 44, 2, 1.6)
 def tass(z0, z1, r0, r1, a0, a1, drop, th=8, nu=4):
     def fn(u, v): a = a0 + (a1 - a0) * u; zb = z1 - drop * (1 - np.abs(2 * u - 1)) ** 1.0; k = v ** 1.15; q = r0 + (r1 - r0) * k; w = 1 + .05 * (1 - np.abs(2 * u - 1)); return np.stack([(q * np.cos(a)) * w, -2 + q * .86 * np.sin(a) * w, z0 + (zb - z0) * v], -1)
@@ -158,7 +158,7 @@ for p in parts:
     for q in (p.hi, p.lo):
         if id(q) not in _seen: _seen.add(id(q)); q.V = af(KIND[b_], q.V, m_)
 # ---- paint
-DEEP = [(0, 6, 62), (2, 22, 138), (6, 50, 206), (60, 128, 250)]; TRIM = [(10, 48, 160), (46, 112, 226), (120, 186, 252), (226, 244, 255)]; LANCE = [(0, 90, 170), (20, 170, 236), (110, 224, 255), (236, 254, 255)]
+DEEP = [(4, 4, 10), (14, 15, 28), (34, 36, 58), (104, 110, 146)]; TRIM = [(74, 34, 6), (164, 94, 22), (232, 168, 58), (255, 234, 158)]; STEEL = [(58, 58, 76), (158, 160, 176), (230, 230, 234), (255, 255, 250)]; RED = [(58, 0, 8), (138, 8, 18), (212, 26, 30), (255, 92, 66)]; LANCE = [(0, 90, 170), (20, 170, 236), (110, 224, 255), (236, 254, 255)]
 def ice(t, tones, size=50, vein=.4, edge=(206, 230, 250), ek=.75, k0=0.0, dust=0.0):
     """Blue ice of the sheet: calm deep faces, soft streaks, every edge rubbed pale, frost dust where it gathers."""
     big = noise(t.p, 60, t.seed, 2); st = noise(t.p * [1, 1, .35], 12, t.seed + 3, 2); f = np.clip(rel(t.fine, 95), -1, 1); b = np.clip(rel(t.broad, 92), -1, 1); d1, d2, idn = cells(t.p, size, t.seed + 5, .95, .22)
@@ -166,7 +166,7 @@ def ice(t, tones, size=50, vein=.4, edge=(206, 230, 250), ek=.75, k0=0.0, dust=0
     c = mix(c, np.array(tones[3], float), smooth(.05, .01, d2) * smooth(.45, .65, noise(t.p, 34, 9, 2)) * vein * L); c = mix(c, np.array(tones[0], float) * .7, np.clip(smooth(.25, .95, -f) * .5 + smooth(.42, .10, t.near) * .6, 0, 1))
     e = smooth(.12, .60, np.maximum(f, b * .7) + .20 * (noise(t.p, 12, 5, 2) - .5)) * smooth(.25, .6, t.ao); c = mix(c, np.array(edge, float) * (.72 + .32 * sun(t.n))[:, None], e * ek)
     if dust: c = mix(c, np.array([200, 222, 246.]) * (.7 + .34 * sun(t.n))[:, None], smooth(.50, .68, noise(t.p, 10, 17, 3) * .6 + noise(t.p, 34, 18, 2) * .5) * dust * smooth(.3, .7, t.ao))
-    side = smooth(.62, 1.0, np.abs(t.n[:, 0])) * smooth(.35, .8, t.ao); c = mix(c, np.array([60, 124, 246.]) * (.75 + .3 * sun(t.n))[:, None], side * .22)
+    side = smooth(.62, 1.0, np.abs(t.n[:, 0])) * smooth(.35, .8, t.ao); c = mix(c, np.array([150, 158, 184.]) * (.75 + .3 * sun(t.n))[:, None], side * .16)
     c = c + (shine(t.n, 22) * smooth(.4, .8, t.ao))[:, None] * np.array([18, 30, 50.]); lit_ = .12 * smooth(.2, .8, t.ao) + .22 * np.clip(e * ek, 0, 1); return c, None, .5 + 0 * v, lit_, 0 * v
 def ridge2(hulls, w):
     """Like ridge, but a shallow fold between two faces counts for less than a sharp outer edge."""
@@ -179,30 +179,33 @@ def ridge2(hulls, w):
             d = p[q] @ n.T + o; a = np.argmax(d, 1); g = d[np.arange(len(a)), a][:, None] - d; cs = n[a] @ n.T; g = np.where(cs > .97, 1e9, g / np.sqrt(np.maximum(1 - cs ** 2, 1e-6))); e[q] = (smooth(w, w * .2, g) * (.22 + .78 * smooth(.92, .35, cs))).max(1); m = np.round(n[a] * 40) @ np.array([12.99, 78.23, 37.72]); k[q] = np.modf(np.abs(np.sin(m + j) * 4375.5))[0]
         return e, k
     return f
-def cut(hulls, tones=((2, 26, 140), (8, 62, 210), (40, 120, 250), (190, 226, 255)), w=6.0, tip=None, **k):
+def cut(hulls, tones=((2, 26, 140), (8, 62, 210), (40, 120, 250), (190, 226, 255)), w=6.0, tip=None, mid=(150, 160, 190), hot=(255, 255, 250), **k):
     Rg = ridge2(hulls, w); Rm = ridge2([flip(h) for h in hulls], w)
     def f(t):
-        c, h, g, e, m = ice(t, tones, ek=.3, **k); q, i = (Rm if t.p[:, 0].mean() < -20 and np.mean([p[0] for p in hulls[0]]) > 5 else Rg)(t.p); c = c * (.84 + .30 * i)[:, None]; L = (.66 + .38 * sun(t.n)) * smooth(.15, .6, t.ao); c = c * (.80 + .20 * smooth(0, .3, q))[:, None]; c = mix(c, np.array([96, 168, 252.]) * L[:, None], smooth(.10, 1, q) * .60 * (.6 + .4 * smooth(.3, .6, noise(t.p, 22, 6, 2)))); c = mix(c, np.array([240, 250, 255.]) * np.clip(L * 1.2, 0, 1.02)[:, None], smooth(.55, .95, q) * .85); e = e + (.12 + .34 * smooth(.35, .95, q)) * smooth(.2, .7, t.ao)      # the plates keep a little cold light of their own, or a blue man is lost in a blue hall
+        c, h, g, e, m = ice(t, tones, ek=.3, **k); q, i = (Rm if t.p[:, 0].mean() < -20 and np.mean([p[0] for p in hulls[0]]) > 5 else Rg)(t.p); c = c * (.84 + .30 * i)[:, None]; L = (.66 + .38 * sun(t.n)) * smooth(.15, .6, t.ao); c = c * (.80 + .20 * smooth(0, .3, q))[:, None]; c = mix(c, np.array(mid, float) * L[:, None], smooth(.10, 1, q) * .60 * (.6 + .4 * smooth(.3, .6, noise(t.p, 22, 6, 2)))); c = mix(c, np.array(hot, float) * np.clip(L * 1.2, 0, 1.02)[:, None], smooth(.55, .95, q) * .85); e = e + (.12 + .34 * smooth(.35, .95, q)) * smooth(.2, .7, t.ao)      # the plates keep a little cold light of their own, or a blue man is lost in a blue hall
         if tip: a, b = tip; k_ = smooth(a, b, t.p[:, 2] + 26 * (noise(t.p, 16, 4, 3) - .5)); c = mix(c, np.array([190, 218, 246.]) * L[:, None], k_ * .75)
         return c, h, g, e, m
     return f
 def WXC(t):      # the one warm thing on him: it keeps a little light of its own, so he stands out from a blue hall
-    c, h, g, e, m = wax(t, [(84, 104, 156), (166, 188, 224), (216, 232, 250), (248, 253, 255)], (232, 240, 250), (84, 94, 134), gloss=.7, soft=.34, blotch=.06, curve=.07); return c, h, g, e + .20 * smooth(.3, .8, t.ao), m
-def capep(t): z = t.p[:, 2]; c, *r = ice(t, [(10, 26, 96), (30, 66, 160), (70, 116, 214), (150, 190, 246)], ek=.5, vein=.1); return (mix(c, np.array([170, 190, 226.]) * (.6 + .42 * sun(t.n))[:, None], smooth(.45, .7, noise(t.p, 26, 3, 2)) * .5), *r)
-def footp(t): c, *r = ice(t, DEEP, k0=.14); k = smooth(-22, -30, t.p[:, 1]); d = ice(t, TRIM, dust=.6)[0]; c = mix(c, d * .82, k * .55); q = smooth(22, 6, t.p[:, 2] + 20 * (noise(t.p, 12, 6, 2) - .5)); return (mix(c, np.array([196, 222, 248.]) * (.62 + .42 * sun(t.n))[:, None], q * .55), *r)
-deep = lambda t: ice(t, DEEP, ek=.80, dust=.12); trim = lambda t: ice(t, TRIM, dust=.22, ek=.95); BL0 = cut(BLH, LANCE, 8)
+    c, h, g, e, m = wax(t, [(150, 142, 152), (228, 224, 222), (252, 251, 247), (255, 255, 253)], (250, 246, 236), (146, 138, 150), gloss=.7, soft=.34, blotch=.03, curve=.07); return c, h, g, e + .32 * smooth(.3, .8, t.ao), m
+def capep(t): z = t.p[:, 2]; c, *r = ice(t, [(20, 0, 6), (72, 6, 16), (140, 20, 28), (214, 70, 60)], ek=.5, vein=.1); return (mix(c, np.array([214, 206, 206.]) * (.6 + .42 * sun(t.n))[:, None], smooth(.55, .8, noise(t.p, 26, 3, 2)) * .3), *r)
+def footp(t): c, *r = ice(t, DEEP, k0=.14); k = smooth(-22, -30, t.p[:, 1]); d = ice(t, STEEL, dust=.3)[0]; c = mix(c, d * .82, k * .55); q = smooth(22, 6, t.p[:, 2] + 20 * (noise(t.p, 12, 6, 2) - .5)); return (mix(c, np.array([196, 222, 248.]) * (.62 + .42 * sun(t.n))[:, None], q * .55), *r)
+deep = lambda t: ice(t, DEEP, ek=.80, dust=.12); trim = lambda t: ice(t, TRIM, dust=.22, ek=.95); BL0 = cut(BLH, LANCE, 8, mid=(96, 168, 252))
 def BL(t): c, h, g, e, m = BL0(t); return c, h, g, np.clip(e + .55, 0, .9), m      # the blade is lit from inside
-FROST = [(70, 122, 214), (160, 200, 246), (226, 240, 255), (255, 255, 255)]; FR3 = tuple(FROST)
+FROST = STEEL; FR3 = tuple(FROST)
 VS0 = cut(VIS, FR3, w=9)
 def fr_(f, b): return lambda t: (lambda c, h, g, e, m: (c, h, g, np.clip(e + b * smooth(.2, .7, t.ao), 0, .6), m))(*f(t))      # the pale plates keep a little more light of their own
 def visp(t):
     """One bright slit, two eyes that meet at the ridge."""
-    c, h, g, e, m = VS0(t); x = np.abs(t.p[:, 0]) / 1.35; d = np.abs((t.p[:, 2] - 575) / 1.35 + 688 - (758 + .24 * x)); k = smooth(11, 9, d) * smooth(50, 46, x); hal = smooth(22, 17, d) * smooth(62, 54, x)
-    c = mix(c, np.array([4, 22, 104.]), hal * .95); c = mix(c, ramp(d, (0, (240, 255, 255)), (6, (196, 252, 255)), (11, (60, 220, 255))).astype(float), k); return c, h, g, np.maximum(e * (1 - hal * .6), .76 * k), m
+    c, h, g, e, m = VS0(t); x = np.abs(t.p[:, 0]) / 1.35; d = np.abs((t.p[:, 2] - 575) / 1.35 + 688 - (758 + .24 * x)); k = smooth(15, 13, d) * smooth(55, 51, x); hal = smooth(29, 23, d) * smooth(66, 59, x)
+    c = mix(c, np.array([6, 7, 16.]), hal * .95); c = mix(c, ramp(d, (0, (240, 255, 255)), (8, (196, 252, 255)), (15, (60, 220, 255))).astype(float), k); return c, h, g, np.maximum(e * (1 - hal * .6), .76 * k), m
 FLZ2 = 575 + (FLZ - 688) * 1.35
 def flamep(t): z = (t.p[:, 2] - FLZ2) / 146; return ramp(z + .5 * (noise(t.p, 16, 3, 1) - .5), (0, (255, 246, 190)), (.35, (255, 214, 80)), (.7, (255, 150, 20)), (1, (255, 90, 4))).astype(float), None, 0 * z, .76 + 0 * z, 0 * z
 def shaftp(t): c, h, g, e, m = ice(t, [(20, 110, 190), (80, 196, 244), (176, 240, 255), (246, 255, 255)], 40, vein=.9, dust=.5, ek=.9); return c, h, g, np.clip(e + .30, 0, .8), m
-PAINT = {"helm": lambda t: ice(t, FROST, k0=.04, dust=.3, vein=.2), "visor": visp, "flame": flamep, "hinge": trim, "plume": WXC, "gorget": trim, "body": deep, "chest": fr_(cut(CHF, FR3, w=9), .16), "back": cut(CHB, FR3, w=9), "belt": lambda t: ice(t, [(4, 24, 110), (14, 62, 188), (52, 122, 240), (190, 224, 253)], dust=.3, ek=1.0), "buckle": trim, "studs": trim, "tf": cut(TF, tip=(254, 206)), "tb": cut(TB, tip=(254, 206)), "cape": capep, "mantle": WXC, "lwax": WXC, "shlo": shaftp, "shhi": shaftp, "blade": BL, "pom": trim, "pomt": cut(PH, LANCE)}
-for s in "lr": PAINT.update({"sk_" + s: lambda t: ice(t, [(2, 18, 104), (8, 48, 178), (28, 90, 232), (160, 206, 252)], ek=1.0, dust=.12), "up_" + s: deep, "rg_" + s: trim, "fo_" + s: lambda t: ice(t, DEEP, k0=.06, dust=.12), "cu_" + s: trim, "hand_" + s: lambda t: ice(t, DEEP, k0=.08), "thigh_" + s: lambda t: ice(t, [(0, 4, 44), (2, 16, 108), (4, 38, 170), (40, 104, 230)], ek=.6), "knee_" + s: cut(KN, TRIM), "kneeb_" + s: trim, "shin_" + s: lambda t: ice(t, [(0, 4, 50), (2, 18, 122), (6, 44, 190), (60, 128, 246)], ek=.8), "ank_" + s: cut(AN, TRIM, dust=.3), "foot_" + s: footp, "capr_" + s: trim})
+def tabard(h):      # crimson, with a gold edge
+    q = cut(h, RED, w=15, mid=(232, 168, 58), hot=(255, 214, 110))
+    return fr_(q, .16)
+PAINT = {"helm": lambda t: ice(t, FROST, k0=.04, dust=.3, vein=.2), "visor": visp, "flame": flamep, "hinge": trim, "plume": WXC, "gorget": trim, "body": deep, "chest": fr_(cut(CHF, FR3, w=9), .16), "back": cut(CHB, FR3, w=9), "belt": lambda t: ice(t, DEEP, ek=1.0), "buckle": trim, "studs": trim, "tf": tabard(TF), "tb": tabard(TB), "cape": capep, "mantle": WXC, "lwax": WXC, "shlo": shaftp, "shhi": shaftp, "blade": BL, "pom": trim, "pomt": cut(PH, LANCE)}
+for s in "lr": PAINT.update({"sk_" + s: lambda t: ice(t, DEEP, ek=1.0), "up_" + s: deep, "rg_" + s: trim, "fo_" + s: lambda t: ice(t, DEEP, k0=.06, dust=.12), "cu_" + s: trim, "hand_" + s: lambda t: ice(t, DEEP, k0=.08), "thigh_" + s: lambda t: ice(t, DEEP, ek=.5), "knee_" + s: cut(KN, STEEL), "kneeb_" + s: trim, "shin_" + s: lambda t: ice(t, DEEP, ek=.7), "ank_" + s: cut(AN, STEEL), "foot_" + s: footp, "capr_" + s: trim})
 _A = lambda p, m=1: tuple(af("arm", p, m)); T2 = lambda p: tuple(af("skirt", p))
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 342)), ("head", 1, (0, 8, 583)), ("arm_l", 1, _A((88, 10, 628))), ("fore_l", 3, _A(ELB)), ("arm_r", 1, _A((-88, 10, 628), -1)), ("fore_r", 5, _A(ELR, -1)), ("leg_l", 0, (66, -4, HIP)), ("shin_l", 7, (KX2, -7, 178)), ("foot_l", 8, (KX2, 5, 50)), ("leg_r", 0, (-66, -4, HIP)), ("shin_r", 10, (-KX2, -7, 178)), ("foot_r", 11, (-KX2, 5, 50)), ("lance", 0, (LX2, LY2, HZ2)), ("tip", 13, (LX2, LY2, BREAK * .94)), ("tass_f", 1, T2((0, -56, 484))), ("tass_b", 1, T2((0, 48, 484))), ("tass_l", 1, T2((52, 0, 484))), ("tass_r", 1, T2((-52, 0, 484)))]

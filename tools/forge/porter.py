@@ -8,26 +8,28 @@ from paint import smooth, mix, ramp, noise, line_dist
 from crowdkit import *
 SCALE = 1.9 / 700; F = -math.pi / 2; D2R = math.pi / 180
 FOLD = lambda a, z: (.17 * (np.abs(np.sin(a * 5 + .5 * np.sin(z / 90) + .4)) ** .8 - .62) + .03 * np.sin(a * 17 + 1.2)) * smooth(440, 170, z)
-HEM = lambda a: 7 * np.sin(a * 4 + .5)
-RO = [(100, -176, 176, -140, 158), (190, -156, 156, -126, 138), (280, -134, 134, -110, 120), (380, -128, 128, -100, 112), (470, -118, 118, -84, 100), (530, -70, 70, -54, 66)]
+HZ = 160.          # the hem hangs well above the boots, and a little higher in front, so the steps show
+HEM = lambda a: 7 * np.sin(a * 4 + .5) - 20 * np.cos(np.asarray(a) - F)
+RO = [(160, -180, 180, -164, 170), (222, -156, 156, -136, 144), (280, -134, 134, -110, 120), (380, -128, 128, -100, 112), (470, -118, 118, -84, 100), (530, -70, 70, -54, 66)]
 def robe_at(a, z):
     from scipy.interpolate import PchipInterpolator
     q = np.array(sorted(RO), float); x0, x1, y0, y1 = (PchipInterpolator(q[:, 0], q[:, i])(z) for i in range(1, 5)); k = 1 + FOLD(a, z); return np.stack([(x0 + x1) / 2 + (x1 - x0) / 2 * np.cos(a) * k, (y0 + y1) / 2 + (y1 - y0) / 2 * np.sin(a) * k, z + 0 * a], -1)
 MAN = [(372, -186, 186, -132, 150), (430, -178, 178, -122, 142), (490, -146, 146, -98, 122), (532, -92, 92, -70, 84), (556, -70, 70, -58, 64)]
 mhem = lambda a: 26 * np.cos((np.asarray(a) - F) * 1) + 5 * np.sin(np.asarray(a) * 6)
 def body_parts():
-    robe = drape(RO, HEM, 30, 6, 9, folds=FOLD, hi_n=(330, 130)); inner = bodyform([(112, -150, 150, -118, 134), (200, -130, 130, -100, 112), (330, -100, 100, -80, 90)], seg=10, lo_rows=3, n=2.0, hseg=260)
-    a = np.linspace(0, math.tau, 72, endpoint=False); p = robe_at(a, 100.); p[:, 2] = 106 - HEM(a); o = p - [0, 8, 0]; o[:, 2] = 0; p = p + unit(o) * 2
+    robe = drape(RO, HEM, 28, 5, 9, folds=FOLD, hi_n=(330, 130)); inner = bodyform([(188, -158, 158, -130, 140), (240, -130, 130, -104, 114), (330, -100, 100, -80, 90)], seg=10, lo_rows=3, n=2.0, hseg=260)
+    a = np.linspace(0, math.tau, 72, endpoint=False); p = robe_at(a, HZ); p[:, 2] = HZ + 6 - HEM(a); o = p - [0, 8, 0]; o[:, 2] = 0; p = p + unit(o) * 2
     band = sweep(p, [(-5, -17), (6, -17), (6, 17), (-5, 17)], 3, (0, 0, 1), closed=True, lo=30, arc=0)
     mantle = drape(MAN, mhem, 20, 4, 9, folds=lambda a, z: .045 * np.sin(a * 8 + .6) * smooth(500, 380, z), hi_n=(300, 90))
-    b = np.linspace(0, math.tau, 40, endpoint=False); w = robe_at(b, 296.); w[:, :2] *= 1.02; belt = sweep(w, [(-4, -15), (9, -15), (9, 15), (-4, 15)], 3, (0, 0, 1), closed=True, lo=16, arc=0)
+    b = np.linspace(0, math.tau, 40, endpoint=False); w = robe_at(b, 296.); w[:, :2] *= 1.05; belt = sweep(w, [(-4, -15), (9, -15), (9, 15), (-4, 15)], 3, (0, 0, 1), closed=True, lo=16, arc=0)
     y = robe_at(np.array([F]), 296.)[0, 1]; buckle = group([sweep([np.array([x, y - 12, 296 + z]) for x, z in ((-27, -24), (27, -24), (27, 24), (-27, 24))], [(-6, -6), (6, -6), (6, 6), (-6, 6)], 2.5, (0, 1, 0), closed=True, smooth_=False, arc=0)])
     c = Clay(20).ball((0, 14, 606), (120, 118, 112)).ball((0, 20, 548), (112, 96, 50)).line([(0, 60, 668), (0, 118, 712), (0, 172, 690), (0, 196, 636)], [70, 48, 30, 14], k=26)
-    LIP = [(82 * math.cos(q), -84 - 12 * math.sin(q) + 10 * math.cos(q) ** 2, 602 + 84 * math.sin(q)) for q in np.linspace(0, math.tau, 41)]; c.line(LIP, [14] * 41, k=9); c.ball((0, -150, 600), (83, 122, 86), k=6, cut=True); hood = clay(c, 640, 2.8, 2)
+    LIP = [(82 * math.cos(q), -84 - 12 * math.sin(q) + 10 * math.cos(q) ** 2, 602 + 84 * math.sin(q)) for q in np.linspace(0, math.tau, 41)]; c.line(LIP, [14] * 41, k=9); c.ball((0, -150, 600), (83, 122, 86), k=6, cut=True); hood = clay(c, 590, 2.8, 2)
     eyes = group([turned([(18, -4), (16, 4), (0, 8)], [0, 3, 0], (s * 32, -50, 600), (s * .1, -1, .12), seg=8, arc=0) for s in (1, -1)])
-    b_ = Clay(12).cap((82, 14, 110), (82, 12, 60), 44, 46).cap((82, -26, 40), (82, -84, 34), 46, 42); b_.box((82, -40, -40), (90, 140, 40), 0, k=0, cut=True); boot = clay(b_, 170, 2.6, 1); sole = turned([(0, 0), (52, 0), (54, 5), (54, 16), (48, 20), (0, 20)], [0, 3, 3, 3, 3, 0], (82, -36, 0), seg=12, squash=(1, 1.62), arc=0)
+    leg = limb([(79, 26, 156), (81, 16, 130), (82, 12, 96)], [22, 31, 31], lo=3, seg=7)      # only the part below the knee, the rest is never seen
+    b_ = Clay(12).cap((82, 14, 82), (82, 12, 56), 44, 46).cap((82, -26, 40), (82, -84, 34), 46, 42); b_.box((82, -40, -40), (90, 140, 40), 0, k=0, cut=True); boot = clay(b_, 146, 2.6, 1); sole = turned([(0, 0), (52, 0), (54, 5), (54, 16), (48, 20), (0, 20)], [0, 3, 3, 3, 3, 0], (82, -36, 0), seg=12, squash=(1, 1.62), arc=0)
     clasp = group([turned([(30, -6), (31, 2), (24, 8), (18, 8), (12, 14), (0, 16)], [0, 3, 3, 2, 4, 0], (0, -112, 466), (0, -1, .45), seg=9, arc=0)])
-    return dict(clasp=clasp, robe=robe, inner=inner, band=band, mantle=mantle, belt=belt, buckle=buckle, hood=hood, eyes=eyes, boot=boot, sole=sole)
+    return dict(clasp=clasp, robe=robe, inner=inner, band=band, mantle=mantle, belt=belt, buckle=buckle, hood=hood, eyes=eyes, boot=boot, sole=sole, leg=leg)
 SH = np.array([124, 0, 474.])
 def arm(hand, elbow, bar, sd):
     """A wide sleeve from the shoulder to the wrist, a bronze cuff, a leather glove closed round a bar."""
@@ -39,7 +41,7 @@ def arm(hand, elbow, bar, sd):
 # ---- paints
 BRZ = lambda t: iron(t, [(46, 18, 7), (104, 48, 18), (164, 86, 36), (238, 146, 72)], (255, 206, 120), (26, 10, 4), plate=46, gloss=1.0, rust=.14); GOLD = lambda t: iron(t, [(92, 44, 5), (170, 96, 12), (232, 154, 32), (255, 214, 92)], (255, 238, 156), (52, 22, 3), plate=420, gloss=1.3, rust=.10)
 STEEL = lambda t: iron(t, [(34, 42, 58), (76, 92, 118), (132, 152, 182), (206, 222, 240)], (246, 250, 255), (14, 18, 30), plate=420, gloss=1.2, rust=.16); DARKI = lambda t: iron(t, [(22, 18, 22), (50, 42, 48), (84, 72, 78), (134, 118, 118)], (212, 176, 150), (10, 7, 9), plate=44, gloss=.8, rust=.16)
-LEA = lambda t: heavy(t, [(34, 16, 9), (72, 38, 20), (108, 62, 34), (156, 96, 56)], (204, 136, 84), (16, 7, 4)); GEAR = lambda t: iron(t, [(38, 44, 54), (88, 100, 116), (150, 164, 180), (222, 232, 240)], (255, 222, 150), (8, 9, 13), plate=420, gloss=1.1, rust=.20); SHAFT = lambda t: heavy(t, [(40, 18, 8), (88, 46, 22), (134, 78, 40), (190, 124, 70)], (236, 168, 104), (18, 8, 4), fuzz=.35); WOOD = lambda t: planks(t, [(44, 20, 9), (92, 48, 22), (136, 78, 38), (188, 118, 64)], (232, 162, 96), (22, 9, 4), axis=0, ring=9)
+LEA = lambda t: heavy(t, [(34, 16, 9), (72, 38, 20), (108, 62, 34), (156, 96, 56)], (204, 136, 84), (16, 7, 4)); HOSE = lambda t: heavy(t, [(104, 84, 66), (168, 142, 112), (218, 194, 160), (246, 230, 204)], (255, 246, 226), (52, 36, 26)); GEAR = lambda t: iron(t, [(38, 44, 54), (88, 100, 116), (150, 164, 180), (222, 232, 240)], (255, 222, 150), (8, 9, 13), plate=420, gloss=1.1, rust=.20); SHAFT = lambda t: heavy(t, [(40, 18, 8), (88, 46, 22), (134, 78, 40), (190, 124, 70)], (236, 168, 104), (18, 8, 4), fuzz=.35); WOOD = lambda t: planks(t, [(44, 20, 9), (92, 48, 22), (136, 78, 38), (188, 118, 64)], (232, 162, 96), (22, 9, 4), axis=0, ring=9)
 BRASS = lambda t: iron(t, [(98, 62, 8), (206, 152, 34), (255, 222, 92), (255, 252, 190)], (255, 252, 206), (48, 22, 2), plate=420, gloss=1.2, rust=.06)
 TONES = {"mender": ([(3, 50, 20), (8, 118, 42), (26, 184, 66), (112, 246, 118)], (170, 255, 150), (3, 22, 13)), "plater": ([(6, 32, 54), (16, 72, 112), (40, 124, 168), (118, 204, 236)], (196, 240, 255), (3, 16, 30)), "smith": ([(52, 5, 8), (122, 14, 16), (186, 30, 26), (244, 96, 66)], (255, 160, 116), (28, 3, 6)),
          "crankman": ([(82, 28, 2), (166, 66, 4), (232, 112, 12), (255, 176, 66)], (255, 218, 130), (44, 14, 2)), "ringer": ([(98, 88, 92), (176, 166, 162), (232, 226, 214), (255, 253, 244)], (255, 255, 250), (52, 42, 48))}
@@ -125,13 +127,14 @@ def thing(kind):
 
 def make(kind):
     b = body_parts(); q = thing(kind); arms = {sd: arm(*q["hands"][sd], sd) for sd in "lr"}
-    def rw(V): k = smooth(300, 130, V[:, 2]) * .95; return [("body", 1 - k), ("skirt", k)]
+    def rw(V): k = smooth(306, 200, V[:, 2]); return [("body", 1 - k), ("skirt", k)]
+    def ankle(sd): return lambda V: (lambda k: [("foot_" + sd, 1 - k), ("shin_" + sd, k)])(smooth(78, 118, V[:, 2]))
     P = [Part("robe", b["robe"], "robe", rw, .9, sheet=60), Part("inner", b["inner"], "robe", rw, .4), Part("band", b["band"], "band", rw, .9), Part("mantle", b["mantle"], "robe", "body", 1.0, sheet=60), Part("belt", b["belt"], "belt", "body", .8), Part("buckle", b["buckle"], "belt", "body", .8), Part("clasp", b["clasp"], "belt", "body", .9), Part("hood", b["hood"], "robe", "head", 1.15), Part("eyes", b["eyes"], "eye", "head", 1.3, noao=True)]
-    for sd, g in (("l", 1), ("r", -1)): P += [Part("boot_" + sd, b["boot"] if g > 0 else mirrored(b["boot"]), "boot", "leg_" + sd, .7), Part("sole_" + sd, b["sole"] if g > 0 else mirrored(b["sole"]), "boot", "leg_" + sd, .7), Part("sleeve_" + sd, arms[sd][0], "robe", "arm_" + sd, .9), Part("cuff_" + sd, arms[sd][1], "band", "arm_" + sd, .8), Part("glove_" + sd, arms[sd][2], "glove", "arm_" + sd, .9)]
+    for sd, g in (("l", 1), ("r", -1)): P += [Part("boot_" + sd, b["boot"] if g > 0 else mirrored(b["boot"]), "boot", ankle(sd), .7), Part("hose_" + sd, b["leg"] if g > 0 else mirrored(b["leg"]), "hose", "shin_" + sd, .5), Part("sole_" + sd, b["sole"] if g > 0 else mirrored(b["sole"]), "boot", "foot_" + sd, .7), Part("sleeve_" + sd, arms[sd][0], "robe", "arm_" + sd, .9), Part("cuff_" + sd, arms[sd][1], "band", "arm_" + sd, .8), Part("glove_" + sd, arms[sd][2], "glove", "arm_" + sd, .9)]
     for x in q["parts"]: P.append(Part(x[0], x[1], x[0], x[2], x[3], **({"noao": True} if len(x) > 4 else {})))
     cl = cloth(kind); L = q.get("light"); lt = (lambda f: spill(f, L[0], L[1], L[2], L[3])) if L else (lambda f: f)
     def mdist(p): a = np.arctan2(p[:, 1] - 9, p[:, 0]); return p[:, 2] - (372 - mhem(a))
-    paint = {"robe": lt(cl), "inner": lambda t: heavy(t, [(20, 10, 10), (40, 22, 20), (60, 34, 30), (84, 50, 42)]), "band": GOLD, "mantle": lt(trimmed(kind, mdist)), "belt": LEA, "buckle": GOLD, "clasp": GOLD, "hood": lt(hoodp(kind)), "eyes": eyep, **{f"{n}_{s}": v for s in "lr" for n, v in (("boot", LEA), ("sole", BRZ), ("sleeve", lt(cl)), ("cuff", GOLD), ("glove", LEA))}, **q["paint"]}
-    B = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 280)), ("head", 1, (0, 14, 540)), ("arm_l", 1, tuple(SH)), ("arm_r", 1, tuple(SH * [-1, 1, 1])), ("leg_l", 0, (82, 8, 150)), ("leg_r", 0, (-82, 8, 150)), ("skirt", 1, (0, 0, 300)), ("thing", 0, tuple(map(float, q["pivot"])))]
+    paint = {"robe": lt(cl), "inner": lambda t: heavy(t, [(20, 10, 10), (40, 22, 20), (60, 34, 30), (84, 50, 42)]), "band": GOLD, "mantle": lt(trimmed(kind, mdist)), "belt": LEA, "buckle": GOLD, "clasp": GOLD, "hood": lt(hoodp(kind)), "eyes": eyep, **{f"{n}_{s}": v for s in "lr" for n, v in (("boot", LEA), ("hose", HOSE), ("sole", BRZ), ("sleeve", lt(cl)), ("cuff", GOLD), ("glove", LEA))}, **q["paint"]}
+    B = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 280)), ("head", 1, (0, 14, 540)), ("arm_l", 1, tuple(SH)), ("arm_r", 1, tuple(SH * [-1, 1, 1])), ("leg_l", 0, (80, 8, 290)), ("leg_r", 0, (-80, 8, 290)), ("shin_l", 5, (81, 4, 174)), ("shin_r", 6, (-81, 4, 174)), ("foot_l", 7, (82, 8, 66)), ("foot_r", 8, (-82, 8, 66)), ("skirt", 1, (0, 0, 300)), ("thing", 0, tuple(map(float, q["pivot"])))]
     for n, par, at in q["bones"]: B.append((n, [x[0] for x in B].index(par), at))
     return dict(parts=P, PAINT=paint, BONES=B, SCALE=SCALE, FAR=1500, TEX=1024, KIND=kind, DATA=q)

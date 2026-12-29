@@ -20,9 +20,11 @@ class Drip(Two):
 def clips(rig):
     sp = [dict(bone="curl", tip=(40, 0, 90), k=150, c=8, g=0, wind=.6, max=34)]
     def slosh(p, n, t):      # the water in the head answers every step and beat, without leaving the floor
+        if n == "walk":      # little steps: the whole drop tips forward and back with each one, never up, never sideways, and the curl comes late
+            a = 2 * TAU * t; p["body"] = (R(5 + 8 * C(a - .3), 0, 6 * C(TAU * t)), np.zeros(3), (1, 1, 1)); p["root"] = (np.eye(3), np.array([0, 0, -.016 * H])); p["head"] = R(-3 + 5 * C(a - 1.3)); p["curl"] = R(16 * C(a - .3 - TAU / 4))
         k = {"walk": .035 * C(2 * TAU * t - .9), "pull": .06 * snap(t * 2 % 1, .26) - .02, "sway": .05 * snap(t * 4, .30) - .02, "bang": .07 * snap(t * 2, .22) - .02, "stomp": .04 * C(4 * TAU * t), "star": .05 * C(4 * TAU * t), "stun": .04 * S(2 * TAU * t)}.get(n, 0)
         if n == "stomp":      # the bell hides most of the leg
             for sd in "lr": q = p["leg_" + sd]; p["leg_" + sd] = (q[0], q[1] * [1, .5, .35], q[2])
         if k and not isinstance(p["head"], tuple): p["head"] = (p["head"], np.zeros(3), (1 + .6 * k, 1 + .6 * k, 1 - k))
-    m = Drip(rig, H, stride=.50, foot=(58, 0, 0), hand=(.62, -.14, -.77), springs=sp, lift=.018, lean=5, aw=1.0, extra=slosh); m.grow = 1.5; m.thick = .15
+    m = Drip(rig, H, stride=.62, foot=(56, -6, 0), hand=(.62, -.14, -.77), springs=sp, lift=.06, lean=5, aw=1.0, extra=slosh); m.grow = 1.5; m.thick = .15
     c, x = m.all(); c["die"] = (rig.bake(24, m.die, False, [], fps=24), 2); c["lunge"] = (rig.bake(18, m.lunge, False, [], fps=24), 2); return c, x
