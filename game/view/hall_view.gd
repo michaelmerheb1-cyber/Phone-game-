@@ -160,7 +160,7 @@ class Crowd:
 			for q in [[0, gc], [1, 0.0], [2, gs], [3, px], [4, run], [5, size], [6, 0.0], [7, py], [8, -gs], [9, 0.0], [10, gc], [11, pz], [12, tint.r], [13, tint.g], [14, tint.b], [15, tint.a], [16, f0], [17, f1], [18, state], [19, t]]: gb[g + q[0]] = q[1]
 			return
 		if state > 7.5: state -= 8.0
-		var is_far := pz < split + (maxf(closer, full) if split > -16.0 else closer)
+		var is_far := pz < split + (maxf(closer, full) if split > -16.0 else maxf(closer, full * 0.75))
 		var i := fn if is_far else nn
 		if i >= cap: return
 		var o := i * 20
@@ -755,7 +755,7 @@ func _draw_hall(dt: float) -> void:
 		if k >= last: break
 		var p := sim.course[k] if k >= 0 and k < sim.course.size() else "nave"
 		var z := sim.dist - k * Sim.PIECE
-		var far_ := q > 4
+		var far_ := q > 3
 		var node: MultiMeshInstance3D = far_pieces[p] if far_ else pieces[p]
 		var i: int = nf[p] if far_ else n[p]
 		if far_: nf[p] = i + 1
@@ -896,7 +896,7 @@ func _draw_crowd(dt: float) -> void:
 	_heads()
 	_boxes(dt)
 	Crowd.hero_x = sim.x - _side * 0.5
-	Crowd.full = 7.0 * smoothstep(110.0, 200.0, float(sim.n)) + 2.0 * smoothstep(200.0, 260.0, float(sim.n))
+	Crowd.full = 9.0 * smoothstep(55.0, 150.0, float(sim.n)) + 2.0 * smoothstep(150.0, 260.0, float(sim.n))
 	for i in sim.n:
 		var pz := sim.mz[i]
 		var px := sim.mx[i]
@@ -1907,12 +1907,12 @@ func _events() -> void:
 						_num(e[1] + _boss_side * randf_range(0.5, 1.3), randf_range(2.6, 3.4), e[2] + 1.6, _boss_sum, 1, 0.62)
 						_boss_sum = 0.0
 				# every hit jumps off as a small number, what stands out gets a big one
-				elif e[4] != Sim.HIT_BELL and clock - _tick_t > 0.035 and e[2] > -19.0 and e[2] < -2.5 and e[3] <= sim.crowd_hp() * 2.6 and not _on_words(1.6, e[2]):
+				elif e[4] != Sim.HIT_BELL and clock - _tick_t > (0.14 if sim.n > 55 else 0.065) and e[2] > -19.0 and e[2] < -2.5 and e[3] <= sim.crowd_hp() * 2.6 and not _on_words(1.6, e[2]):
 					_tick_t = clock
 					# hits on the same one stack upward like a tally
 					var col_ := int(roundf(e[1] / 0.7))
 					var up_: Array = _stack.get(col_, [-9.0, 0])
-					up_ = [clock, (up_[1] + 1) % 5 if clock - up_[0] < 0.35 else 0]
+					up_ = [clock, (up_[1] + 1) % 3 if clock - up_[0] < 0.35 else 0]
 					_stack[col_] = up_
 					_num(e[1] + 0.52 * (1.0 if col_ % 2 == 0 else -1.0), 0.95 + 0.36 * up_[1], e[2] + 0.3, e[3], e[4] if e[4] != Sim.HIT_SHOT else 3, 0.27)
 				elif clock - _num_t > 0.24 and not _on_words(2.2, e[2]) and e[2] > -15.0 and e[2] < -5.0 and e[3] > sim.crowd_hp() * 2.6 and (e[4] != Sim.HIT_BELL or randf() < 0.25):
