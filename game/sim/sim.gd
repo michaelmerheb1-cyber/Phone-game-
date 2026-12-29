@@ -1214,7 +1214,7 @@ func strands() -> int:
 
 
 const FAN: Array[int] = [1, 3, 4, 5, 7, 9, 9, 10, 11, 12, 13]          ## shots in one volley by how many side barrels
-const FAN_W: Array[float] = [0.0, 0.7, 1.0, 1.3, 1.8, 2.3, 2.6, 2.9, 3.2, 3.5, 3.8]    ## how wide they land 20 steps away
+const FAN_W: Array[float] = [0.0, 1.5, 2.0, 2.4, 2.7, 3.0, 3.2, 3.4, 3.6, 3.7, 3.8]    ## how wide they land 20 steps away
 
 
 func _volley(pack: float, fans: int, pairs: int) -> void:
@@ -1236,7 +1236,7 @@ func _volley(pack: float, fans: int, pairs: int) -> void:
 	var many := surge if surge_t > 0.0 else 1.0
 	for f in fans:
 		var a := (f - (fans - 1) * 0.5)
-		_shot(x + a * (0.24 if surge_t <= 0.0 else 0.32), rng.randf_range(-sc, sc), d * many / fans, r, p, k)
+		_shot(x + a * (0.40 if surge_t <= 0.0 else 0.36), rng.randf_range(-sc, sc), d * many / fans, r, p, k)
 		if sn > 0: sz[sn - 1] = -0.9 + absf(a) * 0.42 + (f % 2) * 0.12      # they fly like a flock, not in a flat line
 	var m: int = FAN[pairs]
 	var w: float = FAN_W[pairs] * (0.6 if stat("side_tight") > 0.0 else 1.0) / 20.0 * S.shot_v
@@ -1246,7 +1246,7 @@ func _volley(pack: float, fans: int, pairs: int) -> void:
 		_shot(x, a * w + rng.randf_range(-sc, sc), d * 0.5 * sqrt(many), r * 0.85, p, k)
 	if stat("shadow") > 0.0:
 		for f in fans:
-			_shot(clampf(-x, -2.6, 2.6) + (f - (fans - 1) * 0.5) * 0.21, rng.randf_range(-sc, sc), d * 0.33 * stat("shadow") * many / fans, r, p, k)
+			_shot(clampf(-x, -2.4, 2.4) + (f - (fans - 1) * 0.5) * 0.36, rng.randf_range(-sc, sc), d * 0.33 * stat("shadow") * many / fans, r, p, k)
 	if stat("doors") > 0.0:
 		for q in 6:
 			for e in 1 + int(stat("doors_extra")):

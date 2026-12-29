@@ -113,5 +113,9 @@ void fragment() {
 		o = mix(o, vec3(1.0, 0.50, 0.10) * (1.1 + 0.4 * beat_pulse()), crack);
 	}
 	float f = haze_amount(dist) * thin;
-	ALBEDO = mix(o, haze, f * (1.0 - own * 0.7));
+	// they come out of the dark: far away only eyes and flames, then a shape, then a face
+	float deep_in = smoothstep(21.0, 46.0, dist) * (1.0 - hero);
+	o *= 1.0 - 0.88 * deep_in * (1.0 - own);
+	o += own * o * 0.8 * deep_in;
+	ALBEDO = mix(o, haze * (1.0 - 0.75 * deep_in * (1.0 - own)), f * (1.0 - own * 0.8));
 }

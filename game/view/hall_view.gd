@@ -956,10 +956,20 @@ var _thick := 0.0
 var _show := 0.0           ## seconds left of the big dance after a perfect bell or a blaze
 
 
+const DYES := [["burn", 1], ["rot", 2], ["arc", 3], ["marks", 4], ["glass", 5]]
+
+
 func _draw_shots() -> void:
 	var m := sim.sn
 	var from := _barrel
 	var style := float(["chain", "rapid", "fan", "heavy", "lens"].find(gun_kind))
+	var dye_a := 0
+	var dye_b := 0
+	for q in DYES:      # what he picked shows in the color of his shots. The straight ones wear the first, the ones to the side the second
+		if sim.runes.has(q[0]):
+			if dye_a == 0: dye_a = q[1]
+			else: dye_b = q[1]
+	if dye_b == 0: dye_b = dye_a
 	var lone := lerpf(1.25, 0.9, smoothstep(6.0, 40.0, float(m)))      # a single shot is a fat bright bolt, a storm of them is made of thin ones
 	for i in m:
 		var b := i * 16
@@ -974,7 +984,7 @@ func _draw_shots() -> void:
 		_sbuf[b + 11] = minf(sim.sz[i], from.z)
 		_sbuf[b + 12] = 1.0 if sim.sk[i] == Sim.HIT_GIANT else 0.0
 		_sbuf[b + 13] = 1.0 if sim.surge_t > 0.0 else 0.0
-		_sbuf[b + 14] = style
+		_sbuf[b + 14] = style + 8.0 * (dye_a if absf(sim.svx[i]) < 0.8 else dye_b)
 		_sbuf[b + 15] = maxf(0.0, from.z - sim.sz[i])
 	shots.visible = m > 0
 	var area := 0.0
