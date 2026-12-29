@@ -3,7 +3,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_test_disabled, blen
 // Every number on screen in one draw. Letters come from textures/digits.png (4 x 4).
 // INSTANCE_CUSTOM: x = letters 1 and 2, y = letters 3 and 4, z = letter 5 + 16 * how many, w = color
 // Fixed numbers read their place from the model. Flying ones also keep their start time in it.
-global uniform float clock;
+#include "common.gdshaderinc"
 uniform sampler2D digits : source_color, filter_linear_mipmap;
 uniform bool flying = false;
 varying flat vec4 code;
@@ -25,7 +25,7 @@ void vertex() {
 		fade = 1.0 - smoothstep(0.55, 1.0, q);
 		if (q > 1.0 || q < 0.0) size = 0.0;
 	}
-	vec4 v = VIEW_MATRIX * vec4(at, 1.0);
+	vec4 v = VIEW_MATRIX * vec4(bent(at), 1.0);
 	// far numbers stay a little bigger than they should, so they can be read
 	float keep = 0.55 + 0.45 * clamp(-v.z / 13.0, 0.6, 2.1);
 	v.xy += VERTEX.xy * vec2(many * 0.54, 1.0) * size * keep;

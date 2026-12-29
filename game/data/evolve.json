@@ -1,0 +1,14 @@
+[
+  {"id": "grinder", "needs": ["side", "crank"], "name": "Organ Grinder", "text": "Seven barrels, a wall of shots", "mods": {"side": 2, "rate": 0.7}, "gun": "rapid"},
+  {"id": "carillon", "needs": ["side", "triple"], "name": "Carillon", "text": "Three horns that play a chord", "mods": {"side": 2, "burst": 1, "dmg": 6}, "gun": "fan"},
+  {"id": "storm", "needs": ["side", "arc"], "name": "Storm Choir", "text": "Lightning leaps through the crowd", "mods": {"arc": 3, "arc_dmg": 0.8}, "gun": "fan"},
+  {"id": "cannon2", "needs": ["heavy", "bore"], "name": "Bell Cannon", "text": "Shots as big as bells knock them back", "mods": {"dmg": 26, "radius": 1.6, "pierce": 2, "knock": 1}, "gun": "heavy"},
+  {"id": "hammer", "needs": ["heavy", "fourth"], "name": "Hammer Hour", "text": "Every 4th shot blows up", "mods": {"fourth_boom": 1, "dmg": 12}, "gun": "heavy"},
+  {"id": "bolt", "needs": ["heavy", "drill"], "name": "Steeple Bolt", "text": "Shots go through the whole hall", "mods": {"pierce": 9, "dmg": 16}, "gun": "lens"},
+  {"id": "glass2", "needs": ["ahead", "crank"], "name": "Burning Glass", "text": "A beam burns straight ahead", "mods": {"ray": 1}, "gun": "lens"},
+  {"id": "candles", "needs": ["arc", "crank"], "name": "Candle Storm", "text": "Every hit sets them alight", "mods": {"burn": 1.2, "arc": 1}, "gun": "rapid"},
+  {"id": "wicks", "needs": ["bore", "triple"], "name": "Roman Candle", "text": "Bursts that catch fire", "mods": {"burn": 1, "burst": 1, "radius": 0.4}, "gun": "heavy"},
+  {"id": "hook", "needs": ["drill", "arc"], "name": "Chain Hook", "text": "Hits jump and go through", "mods": {"arc": 2, "pierce": 2, "arc_dmg": 0.5}, "gun": "lens"},
+  {"id": "tower2", "needs": ["big", "heavy"], "name": "Walking Tower", "text": "+500 health, blocks hurt far less", "mods": {"hp": 500, "tough": 0.45, "dmg": 10}, "gun": "heavy"},
+  {"id": "needle", "needs": ["ahead", "drill"], "name": "Needle", "text": "+40 damage straight ahead", "mods": {"ahead": 40, "pierce": 3}, "gun": "lens"}
+]

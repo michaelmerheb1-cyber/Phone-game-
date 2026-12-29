@@ -3,8 +3,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, blend_add, depth_draw_nev
 // Rings, bursts, arcs, sparks and pools. Written once, then they play by themselves.
 // The model matrix holds: [0] start time, life, kind  [1] size, end x, end z  [2] color number, scroll at start, seed  [3] place
 // kinds: 0 burst facing you, 1 ring on the floor, 2 arc between two points, 3 glowing pool on the floor, 4 pillar of light, 5 small spark
-global uniform float clock;
-global uniform float scroll;
+#include "common.gdshaderinc"
 varying float q;
 varying flat int kind;
 varying flat vec3 col;
@@ -22,17 +21,17 @@ void vertex() {
 	vec4 v;
 	if (kind == 1 || kind == 3) {
 		float g = kind == 1 ? sqrt(clamp(q, 0.0, 1.0)) : min(1.0, q * 8.0);
-		v = VIEW_MATRIX * vec4(at + vec3(VERTEX.x, 0.0, -VERTEX.y) * size * 2.0 * g, 1.0);
+		v = VIEW_MATRIX * vec4(bent(at + vec3(VERTEX.x, 0.0, -VERTEX.y) * size * 2.0 * g), 1.0);
 	} else if (kind == 2) {
 		vec3 to = vec3(b.y, at.y, b.z);
 		vec3 dir = to - at;
 		vec3 s = normalize(cross(dir, vec3(0.0, 1.0, 0.3)) + vec3(0.0001));
-		v = VIEW_MATRIX * vec4(at + dir * (VERTEX.y + 0.5) + s * VERTEX.x * size, 1.0);
+		v = VIEW_MATRIX * vec4(bent(at + dir * (VERTEX.y + 0.5)) + s * VERTEX.x * size, 1.0);
 	} else if (kind == 4) {
-		v = VIEW_MATRIX * vec4(at + vec3(VERTEX.x * size, (VERTEX.y + 0.5) * 9.0, 0.0), 1.0);
+		v = VIEW_MATRIX * vec4(bent(at) + vec3(VERTEX.x * size, (VERTEX.y + 0.5) * 9.0, 0.0), 1.0);
 	} else {
 		float g = kind == 0 ? 0.35 + 0.65 * sqrt(clamp(q, 0.0, 1.0)) : 1.0;
-		v = VIEW_MATRIX * vec4(at, 1.0);
+		v = VIEW_MATRIX * vec4(bent(at), 1.0);
 		v.xy += VERTEX.xy * size * 2.0 * g;
 	}
 	if (q > 1.0 || q < 0.0) v = vec4(0.0, 0.0, 5.0, 1.0);

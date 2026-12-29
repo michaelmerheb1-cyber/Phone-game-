@@ -2,96 +2,143 @@ class_name Audio
 extends Node
 ## Sounds and the music clock. Everything on screen that moves in time reads `beat` from here.
 ## Swap a sound by replacing its file in game/sounds. Volumes are in data/sounds.json, music in data/music.json.
+## In a browser the page itself plays everything (web/page.html): less delay, and one steady clock.
 
 var beat := 0.0
-var bpm := 128.0
+var bpm := 120.0
 var on := true:
 	set(v):
 		on = v
 		if _js: _js.mute(not v)
 		AudioServer.set_bus_mute(0, not v)
+const ALSO := {"break": "die_big", "snuff": "flame", "spite": "flame"}
 var _def: Dictionary
 var _music: Dictionary
 var _players := {}
 var _last := {}
-var _layers: Array = []
+var _cue := ""
+var _songs := {}
 var _want := {}
 var _t := 0.0
 var _started := false
-var _js: JavaScriptObject          ## in a browser the page itself plays the sounds (web/page.html): less delay, and one steady clock
+var _note := 0
+var _note_t := 0.0
+var _js: JavaScriptObject
 
 
 func _ready() -> void:
 	_def = JSON.parse_string(FileAccess.get_file_as_string("res://data/sounds.json"))
 	_music = JSON.parse_string(FileAccess.get_file_as_string("res://data/music.json"))
 	bpm = _music.bpm
-	if OS.has_feature("web"): _js = JavaScriptBridge.get_interface("hordeAudio")
 	if OS.has_feature("web"):
-		if _js: _js.setup(60.0 / bpm * _music.beats)
+		_js = JavaScriptBridge.get_interface("hordeAudio")
 		return
+	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 	for k in _def:
 		var p := AudioStreamPlayer.new()
 		p.stream = load("res://sounds/%s.wav" % k)
-		p.volume_db = _def[k].db
 		p.max_polyphony = 3
 		add_child(p)
 		_players[k] = p
-	for l in _music.layers:
-		var p := AudioStreamPlayer.new()
-		var s: AudioStreamWAV = load("res://sounds/%s.wav" % l.file)
-		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		s.loop_begin = 0
-		s.loop_end = int(round(s.mix_rate * 60.0 / bpm * _music.beats))
-		p.stream = s
-		p.volume_db = -60.0
-		add_child(p)
-		_layers.append(p)
 
 
 ## Phones only allow sound after a touch, so this is called from the first button.
 func begin() -> void:
-	if _started: return
 	_started = true
-	for p in _layers: p.play()
-	beat = 0.0
+
+
+## Which piece of music plays: menu, hall, rush, boss or shop.
+func cue(c: String) -> void:
+	if c == _cue or not _started: return
+	_cue = c
+	_want.clear()
+	if _js:
+		_js.fresh()
+		_js.cue(c)
+		return
+	for k in _songs:
+		for p in _songs[k]: p.stop()
+	if not _songs.has(c):
+		var made := []
+		for l in _music.cues[c].layers:
+			var s: AudioStreamMP3 = load("res://sounds/%s.mp3" % l.file)
+			s.loop = true
+			s.bpm = bpm
+			s.beat_count = int(_music.beats + _music.pre * bpm / 60.0)
+			s.loop_offset = _music.pre
+			var p := AudioStreamPlayer.new()
+			p.stream = s
+			p.volume_db = -60.0
+			add_child(p)
+			made.append(p)
+		_songs[c] = made
+	for p in _songs[c]: p.play(_music.pre + fposmod(beat, 4.0) * 60.0 / bpm)
+
+
+## Gets the next piece ready, so it can start on time.
+func soon(c: String) -> void:
+	if _js: _js.soon(c)
 
 
 func play(k: String, amount := 1.0) -> void:
-	if not _started or not _def.has(k): return
+	if not _started: return
+	if k == "die":
+		_kills(int(amount))
+		return
+	k = ALSO.get(k, k)
+	if not _def.has(k): return
+	var pitch := 1.0
+	if k == "lamp": pitch = [1.0, 1.125, 1.333, 1.5, 1.778, 2.0][int(amount) % 6]
+	if k == "bell_perfect" and _js: _js.duck()
+	_one(k, minf(5.0, log(maxf(1.0, amount)) * 2.0) if k != "lamp" else 0.0, pitch)
+
+
+func _one(k: String, louder: float, pitch := 1.0) -> void:
 	var d: Dictionary = _def[k]
 	if _t - _last.get(k, -9.0) < d.gap: return
 	_last[k] = _t
+	pitch *= 1.0 + randf_range(-d.jitter, d.jitter)
 	if _js:
-		_js.play(k, d.db + minf(5.0, log(maxf(1.0, amount)) * 2.0), 1.0 + randf_range(-d.jitter, d.jitter))
+		_js.play(k, d.db + louder, pitch, d.has("first"))
 		return
 	if not _players.has(k): return
 	var p: AudioStreamPlayer = _players[k]
-	p.pitch_scale = 1.0 + randf_range(-d.jitter, d.jitter)
-	p.volume_db = d.db + minf(5.0, log(maxf(1.0, amount)) * 2.0)
+	p.pitch_scale = pitch
+	p.volume_db = d.db + louder
 	p.play()
+
+
+## Kills play a little tune: each one close after the last goes a note up.
+func _kills(n: int) -> void:
+	if n >= 7: _one("masskill", 0.0)
+	if _t - _note_t > 0.9: _note = 0
+	if _t - _note_t > 0.11:
+		_note_t = _t
+		var up: Array = [1, 2, 3, 4, 5, 4, 3, 5]
+		_one("kill%d" % up[_note % 8], 0.0, 1.0 if _note < 8 else 2.0 if _note % 16 < 4 else 1.0)
+		_note += 1
+	else: _one("die", minf(4.0, n), 1.0 + minf(0.4, _note * 0.02))
 
 
 ## level 0..1 decides how many layers of the music play. quiet turns it down behind menus.
 func tick(dt: float, level: float, quiet: bool) -> void:
 	_t += dt
 	beat += dt * bpm / 60.0
-	var at := -1.0
-	if _js: at = float(_js.at())
-	elif _started and _layers.size() and _layers[0].playing: at = _layers[0].get_playback_position()
-	if at >= 0.0:
-		var heard: float = at * bpm / 60.0
-		var len_: float = _music.beats
-		var off := fposmod(heard - beat + len_ * 0.5, len_) - len_ * 0.5
-		if absf(off) > 0.5: beat += off
-		else: beat += off * minf(1.0, dt * 1.5)
-	for i in _music.layers.size():
-		var l: Dictionary = _music.layers[i]
+	if _js:
+		var at := float(_js.at())
+		if at >= 0.0:
+			var off := at * bpm / 60.0 - beat
+			beat += off if absf(off) > 0.5 else off * minf(1.0, dt * 1.5)
+	if _cue == "": return
+	var layers: Array = _music.cues[_cue].layers
+	for i in layers.size():
+		var l: Dictionary = layers[i]
 		var want: float = l.db if level >= l.from else -60.0
-		if quiet: want = -22.0 if i <= 1 else -60.0
+		if quiet: want = l.db - 12.0 if i <= 1 else -60.0
 		if _js:
 			if _want.get(i) != want:
 				_want[i] = want
 				_js.layer(i, want)
 			continue
-		var p: AudioStreamPlayer = _layers[i]
-		p.volume_db = move_toward(p.volume_db, want, dt * (60.0 if want > p.volume_db else 30.0))
+		var p: AudioStreamPlayer = _songs[_cue][i]
+		p.volume_db = move_toward(p.volume_db, want, dt * (120.0 if want > p.volume_db else 40.0))

@@ -5,9 +5,17 @@ const WORTH := {"side": 9, "crank": 8, "heavy": 9, "arc": 9, "drill": 7, "triple
 
 
 static func steer(g: Sim, skill := 1.0) -> void:
+	# a sensible player rings when the crowd is close, mostly on the beat
+	if skill > 0.0 and g.bell >= 1.0:
+		var near := 0
+		for i in g.n:
+			if g.mz[i] > -8.0: near += 1
+		if (near >= 5 or g.boss_wind > 0.0) and (g.off_beat() < 0.15 if g.mseed[0] < skill * 0.9 else true): g.ring()
 	if skill <= 0.0:
 		g.tx = sin(g.time * 1.3) * Sim.HALF * 0.9
 		return
+	# half a player: looks away now and then, and only half reads the gates
+	if skill < 1.0 and sin(g.time * 0.9 + g.mseed[1] * 6.0) > skill * 1.6 - 0.4: return
 	# get out of a marked lane
 	var danger := false
 	for z in g.zones:
@@ -57,6 +65,7 @@ static func steer(g: Sim, skill := 1.0) -> void:
 
 static func _worth(g: Sim, gate: Dictionary, o) -> float:
 	if gate.kind == "surge": return o.m * o.s
+	if gate.kind == "rune" and not g.evolution_with(o).is_empty(): return 20.0
 	if gate.kind == "gem": return {"damage": 5, "rate": 5, "armor": 3, "healing": 2, "charge": 1}.get(o, 1)
 	return WORTH.get(o, 5) + g.runes.get(o, 0)
 

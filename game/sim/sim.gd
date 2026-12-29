@@ -6,19 +6,24 @@ extends RefCounted
 
 const HALF := 3.6          ## how far left or right the hero can walk
 const FAR := -52.0
-const MAX_M := 340         ## most monsters at once
+const MAX_M := 380         ## most monsters at once
 const MAX_S := 380         ## most shots at once
-const ROW := 1.0           ## space between rows of a wave
+const ROW := 1.15           ## space between rows of a wave
 const COL := 0.8
-const WALK := 3.0          ## how fast the hall moves past
-const BASE_RATE := 6.5
+const WALK := 4.2          ## how fast the hall moves past
+const BASE_RATE := 10.0
 const SHOT_SPEED := 40.0
-const BPM := 128.0
+const BPM := 120.0
+const PIECE := 8.0         ## the hall is laid in pieces this long
+const BOSS_K := 55         ## the piece where the boss waits
 const GOLD := 0.28
-static var RAMP := 0.85
-static var FILL := 0.13
-static var BOSS := 300.0
+static var RAMP := 32.0
+static var FILL := 0.14      ## share of empty places that hold one anyway, at the door
+static var FILL2 := 0.80     ## and what is added on the way to the boss
+static var BOSS := 60.0
+static var BOSS2 := 30.0
 static var FIRST := 16.0
+static var HURT := 1.25
 const GX := 9
 const GZ := 64
 
@@ -46,12 +51,15 @@ var dice := 1
 var revived := false
 var time := 0.0
 var beat_now := -1.0       ## the music's beat, set by the game. Tests leave it alone.
+var perks := {}            ## what the chosen keeper and the tower give
 var S := {}                ## the numbers that come out of runes, gems and items
 
 # ---- hall
 var phase := "walk"        ## walk, rush, boss, won, spare, keep, shop, door, dead
 var t := 0.0
-var length := 104.0
+var length := (BOSS_K * PIECE + 4.0) / WALK
+var dist := 0.0            ## how far the hero has walked down this hall
+var course: PackedStringArray = []   ## which hall piece lies where
 var plan: Array = []
 var rows: Array = []       ## rows of monsters still to come
 var row_t := 0.0
@@ -76,16 +84,21 @@ var bell := 0.0            ## 0..1
 var bell_on := 0.0         ## seconds left of ringing
 var bell_again := 0.0
 var auto_bell := true
-var flare := 0.0           ## 0..1
+var light := 0.35          ## how much of the hall is lit. Kills raise it, monsters that get past put it out
+var toll := 0              ## bells in a row rung right on the beat
+var rung := ""             ## how well the last ring was timed: weak, good, perfect
 var flare_on := 0.0
 var surge := 1.0
 var surge_t := 0.0
 var fire_t := 0.0
 var speed_t := 0.0
+var ray_t := 0.0
+var evolved := {}          ## evolved runes: id -> true
 var streak := 0
 var debt := 0.0
 var beam_t := 0.0
 var trail_t := 0.0
+var dark_t := 0.0
 var moth_t := 0.0
 var fired := 0             ## shots made this step, for sound and flash
 
@@ -115,6 +128,8 @@ var mpopk := PackedInt32Array()
 var mpush := PackedFloat32Array()
 var mshield := PackedFloat32Array()
 var mid := PackedInt32Array()
+var mstun := PackedFloat32Array()
+var mage := PackedFloat32Array()      ## seconds since it climbed out of the floor
 var _next_id := 1
 var boss := -1             ## place of the boss in the arrays
 var boss_id := 0
@@ -122,6 +137,8 @@ var boss_def := {}
 var boss_t := 0.0
 var boss_step := 0
 var boss_crowd := 2.0
+var boss_wind := 0.0       ## seconds left of a swing you can still break
+var boss_move := ""
 
 # ---- shots
 var sn := 0
@@ -166,7 +183,7 @@ func _resize_all() -> void:
 	mk.resize(MAX_M); ms.resize(MAX_M); mt.resize(MAX_M); mhit.resize(MAX_M); mseed.resize(MAX_M)
 	mburn.resize(MAX_M); mburnt.resize(MAX_M); mrot.resize(MAX_M); mrott.resize(MAX_M); mmarks.resize(MAX_M)
 	mecho.resize(MAX_M); mechot.resize(MAX_M); mpop.resize(MAX_M); mpopt.resize(MAX_M); mpopk.resize(MAX_M)
-	mpush.resize(MAX_M); mshield.resize(MAX_M); mid.resize(MAX_M)
+	mpush.resize(MAX_M); mstun.resize(MAX_M); mage.resize(MAX_M); mshield.resize(MAX_M); mid.resize(MAX_M)
 	sx.resize(MAX_S); sz.resize(MAX_S); svx.resize(MAX_S); sd.resize(MAX_S); sr.resize(MAX_S)
 	sp.resize(MAX_S); sl.resize(MAX_S); sk.resize(MAX_S)
 	_head.resize(GX * GZ); _nxt.resize(MAX_M * 12); _val.resize(MAX_M * 12)
@@ -189,10 +206,14 @@ func calc() -> void:
 		_add(m, DB.gem[id].mods, gems[id])
 	for id in items:
 		_add(m, DB.item[id].mods, items[id])
+	for id in evolved:
+		_add(m, DB.evolve[id].mods, 1)
+	for id in perks:
+		_add(m, perks[id], 1)
 	var g := func(k: String) -> float: return m.get(k, 0.0)
 	var rich := floorf(gold / 500.0)
 	var weight := maxf(0.0, g.call("weight"))
-	var slow := 100.0 / (100.0 + weight * 0.35)
+	var slow := 100.0 / (100.0 + weight * 0.62)
 	var armor: float = g.call("armor") + g.call("rich_armor") * rich
 	var trade: float = armor * minf(1.0, g.call("trade_skin"))
 	armor -= trade
@@ -200,7 +221,7 @@ func calc() -> void:
 	S.weight_now = weight
 	S.armor_now = armor
 	S.hp = maxf(60.0, roundf((1000.0 + g.call("hp") + embers * 10.0 + seals_ever * (10.0 + g.call("seal_hp"))) * maxf(0.2, 1.0 + g.call("hp_mul"))))
-	S.regen_now = (3.0 + g.call("regen") + g.call("rich_regen") * rich) * (1.0 + g.call("regen_mul"))
+	S.regen_now = (2.0 + g.call("regen") + g.call("rich_regen") * rich) * (1.0 + g.call("regen_mul"))
 	S.damage = (15.0 + g.call("dmg") + g.call("rich_dmg") * rich + weight * g.call("weight_dmg") + trade) * (1.0 + g.call("dmg_mul"))
 	S.firerate = BASE_RATE * (1.0 + g.call("rate") + g.call("rich_rate") * rich) * (1.0 + g.call("rate_mul")) * slow
 	S.steer = 13.0 * (1.0 + g.call("move")) * (1.0 if g.call("strong_back") > 0.0 else slow)
@@ -208,11 +229,11 @@ func calc() -> void:
 	S.shot_r = 0.16 * (1.0 + g.call("radius"))
 	S.shot_v = SHOT_SPEED * (1.0 + g.call("shot_speed")) * (0.55 if g.call("halo") > 0.0 else 1.0)
 	S.scatter = maxf(0.0, g.call("noise"))
-	S.bell_time_now = 14.0 / (1.0 + g.call("bell_cd"))
+	S.bell_time_now = 3.9 / (1.0 + g.call("bell_cd"))
 	S.bell_len = 2.5 + g.call("bell_time")
-	S.bell_hit = (60.0 + 5.0 * S.damage) * (1.0 + g.call("bell_dmg")) * (1.0 + g.call("toll"))
-	S.bell_far = 15.0 + 25.0 * minf(1.0, g.call("toll"))
-	S.flare_len = 4.0 + g.call("flare_time")
+	S.bell_hit = (10.0 + 1.5 * S.damage) * (1.0 + g.call("bell_dmg")) * (1.0 + g.call("toll"))
+	S.bell_far = 11.0 + 25.0 * minf(1.0, g.call("toll"))
+	S.flare_len = 6.0 + g.call("flare_time")
 	S.flare_kills = maxf(4.0, 14.0 * (1.0 - minf(0.7, g.call("flare_need"))))
 	S.goldx = maxf(0.1, 1.0 + g.call("gold"))
 
@@ -239,6 +260,16 @@ func add_gem(id: String) -> void:
 	_recalc_keep()
 
 
+## Two runes that belong together turn into one new thing the moment you hold both.
+func evolution_with(id: String) -> Dictionary:
+	if evolved.size() >= hall_no * 2: return {}
+	for e in DB.evolves:
+		if evolved.has(e.id) or not (id in e.needs): continue
+		var other: String = e.needs[0] if e.needs[1] == id else e.needs[1]
+		if runes.has(other): return e
+	return {}
+
+
 func _recalc_keep() -> void:
 	var was: float = S.hp
 	calc()
@@ -250,7 +281,7 @@ func _recalc_keep() -> void:
 func crowd_hp() -> float:
 	var h := FIRST * pow(2.0, mini(hall_no, 6) - 1)
 	if hall_no > 6: h *= pow(3.0, hall_no - 6)
-	return h * (1.0 + RAMP * minf(1.0, t / length))
+	return h * (1.0 + RAMP * pow(minf(1.0, t / length), 1.35))
 
 
 # ------------------------------------------------------------------ hall
@@ -267,7 +298,9 @@ func start_hall(id: String) -> void:
 	tx = 0.0
 	gates.clear(); drops.clear(); zones.clear(); pools.clear(); rows.clear(); burst_q.clear()
 	bell = 0.35
-	flare = 0.0
+	light = 0.35 + stat("start_light")
+	toll = 0
+	dist = 0.0
 	bell_on = 0.0
 	flare_on = 0.0
 	surge = 1.0
@@ -276,13 +309,38 @@ func start_hall(id: String) -> void:
 	stun = 0.0
 	dice += 1 + int(stat("dice"))
 	hp = minf(S.hp, hp + S.hp * 0.35)
-	plan = [[3.0, "rune"], [17.0, "gem"], [31.0, "rune"], [45.0, "rune"], [59.0, "gem"], [73.0, "rune"], [82.0, "surge"], [89.0, "rush"], [104.0, "boss"]]
+	_lay_course()
 	_queue_wave()
 	row_t = 0.0
-	# the first rows are already on their way, so nobody waits for the game to begin
-	for i in 14:
-		_spawn_row(FAR + 34.0 - i * ROW)
+	# the first rows are already close, so nobody waits for the game to begin
+	for i in 34:
+		_spawn_row(-13.0 - i * ROW)
 	ev("hall")
+
+
+const GATES := [[2, "rune"], [8, "gem"], [13, "rune"], [19, "rune"], [24, "surge"], [30, "rune"], [35, "gem"], [40, "rune"], [45, "surge"]]
+
+
+## The hall is a walk through a nave, over bridges and along open galleries. Gates stand where the floor splits.
+func _lay_course() -> void:
+	course.resize(BOSS_K + 14)
+	for k in course.size():
+		var p := "nave"
+		if (k >= 7 and k <= 14) or (k >= 27 and k <= 33) or (k >= 40 and k <= 46): p = "bridge"
+		elif k >= 15 and k <= 20: p = "gallery"
+		elif k >= 34 and k <= 39: p = "gallery2"
+		course[k] = p
+	plan = []
+	for g in GATES:
+		course[g[0]] = "navefork" if course[g[0]] == "nave" else "fork"
+		plan.append([maxf(0.0, (g[0] * PIECE + 4.0 - 58.0) / WALK), g[1], g[0] * PIECE + 4.0])
+	plan.append([(46 * PIECE) / WALK, "rush"])
+	plan.append([length, "boss"])
+
+
+func piece_at(z: float) -> String:
+	var k := int(floorf((dist - z) / PIECE))
+	return course[k] if k >= 0 and k < course.size() else "nave"
 
 
 func tier() -> int:
@@ -298,7 +356,7 @@ func _queue_wave() -> void:
 	for r in w.rows:
 		rows.append((r as String).reverse() if flip else r)
 	# breathing room, less of it later on
-	var gap := int(rng.randf_range(1.0, 3.5) * (1.4 - minf(1.0, t / length + (hall_no - 1) * 0.12)))
+	var gap := int(rng.randf_range(0.0, 2.6) * (1.3 - minf(1.0, t / length + (hall_no - 1) * 0.12)))
 	for i in gap:
 		rows.append(".........")
 
@@ -312,7 +370,7 @@ func _spawn_row(z: float) -> void:
 	for i in 9:
 		var ch := r[i]
 		# empty places fill up as the hall goes on
-		if ch == "." and rng.randf() < FILL * t / length + 0.05 * (hall_no - 1): ch = "c"
+		if ch == "." and rng.randf() < FILL + FILL2 * t / length + 0.05 * (hall_no - 1): ch = "c"
 		if ch == ".": continue
 		var id: String = LETTER.get(ch, "")
 		if ch == "s":
@@ -335,7 +393,7 @@ func spawn(k: int, px: float, pz: float, hp_mul := 1.0) -> int:
 	mhp[i] = maxf(1.0, roundf(crowd_hp() * d.hp * hp_mul))
 	mmax[i] = mhp[i]
 	mr[i] = d.radius; mv[i] = d.speed
-	mk[i] = k; ms[i] = S_WALK; mt[i] = 0.0; mhit[i] = 0.0
+	mk[i] = k; ms[i] = S_WALK; mt[i] = 0.0; mhit[i] = 0.0; mstun[i] = 0.0; mage[i] = 9.0
 	mseed[i] = rng.randf()
 	mburn[i] = 0.0; mburnt[i] = 0.0; mrot[i] = 0.0; mrott[i] = 0.0; mmarks[i] = 0
 	mecho[i] = 0.0; mechot[i] = 0.0; mpop[i] = 0.0; mpopt[i] = 0.0; mpopk[i] = 0
@@ -362,14 +420,14 @@ func _remove(i: int) -> void:
 	mk[i] = mk[j]; ms[i] = ms[j]; mt[i] = mt[j]; mhit[i] = mhit[j]; mseed[i] = mseed[j]
 	mburn[i] = mburn[j]; mburnt[i] = mburnt[j]; mrot[i] = mrot[j]; mrott[i] = mrott[j]; mmarks[i] = mmarks[j]
 	mecho[i] = mecho[j]; mechot[i] = mechot[j]; mpop[i] = mpop[j]; mpopt[i] = mpopt[j]; mpopk[i] = mpopk[j]
-	mpush[i] = mpush[j]; mshield[i] = mshield[j]; mid[i] = mid[j]
+	mpush[i] = mpush[j]; mstun[i] = mstun[j]; mage[i] = mage[j]; mshield[i] = mshield[j]; mid[i] = mid[j]
 	if boss == j: boss = i
 
 
 # ------------------------------------------------------------------ gates
 
-func _gate(kind: String) -> void:
-	var g := {"kind": kind, "z": -46.0, "used": false}
+func _gate(kind: String, at: float) -> void:
+	var g := {"kind": kind, "at": at, "z": dist - at, "used": false}
 	_fill_gate(g)
 	gates.append(g)
 	ev("gate")
@@ -390,9 +448,17 @@ func _fill_gate(g: Dictionary) -> void:
 	else:
 		pool = rune_pool()
 	g.l = pool[rng.randi() % pool.size()]
+	# now and then one side finishes something you already carry
+	if g.kind == "rune" and rng.randf() < 0.4:
+		var done: Array = pool.filter(func(q): return not evolution_with(q).is_empty())
+		if not done.is_empty(): g.l = done[rng.randi() % done.size()]
 	g.r = g.l
 	while g.r == g.l:
 		g.r = pool[rng.randi() % pool.size()]
+	if rng.randf() < 0.5:
+		var q = g.l
+		g.l = g.r
+		g.r = q
 
 
 ## Runes join as their hall is reached.
@@ -424,8 +490,11 @@ func _take(g: Dictionary) -> void:
 		add_gem(o)
 		ev("gem", x, 0.0, 0.0, o)
 	else:
+		var e := evolution_with(o)
+		if not e.is_empty(): evolved[e.id] = true
 		add_rune(o)
 		ev("rune", x, 0.0, 0.0, o)
+		if not e.is_empty(): ev("evolve", x, 0.0, 0.0, e.id)
 
 
 # ------------------------------------------------------------------ hurting
@@ -464,12 +533,13 @@ func _killed(i: int, kind: int) -> void:
 		gilts += 1
 		worth += minf(gilts, 60) * 0.1
 		if stat("greedy") > 0.0: _gild_near(px, pz)
-	worth *= S.goldx * streak_x() * (2.0 if phase == "rush" else 1.0)
+	worth *= S.goldx * streak_x() * (0.6 + 0.8 * light) * (2.0 if phase == "rush" else 1.0)
 	if stat("poor") > 0.0: worth *= 0.0 if crowd else 3.0
 	gold += worth
 	ev("die", px, pz, mr[i], mk[i])
 	if worth >= 6.0: ev("gold", px, pz, worth)
-	if pz > (-6.0 if stat("flare_reach") <= 0.0 else -11.0): _close_kill(px, pz)
+	_brighten((1.0 if crowd else 4.0) * (1.7 if pz > (-9.0 if stat("flare_reach") <= 0.0 else -16.0) else 1.0))
+	if pz > -7.0: _close_kill(px, pz)
 	if mrot[i] > 0.0:
 		for j in n:
 			if j != i and mhp[j] > 0.0 and absf(mx[j] - px) < 1.6 and absf(mz[j] - pz) < 1.6:
@@ -524,14 +594,21 @@ func _blast(px: float, pz: float, r: float, dmg: float, skip: int) -> void:
 		if dx * dx + dz * dz < (r + mr[j]) * (r + mr[j]): _hit(j, dmg, HIT_BLAST)
 
 
+static var GLOW := 0.003      ## light from one small kill
+static var DIM := 0.030        ## light lost when a small one gets past
+
+
+## Kills relight the hall. When all of it burns, the crowd goes wild and so does the gun.
+func _brighten(v: float) -> void:
+	if flare_on > 0.0 and stat("flare_stack") <= 0.0: return
+	light = minf(1.0, light + v * GLOW * 14.0 / S.flare_kills)
+	if light >= 1.0:
+		flare_on = minf(flare_on + S.flare_len, S.flare_len * (1.0 + stat("flare_stack")))
+		cool = 0.0
+		ev("flare")
+
+
 func _close_kill(px: float, pz: float) -> void:
-	if flare_on <= 0.0 or stat("flare_stack") > 0.0:
-		flare += 1.0 / S.flare_kills
-		if flare >= 1.0:
-			flare = 0.0
-			flare_on = minf(flare_on + S.flare_len, S.flare_len * (1.0 + stat("flare_stack")))
-			cool = 0.0
-			ev("flare")
 	if stat("pool") > 0.0 and pools.size() < 14:
 		pools.append({"x": px, "z": pz, "r": 0.9, "t": 2.5, "d": 8.0 * stat("pool") + S.damage * 0.5 * stat("pool"), "fire": false})
 
@@ -549,8 +626,9 @@ func armor() -> float:
 
 func hurt(raw: float, why := "") -> void:
 	if safe > 0.0 or phase == "won": return
+	raw *= 1.0 - stat("tough")
 	var a := armor()
-	var d := maxf(minf(raw, 1.0), raw - a)
+	var d := maxf(raw * 0.25, raw - a)
 	if stat("debt") > 0.0: debt += minf(raw, a) * 0.4 * stat("debt") * 4.0
 	hp -= d
 	ev("hurt", d, 0.0, 0.0, why)
@@ -597,9 +675,19 @@ func _strike_tough(dmg: float, reach: float) -> void:
 
 # ------------------------------------------------------------------ bell
 
-func ring() -> void:
+## How far the music is from the nearest beat, in beats: 0 is right on it.
+func off_beat() -> float:
+	var b := beat_now if beat_now >= 0.0 else time * BPM / 60.0
+	return absf(b - roundf(b))
+
+
+## Ring it right on the beat and it hits far harder, throws the crowd back and leaves it dazed.
+func ring(by_itself := false) -> void:
 	if bell < 1.0 or phase in ["won", "dead"]: return
 	bell = 0.0
+	var off := off_beat()
+	rung = "weak" if by_itself or off > 0.30 else ("perfect" if off <= 0.17 else "good")
+	toll = toll + 1 if rung == "perfect" else (toll if rung == "good" else 0)
 	_ring_now()
 	if stat("bell_twice") > 0.0: bell_again = 0.5
 
@@ -607,16 +695,28 @@ func ring() -> void:
 func _ring_now() -> void:
 	bell_on = S.bell_len
 	gold += stat("ring_gold")
-	ev("bell", S.bell_far)
-	var f: float = -S.bell_far
+	var power: float = {"weak": 0.45, "good": 1.0, "perfect": 1.7 + 0.25 * mini(toll, 6)}[rung]
+	var reach: float = S.bell_far * {"weak": 0.7, "good": 1.0, "perfect": 1.25 + 0.05 * mini(toll, 8)}[rung]
+	ev("bell", reach, power, toll, rung)
+	var f := -reach
 	var wide := 3.6 + 1.6 * stat("slam_wide")
 	for j in n:
 		if mhp[j] <= 0.0 or mz[j] < f: continue
-		if j == boss and mz[j] < f: continue
-		var d: float = S.bell_hit
+		var d: float = S.bell_hit * power * (1.0 - 0.45 * clampf(mz[j] / f, 0.0, 1.0))
 		if stat("slam") > 0.0 and mz[j] > -wide and absf(mx[j] - x) < wide: d += S.damage * 12.0 * stat("slam")
-		if j != boss: mpush[j] = 6.0 + 14.0 * stat("bell_push")
+		if j != boss:
+			mpush[j] = ({"weak": 4.0, "good": 9.0, "perfect": 14.0}[rung] + 10.0 * stat("bell_push")) * (1.0 if DB.monsters[mk[j]].part == "crowd" else 0.55)
+			if rung == "perfect": mstun[j] = maxf(mstun[j], 1.0)
 		_hit(j, d, HIT_BELL)
+	if rung == "perfect":
+		_brighten(4.0)
+		if boss >= 0 and boss_wind > 0.0:       # a bell on the beat breaks its swing
+			boss_wind = 0.0
+			boss_t = 2.6
+			mt[boss] = 0.0
+			mstun[boss] = 2.0
+			zones.clear()
+			ev("break")
 	if stat("loaded") > 0.0:
 		_shot(x, 0.0, S.damage * 45.0 * stat("loaded"), 1.1, 6 + int(stat("loaded_pierce")) * 2, HIT_GIANT)
 
@@ -643,6 +743,7 @@ func shot_damage() -> float:
 	var d: float = S.damage
 	if hp < S.hp * 0.5: d *= 1.0 + stat("low_dmg")
 	if stat("full_dmg") > 0.0 and hp >= S.hp * 0.98: d *= 1.0 + stat("full_dmg")
+	d *= 0.75 + 0.5 * light
 	if stat("wall") > 0.0:
 		d *= 1.0 + 0.9 * stat("wall") * maxf(stat("wall_mid"), clampf((absf(x) - 1.2) / 2.0, 0.0, 1.0))
 	return d
@@ -655,10 +756,10 @@ func _gun(dt: float) -> void:
 	if rate <= 0.0:
 		cool = maxf(cool, 0.0)
 		return
-	var pairs := int(stat("side")) + (int(stat("flare_side")) if flare_on > 0.0 else 0)
+	var pairs := mini(10, int(stat("side")) + (int(stat("flare_side")) if flare_on > 0.0 else 0))
 	var burst := int(stat("burst"))
 	var fans := 1 if surge_t <= 0.0 else mini(9, 3 + int(log(surge) / log(2.0)))
-	var per := (fans + pairs * 2) * (1 + burst) * (2 if stat("shadow") > 0.0 else 1) + (6 * (1 + int(stat("doors_extra"))) if stat("doors") > 0.0 else 0)
+	var per := (fans + FAN[pairs] - 1) * (1 + burst) * (2 if stat("shadow") > 0.0 else 1) + (6 * (1 + int(stat("doors_extra"))) if stat("doors") > 0.0 else 0)
 	# A phone can only draw so many shots. Past that, shots get stronger instead of more.
 	var life: float = 52.0 / S.shot_v
 	var room := mini(shot_cap, MAX_S) * 0.92 / life
@@ -678,6 +779,10 @@ func _gun(dt: float) -> void:
 			_volley(burst_q[i][1], burst_q[i][2], burst_q[i][3])
 			burst_q.remove_at(i)
 		i -= 1
+
+
+const FAN: Array[int] = [1, 3, 4, 5, 7, 9, 9, 10, 11, 12, 13]          ## shots in one volley by how many side barrels
+const FAN_W: Array[float] = [0.0, 0.7, 1.0, 1.3, 1.8, 2.3, 2.6, 2.9, 3.2, 3.5, 3.8]    ## how wide they land 20 steps away
 
 
 func _volley(pack: float, fans: int, pairs: int) -> void:
@@ -700,10 +805,12 @@ func _volley(pack: float, fans: int, pairs: int) -> void:
 	for f in fans:
 		var a := (f - (fans - 1) * 0.5)
 		_shot(x + a * 0.14, a * 3.4 + rng.randf_range(-sc, sc), d * many / fans, r, p, k)
-	var side_v := 1.4 if stat("side_tight") > 0.0 else 3.2
-	for q in pairs:
-		for s in [-1.0, 1.0]:
-			_shot(x + s * (0.34 + q * 0.2), s * (q + 1) * side_v + rng.randf_range(-sc, sc), d * 0.5 * sqrt(many), S.shot_r, p, HIT_SHOT)
+	var m: int = FAN[pairs]
+	var w: float = FAN_W[pairs] * (0.6 if stat("side_tight") > 0.0 else 1.0) / 20.0 * S.shot_v
+	for q in m:
+		var a := q / maxf(1.0, m - 1.0) * 2.0 - 1.0
+		if m % 2 == 1 and q == m / 2: continue
+		_shot(x + a * 0.3, a * w + rng.randf_range(-sc, sc), d * 0.5 * sqrt(many), r * 0.85, p, k)
 	if stat("shadow") > 0.0:
 		for f in fans:
 			_shot(-x, (f - (fans - 1) * 0.5) * 3.4 + rng.randf_range(-sc, sc), d * 0.33 * stat("shadow") * many / fans, r, p, k)
@@ -724,7 +831,8 @@ func _start_boss() -> void:
 		i = spawn(0, 0.0, -30.0)
 	boss = i
 	boss_id = mid[i]
-	mhp[i] = roundf(crowd_hp() * BOSS * float(boss_def.hp))
+	# half of its health is fixed, half follows your gun: a weak build has a longer fight, never an endless one
+	mhp[i] = roundf((crowd_hp() * BOSS + power() * BOSS2) * float(boss_def.hp))
 	mmax[i] = mhp[i]
 	mr[i] = 1.5
 	mv[i] = 0.0
@@ -735,6 +843,11 @@ func _start_boss() -> void:
 	ev("boss")
 
 
+## Damage a second if everything landed.
+func power() -> float:
+	return S.damage * S.firerate * (1.0 + 0.35 * (FAN[mini(10, int(stat("side")))] - 1)) * (1.0 + 0.8 * stat("burst")) * (1.0 + 0.6 * stat("fourth"))
+
+
 func _zone(px: float, w: float, warn: float, kind := "lane", delay := 0.0) -> void:
 	zones.append({"x": px, "w": w, "t": warn, "m": warn, "kind": kind, "wait": delay, "z": 0.0, "done": 0.0})
 
@@ -742,14 +855,18 @@ func _zone(px: float, w: float, warn: float, kind := "lane", delay := 0.0) -> vo
 func _boss_think(dt: float) -> void:
 	var angry := mhp[boss] < mmax[boss] * 0.5
 	mz[boss] = move_toward(mz[boss], -15.0, dt * 9.0)
-	mx[boss] = sin(t * 0.7) * 1.3
 	mt[boss] = maxf(0.0, mt[boss] - dt)
+	boss_wind = maxf(0.0, boss_wind - dt)
+	if mstun[boss] > 0.0:
+		mstun[boss] -= dt
+		return
+	mx[boss] += clampf(sin(t * 0.7) * 1.5 - mx[boss], -dt * 1.6, dt * 1.6)
 	boss_crowd -= dt
 	if boss_crowd <= 0.0:
 		boss_crowd = 3.4 if not angry else 2.6
-		for q in 5 + hall_no:
+		for q in 9 + 2 * hall_no:
 			var side := -1.0 if q % 2 == 0 else 1.0
-			var i := spawn(0, side * rng.randf_range(1.6, HALF - 0.2), -17.0 - rng.randf() * 3.0, 0.7)
+			var i := spawn(0, side * rng.randf_range(1.4, HALF - 0.2), -16.0 - rng.randf() * 6.0, 0.7)
 			if i >= 0 and rng.randf() < 0.05: mk[i] = DB.kind["gilt"]
 		if rng.randf() < 0.35: spawn(DB.kind["censer"], rng.randf_range(-2.6, 2.6), -18.0)
 	boss_t -= dt
@@ -757,9 +874,13 @@ func _boss_think(dt: float) -> void:
 	var moves: Array = boss_def.moves
 	var mv_: String = moves[boss_step % moves.size()]
 	boss_step += 1
-	boss_t = 2.5 if angry else 3.3
-	mt[boss] = 1.2
-	var warn := 0.95 if angry else 1.15
+	boss_t = 2.4 if angry else 3.2
+	# it always lands on a beat, so you can hear and see it coming
+	var bt := beat_now if beat_now >= 0.0 else time * BPM / 60.0
+	var warn := (ceilf(bt + (1.7 if angry else 2.2)) - bt) * 60.0 / BPM
+	mt[boss] = warn + 0.35
+	boss_move = mv_
+	boss_wind = warn
 	ev("windup", 0.0, 0.0, 0.0, mv_)
 	match mv_:
 		"pour": _zone(clampf(x, -HALF + 0.9, HALF - 0.9), 2.0, warn)
@@ -898,7 +1019,7 @@ func enter(id: String) -> void:
 
 ## How far into the dance the crowd is, 0 to 1.
 func dance() -> float:
-	return clampf((hall_no - 1) * 0.3 + t / length * 0.55 + (0.35 if phase == "rush" else 0.0), 0.0, 1.0)
+	return clampf((hall_no - 1) * 0.3 + 0.25 + t / length * 0.5 + (0.35 if phase == "rush" else 0.0) + (0.5 if flare_on > 0.0 else 0.0), 0.0, 1.0)
 
 
 func step(dt: float) -> void:
@@ -914,14 +1035,16 @@ func step(dt: float) -> void:
 		if won_t > 2.4: phase = "spare" if hall_id != "belfry" else "keep"
 		return
 	t += dt
+	if phase != "boss": dist += WALK * dt
 	while not plan.is_empty() and t >= plan[0][0]:
-		var what: String = plan.pop_front()[1]
+		var next: Array = plan.pop_front()
+		var what: String = next[1]
 		if what == "rush":
 			phase = "rush"
 			rows.clear()
 			ev("rush")
 		elif what == "boss": _start_boss()
-		else: _gate(what)
+		else: _gate(what, next[2])
 	_hero(dt)
 	_timers(dt)
 	_rows(dt)
@@ -934,15 +1057,29 @@ func step(dt: float) -> void:
 	_things(dt)
 
 
+const GAP := 1.05
+
+
 func _hero(dt: float) -> void:
 	var v: float = S.steer * (1.35 if speed_t > 0.0 else 1.0)
 	if stun <= 0.0: x = move_toward(x, clampf(tx, -HALF, HALF), v * dt)
+	for g in gates:       # the floor splits here
+		if g.z > -3.6 and g.z < 3.2: x = minf(x, -GAP) if x < 0.0 else maxf(x, GAP)
 
 
 func _timers(dt: float) -> void:
 	bell = minf(1.0, bell + dt / S.bell_time_now)
 	bell_on = maxf(0.0, bell_on - dt)
-	flare_on = maxf(0.0, flare_on - dt)
+	if flare_on > 0.0:
+		flare_on = maxf(0.0, flare_on - dt)
+		light = 1.0 if flare_on > 0.0 else 0.6
+	else: light = maxf(0.0, light - dt * 0.012)
+	if light <= 0.0 and phase != "won":       # in the dark, the dark bites
+		dark_t -= dt
+		if dark_t <= 0.0:
+			dark_t = 0.5
+			hurt(S.hp * 0.03 / (1.0 - minf(0.9, stat("tough"))), "dark")
+			if phase == "dead": return
 	fire_t = maxf(0.0, fire_t - dt)
 	speed_t = maxf(0.0, speed_t - dt)
 	if surge_t > 0.0:
@@ -955,7 +1092,15 @@ func _timers(dt: float) -> void:
 		var near := 0
 		for i in n:
 			if mz[i] > -9.0: near += 1
-		if near >= 6 or boss >= 0: ring()
+		if near >= 6 or boss >= 0: ring(true)
+	if stat("ray") > 0.0:
+		ray_t -= dt
+		if ray_t <= 0.0:
+			ray_t += 0.1
+			var burnt := shot_damage() * fire_rate() * 0.085 * stat("ray")
+			for i in n:
+				if mhp[i] > 0.0 and absf(mx[i] - x) < 0.42 + mr[i] and mz[i] > -42.0: _hit(i, burnt, HIT_BURN)
+			if phase == "won": return
 	if stat("debt") > 0.0 and debt > S.damage * 10.0:
 		_strike_tough(debt + S.damage * 10.0, 30.0)
 		debt = 0.0
@@ -994,13 +1139,13 @@ func _timers(dt: float) -> void:
 
 func _rows(dt: float) -> void:
 	if phase == "boss": return
-	if t > length - 5.0: return
+	if t > length - 4.0: return
 	row_t -= dt
 	if row_t > 0.0: return
-	row_t += ROW / (WALK + 2.2)
+	row_t += ROW / (WALK + 1.6)
 	if phase == "rush":
 		var r := ""
-		for i in 9: r += "c" if rng.randf() < 0.86 else ("g" if rng.randf() < 0.06 else ("b" if rng.randf() < 0.05 else "."))
+		for i in 9: r += "c" if rng.randf() < 0.80 else ("g" if rng.randf() < 0.06 else ("b" if rng.randf() < 0.05 else "."))
 		rows.append(r)
 	_spawn_row(FAR)
 
@@ -1034,6 +1179,8 @@ func _shots(dt: float) -> void:
 	var marks := stat("marks")
 	var echo := stat("echo")
 	var over := stat("overkill") > 0.0
+	var knock := stat("knock")
+	var boomer := stat("fourth_boom") > 0.0
 	var i := 0
 	while i < sn:
 		var pz := sz[i] - vz
@@ -1078,7 +1225,12 @@ func _shots(dt: float) -> void:
 								mmarks[m] = 0
 								ev("mark", mx[m], mz[m])
 								_hit(m, (60.0 + d * 3.0) * marks * (1.0 + 1.5 * stat("marks_big")), HIT_STRIKE)
+						if knock > 0.0 and m != boss: mpush[m] = maxf(mpush[m], 5.0 * knock)
+						var bang := boomer and sk[i] == HIT_GIANT
 						_hit(m, d, sk[i])
+						if bang:
+							ev("boom", px, mz[m], 1.9)
+							_blast(px, mz[m], 1.9, d * 0.6, m)
 						if arc > 0 and mhp[m] >= 0.0: _arc(m, d * 0.5 * (1.0 + stat("arc_dmg")), arc)
 						sl[i] = mid[m]
 						if over and d > had: sd[i] = d - had
@@ -1119,7 +1271,12 @@ func _monsters(dt: float) -> void:
 	# the crowd steps on the beat once it starts to dance
 	var beat := beat_now if beat_now >= 0.0 else time * BPM / 60.0
 	var dn := dance()
-	var pulse := 1.0 + dn * 0.9 * (maxf(0.0, cos(beat * TAU)) * 2.0 - 0.64)
+	var f := fposmod(beat, 1.0)
+	var hop := 0.0 if f < 0.10 or f > 0.64 else 3.70 * pow(sin((f - 0.10) / 0.54 * PI), 2.0)
+	var pulse := lerpf(1.0, hop, 0.45 + 0.55 * dn)
+	var splits: Array = []
+	for g in gates:
+		if g.z > -48.0 and g.z < 3.5: splits.append(g.z)
 	var walk := WALK if phase != "boss" else 0.0
 	var body: float = S.body
 	var i := 0
@@ -1174,6 +1331,11 @@ func _monsters(dt: float) -> void:
 		var kind := mk[i]
 		var v := mv[i] * (pulse if ms[i] == S_WALK else 1.0) + walk
 		if kind > 2: v = _act(i, v, dt)
+		mage[i] += dt
+		if mage[i] < 0.6: v = walk
+		if mstun[i] > 0.0:
+			mstun[i] -= dt
+			v = walk
 		if mpush[i] > 0.0:
 			v -= mpush[i]
 			mpush[i] = maxf(0.0, mpush[i] - dt * 26.0)
@@ -1182,6 +1344,8 @@ func _monsters(dt: float) -> void:
 		# close monsters lean toward the hero
 		if pz > -8.0 and pz < 0.3 and ms[i] != S_HIDE:
 			mx[i] += clampf(x - mx[i], -1.0, 1.0) * dt * 0.9
+		for g in splits:
+			if absf(pz - g) < 3.6 and absf(mx[i]) < 1.0: mx[i] = move_toward(mx[i], 1.05 if mx[i] > 0.0 or (mx[i] == 0.0 and mseed[i] > 0.5) else -1.05, dt * 5.0)
 		if pz > -mr[i] - 0.45 and pz < 0.7 and absf(mx[i] - x) < mr[i] + body:
 			_touch(i)
 			if phase == "dead": return
@@ -1218,7 +1382,7 @@ func _act(i: int, v: float, dt: float) -> float:
 				ev("raise", mx[i], mz[i])
 				for q in 3:
 					var j := spawn(0, clampf(mx[i] + (q - 1) * 0.9, -HALF, HALF), mz[i] + 1.3, 0.8)
-					if j >= 0: mhit[j] = 1.0
+					if j >= 0: mage[j] = 0.0
 		"rally":
 			mt[i] += dt
 			if mt[i] > 2.0:
@@ -1244,13 +1408,14 @@ func _act(i: int, v: float, dt: float) -> float:
 
 func _touch(i: int) -> void:
 	var d: Dictionary = DB.monsters[mk[i]]
-	var dmg := minf(mhp[i], S.hp * 0.6)
+	# what is left of it decides how hard it hits
+	var dmg: float = d.hurt * HURT * (0.45 + 0.55 * clampf(mhp[i] / mmax[i], 0.0, 1.0)) * (1.0 + 0.45 * (hall_no - 1))
 	ev("die", mx[i], mz[i], mr[i], mk[i])
 	ev("block", mx[i], mz[i], dmg)
 	if d.get("act", "") == "stun" and stat("no_stun") <= 0.0: stun = 0.7
 	kills += 1
-	# blocking still counts as stopping it, so the streak and the gold are yours
-	streak += 1
+	streak = maxi(0, streak - 5)
+	_brighten(0.5)
 	gold += d.gold * GOLD * S.goldx * streak_x()
 	if d.get("drop", "") == "gem": drops.append({"kind": "gem", "id": DB.gems[int(mseed[i] * 4.999)].id, "x": mx[i], "z": -1.0})
 	elif d.get("drop", "") == "seal": drops.append({"kind": "seal", "id": "", "x": mx[i], "z": -1.0})
@@ -1264,6 +1429,8 @@ func _pass(i: int) -> void:
 	if DB.monsters[mk[i]].part != "helper":
 		if streak >= 40: ev("miss", mx[i], mz[i])
 		streak = maxi(0, streak - 12)
+		if flare_on <= 0.0: light = maxf(0.0, light - DIM * (1.0 if DB.monsters[mk[i]].part in ["crowd", "bonus"] else 3.0) * (1.0 - minf(0.8, stat("keep_light"))))
+		ev("snuff", mx[i], mz[i])
 		if stat("magnet") > 0.0: gold += DB.monsters[mk[i]].gold * GOLD * stat("magnet")
 	_remove(i)
 
@@ -1302,16 +1469,17 @@ func _things(dt: float) -> void:
 	var i := gates.size() - 1
 	while i >= 0:
 		var g: Dictionary = gates[i]
-		g.z += (walk + 4.2) * dt
+		g.z = dist - g.at
 		if not g.used and g.z > -0.3:
 			g.used = true
+			g.took = 0 if x < 0.0 else 1
 			_take(g)
 		if g.z > 3.0: gates.remove_at(i)
 		i -= 1
 	i = drops.size() - 1
 	while i >= 0:
 		var d: Dictionary = drops[i]
-		d.z += (walk + 2.6) * dt
+		d.z += (walk + 1.6) * dt
 		if d.z > -9.0: d.x = move_toward(d.x, x, dt * 7.0)
 		if d.z > -0.6 and absf(d.x - x) < 1.4:
 			drops.remove_at(i)
@@ -1352,7 +1520,7 @@ func _things(dt: float) -> void:
 				z.done = 0.35
 				ev("slam", z.x, z.w, 0.0, z.kind)
 				if absf(x - z.x) < z.w * 0.5 + 0.1 and not (stat("no_burn") > 0.0 and z.kind == "lane" and boss_def.id == "candlemaker"):
-					hurt(S.hp * 0.2 + crowd_hp() * 1.6, boss_def.id)
+					hurt(S.hp * 0.12 + 170.0 * HURT, boss_def.id)
 					if phase == "dead": return
 		else:
 			z.done -= dt

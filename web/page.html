@@ -23,46 +23,72 @@ addEventListener('error', fail); addEventListener('unhandledrejection', fail);
 
 // ---------- sounds: the game asks, the page plays
 const hordeAudio = window.hordeAudio = (() => {
-	const names = /*SOUNDS*/[], layers = /*LAYERS*/[];
-	const AC = window.AudioContext || window.webkitAudioContext;
-	let ctx, master, start = -1, loop = 15, muted = false;
-	const buf = {}, gains = [], want = [];
-	const get = async n => { try { const r = await fetch('sounds/' + n + '.wav'); buf[n] = await ctx.decodeAudioData(await r.arrayBuffer()) } catch (e) { console.warn('sound', n, e) } };
+	const defs = /*SOUNDS*/{}, music = /*MUSIC*/{ cues: {}, pre: 1, beats: 64, bpm: 120 };
+	const AC = window.AudioContext || window.webkitAudioContext, bar = 240 / music.bpm, long = music.beats * 60 / music.bpm;
+	let ctx, master, song, start = -1, muted = false, cue = '', playing = null, want = {}, voices = 0;
+	const buf = {}, packed = {}, decoding = {};
 	const lin = db => db <= -59 ? 0 : 10 ** (db / 20);
+	const grab = (n, ext) => packed[n] ??= fetch('sounds/' + n + ext).then(r => r.arrayBuffer()).catch(e => { delete packed[n]; throw e });
+	const load = (n, ext) => buf[n] ? Promise.resolve(buf[n]) : decoding[n] ??= grab(n, ext).then(b => ctx.decodeAudioData(b.slice(0))).then(b => buf[n] = b).catch(e => console.warn('sound', n, e)).finally(() => delete decoding[n]);
+	const files = c => (music.cues[c]?.layers || []).map(l => l.file);
+	const ready = c => Promise.all(files(c).map(n => load(n, '.mp3')));
 	async function begin() {
 		try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
 		if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return }
 		if (!AC) return;
 		ctx = new AC({ latencyHint: 'interactive' });
 		ctx.resume().catch(() => {});
-		const squash = ctx.createDynamicsCompressor();
-		squash.threshold.value = -14; squash.ratio.value = 6;
+		const limit = ctx.createDynamicsCompressor();
+		limit.threshold.value = -5; limit.ratio.value = 16; limit.knee.value = 4; limit.attack.value = .003; limit.release.value = .16;
 		master = ctx.createGain(); master.gain.value = muted ? 0 : 1;
-		master.connect(squash); squash.connect(ctx.destination);
-		names.forEach(get);
-		await Promise.all(layers.map(get));
-		start = ctx.currentTime + 0.1;
-		layers.forEach((n, i) => {
-			if (!buf[n]) return;
-			const s = ctx.createBufferSource(), g = ctx.createGain();
-			s.buffer = buf[n]; s.loop = true; s.loopEnd = loop; g.gain.value = lin(want[i] ?? -60);
-			s.connect(g); g.connect(master); s.start(start); gains[i] = g;
-		});
+		song = ctx.createGain(); song.connect(master);
+		master.connect(limit); limit.connect(ctx.destination);
+		for (const n of ['click', 'bell', 'rune', 'shot']) load(n, '.wav');
+		if (cue) { const c = cue; cue = ''; api.cue(c) }
+		for (const n in defs) await load(n, '.wav');       // one after another, so nothing stutters
 	}
 	for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, begin, true);
 	document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume().catch(() => {}) });
-	return {
-		setup(s) { loop = s },
+	const api = {
 		mute(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .03) },
-		play(n, db, rate) {
-			if (!ctx || muted || !buf[n]) return;
+		play(n, db, rate, first) {
+			if (!ctx || muted || !buf[n] || voices >= (first ? 16 : 12)) return;
 			const s = ctx.createBufferSource(), g = ctx.createGain();
 			s.buffer = buf[n]; s.playbackRate.value = rate; g.gain.value = lin(db);
-			s.connect(g); g.connect(master); s.start();
+			s.connect(g); g.connect(master); voices++; s.onended = () => { voices--; g.disconnect() }; s.start();
 		},
-		layer(i, db) { want[i] = db; if (gains[i]) gains[i].gain.setTargetAtTime(lin(db), ctx.currentTime, .25) },
-		at() { return start < 0 || ctx.currentTime < start ? -1 : (ctx.currentTime - start - (ctx.outputLatency || ctx.baseLatency || 0) + loop) % loop }
+		/// change the music on the next bar line; every cue has the same tempo, so the beat never breaks
+		cue(c) {
+			if (c === cue || !music.cues[c]) return;
+			cue = c;
+			if (!ctx) return;
+			ready(c).then(() => {
+				if (cue !== c) return;
+				const now = ctx.currentTime;
+				if (start < 0) start = now + .12;
+				const at = now < start ? start : start + Math.ceil((now + .06 - start) / bar) * bar, old = playing, mine = { gains: [], srcs: [] };
+				for (const [i, l] of music.cues[c].layers.entries()) {
+					const b = buf[l.file], s = ctx.createBufferSource(), g = ctx.createGain();
+					if (!b) continue;
+					const pre = music.pre + (b.duration > 34.01 && b.duration > long + 2.02 ? .0251 : 0);
+					s.buffer = b; s.loop = true; s.loopStart = pre; s.loopEnd = pre + long;
+					g.gain.value = lin(want[i] ?? (l.from > 0 ? -60 : l.db));
+					s.connect(g); g.connect(song); s.start(at, pre); mine.gains[i] = g; mine.srcs.push(s);
+				}
+				if (old) { for (const g of old.gains) g?.gain.setTargetAtTime(0, at, .05); for (const s of old.srcs) s.stop(at + .5) }
+				playing = mine;
+				// what is not playing and not next is let go, it can be unpacked again
+				setTimeout(() => { for (const k in music.cues) if (k !== cue && k !== 'hall') for (const n of files(k)) if (!files(cue).includes(n) && k !== soon) delete buf[n] }, 4000);
+			});
+		},
+		soon(c) { soon = c; if (ctx) ready(c) },
+		layer(i, db) { want[i] = db; playing?.gains[i]?.gain.setTargetAtTime(lin(db), ctx.currentTime, .3) },
+		fresh() { want = {} },
+		duck() { if (song) { const t = ctx.currentTime; song.gain.cancelScheduledValues(t); song.gain.setTargetAtTime(.62, t, .015); song.gain.setTargetAtTime(1, t + .5, .35) } },
+		at() { return start < 0 || ctx.currentTime < start ? -1 : ctx.currentTime - start - (ctx.outputLatency || ctx.baseLatency || 0) }
 	};
+	let soon = '';
+	return api;
 })();
 for (const e of ['touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(e, x => x.preventDefault(), { passive: false });
 </script>

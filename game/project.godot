@@ -48,15 +48,43 @@ scroll={
 "type": "float",
 "value": 0.0
 }
+lit={
+"type": "float",
+"value": 0.4
+}
+party={
+"type": "float",
+"value": 0.0
+}
+bend={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+hero_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+lamp_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lamp_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lamp_c={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 hall_light={
 "type": "color",
-"value": Color(1, 0.58, 0.25, 1)
+"value": Color(1, 0.6, 0.26, 1)
+}
+hall_night={
+"type": "color",
+"value": Color(0.16, 0.17, 0.42, 1)
 }
 hall_fog={
 "type": "color",
 "value": Color(0.1, 0.03, 0.02, 1)
-}
-heat={
-"type": "float",
-"value": 0.0
 }

@@ -1,46 +1,64 @@
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
-// Walls, floor, gates and props. Light comes from the candles on the walls and breathes with the music.
-global uniform float beat;
-global uniform float dance;
-global uniform float heat;
-global uniform vec4 hall_light : source_color;
-global uniform vec4 hall_fog : source_color;
-uniform vec4 tint : source_color = vec4(1.0);
-uniform float bay = 6.0;
-uniform float painted = 0.0;
-uniform float lamps = 1.0;
-uniform sampler2D skin : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
-varying vec3 w;
-varying vec3 wn;
-varying float lamp;
-varying float prop;
+// The hall itself. Lamp light, open air and moonlight were worked out per corner by tools/sculpt/hall.py (COLOR).
+// CUSTOM0.x = kind: 0 stone, 1 keeps its color, 3 swings, 4 flame, 5 glass.   INSTANCE_CUSTOM.x = are this piece's lamps burning
+#include "common.gdshaderinc"
+uniform sampler2D skin : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec4 stone : source_color = vec4(1.0);
+varying vec4 v_light;
+varying vec3 v_w;
+varying vec3 v_n;
+varying float v_kind;
+varying float v_on;
+varying vec3 v_move;
 
 void vertex() {
-	prop = painted * step(0.5, UV2.x);
-	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	float dz = VERTEX.z - bay * 0.5;
-	float dz2 = VERTEX.z + bay * 0.5;
-	float near = min(dz * dz, dz2 * dz2);
-	float dx = abs(VERTEX.x) - 4.1;
-	float dy = VERTEX.y - 2.2;
-	lamp = lamps / (1.0 + near * 0.7 + dx * dx * 0.42 + dy * dy * 0.12);
+	v_kind = CUSTOM0.x;
+	v_on = INSTANCE_CUSTOM.x;
+	vec3 p = VERTEX;
+	if (v_kind > 2.5 && v_kind < 3.5) {          // bells and chains sway from high up
+		float a = sin(clock * 0.9 + MODEL_MATRIX[3].z) * 0.045 + dance * 0.05 * sin(beat * PI);
+		p.x += (14.0 - p.y) * a;
+	}
+	if (v_kind > 3.5 && v_kind < 4.5) {
+		float up = 1.0 - fract(UV.y * 8.0);
+		p.x += sin(clock * 9.0 + p.z * 13.0 + MODEL_MATRIX[3].z) * 0.03 * step(UV.y, 0.2);
+		p.y = mix(p.y, p.y + 0.10 * beat_pulse(), step(UV.y, 0.2));
+	}
+	vec3 w = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
+	v_w = w;
+	v_n = NORMAL * vec3(sign(MODEL_MATRIX[0].x), 1.0, 1.0);
+	v_light = COLOR;
+	v_move = moving_light(w, v_n);
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(bent(w), 1.0);
 }
 
 void fragment() {
 	vec4 paint = texture(skin, UV);
-	float glow = max(1.0 - COLOR.a, 1.0 - paint.a);
-	vec3 c = COLOR.rgb * mix(tint.rgb, vec3(1.0), prop) * paint.rgb;
-	float pulse = pow(1.0 - fract(beat), 2.0);
-	vec3 n = normalize(wn);
-	float key = 0.3 + 0.4 * max(0.0, n.y) + 0.2 * max(0.0, n.z) + 0.1 * abs(n.x);
-	vec3 lit = c * key * mix(mix(1.5, 0.95, painted), 2.4, prop);
-	lit += c * hall_light.rgb * lamp * (mix(1.7, 2.1, painted) + 0.7 * pulse * dance) * (1.0 - prop * 0.6);
-	lit += c * hall_light.rgb * heat * 0.8 * smoothstep(-16.0, 0.0, w.z);
-	lit *= 0.55 + 0.45 * smoothstep(11.0, 1.0, w.y);
-	vec3 fire = mix(hall_light.rgb * 1.5, paint.rgb * mix(vec3(1.0), hall_light.rgb * 1.5, 0.35) * 1.3, painted) * (1.0 + 0.4 * pulse * dance);
-	lit = mix(lit, fire, glow);
-	float f = smoothstep(10.0, 54.0, -w.z) * (1.0 - glow * 0.5);
-	ALBEDO = mix(lit, hall_fog.rgb, f);
+	vec3 to = bent(v_w) - CAMERA_POSITION_WORLD;
+	float dist = length(to);
+	vec3 haze = haze_color(to / dist);
+	float f = haze_amount(dist);
+	if (v_kind > 3.5 && v_kind < 4.5) {
+		if (1.0 - paint.a < 0.35 || v_on < 0.02) discard;
+		ALBEDO = mix(paint.rgb * vec3(1.35, 1.15, 0.9), haze, f * 0.4);
+	} else {
+		vec3 c = paint.rgb * mix(stone.rgb, vec3(1.0), step(0.5, v_kind));
+		float own = 1.0 - paint.a;
+		float air = v_light.g * v_light.g;
+		vec3 night = hall_night.rgb * mix(1.0, 0.75, lit);
+		vec3 l = night * (0.28 + 0.62 * air) + night * vec3(1.1, 1.35, 1.7) * v_light.b * 1.15;
+		float glowing = v_on * (1.0 + 0.22 * beat_pulse() * (0.3 + dance) + 0.5 * party * beat_pulse());
+		l += hall_light.rgb * (v_light.r * 2.1 * glowing + air * 0.16 * lit);
+		l += v_move * (0.3 + 0.5 * v_light.g);
+		c = c * c * (1.4 - 0.4 * c) * 1.15;      // deeper paint, so light has something to do
+		c *= l;
+		c = c / (1.0 + 0.32 * c);
+		if (v_kind > 4.5) c = paint.rgb * own * mix(vec3(0.9, 1.0, 1.25), vec3(1.0), lit) * (0.85 + 0.5 * party * beat_pulse());
+		else c = mix(c, paint.rgb * vec3(1.5, 1.25, 0.95), own * v_on);
+		// chasms fall away into dark
+		c *= smoothstep(-9.0, -0.4, v_w.y);
+		haze *= mix(0.55, 1.0, smoothstep(-14.0, 0.0, v_w.y));
+		ALBEDO = mix(c, haze, f * (1.0 - own * v_on * 0.55));
+	}
 }

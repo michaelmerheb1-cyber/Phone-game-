@@ -11,12 +11,14 @@ print("\n".join(bad) or "exported")
 shutil.copy(out / "engine.wasm", page / "engine.wasm")
 shutil.copy(out / "engine.pck", page / f"game.{ext}")
 sounds = json.loads((root / "game/data/sounds.json").read_text())
-music = [l["file"] for l in json.loads((root / "game/data/music.json").read_text())["layers"]]
-for n in [*sounds, *music]: shutil.copy(root / f"game/sounds/{n}.wav", page / "sounds")
+music = json.loads((root / "game/data/music.json").read_text())
+for n in sounds: shutil.copy(root / f"game/sounds/{n}.wav", page / "sounds")
+for c in music["cues"].values():
+    for l in c["layers"]: shutil.copy(root / f"game/sounds/{l['file']}.mp3", page / "sounds")
 js = (out / "engine.js").read_text().replace("</script", "<\\/script")
 sizes = {f.name: f.stat().st_size for f in page.glob("*.*")}
 h = (root / "web/page.html").read_text()
-for k, v in {"/*SOUNDS*/[]": json.dumps(list(sounds)), "/*LAYERS*/[]": json.dumps(music), "/*SIZES*/{}": json.dumps(sizes), "game.PACK": f"game.{ext}", "/*ENGINE*/": js}.items(): h = h.replace(k, v)
+for k, v in {"/*SOUNDS*/{}": json.dumps({k: 1 for k in sounds}), "/*MUSIC*/{ cues: {}, pre: 1, beats: 64, bpm: 120 }": json.dumps(music), "/*SIZES*/{}": json.dumps(sizes), "game.PACK": f"game.{ext}", "/*ENGINE*/": js}.items(): h = h.replace(k, v)
 (page / "index.html").write_text(h)
 for f in sorted(page.rglob("*")):
     if f.is_file() and f.parent == page: print(f.name, f.stat().st_size)

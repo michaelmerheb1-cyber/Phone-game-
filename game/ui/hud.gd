@@ -144,9 +144,9 @@ func _draw() -> void:
 	_bell(b + Vector2(0, 2), 21.0 * k, Color("#3a160c"))
 	_bell(b, 20.0 * k, Color("#ffe39a") if sim.bell >= 1.0 else Color("#d8ab78"))
 	var f := Vector2(w - 56, h - 158)
-	if sim.flare > 0.02 or sim.flare_on > 0.0:
+	if sim.light > 0.02 or sim.flare_on > 0.0:
 		draw_circle(f, 18, Color("#1d0d0bcc"))
-		var fl: float = sim.flare_on / maxf(0.1, sim.S.flare_len) if sim.flare_on > 0.0 else sim.flare
+		var fl: float = sim.flare_on / maxf(0.1, sim.S.flare_len) if sim.flare_on > 0.0 else sim.light
 		draw_arc(f, 15, -PI * 0.5, -PI * 0.5 + TAU * clampf(fl, 0.0, 1.0), 26, Color("#ffe14a") if sim.flare_on > 0.0 else Kit.FIRE, 6, true)
 		draw_circle(f, 6 + (2.0 * sin(clock * 20.0) if sim.flare_on > 0.0 else 0.0), Kit.FIRE)
 	# surge

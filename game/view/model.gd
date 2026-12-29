@@ -1,0 +1,100 @@
+class_name Model
+extends RefCounted
+## Reads the .bin models that tools/sculpt makes: meshes, bones and finished poses.
+
+static var _have := {}
+var head := {}
+var mesh := {}                ## near, far
+var clip := {}                ## name -> [first frame, frames, loops, beats]
+var bones: ImageTexture
+var skin: Texture2D
+var skin_far: Texture2D
+var _m := PackedFloat32Array()
+var _bones := 0
+
+
+static func get_(name: String) -> Model:
+	if not _have.has(name): _have[name] = Model.new(name)
+	return _have[name]
+
+
+static func exists(name: String) -> bool:
+	return FileAccess.file_exists("res://models/%s.bin" % name)
+
+
+func _init(name: String) -> void:
+	var raw := FileAccess.get_file_as_bytes("res://models/%s.bin" % name)
+	var n := raw.decode_u32(0)
+	head = JSON.parse_string(raw.slice(4, 4 + n).get_string_from_utf8())
+	var at := 4 + n
+	for k in head.meshes:
+		var d: Array = head.meshes[k]
+		mesh[k] = _mesh(raw.slice(at + int(d[0]), at + int(d[0]) + int(d[1]) * 40).to_float32_array(), raw.slice(at + int(d[2]), at + int(d[2]) + int(d[3]) * 4).to_int32_array())
+	_bones = head.bones.size()
+	for c in head.clips: clip[c[0]] = [int(c[1]), int(c[2]), bool(c[3]), float(c[4])]
+	if int(head.frames) > 0:
+		var b := raw.slice(at + int(head.anim), at + int(head.anim) + int(head.frames) * _bones * 48)
+		_m = b.to_float32_array()
+		bones = ImageTexture.create_from_image(Image.create_from_data(_bones * 3, int(head.frames), false, Image.FORMAT_RGBAF, b))
+	if ResourceLoader.exists("res://textures/%s.png" % name): skin = load("res://textures/%s.png" % name)
+	skin_far = load("res://textures/%s_far.png" % name) if ResourceLoader.exists("res://textures/%s_far.png" % name) else skin
+
+
+func _mesh(v: PackedFloat32Array, t: PackedInt32Array) -> ArrayMesh:
+	var n := v.size() / 10
+	var p := PackedVector3Array(); p.resize(n)
+	var q := PackedVector3Array(); q.resize(n)
+	var u := PackedVector2Array(); u.resize(n)
+	var w := PackedVector2Array(); w.resize(n)
+	for i in n:
+		var b := i * 10
+		p[i] = Vector3(v[b], v[b + 1], v[b + 2])
+		q[i] = Vector3(v[b + 3], v[b + 4], v[b + 5])
+		u[i] = Vector2(v[b + 6], v[b + 7])
+		w[i] = Vector2(v[b + 8], v[b + 9])
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = p; a[Mesh.ARRAY_NORMAL] = q; a[Mesh.ARRAY_TEX_UV] = u; a[Mesh.ARRAY_TEX_UV2] = w; a[Mesh.ARRAY_INDEX] = t
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
+## Where a bone is in one pose, for things that hang on it.
+func bone_at(frame: float, id: String) -> Transform3D:
+	var k: int = head.bones.find(id)
+	var o := (int(frame) * _bones + k) * 12
+	return Transform3D(Vector3(_m[o], _m[o + 4], _m[o + 8]), Vector3(_m[o + 1], _m[o + 5], _m[o + 9]), Vector3(_m[o + 2], _m[o + 6], _m[o + 10]), Vector3(_m[o + 3], _m[o + 7], _m[o + 11]))
+
+
+func pivot(id: String) -> Vector3:
+	var p: Array = head.pivots[head.bones.find(id)]
+	return Vector3(p[0], p[1], p[2])
+
+
+## One hall piece: see tools/sculpt/hall.py
+static func hall(name: String) -> Dictionary:
+	var raw := FileAccess.get_file_as_bytes("res://models/hall_%s.bin" % name)
+	var n := raw.decode_u32(0)
+	var h: Dictionary = JSON.parse_string(raw.slice(4, 4 + n).get_string_from_utf8())
+	var c := int(h.verts)
+	var v := raw.slice(4 + n, 4 + n + c * 52).to_float32_array()
+	var t := raw.slice(4 + n + c * 52).to_int32_array()
+	var p := PackedVector3Array(); p.resize(c)
+	var q := PackedVector3Array(); q.resize(c)
+	var u := PackedVector2Array(); u.resize(c)
+	var l := PackedColorArray(); l.resize(c)
+	var k := PackedFloat32Array(); k.resize(c)
+	for i in c:
+		var b := i * 13
+		p[i] = Vector3(v[b], v[b + 1], v[b + 2])
+		q[i] = Vector3(v[b + 3], v[b + 4], v[b + 5])
+		u[i] = Vector2(v[b + 6], v[b + 7])
+		l[i] = Color(v[b + 8], v[b + 9], v[b + 10], v[b + 11])
+		k[i] = v[b + 12]
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = p; a[Mesh.ARRAY_NORMAL] = q; a[Mesh.ARRAY_TEX_UV] = u; a[Mesh.ARRAY_COLOR] = l; a[Mesh.ARRAY_CUSTOM0] = k; a[Mesh.ARRAY_INDEX] = t
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return {"mesh": m, "lamps": h.lamps}

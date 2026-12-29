@@ -5,14 +5,20 @@ func _init() -> void:
 	for s in OS.get_cmdline_user_args():
 		var q := s.split("=")
 		a[q[0]] = float(q[1])
-	Sim.RAMP = a.get("ramp", Sim.RAMP); Sim.FILL = a.get("fill", Sim.FILL); Sim.BOSS = a.get("boss", Sim.BOSS); Sim.FIRST = a.get("first", Sim.FIRST)
+	Sim.RAMP = a.get("ramp", Sim.RAMP); Sim.FILL = a.get("fill", Sim.FILL); Sim.BOSS = a.get("boss", Sim.BOSS); Sim.BOSS2 = a.get("boss2", Sim.BOSS2); Sim.FILL2 = a.get("fill2", Sim.FILL2); Sim.FIRST = a.get("first", Sim.FIRST); Sim.HURT = a.get("hurt", Sim.HURT); Sim.GLOW = a.get("glow", Sim.GLOW); Sim.DIM = a.get("dim", Sim.DIM)
 	var fell := {}
 	var secs := 0.0
 	var by := {}
 	var steps := 0
 	var t0 := Time.get_ticks_usec()
 	for r in int(a.runs):
+		var boss_at := 0.0
 		var g := Sim.new(1000 + r)
+		g.auto_bell = false
+		var near := 0.0
+		var looks := 0
+		var lo := 1.0
+		var ablaze := 0
 		var log_line := ""
 		var last := 0
 		while g.phase != "dead" and g.hall_no <= int(a.halls) and g.time < 1500.0:
@@ -23,13 +29,22 @@ func _init() -> void:
 				continue
 			if steps % 6 == 0: Bot.steer(g, a.skill)
 			g.step(1.0 / 60.0)
+			lo = minf(lo, g.light)
+			if steps % 30 == 0 and g.phase in ["walk", "rush"]:
+				var c := -52.0
+				for i in g.n: c = maxf(c, g.mz[i])
+				near += c; looks += 1
 			for e in g.events:
+				if e[0] == "flare": ablaze += 1
+				if e[0] == "boss": boss_at = g.time
+				if e[0] == "won": log_line += " boss %ds" % int(g.time - boss_at)
 				if e[0] == "hurt": by[e[4]] = by.get(e[4], 0) + int(e[1])
 			g.events.clear()
 			steps += 1
 		fell[g.hall_no] = fell.get(g.hall_no, 0) + 1
 		secs += g.time
-		if r < int(a.get("show", 6)): print(log_line, " end H%d %s t=%d runes=%s" % [g.hall_no, g.phase, int(g.t), str(g.runes)])
+		if r < int(a.get("show", 6)): print(log_line, " end H%d %s t=%d kills=%d nearest=%.1f dark=%.2f ablaze=%d runes=%s %s" % [g.hall_no, g.phase, int(g.t), g.kills, near / maxf(1, looks), lo, ablaze, str(g.runes), str(g.evolved.keys())])
+	print("cleared hall 1: ", int(a.runs) - fell.get(1, 0), " of ", int(a.runs))
 	print("ended in hall ", fell, "  avg run ", int(secs / a.runs), "s   step ", snappedf((Time.get_ticks_usec() - t0) / 1000.0 / steps, 0.001), " ms")
 	if OS.get_cmdline_user_args().has("why=1"): print("hurt by ", by)
 	quit()

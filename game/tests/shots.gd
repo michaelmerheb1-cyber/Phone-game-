@@ -41,7 +41,7 @@ func _go() -> void:
 			t += 1.0 / 60.0
 			main.audio.tick(1.0 / 60.0, 0, true)
 			if m - t < 1.5 or steps % 30 == 0 or g.events.any(func(e): return e[0] in ["boss", "won"]): main.view.draw(1.0 / 60.0, main.audio.beat)
-			else: main.view.clock += 1.0 / 60.0; main.view.scroll += Sim.WALK / 60.0
+			else: main.view.clock += 1.0 / 60.0; pass
 			main.hud.tick(1.0 / 60.0)
 			g.events.clear()
 		await _snap(str(snappedf(m, 0.01)).replace(".", "_"))

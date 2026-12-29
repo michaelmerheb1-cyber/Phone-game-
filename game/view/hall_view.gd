@@ -1,27 +1,29 @@
 class_name HallView
 extends Node3D
 ## Draws a Sim. It never changes the rules, it only looks at them and plays their events.
+## The rules see a straight hall; the shaders bend it (view/common.gdshaderinc), so everything curves together.
 
-const MODEL := "res://models/%s.glb"
-const BAY := 6.0
-const BAYS := 11
+const SHOWN := 11                  ## hall pieces drawn at once
+const PIECES := ["nave", "navefork", "bridge", "fork", "gallery", "gallery2"]
 
 var sim: Sim
 var cam := Camera3D.new()
-var crowds: Array = []          ## one per monster kind
+var crowds := {}                   ## model name -> Crowd
+var kinds: Array = []              ## monster number -> [Crowd, tint, height]
 var health: MultiMeshInstance3D
-var shade: MultiMeshInstance3D       ## soft shadows on the floor
-var _shbuf := PackedFloat32Array()
+var shade: MultiMeshInstance3D
 var pops := Pool.new()
 var bits := Pool.new()
 var flash := Pool.new()
 var shots: MultiMeshInstance3D
-var hero := {}
-var hero_root := Node3D.new()
-var boss_root := Node3D.new()
-var boss_parts := {}
-var hall_root := Node3D.new()
-var bays: Array = []
+var halo: MultiMeshInstance3D
+var hero: Actor
+var gun: Actor
+var boss: Actor
+var pieces := {}
+var portal: MultiMeshInstance3D
+var apse: MultiMeshInstance3D
+var sky := MeshInstance3D.new()
 var gate_nodes := {}
 var zone_nodes: Array = []
 var pickup_nodes := {}
@@ -29,52 +31,171 @@ var clock := 0.0
 var scroll := 0.0
 var shake := 0.0
 var beat := 0.0
-var _heat := 0.0
+var lit := 0.35                    ## follows sim.light, a little slower
+var party := 0.0
+var lamps_on := 0.0                ## how many pieces ahead are burning
+var bend := Vector4.ZERO
+var gun_kind := "chain"
+var gun_size := 1.0
+var calm := false                  ## setting: no shaking
+signal heard(what: String, amount: float)
+
+var _hall_mat: ShaderMaterial
 var _hbuf := PackedFloat32Array()
 var _sbuf := PackedFloat32Array()
-var _hero_mat: ShaderMaterial
-var _boss_mat: ShaderMaterial
-var _hall_mat: ShaderMaterial
+var _shbuf := PackedFloat32Array()
+var _dead: Array = []              ## monsters still falling over
+var _lamp := [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+var _next_lamp := 1
 var _hurt := 0.0
 var _lean := 0.0
 var _spin := 0.0
-var _boss_fall := -1.0
+var _kick := 0.0
+var _ring_t := 9.0
+var _boss_t := -1.0
+var _roar := 0.0
 var _arcs := 0
 var _pops := 0
-var _first := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0])
+var _k0 := -99
+var _halo_for := -1.0
+var _cam_mode := 0.0
+var _fov := 44.0
 var _font: Font = preload("res://fonts/lilita-one.woff2")
 
 
+## Many of one model in one or two draws: a full one close by, a light one far away.
 class Crowd:
-	var node := MultiMeshInstance3D.new()
-	var buf := PackedFloat32Array()
-	var count := 0
+	var model: Model
+	var near := MultiMeshInstance3D.new()
+	var far := MultiMeshInstance3D.new()
+	var nb := PackedFloat32Array()
+	var fb := PackedFloat32Array()
+	var nn := 0
+	var fn := 0
 	var cap := 0
-	var size := 1.0
+	var split := -17.0
+
+	func _init(name: String, count: int, tall: float) -> void:
+		model = Model.get_(name)
+		cap = count
+		_one(near, nb, "near", model.skin, tall)
+		_one(far, fb, "far", model.skin_far, tall)
+		nb.resize(cap * 20); fb.resize(cap * 20)
+
+	func _one(node: MultiMeshInstance3D, _b: PackedFloat32Array, which: String, skin: Texture2D, tall: float) -> void:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = model.mesh.get(which, model.mesh.near)
+		mm.instance_count = cap
+		node.multimesh = mm
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://view/crowd.gdshader")
+		mat.set_shader_parameter("bones", model.bones)
+		mat.set_shader_parameter("skin", skin)
+		mat.set_shader_parameter("tall", tall)
+		node.material_override = mat
+		node.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
+
+	## one monster: place, size, turn, pose
+	func add(px: float, py: float, pz: float, size: float, yaw: float, f0: float, f1: float, t: float, state: float, tint: Color) -> void:
+		var is_far := pz < split
+		var i := fn if is_far else nn
+		if i >= cap: return
+		var o := i * 20
+		var c := cos(yaw) * size
+		var s := sin(yaw) * size
+		if is_far:
+			fn += 1
+			fb[o] = c; fb[o + 1] = 0.0; fb[o + 2] = s; fb[o + 3] = px
+			fb[o + 4] = 0.0; fb[o + 5] = size; fb[o + 6] = 0.0; fb[o + 7] = py
+			fb[o + 8] = -s; fb[o + 9] = 0.0; fb[o + 10] = c; fb[o + 11] = pz
+			fb[o + 12] = tint.r; fb[o + 13] = tint.g; fb[o + 14] = tint.b; fb[o + 15] = tint.a
+			fb[o + 16] = f0; fb[o + 17] = f1; fb[o + 18] = state; fb[o + 19] = t
+		else:
+			nn += 1
+			nb[o] = c; nb[o + 1] = 0.0; nb[o + 2] = s; nb[o + 3] = px
+			nb[o + 4] = 0.0; nb[o + 5] = size; nb[o + 6] = 0.0; nb[o + 7] = py
+			nb[o + 8] = -s; nb[o + 9] = 0.0; nb[o + 10] = c; nb[o + 11] = pz
+			nb[o + 12] = tint.r; nb[o + 13] = tint.g; nb[o + 14] = tint.b; nb[o + 15] = tint.a
+			nb[o + 16] = f0; nb[o + 17] = f1; nb[o + 18] = state; nb[o + 19] = t
+
+	func done() -> void:
+		near.visible = nn > 0
+		far.visible = fn > 0
+		if nn > 0:
+			near.multimesh.buffer = nb
+			near.multimesh.visible_instance_count = nn
+		if fn > 0:
+			far.multimesh.buffer = fb
+			far.multimesh.visible_instance_count = fn
+		nn = 0
+		fn = 0
+
+
+## One big moving thing: the hero, the gun, the boss.
+class Actor extends MultiMeshInstance3D:
+	var model: Model
+	var clip := "walk"
+	var frame := 0.0
+	var hit := 0.0
+	var state := 0.0
+	var mat := ShaderMaterial.new()
+
+	func setup(name: String, bright := 1.0) -> void:
+		model = Model.get_(name)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = model.mesh.near
+		mm.instance_count = 1
+		mm.set_instance_color(0, Color(1, 1, 1, 0))
+		multimesh = mm
+		mat.shader = preload("res://view/crowd.gdshader")
+		mat.set_shader_parameter("bones", model.bones)
+		mat.set_shader_parameter("skin", model.skin)
+		mat.set_shader_parameter("bright", bright)
+		material_override = mat
+		custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
+
+	## q = 0..1 through the clip
+	func pose(id: String, q: float, at: Transform3D) -> void:
+		var c: Array = model.clip.get(id, model.clip.values()[0])
+		var f: float = fposmod(q, 1.0) * c[1] if c[2] else clampf(q, 0.0, 1.0) * (c[1] - 1)
+		var a := int(f)
+		var b := (a + 1) % int(c[1]) if c[2] else mini(a + 1, c[1] - 1)
+		clip = id
+		frame = c[0] + a
+		multimesh.set_instance_transform(0, at)
+		multimesh.set_instance_custom_data(0, Color(c[0] + a, c[0] + b, clampf(hit, 0.0, 1.0) + state * 2.0, f - a))
 
 
 func _ready() -> void:
 	add_child(cam)
-	cam.far = 90.0
-	add_child(hall_root)
+	cam.far = 130.0
+	cam.near = 0.3
 	_make_hall()
 	_make_crowds()
 	_make_shade()
 	_make_numbers()
 	_make_shots()
-	_make_hero()
-	add_child(boss_root)
-	bits.setup(_box(1.0), preload("res://view/bits.gdshader"), 260)
+	hero = Actor.new()
+	hero.setup("bellkeeper", 1.25)
+	add_child(hero)
+	gun = Actor.new()
+	add_child(gun)
+	set_gun("chain")
+	boss = Actor.new()
+	boss.setup("candlemaker", 1.15)
+	boss.visible = false
+	add_child(boss)
+	bits.setup(_rock(), preload("res://view/bits.gdshader"), 420)
 	add_child(bits)
-	flash.setup(_quad(), preload("res://view/flash.gdshader"), 170)
+	flash.setup(_quad(), preload("res://view/flash.gdshader"), 180)
 	flash.sorting_offset = 4.0
 	add_child(flash)
-
-
-func _box(s: float) -> BoxMesh:
-	var b := BoxMesh.new()
-	b.size = Vector3(s, s * 0.7, s * 0.85)
-	return b
 
 
 func _quad() -> QuadMesh:
@@ -83,57 +204,80 @@ func _quad() -> QuadMesh:
 	return q
 
 
-static func parts(path: String) -> Dictionary:
-	var out := {}
-	var s: Node = (load(path) as PackedScene).instantiate()
-	for m in s.find_children("*", "MeshInstance3D", true, false):
-		out[String(m.name)] = [m.mesh, (m as Node3D).transform]
-	s.free()
-	return out
+## A lump of coal: twenty sides, a bit uneven.
+func _rock() -> ArrayMesh:
+	var s := SphereMesh.new()
+	s.radius = 0.5; s.height = 0.8; s.radial_segments = 6; s.rings = 2
+	var a := s.get_mesh_arrays()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in a[Mesh.ARRAY_INDEX]:
+		var p := v[i]
+		st.add_vertex(p * (0.82 + 0.36 * fposmod(sin(p.x * 91.7 + p.y * 47.3 + p.z * 23.1) * 437.5, 1.0)))
+	st.generate_normals()
+	return st.commit()
 
 
-## The painted sheet a model wears. Models without one keep their plain block colors.
-static func skin(mat: ShaderMaterial, sheet: String) -> void:
-	var p := "res://textures/%s.png" % sheet
-	mat.set_shader_parameter("skin", load(p) if ResourceLoader.exists(p) else null)
-	mat.set_shader_parameter("painted", 1.0 if ResourceLoader.exists(p) else 0.0)
+func _make_hall() -> void:
+	_hall_mat = ShaderMaterial.new()
+	_hall_mat.shader = preload("res://view/world.gdshader")
+	_hall_mat.set_shader_parameter("skin", load("res://textures/hall.png"))
+	for p in PIECES:
+		if p == "gallery2": continue
+		pieces[p] = _piece(p, SHOWN)
+	portal = _piece("portal", 4)
+	apse = _piece("apse", 1)
+	sky.mesh = QuadMesh.new()
+	(sky.mesh as QuadMesh).size = Vector2(2, 2)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://view/sky.gdshader")
+	sky.material_override = m
+	sky.custom_aabb = AABB(Vector3(-200, -200, -200), Vector3(400, 400, 400))
+	add_child(sky)
+	halo = MultiMeshInstance3D.new()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _quad()
+	mm.instance_count = 170
+	halo.multimesh = mm
+	var hm := ShaderMaterial.new()
+	hm.shader = preload("res://view/fx.gdshader")
+	hm.render_priority = 3
+	halo.material_override = hm
+	halo.custom_aabb = AABB(Vector3(-40, -20, -100), Vector3(80, 60, 130))
+	add_child(halo)
+
+
+func _piece(p: String, count: int) -> MultiMeshInstance3D:
+	var h := Model.hall(p)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.use_colors = true
+	mm.mesh = h.mesh
+	mm.instance_count = count
+	mm.visible_instance_count = 0
+	var m := MultiMeshInstance3D.new()
+	m.multimesh = mm
+	m.material_override = _hall_mat
+	m.set_meta("lamps", h.lamps)
+	m.custom_aabb = AABB(Vector3(-40, -30, -110), Vector3(80, 70, 140))
+	add_child(m)
+	return m
 
 
 func _make_crowds() -> void:
-	var first := {}
 	for d in DB.monsters:
-		var c := Crowd.new()
-		var path: String = MODEL % d.sheet
-		if not ResourceLoader.exists(path): path = MODEL % "06-ramhorn"
-		if not first.has(path): first[path] = parts(path)
-		var mesh: Mesh = first[path].values()[0][0]
-		c.cap = Sim.MAX_M if d.part == "crowd" else 48
-		c.buf.resize(c.cap * 20)
-		c.buf.fill(0.0)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true          # without this the web renderer loses the block colors
-		mm.use_custom_data = true
-		mm.mesh = mesh
-		mm.instance_count = c.cap
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://view/crowd.gdshader")
-		skin(mat, path.get_file().get_basename())
-		var tall: float = d.height * 2.0
-		mat.set_shader_parameter("tall", tall)
-		mat.set_shader_parameter("stomp", clampf(1.25 / (0.45 + tall * 0.45), 0.5, 1.0))
-		if d.has("tint"):
-			mat.set_shader_parameter("tint", Color(d.tint))
-			mat.set_shader_parameter("tint_mix", 1.0)
-		for i in c.cap:
-			c.buf[i * 20] = 1.0
-			c.buf[i * 20 + 5] = 1.0
-			for q in [10, 12, 13, 14, 15]: c.buf[i * 20 + q] = 1.0
-		c.node.multimesh = mm
-		c.node.material_override = mat
-		c.node.custom_aabb = AABB(Vector3(-6, -1, -60), Vector3(12, 8, 70))
-		add_child(c.node)
-		crowds.append(c)
+		var name: String = d.model
+		if not crowds.has(name):
+			var c := Crowd.new(name, Sim.MAX_M + 170 if name == "cinderling" else 40, d.tall)
+			add_child(c.near)
+			add_child(c.far)
+			crowds[name] = c
+			if name != "cinderling": c.split = -22.0
+		kinds.append([crowds[name], Color(Color(d.tint), 0.85) if d.has("tint") else Color(1, 1, 1, 0), d.tall])
 
 
 func _make_numbers() -> void:
@@ -143,18 +287,18 @@ func _make_numbers() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = _quad()
-	mm.instance_count = Sim.MAX_M
+	mm.instance_count = 60
 	health.multimesh = mm
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://view/number.gdshader")
 	mat.set_shader_parameter("digits", tex)
 	mat.render_priority = 5
 	health.material_override = mat
-	health.custom_aabb = AABB(Vector3(-6, -1, -60), Vector3(12, 12, 70))
+	health.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
 	add_child(health)
-	_hbuf.resize(Sim.MAX_M * 16)
+	_hbuf.resize(60 * 16)
 	_hbuf.fill(0.0)
-	var pm := pops.setup(_quad(), preload("res://view/number.gdshader"), 110, true)
+	var pm := pops.setup(_quad(), preload("res://view/number.gdshader"), 70, true)
 	pm.set_shader_parameter("digits", tex)
 	pm.set_shader_parameter("flying", true)
 	pm.render_priority = 6
@@ -175,13 +319,13 @@ func _make_shade() -> void:
 	mat.shader = preload("res://view/shade.gdshader")
 	mat.render_priority = -1
 	shade.material_override = mat
-	shade.custom_aabb = AABB(Vector3(-6, -1, -60), Vector3(12, 2, 70))
+	shade.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 20, 90))
 	add_child(shade)
 	_shbuf.resize((Sim.MAX_M + 2) * 12)
 	_shbuf.fill(0.0)
 	for i in Sim.MAX_M + 2:
 		_shbuf[i * 12 + 5] = 1.0
-		_shbuf[i * 12 + 7] = 0.03
+		_shbuf[i * 12 + 7] = 0.045
 
 
 func _shadow(i: int, px: float, pz: float, w: float) -> void:
@@ -194,68 +338,20 @@ func _shadow(i: int, px: float, pz: float, w: float) -> void:
 
 func _make_shots() -> void:
 	shots = MultiMeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(1, 1)
-	q.orientation = PlaneMesh.FACE_Y
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = q
+	mm.mesh = _quad()
 	mm.instance_count = Sim.MAX_S
 	shots.multimesh = mm
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://view/shot.gdshader")
 	mat.render_priority = 2
 	shots.material_override = mat
-	shots.custom_aabb = AABB(Vector3(-6, -1, -60), Vector3(12, 8, 70))
+	shots.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
 	add_child(shots)
 	_sbuf.resize(Sim.MAX_S * 16)
 	_sbuf.fill(0.0)
-
-
-func _assemble(root: Node3D, path: String, mat: Material) -> Dictionary:
-	for c in root.get_children(): c.queue_free()
-	var out := {}
-	var p := parts(path)
-	for k in p:
-		var m := MeshInstance3D.new()
-		m.mesh = p[k][0]
-		m.transform = p[k][1]
-		m.material_override = mat
-		m.set_meta("home", p[k][1])
-		root.add_child(m)
-		out[k] = m
-	return out
-
-
-func _make_hero() -> void:
-	_hero_mat = ShaderMaterial.new()
-	_hero_mat.shader = preload("res://view/hero.gdshader")
-	_boss_mat = ShaderMaterial.new()
-	_boss_mat.shader = preload("res://view/hero.gdshader")
-	_boss_mat.set_shader_parameter("fog_from", 26.0)
-	skin(_hero_mat, "02-bellkeeper")
-	add_child(hero_root)
-	hero = _assemble(hero_root, MODEL % "02-bellkeeper", _hero_mat)
-
-
-func _make_hall() -> void:
-	_hall_mat = ShaderMaterial.new()
-	_hall_mat.shader = preload("res://view/world.gdshader")
-	skin(_hall_mat, "10-ember-crypt")
-	var p := parts(MODEL % "10-ember-crypt")
-	for k in p:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = p[k][0]
-		mm.instance_count = BAYS
-		var m := MultiMeshInstance3D.new()
-		m.multimesh = mm
-		m.material_override = _hall_mat
-		m.custom_aabb = AABB(Vector3(-8, -1, -70), Vector3(16, 14, 90))
-		for i in BAYS: mm.set_instance_transform(i, Transform3D(Basis(), Vector3(0, 0, 7.0 - i * BAY)))
-		hall_root.add_child(m)
-		bays.append(m)
 
 
 func watch(s: Sim) -> void:
@@ -266,107 +362,313 @@ func watch(s: Sim) -> void:
 func enter_hall() -> void:
 	var h: Dictionary = DB.hall[sim.hall_id]
 	RenderingServer.global_shader_parameter_set("hall_light", Color(h.light))
-	RenderingServer.global_shader_parameter_set("hall_fog", Color(h.fog))
-	RenderingServer.set_default_clear_color(Color(h.fog))
-	_hall_mat.set_shader_parameter("tint", Color(h.wall).lightened(0.12))
-	for i in crowds.size():
-		if DB.monsters[i].get("part") != "helper": crowds[i].node.material_override.set_shader_parameter("flame", Color(h.flame))
+	RenderingServer.global_shader_parameter_set("hall_night", Color(h.night))
+	RenderingServer.set_default_clear_color(Color(h.night).darkened(0.5))
 	for g in gate_nodes.values(): g.queue_free()
 	gate_nodes.clear()
 	for p in pickup_nodes.values(): p.queue_free()
 	pickup_nodes.clear()
-	boss_root.visible = false
-	_boss_fall = -1.0
+	boss.visible = false
+	_boss_t = -1.0
+	_dead.clear()
+	_k0 = -99
+	lit = sim.light
+	lamps_on = lit * 9.0
+	scroll = floorf(scroll) + 1000.0 if scroll > 0.0 else 1000.0      # a jump clears what still lies about
+	look_at_build()
 
 
 # ------------------------------------------------------------------ each frame
 
 func fit(size: Vector2) -> void:
-	# keep the whole width of the hall in view on any phone shape
 	var a := size.x / maxf(1.0, size.y)
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
-	cam.fov = clampf(41.0 + (a - 0.46) * 30.0, 39.0, 62.0)
+	_fov = clampf(43.0 + (a - 0.46) * 46.0, 40.0, 72.0)
+	cam.fov = _fov
+
+
+## Same bend as the shaders, for the few things that are placed one by one.
+func bent(p: Vector3) -> Vector3:
+	var d := maxf(0.0, 4.0 - p.z)
+	return p + Vector3(bend.x * d * d, bend.y * d * d, 0)
 
 
 func draw(dt: float, beats: float) -> void:
 	clock += dt
 	beat = beats
-	var walking := sim.phase in ["walk", "rush"]
-	if walking: scroll += Sim.WALK * dt
-	_heat = lerpf(_heat, minf(1.0, 0.15 * minf(4.0, sim.fired) + (0.6 if sim.surge_t > 0.0 else 0.0) + (0.4 if sim.flare_on > 0.0 else 0.0)), minf(1.0, dt * 12.0))
-	RenderingServer.global_shader_parameter_set("clock", clock)
-	RenderingServer.global_shader_parameter_set("scroll", scroll)
-	RenderingServer.global_shader_parameter_set("beat", beat)
-	RenderingServer.global_shader_parameter_set("dance", sim.dance())
-	RenderingServer.global_shader_parameter_set("heat", _heat)
-	hall_root.position.z = fmod(scroll, BAY)
+	var was := scroll
+	scroll = 1000.0 + sim.dist
+	if absf(scroll - was) > 3.0: scroll = 1000.0 + sim.dist
+	lit = lerpf(lit, sim.light, minf(1.0, dt * 2.5))
+	party = move_toward(party, 1.0 if sim.flare_on > 0.0 or sim.phase == "won" else 0.0, dt * 3.0)
+	_bend(dt)
+	var g := RenderingServer
+	g.global_shader_parameter_set("clock", clock)
+	g.global_shader_parameter_set("scroll", scroll)
+	g.global_shader_parameter_set("beat", beat)
+	g.global_shader_parameter_set("dance", sim.dance())
+	g.global_shader_parameter_set("lit", lit)
+	g.global_shader_parameter_set("party", party)
+	g.global_shader_parameter_set("bend", bend)
 	_events()
-	_draw_crowd()
+	_draw_hall(dt)
+	_draw_crowd(dt)
 	_draw_shots()
 	_draw_hero(dt)
 	_draw_boss(dt)
 	_draw_things(dt)
-	shake = maxf(0.0, shake - dt * 2.6)
-	var s := shake * shake * 0.45
-	cam.position = Vector3(sim.x * 0.3 + sin(clock * 71.0) * s, 11.0 + sin(clock * 83.0) * s, 7.6)
-	cam.look_at(Vector3(sim.x * 0.22, 0.0, -8.4))
+	_lights(dt)
+	_camera(dt)
 
 
-func _draw_crowd() -> void:
-	for c in crowds: c.count = 0
+func _bend(_dt: float) -> void:
+	var d := sim.dist
+	var end := clampf((sim.length * Sim.WALK - d - 20.0) / 60.0, 0.0, 1.0)
+	var k := (sin(d * 0.021 + 0.4) * 0.0042 + sin(d * 0.0087) * 0.0030) * end
+	var h := (0.0010 + sin(d * 0.0155 + 2.0) * 0.0016) * end
+	bend = Vector4(k, h, k * 42.0, 0.0)
+
+
+func _camera(dt: float) -> void:
+	var mode := 0.0
+	if sim.phase == "rush": mode = 1.0
+	elif sim.phase in ["boss", "won"]: mode = 2.0
+	_cam_mode = lerpf(_cam_mode, mode, minf(1.0, dt * 1.3))
+	shake = maxf(0.0, shake - dt * 2.8)
+	var s := shake * shake * (0.0 if calm else 0.32)
+	var r := clampf(_cam_mode, 0.0, 1.0)
+	var b := clampf(_cam_mode - 1.0, 0.0, 1.0)
+	var back := lerpf(lerpf(5.0, 5.6, r), 6.6, b)
+	var up := lerpf(lerpf(4.0, 4.7, r), 3.7, b)
+	var aim := lerpf(lerpf(0.75, 0.45, r), 2.6, b)
+	cam.fov = _fov + 3.0 * party + 2.0 * r + 3.0 * b
+	cam.position = Vector3(sim.x * 0.62 + sin(clock * 71.0) * s, up + sin(clock * 83.0) * s + 0.03 * sin(beat * PI), back)
+	cam.look_at(Vector3(sim.x * 0.50 + bend.x * 120.0, aim, -7.0))
+	cam.rotate_object_local(Vector3.FORWARD, bend.x * 5.5 + _lean * 0.012)
+
+
+func _lights(dt: float) -> void:
+	_kick = maxf(0.0, _kick - dt * 9.0)
+	var muzzle := bent(Vector3(sim.x + 0.55, 1.5, -1.6))
+	_lamp[0] = Vector4(muzzle.x, muzzle.y, muzzle.z, _kick * 2.4)
+	for i in [1, 2]: _lamp[i].w = maxf(0.0, _lamp[i].w - dt * (_lamp[i].w * 5.0 + 1.0))
+	var g := RenderingServer
+	g.global_shader_parameter_set("lamp_a", _lamp[0])
+	g.global_shader_parameter_set("lamp_b", _lamp[1])
+	g.global_shader_parameter_set("lamp_c", _lamp[2])
+	g.global_shader_parameter_set("hero_at", Vector4(sim.x, 0.0, 0.0, 0.46 + 0.3 * party + 0.05 * sin(clock * 7.0)))
+
+
+func light_up(at: Vector3, power: float) -> void:
+	if power < _lamp[_next_lamp].w: return
+	_lamp[_next_lamp] = Vector4(at.x, at.y, at.z, power)
+	_next_lamp = 3 - _next_lamp
+
+
+## Lays the pieces that can be seen. How far the lamps burn follows the light you made.
+func _draw_hall(dt: float) -> void:
+	var before := lamps_on
+	var want := lit * 9.6 + 0.4
+	lamps_on = move_toward(lamps_on, want, dt * (5.0 if want > lamps_on else 3.0))
+	if floorf(lamps_on) > floorf(before) and dt > 0.0: heard.emit("lamp", floorf(lamps_on))
+	var k0 := int(floorf(sim.dist / Sim.PIECE)) - 1
+	var n := {}
+	for p in pieces: n[p] = 0
+	var doors := 0
+	var last := Sim.BOSS_K
+	for q in SHOWN:
+		var k := k0 + q
+		if k >= last: break
+		var p := sim.course[k] if k >= 0 and k < sim.course.size() else "nave"
+		var z := sim.dist - k * Sim.PIECE
+		var burn := smoothstep(0.0, 1.0, lamps_on - q + 1.6)
+		var flip := p == "gallery2"
+		var node: MultiMeshInstance3D = pieces["gallery" if flip else p]
+		var i: int = n["gallery" if flip else p]
+		n["gallery" if flip else p] = i + 1
+		node.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1, 1, 1)) if not flip else Basis(Vector3(-1, 0, 0), Vector3.UP, Vector3(0, 0, -1)), Vector3(0, 0, z if not flip else z - Sim.PIECE)))
+		node.multimesh.set_instance_color(i, Color.WHITE)
+		node.multimesh.set_instance_custom_data(i, Color(burn, 0, 0, 0))
+		var in_now := p.begins_with("nave")
+		var before_k := sim.course[k - 1].begins_with("nave") if k > 0 else true
+		if in_now != before_k and doors < 4:
+			portal.multimesh.set_instance_transform(doors, Transform3D(Basis(), Vector3(0, 0, z)))
+			portal.multimesh.set_instance_color(doors, Color.WHITE)
+			portal.multimesh.set_instance_custom_data(doors, Color(burn, 0, 0, 0))
+			doors += 1
+	var az := sim.dist - last * Sim.PIECE
+	if az > -86.0:
+		apse.visible = true
+		apse.multimesh.visible_instance_count = 1
+		apse.multimesh.set_instance_transform(0, Transform3D(Basis(), Vector3(0, 0, az)))
+		apse.multimesh.set_instance_color(0, Color.WHITE)
+		apse.multimesh.set_instance_custom_data(0, Color(clampf(lamps_on * 0.3, 0.25, 1.0), 0, 0, 0))
+		if doors < 4:
+			portal.multimesh.set_instance_transform(doors, Transform3D(Basis(), Vector3(0, 0, az)))
+			portal.multimesh.set_instance_color(doors, Color.WHITE)
+			portal.multimesh.set_instance_custom_data(doors, Color(1, 0, 0, 0))
+			doors += 1
+	else: apse.visible = false
+	for p in pieces:
+		pieces[p].multimesh.visible_instance_count = n[p]
+		pieces[p].visible = n[p] > 0
+	portal.multimesh.visible_instance_count = doors
+	portal.visible = doors > 0
+	if k0 != _k0 or absf(lamps_on - _halo_for) > 0.08: _halos(k0)
+
+
+func _halos(k0: int) -> void:
+	_k0 = k0
+	_halo_for = lamps_on
+	var i := 0
+	var mm := halo.multimesh
+	for q in SHOWN:
+		var k := k0 + q
+		var p := "nave"
+		if k >= Sim.BOSS_K:
+			if k > Sim.BOSS_K: break
+			p = "apse"
+		elif k >= 0: p = sim.course[k]
+		var burn := smoothstep(0.0, 1.0, lamps_on - q + 1.6) if p != "apse" else 1.0
+		var flip := p == "gallery2"
+		var lamps: Array = (apse if p == "apse" else pieces["gallery" if flip else p]).get_meta("lamps")
+		for l in lamps:
+			if l[3] < 0.4 and q > 5: continue
+			if burn < 0.03 or i >= 110: continue
+			var at := Vector3(l[0], l[1], l[2] + sim.dist - k * Sim.PIECE)
+			if flip: at = Vector3(-l[0], l[1], -Sim.PIECE - l[2] + sim.dist - k * Sim.PIECE)
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3((3.4 if l[3] > 1.0 else 1.6) * (1.5 if l[3] > 3.0 else 1.0), 0, burn * (0.95 if l[3] > 1.0 else 0.75)), Vector3(0, 0.01, 0), Vector3(scroll, 0, 0.01)), at))
+			i += 1
+	while i < 110:
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3(0.01, 0, 0), Vector3(0, 0.01, 0), Vector3(scroll, 0, 0.01)), Vector3(0, -40, 0)))
+		i += 1
+	if not halo.has_meta("dust"):
+		halo.set_meta("dust", true)
+		for j in range(110, 170):
+			mm.set_instance_transform(j, Transform3D(Basis(Vector3(randf_range(0.05, 0.12), 1, 1.0), Vector3(0, 0.01, 0), Vector3(randf(), 0, 0.01)), Vector3(randf_range(-6, 6), randf() * 8.0, -randf() * 38.0)))
+
+
+const DANCES := ["pull", "sway", "star", "pull", "sway", "walk", "star", "sway"]
+const NONE := Color(1, 1, 1, 0)
+
+
+func _draw_crowd(dt: float) -> void:
 	var hn := 0
-	_shadow(0, sim.x, 0.1, 2.3)
+	_shadow(0, sim.x, 0.1, 2.5)
 	var dark := 1
-	# Small ones only show their number when it helps: close by, just hit, or first in their lane. Otherwise numbers bury the dance.
-	for q in 9: _first[q] = -1
+	var dn := sim.dance()
+	# the whole hall changes move every two bars
+	var bar := int(floorf(beat / 8.0))
+	var move: String = DANCES[posmod(bar, 8)]
+	if dn < 0.3 and move != "pull": move = "walk" if posmod(bar, 2) == 0 else "sway"
+	if sim.phase == "rush" and move == "walk": move = "pull"
+	if sim.flare_on > 0.0: move = "star" if posmod(bar, 2) == 0 else "sway"
 	for i in sim.n:
-		var q := clampi(int((sim.mx[i] + 3.6) / 0.8), 0, 8)
-		if _first[q] < 0 or sim.mz[i] > sim.mz[_first[q]]: _first[q] = i
-	for i in sim.n:
-		_shadow(dark, sim.mx[i], sim.mz[i], sim.mr[i] * (2.7 if i != sim.boss else 4.2))
+		var pz := sim.mz[i]
+		var px := sim.mx[i]
+		_shadow(dark, px, pz, sim.mr[i] * (2.7 if i != sim.boss else 5.0))
 		dark += 1
 		if i == sim.boss: continue
-		var k := sim.mk[i]
-		var c: Crowd = crowds[k]
-		if c.count >= c.cap: continue
-		var b := c.count * 20
-		c.count += 1
-		var px := sim.mx[i]
-		var pz := sim.mz[i]
-		c.buf[b + 3] = px
-		c.buf[b + 11] = pz
-		c.buf[b + 16] = sim.mseed[i]
-		c.buf[b + 17] = sim.mhit[i]
+		var kd: Array = kinds[sim.mk[i]]
+		var c: Crowd = kd[0]
+		var clips: Dictionary = c.model.clip
 		var st := sim.ms[i]
-		var pose := 0.0
-		if st == Sim.S_CHARGE: pose = 3.0 if sim.mt[i] > 0.0 else 1.0
-		elif st == Sim.S_HIDE: pose = 2.0
-		c.buf[b + 18] = pose
-		c.buf[b + 19] = 2.0 if sim.mrott[i] > 0.0 else (1.0 if sim.mburnt[i] > 0.0 else 0.0)
-		# health above its head
-		var tall: float = DB.monsters[k].height * 2.0
-		if pz > -34.0 and sim.mhp[i] > 0.0 and (tall >= 1.2 or pz > -6.5 or sim.mhit[i] > 0.02 or _first[clampi(int((px + 3.6) / 0.8), 0, 8)] == i):
+		var id := move
+		var q := 0.0
+		var one := false
+		if sim.mage[i] < 0.6:
+			id = "rise"; q = sim.mage[i] / 0.6; one = true
+		elif sim.mstun[i] > 0.0: id = "stun"
+		elif st == Sim.S_CHARGE and sim.mt[i] > 0.0:
+			id = "lunge"; q = 0.42 * (1.0 - sim.mt[i] / 0.55); one = true
+		elif st == Sim.S_CHARGE: id = "walk"
+		elif pz > -3.9 and absf(px - sim.x) < 2.0:
+			id = "lunge"; q = clampf((pz + 3.9) / 3.4, 0.0, 1.0); one = true
+		var cl: Array = clips[id]
+		var f0 := 0
+		var f1 := 0
+		var t := 0.0
+		if one:
+			var f: float = clampf(q, 0.0, 1.0) * (cl[1] - 1)
+			f0 = int(f)
+			f1 = mini(f0 + 1, cl[1] - 1)
+			t = f - f0
+		else:
+			var b := beat * (2.0 if st == Sim.S_CHARGE else 1.0)
+			if id == "walk": b += 1.0 if sim.mseed[i] > 0.5 else 0.0
+			elif id == "star": b += 0.18 * absf(px)
+			var f: float = fposmod(b / cl[3], 1.0) * cl[1]
+			f0 = int(f)
+			f1 = (f0 + 1) % int(cl[1])
+			t = f - f0
+		var status := 2.0 if sim.mrott[i] > 0.0 else (1.0 if sim.mburnt[i] > 0.0 else 0.0)
+		c.add(px, 0.0, pz, 0.94 + 0.12 * sim.mseed[i], (sim.mseed[i] - 0.5) * 0.35, cl[0] + f0, cl[0] + f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
+		# only the big ones wear their health
+		if kd[2] >= 1.7 and hn < 60 and pz > -34.0 and sim.mhp[i] > 0.0:
 			var h := hn * 16
 			hn += 1
-			var big := 0.5 if tall < 1.2 else 0.66
-			_hbuf[h] = big
+			_hbuf[h] = 0.62
 			_hbuf[h + 3] = px
-			_hbuf[h + 7] = tall * (1.55 if tall < 1.2 else 1.12) + 0.15
+			_hbuf[h + 7] = kd[2] * 1.08 + 0.25
 			_hbuf[h + 11] = pz
-			var v := sim.mhp[i]
 			if st == Sim.S_SHIELD: _letters(_hbuf, h + 12, sim.mshield[i], 2.0)
-			else: _letters(_hbuf, h + 12, ceilf(v), 0.0 if tall < 1.2 else 1.0)
-	for c in crowds:
-		c.node.visible = c.count > 0
-		if c.count > 0:
-			c.node.multimesh.buffer = c.buf
-			c.node.multimesh.visible_instance_count = c.count
+			else: _letters(_hbuf, h + 12, ceilf(sim.mhp[i]), 1.0)
+	_fans(move, dn)
+	# the ones that are still falling over
+	var i := _dead.size() - 1
+	while i >= 0:
+		var d: Array = _dead[i]
+		d[3] += dt / d[6]
+		if d[3] >= 1.0: _dead.remove_at(i)
+		else:
+			var kd: Array = kinds[d[2]]
+			var cl: Array = kd[0].model.clip.die
+			var f: float = d[3] * (cl[1] - 1)
+			kd[0].add(d[0], 0.0, d[1] + scroll - d[4], 1.0, d[5], cl[0] + int(f), cl[0] + mini(int(f) + 1, cl[1] - 1), f - int(f), maxf(0.0, 0.9 - d[3] * 4.0), kd[1])
+		i -= 1
+	for c in crowds.values(): c.done()
 	shade.multimesh.buffer = _shbuf
 	shade.multimesh.visible_instance_count = dark
 	health.visible = hn > 0
 	if hn > 0:
 		health.multimesh.buffer = _hbuf
 		health.multimesh.visible_instance_count = hn
+
+
+## The ones that only came for the music: they stand behind the curb and dance. Nobody can hit them and they hurt nobody.
+var _fan_at := {}
+
+
+func _fans(move: String, _dn: float) -> void:
+	if _fan_at.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		for p in PIECES:
+			var l := []
+			for g in [-1.0, 1.0]:
+				var open: bool = p in ["bridge", "fork"] or (p == "gallery" and g > 0.0) or (p == "gallery2" and g < 0.0)
+				for q in (3 if open else 7):
+					if open: l.append([g * 4.34, 0.42, -2.3 - q * 1.0 - rng.randf() * 0.3, 0.72])
+					else: l.append([g * (4.72 + 0.62 * (q % 2)), 0.34, (-2.2 - q * 0.55) if q < 4 else (-5.9 - (q - 4) * 0.6), rng.randf_range(0.8, 0.95)])
+			_fan_at[p] = l
+	var c: Crowd = crowds.cinderling
+	var cl: Array = c.model.clip["star" if party > 0.5 else ("sway" if move == "walk" else move)]
+	var f: float = fposmod(beat / cl[3], 1.0) * cl[1]
+	var a := int(f)
+	var b := (a + 1) % int(cl[1])
+	var k0 := int(floorf(sim.dist / Sim.PIECE)) - 1
+	for q in 8:
+		var k := k0 + q
+		if k < 0 or k >= Sim.BOSS_K: continue
+		var z0 := sim.dist - k * Sim.PIECE
+		for e in _fan_at[sim.course[k]]:
+			var z: float = z0 + e[2]
+			if z > 2.0: continue
+			c.add(e[0], e[1] + 0.10 * beat_hop(), z, e[3], -signf(e[0]) * 0.75, cl[0] + a, cl[0] + b, f - a, 0.0, Color(0.42, 0.30, 0.42, 0.55))
+
+
+func beat_hop() -> float:
+	return absf(sin(beat * PI))
 
 
 ## Packs a number into four floats for number.gdshader: up to five letters.
@@ -411,104 +713,136 @@ func _letters(buf: PackedFloat32Array, at: int, v: float, color: float) -> void:
 
 func _draw_shots() -> void:
 	var m := sim.sn
-	var hot := 1.0 if sim.surge_t > 0.0 else 0.0
+	var style := float(["chain", "rapid", "fan", "heavy", "lens"].find(gun_kind))
 	for i in m:
 		var b := i * 16
 		var r := sim.sr[i]
-		var wide := 0.2 + r * 1.1
-		var long := 0.95 + r * 1.6
-		var sl: float = sim.svx[i] / sim.S.shot_v
-		_sbuf[b] = wide
-		_sbuf[b + 2] = -sl * long
+		_sbuf[b] = 0.16 + r * 1.25                 # width
+		_sbuf[b + 1] = 1.0 + r * 1.3               # length
+		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
 		_sbuf[b + 3] = sim.sx[i]
 		_sbuf[b + 5] = 1.0
-		_sbuf[b + 7] = 0.85
-		_sbuf[b + 10] = long
+		_sbuf[b + 7] = 1.25 - 0.45 * smoothstep(0.0, -14.0, sim.sz[i])
+		_sbuf[b + 10] = 1.0
 		_sbuf[b + 11] = sim.sz[i]
 		_sbuf[b + 12] = 1.0 if sim.sk[i] == Sim.HIT_GIANT else 0.0
-		_sbuf[b + 13] = hot
+		_sbuf[b + 13] = 1.0 if sim.surge_t > 0.0 else 0.0
+		_sbuf[b + 14] = style
+		_sbuf[b + 15] = -0.9 - sim.sz[i]
 	shots.visible = m > 0
 	if m > 0:
 		shots.multimesh.buffer = _sbuf
 		shots.multimesh.visible_instance_count = m
 
 
-func _home(p: Node3D) -> Transform3D:
-	return p.get_meta("home")
+## The gun wears what you picked: evolved runes first, then whatever you have most of.
+func look_at_build() -> void:
+	var want := "chain"
+	var best := 1
+	for q in [["fan", ["side", "triple"]], ["rapid", ["crank", "wild"]], ["heavy", ["heavy", "bore", "fourth", "cannon"]], ["lens", ["ahead", "drill", "arc"]]]:
+		var have := 0
+		for r in q[1]: have += sim.runes.get(r, 0)
+		if have > best:
+			best = have
+			want = q[0]
+	for e in sim.evolved: want = DB.evolve[e].gun
+	var all := 0
+	for r in sim.runes.values(): all += r
+	gun_size = 0.92 + 0.05 * minf(8.0, all) + 0.08 * sim.evolved.size()
+	if want != gun_kind: set_gun(want)
+
+
+func set_gun(k: String) -> void:
+	gun_kind = k
+	gun.setup("gun_" + k, 1.3)
 
 
 func _draw_hero(dt: float) -> void:
 	var want := clampf((sim.tx - sim.x) * 0.5, -1.0, 1.0)
 	_lean = lerpf(_lean, want, minf(1.0, dt * 14.0))
-	_hurt = maxf(0.0, _hurt - dt * 4.0)
-	_hero_mat.set_shader_parameter("hit", maxf(_hurt, 0.35 * (0.5 + 0.5 * sin(clock * 30.0)) if sim.safe > 0.0 else 0.0))
-	_hero_mat.set_shader_parameter("hit_color", Color(1, 0.2, 0.1) if _hurt > 0.0 else Color(1, 0.95, 0.7))
-	var walk := beat * PI
-	var up := absf(sin(walk)) * 0.07
-	hero_root.position = Vector3(sim.x, up, 0)
-	var s: float = 1.0 + (sim.S.body / 0.55 - 1.0)
-	hero_root.scale = Vector3.ONE * s
-	hero_root.rotation = Vector3(-0.06, 0, -_lean * 0.2)
-	var down := 0.0
-	if sim.phase == "dead": down = 1.0
-	hero_root.rotation.x -= down * 0.5
-	var kick := 0.09 if sim.fired > 0 else 0.0
-	_pose("head", Vector3(0.05 * sin(walk * 2.0), -_lean * 0.35, 0))
-	_pose("bell", Vector3(sin(walk) * 0.12 + (0.7 * sin(clock * 26.0) if sim.bell_on > 0.0 else 0.0), 0, sin(walk * 0.5) * 0.16 + _lean * 0.3))
-	_pose("arm", Vector3(sin(walk) * 0.35, 0, 0))
-	_pose("leg_l", Vector3(sin(walk) * 0.6, 0, 0))
-	_pose("leg_r", Vector3(-sin(walk) * 0.6, 0, 0))
-	_pose("gun", Vector3.ZERO, Vector3(0, 0, kick))
-	_spin += dt * minf(40.0, 6.0 + sim.fire_rate() * 1.4)
-	_pose("barrels", Vector3(0, 0, _spin), Vector3(0, 0, kick * 1.5))
+	_hurt = maxf(0.0, _hurt - dt * 2.8)
+	_ring_t += dt
+	hero.hit = _hurt * 0.75 if _hurt > 0.0 else (0.35 * (0.5 + 0.5 * sin(clock * 30.0)) if sim.safe > 0.0 else 0.0)
+	var size: float = 0.92 + (sim.S.body / 0.55 - 1.0) * 0.6
+	var basis_ := Basis.from_euler(Vector3(0, PI + _lean * -0.32, 0)).scaled(Vector3.ONE * size)
+	basis_ = Basis(Vector3.FORWARD, _lean * 0.13) * basis_
+	var at := Transform3D(basis_, Vector3(sim.x, 0, 0))
+	if sim.phase == "dead": hero.pose("fall", minf(1.0, _ring_t * 1.2), at)
+	elif sim.phase == "won": hero.pose("cheer", beat * 0.5, at)
+	elif _ring_t < 0.55: hero.pose("ring", _ring_t / 0.55, at)
+	elif _hurt > 0.55: hero.pose("hurt", (1.0 - _hurt) / 0.45, at)
+	elif sim.phase == "boss" and absf(sim.tx - sim.x) < 0.05: hero.pose("idle", beat * 0.25, at)
+	else: hero.pose("walk", beat * 0.5, at)
+	# the gun hangs on his right arm and always looks up the hall
+	var arm := at * hero.model.bone_at(hero.frame, "arm_l") * hero.model.pivot("fore_l")
+	_spin += dt * minf(40.0, 5.0 + sim.fire_rate() * 1.2)
+	var recoil := _kick * 0.10
+	var gb := Basis.from_euler(Vector3(0.04 + _kick * 0.05, -PI * 0.5 + _lean * 0.05, 0)) * Basis(Vector3.RIGHT, 0.0)
+	var k := gun_size * 0.98
+	gun.hit = 0.0
+	gun.visible = sim.phase != "dead"
+	gun.pose("still", 0.0, Transform3D(gb.scaled(Vector3.ONE * k), Vector3(arm.x, arm.y + 0.03, arm.z - 0.34 + recoil)))
 
 
-func _pose(k: String, r: Vector3, move := Vector3.ZERO) -> void:
-	var p: Node3D = hero.get(k)
-	if p:
-		var h := _home(p)
-		p.transform = Transform3D(h.basis * Basis.from_euler(r), h.origin + move)
+func muzzle() -> Vector3:
+	return Vector3(sim.x + 0.56, 1.28, -1.25 * gun_size)
 
 
 func _draw_boss(dt: float) -> void:
 	if sim.boss >= 0:
 		var i := sim.boss
-		boss_root.position = Vector3(sim.mx[i], absf(sin(beat * PI * 0.5)) * 0.18, sim.mz[i])
-		_boss_mat.set_shader_parameter("hit", clampf(sim.mhit[i], 0.0, 1.0) * 0.35)
-		var wind := clampf(sim.mt[i] / 1.2, 0.0, 1.0)
-		for k in boss_parts:
-			var p: Node3D = boss_parts[k]
-			var h := _home(p)
-			var r := Vector3.ZERO
-			if k == "arm_r": r.x = -2.2 * sin(wind * PI) + sin(beat * PI * 0.5) * 0.12
-			elif k == "arm_l": r.x = sin(beat * PI * 0.5 + 1.0) * 0.25 - 0.8 * sin(wind * PI)
-			elif k == "head": r.z = sin(beat * PI * 0.5) * 0.09
-			p.transform = Transform3D(h.basis * Basis.from_euler(r), h.origin)
-	elif _boss_fall >= 0.0:
-		_boss_fall += dt
-		boss_root.rotation.x = -minf(1.4, _boss_fall * _boss_fall * 1.6)
-		boss_root.position.y = -maxf(0.0, _boss_fall - 1.0) * 2.4
-		if int(_boss_fall * 12.0) != int((_boss_fall - dt) * 12.0) and _boss_fall < 1.6:
-			burst(boss_root.position + Vector3(randf_range(-1.6, 1.6), randf_range(0.6, 5.0), 1.0), 1.7, randi() % 2)
-			scatter(boss_root.position + Vector3(0, 2.5, 0), 5, 0.45, 1 + randi() % 2)
-		if _boss_fall > 2.6: boss_root.visible = false
+		var at := Transform3D(Basis.from_scale(Vector3.ONE * 1.0), Vector3(sim.mx[i], 0, sim.mz[i]))
+		boss.hit = clampf(sim.mhit[i], 0.0, 1.0) * 0.30
+		_roar = maxf(0.0, _roar - dt)
+		if sim.mstun[i] > 0.0: boss.pose("stun", beat * 0.5, at)
+		elif _roar > 0.0: boss.pose("roar", 1.0 - _roar / 1.6, at)
+		elif sim.mt[i] > 0.0:
+			var q := clampf(sim.mt[i], 0.0, 1.4) / 1.4
+			# the ladle comes down exactly when the wax lands
+			var land_ := 0.64 if sim.boss_move != "crowd" else 0.4
+			var left := sim.boss_wind
+			var f := land_ * (1.0 - clampf(left / 1.2, 0.0, 1.0)) if left > 0.0 else land_ + (1.0 - land_) * (1.0 - clampf(sim.mt[i] / 0.35, 0.0, 1.0))
+			boss.pose("roar" if sim.boss_move == "crowd" else ("pour" if sim.boss_move == "pour2" else "slam"), f, at)
+			if q < 0.0: pass
+		else: boss.pose("dance", beat * 0.25, at)
+	elif _boss_t >= 0.0:
+		_boss_t += dt
+		boss.pose("die", _boss_t / 1.5, Transform3D(Basis(), Vector3(boss.position.x + _boss_x, -maxf(0.0, _boss_t - 1.7) * 2.2, -15.0)))
+		if int(_boss_t * 12.0) != int((_boss_t - dt) * 12.0) and _boss_t < 1.8:
+			var p := Vector3(_boss_x + randf_range(-1.8, 1.8), randf_range(0.6, 5.0), -13.8)
+			burst(p, 2.0, randi() % 2)
+			scatter(p, 5, 0.55, 1 + randi() % 2)
+			light_up(p, 3.0)
+		if _boss_t > 3.4: boss.visible = false
+
+
+var _boss_x := 0.0
 
 
 func _draw_things(_dt: float) -> void:
-	# gates
 	for g in sim.gates:
 		var id: int = g.get_or_add("node", randi())
-		if not gate_nodes.has(id): gate_nodes[id] = _gate(g)
+		var tag := str(g.l) + "|" + str(g.r)
+		if gate_nodes.has(id) and gate_nodes[id].get_meta("tag") != tag:
+			gate_nodes[id].queue_free()
+			gate_nodes.erase(id)
+		if not gate_nodes.has(id): gate_nodes[id] = _gate(g, tag)
 		var n: Node3D = gate_nodes[id]
-		n.position.z = g.z
-		if n.get_meta("l") != str(g.l) or n.get_meta("r") != str(g.r):
-			n.queue_free()
-			gate_nodes[id] = _gate(g)
-			gate_nodes[id].position.z = g.z
+		var at := bent(Vector3(0, 0, g.z))
+		n.position = Vector3(0, 0, g.z)
+		for t in n.get_meta("words"): t.position = Vector3(t.get_meta("x") + at.x, t.get_meta("y") + at.y, 0.3)
+		var left := sim.x < 0.0
+		for s in 2:
+			var m: ShaderMaterial = n.get_meta("cloth")[s]
+			var mine := left == (s == 0)
+			if g.used:
+				var q: float = n.get_meta("gone", 0.0) + _dt * (3.4 if (g.get("took", 0) == s) else 2.6)
+				if g.get("took", 0) == s: n.set_meta("gone", q)
+				m.set_shader_parameter("gone", minf(1.0, q))
+			else: m.set_shader_parameter("dim", (1.12 if mine else 0.62) if g.z > -16.0 else 0.95)
 		if g.used and not n.has_meta("used"):
 			n.set_meta("used", true)
-			var tw := n.create_tween()
-			tw.tween_property(n, "scale", Vector3(1.0, 0.02, 1.0), 0.18)
+			for t in n.get_meta("words"): t.visible = false
 	for id in gate_nodes.keys():
 		var live := false
 		for g in sim.gates:
@@ -516,18 +850,18 @@ func _draw_things(_dt: float) -> void:
 		if not live:
 			gate_nodes[id].queue_free()
 			gate_nodes.erase(id)
-	# marked lanes on the floor
+	# where burning wax will land
 	while zone_nodes.size() < sim.zones.size():
 		var m := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
 		pm.size = Vector2(1, 1)
+		pm.subdivide_depth = 8
 		m.mesh = pm
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://view/zone.gdshader")
 		mat.render_priority = 1
 		m.material_override = mat
+		m.custom_aabb = AABB(Vector3(-20, -5, -40), Vector3(40, 10, 60))
 		add_child(m)
 		zone_nodes.append(m)
 	for i in zone_nodes.size():
@@ -537,11 +871,11 @@ func _draw_things(_dt: float) -> void:
 		var z: Dictionary = sim.zones[i]
 		var l := maxf(-Sim.HALF - 0.4, z.x - z.w * 0.5)
 		var r := minf(Sim.HALF + 0.4, z.x + z.w * 0.5)
-		m.position = Vector3((l + r) * 0.5, 0.04, -6.0)
-		m.scale = Vector3(r - l, 1, 17.0)
-		var q: float = 1.0 - z.t / z.m
-		if z.t > 0.0: m.material_override.albedo_color = Color(1.0, 0.12 + 0.2 * q, 0.05, 0.28 + 0.3 * q + (0.2 if fmod(z.t, 0.2) < 0.1 else 0.0))
-		else: m.material_override.albedo_color = Color(1.0, 0.75, 0.3, maxf(0.0, z.done * 2.4))
+		m.position = Vector3((l + r) * 0.5, 0.06, -5.6)
+		m.scale = Vector3(r - l, 1, 16.0)
+		m.material_override.set_shader_parameter("size", Vector2(r - l, 16.0))
+		m.material_override.set_shader_parameter("fill", 1.0 - z.t / z.m if z.t > 0.0 else 1.0)
+		m.material_override.set_shader_parameter("hit", 0.0 if z.t > 0.0 else maxf(0.0, z.done * 2.8))
 	# things to pick up
 	var seen := {}
 	for d in sim.drops:
@@ -549,7 +883,7 @@ func _draw_things(_dt: float) -> void:
 		seen[id] = true
 		if not pickup_nodes.has(id): pickup_nodes[id] = _pickup(d)
 		var n: Node3D = pickup_nodes[id]
-		n.position = Vector3(d.x, 0.75 + 0.15 * sin(clock * 5.0 + d.x), d.z)
+		n.position = Vector3(d.x, 0.95 + 0.18 * sin(clock * 5.0 + d.x), d.z)
 		n.rotation.y = clock * 3.0
 	for id in pickup_nodes.keys():
 		if not seen.has(id):
@@ -560,86 +894,131 @@ func _draw_things(_dt: float) -> void:
 var _pick := {}
 
 
+static func parts(path: String) -> Dictionary:
+	var out := {}
+	var s: Node = (load(path) as PackedScene).instantiate()
+	for m in s.find_children("*", "MeshInstance3D", true, false): out[String(m.name)] = [m.mesh, (m as Node3D).transform]
+	s.free()
+	return out
+
+
 func _pickup(d: Dictionary) -> Node3D:
-	if _pick.is_empty(): _pick = parts(MODEL % "pickups")
+	if _pick.is_empty(): _pick = parts("res://models/pickups.glb")
 	var m := MeshInstance3D.new()
 	m.mesh = _pick[d.kind][0]
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(DB.gem[d.id].color) if d.kind == "gem" else (Color("#b9c2d2") if d.kind == "seal" else Color("#ff8a2a"))
-	mat.render_priority = 3
-	mat.no_depth_test = true
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://view/brass.gdshader")
+	mat.set_shader_parameter("color", Color(DB.gem[d.id].color) if d.kind == "gem" else (Color("#b9c2d2") if d.kind == "seal" else Color("#ff8a2a")))
+	mat.set_shader_parameter("glow", 0.0 if d.kind == "seal" else 0.6)
 	m.material_override = mat
-	m.scale = Vector3.ONE * 1.5
+	m.scale = Vector3.ONE * 1.35
 	add_child(m)
 	return m
 
 
-var _gp := {}
+var _cloth: PlaneMesh
+var _rod: CylinderMesh
 
 
-func _gate(g: Dictionary) -> Node3D:
-	if _gp.is_empty(): _gp = parts(MODEL % "gates")
+## Two great banners over the split floor. Walk under one to take it.
+func _gate(g: Dictionary, tag: String) -> Node3D:
+	if _cloth == null:
+		_cloth = PlaneMesh.new()
+		_cloth.size = Vector2(3.35, 4.3)
+		_cloth.orientation = PlaneMesh.FACE_Z
+		_cloth.subdivide_width = 11
+		_cloth.subdivide_depth = 9
+		_rod = CylinderMesh.new()
+		_rod.top_radius = 0.075; _rod.bottom_radius = 0.075; _rod.height = 3.9; _rod.radial_segments = 8; _rod.rings = 1
 	var root := Node3D.new()
-	root.set_meta("l", str(g.l))
-	root.set_meta("r", str(g.r))
-	for s in [-1.0, 0.0, 1.0]:
-		var m := MeshInstance3D.new()
-		m.mesh = _gp.post[0]
-		m.material_override = _hero_mat_plain()
-		m.position.x = s * 4.0
-		root.add_child(m)
+	root.set_meta("tag", tag)
+	var cloths := []
+	var words := []
 	for side in 2:
 		var o = g.l if side == 0 else g.r
 		var info := gate_info(g.kind, o)
+		var px := -1.95 if side == 0 else 1.95
 		var m := MeshInstance3D.new()
-		m.mesh = _gp.banner[0]
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = Color(info.color, 0.72 if g.kind != "surge" else 0.5)
+		m.mesh = _cloth
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://view/banner.gdshader")
+		mat.set_shader_parameter("skin", load("res://textures/hall.png"))
+		mat.set_shader_parameter("color", info.color)
+		mat.set_shader_parameter("seed", randf())
+		if g.kind == "rune":
+			var r: Dictionary = DB.rune[o]
+			mat.set_shader_parameter("sign_", load("res://textures/%s.png" % r.sheet))
+			mat.set_shader_parameter("cell", Vector4(int(r.cell) % 4 / 4.0, int(r.cell) / 4 / 3.0, 0.25, 1.0 / 3.0))
 		m.material_override = mat
-		m.position.x = -2.0 if side == 0 else 2.0
+		m.position = Vector3(px, 3.95, 0)
+		m.custom_aabb = AABB(Vector3(-20, -8, -20), Vector3(40, 20, 40))
 		root.add_child(m)
-		var t := Label3D.new()
-		t.font = _font
-		t.text = info.title
-		t.font_size = 96 if g.kind != "surge" else 200
-		t.pixel_size = 0.0062
-		t.outline_size = 26
-		t.modulate = Color("#fff3df")
-		t.outline_modulate = Color(0.1, 0.02, 0.02)
-		t.width = 520.0
-		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		t.position = Vector3(m.position.x, 1.75, 0.12)
-		t.no_depth_test = true
-		t.render_priority = 7
-		t.outline_render_priority = 6
+		cloths.append(mat)
+		var rod := MeshInstance3D.new()
+		rod.mesh = _rod
+		rod.material_override = _plain()
+		rod.rotation.z = PI * 0.5
+		rod.position = Vector3(px, 6.1, 0)
+		rod.custom_aabb = m.custom_aabb
+		root.add_child(rod)
+		var big: bool = g.kind == "surge"
+		var t := _word(info.title, 210 if big else (118 if g.kind == "gem" else 74), px, 4.4 if big or g.kind == "gem" else 2.75)
 		root.add_child(t)
+		words.append(t)
+		if g.kind == "rune":
+			var e := sim.evolution_with(o)
+			if not e.is_empty():
+				var w := _word("becomes\n" + e.name, 58, px, 6.6)
+				w.modulate = Color("#ffe27a")
+				root.add_child(w)
+				words.append(w)
+	root.set_meta("cloth", cloths)
+	root.set_meta("words", words)
 	add_child(root)
 	return root
 
 
-var _plain: ShaderMaterial
+func _word(s: String, fs: int, px: float, y: float) -> Label3D:
+	var t := Label3D.new()
+	t.font = _font
+	t.text = s
+	t.font_size = fs
+	t.pixel_size = 0.0062
+	t.outline_size = 26
+	t.modulate = Color("#fff3df")
+	t.outline_modulate = Color(0.1, 0.02, 0.04)
+	t.width = 400.0
+	t.line_spacing = -14.0
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.set_meta("x", px)
+	t.set_meta("y", y)
+	t.render_priority = 7
+	t.outline_render_priority = 6
+	return t
 
 
-func _hero_mat_plain() -> ShaderMaterial:
-	if _plain == null:
-		_plain = ShaderMaterial.new()
-		_plain.shader = preload("res://view/hero.gdshader")
-	return _plain
+var _brass: ShaderMaterial
+
+
+func _plain() -> ShaderMaterial:
+	if _brass == null:
+		_brass = ShaderMaterial.new()
+		_brass.shader = preload("res://view/brass.gdshader")
+	return _brass
 
 
 static func gate_info(kind: String, o) -> Dictionary:
-	if kind == "surge": return {"title": "x%d" % int(o.m), "text": "%s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), "color": Color("#2a8fe8")}
-	if kind == "gem": return {"title": DB.gem[o].name, "text": "", "color": Color(DB.gem[o].color)}
+	if kind == "surge": return {"title": "x%d" % int(o.m), "text": "%s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), "color": Color("#5a3fd0")}
+	if kind == "gem": return {"title": DB.gem[o].name, "text": "", "color": Color(DB.gem[o].color).lerp(Color("#3a2030"), 0.25)}
 	var r: Dictionary = DB.rune[o]
 	return {"title": r.name, "text": r.text, "color": rune_color(o)}
 
 
+const CLOTH := ["#b3202a", "#2b46b8", "#1f7f6a", "#7a2fa0", "#c2661a", "#a81f66", "#2e7fa8", "#8a7a1c"]
+
+
 static func rune_color(id: String) -> Color:
-	var i: int = DB.runes.find(DB.rune[id])
-	return Color.from_hsv(fmod(0.02 + i * 0.137, 1.0), 0.62, 0.72)
+	return Color(CLOTH[DB.runes.find(DB.rune[id]) % CLOTH.size()])
 
 
 # ------------------------------------------------------------------ events
@@ -654,8 +1033,8 @@ func ring(at: Vector3, size: float, color: int, life := 0.5) -> void:
 
 func scatter(at: Vector3, count: int, size: float, color: int) -> void:
 	for i in count:
-		bits.add(Vector3(clock, size * randf_range(0.6, 1.3), color if randf() < 0.65 else 1),
-			Vector3(randf_range(-3.2, 3.2), randf_range(2.5, 6.5), randf_range(-5.0, 2.5)), Vector3(randf_range(-14.0, 14.0), scroll, 0), at)
+		bits.add(Vector3(clock, size * randf_range(0.6, 1.4), color if randf() < 0.72 else 1),
+			Vector3(randf_range(-3.4, 3.4), randf_range(2.0, 6.5), randf_range(-6.0, 1.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), at)
 
 
 func _num(px: float, y: float, pz: float, v: float, color: int, size: float) -> void:
@@ -664,10 +1043,7 @@ func _num(px: float, y: float, pz: float, v: float, color: int, size: float) -> 
 	pops.add(Vector3(1, 0, 0), Vector3(clock, randf_range(-1.0, 1.0), size), Vector3.ZERO, Vector3(px, y, pz), Color(c[0], c[1], c[2], c[3]))
 
 
-const BIT := {"cinderling": 0, "gilt": 3, "lead": 4, "censer": 2, "ramhorn": 0, "powderback": 2, "doorman": 5, "raiser": 2}
-const NUM_COLOR := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
-
-signal heard(what: String, amount: float)
+const BIT := {"cinderling": 0, "gilt": 3, "lead": 4, "censer": 2, "ramhorn": 4, "powderback": 2, "doorman": 5, "raiser": 2}
 
 
 func _events() -> void:
@@ -679,68 +1055,93 @@ func _events() -> void:
 			"die":
 				died += 1
 				var d: Dictionary = DB.monsters[e[4]]
-				var tall: float = d.height * 2.0
+				var tall: float = d.tall
 				var at := Vector3(e[1], tall * 0.5, e[2])
-				# fewer pieces each when lots die at once, so it stays smooth
-				var many := (3 if died < 6 else (1 if died < 18 else 0)) + (6 if tall > 1.4 else 0)
-				scatter(at, many, 0.17 + tall * 0.06, BIT.get(d.id, 0))
-				if died < 14: burst(at, 0.55 + tall * 0.35, 0 if d.part == "crowd" else 1, 0.24)
-				if d.part != "crowd": heard.emit("die_big", 1.0)
+				var small: bool = tall < 1.6
+				if _dead.size() < 46: _dead.append([e[1], e[2], e[4], 0.0, scroll, randf_range(-0.6, 0.6), 0.42 if small else 0.75])
+				var many := (3 if died < 5 else (1 if died < 16 else 0)) if small else 9
+				scatter(at, many, 0.15 + tall * 0.055, BIT.get(d.id, 0))
+				if died < 9: burst(at, 0.55 + tall * 0.32, 0 if small else 1, 0.2)
+				if not small:
+					light_up(at, 1.6)
+					heard.emit("die_big", 1.0)
 			"num":
+				# only what stands out gets a number
+				if e[3] > sim.crowd_hp() * 2.6 and (e[4] != Sim.HIT_BELL or randf() < 0.25):
+					_pops += 1
+					if _pops <= 3: _num(e[1], 1.7, e[2], e[3], e[4], 0.5 + 0.12 * clampf(e[3] / maxf(1.0, sim.crowd_hp()) * 0.3, 0.0, 3.0))
+			"spark":
 				_pops += 1
-				if _pops <= 14:
-					var v: float = e[3]
-					var share := clampf(v / maxf(1.0, sim.crowd_hp()), 0.0, 4.0)
-					_num(e[1], 1.5 if e[4] != Sim.HIT_BURN else 1.0, e[2], v, NUM_COLOR[e[4]], 0.42 + 0.12 * share)
-			"spark": burst(Vector3(e[1], 0.8, e[2]), 0.3 + e[3] * 0.5, 1, 0.13)
+				if _pops < 26: burst(Vector3(e[1], 0.8, e[2] + 0.3), 0.26 + e[3] * 0.5, 1, 0.12)
+				heard.emit("hit", 1.0)
 			"arc":
 				_arcs += 1
-				if _arcs <= 16: flash.add(Vector3(clock, 0.16, 2), Vector3(0.7, e[3], e[4]), Vector3(2, scroll, randf()), Vector3(e[1], 0.7, e[2]))
+				if _arcs <= 14: flash.add(Vector3(clock, 0.16, 2), Vector3(0.7, e[3], e[4]), Vector3(2, scroll, randf()), Vector3(e[1], 0.7, e[2]))
+				if _arcs == 1: heard.emit("zap", 1.0)
 			"boom":
-				burst(Vector3(e[1], 1.0, e[2]), e[3] * 1.1, 0, 0.45)
-				ring(Vector3(e[1], 0.1, e[2]), e[3] * 1.2, 3)
-				scatter(Vector3(e[1], 1.0, e[2]), 12, 0.3, 5)
-				shake = minf(1.0, shake + 0.45)
+				var at := Vector3(e[1], 1.0, e[2])
+				burst(at, e[3] * 1.15, 0, 0.4)
+				burst(at + Vector3(0, 0.6, 0), e[3] * 0.7, 1, 0.25)
+				ring(Vector3(e[1], 0.1, e[2]), e[3] * 1.3, 3)
+				scatter(at, 12, 0.3, 5)
+				light_up(at, 4.5)
+				shake = minf(1.0, shake + 0.4)
 				heard.emit("boom", 1.0)
 			"mark", "strike":
 				burst(Vector3(e[1], 1.0, e[2]), 1.0, 6, 0.28)
 				if e[0] == "strike": flash.add(Vector3(clock, 0.3, 4), Vector3(0.6, 0, 0), Vector3(6, scroll, 0.3), Vector3(e[1], 0, e[2]))
 			"moth": flash.add(Vector3(clock, 0.2, 2), Vector3(0.35, e[1], e[2]), Vector3(1, scroll, randf()), Vector3(sim.x, 1.6, 0))
 			"bell":
-				for q in 3: flash.add(Vector3(clock + q * 0.12, 0.75, 1), Vector3(minf(24.0, e[1]) * (1.0 - q * 0.2), 0, 0), Vector3(1, scroll, 0.2), Vector3(sim.x, 0.15, 0))
-				shake = minf(1.0, shake + 0.4)
-				heard.emit("bell", 1.0)
+				_ring_t = 0.0
+				var good: bool = e[4] == "perfect"
+				var many := 4 if good else (3 if e[4] == "good" else 1)
+				for q in many: flash.add(Vector3(clock + q * 0.09, 0.8 if good else 0.55, 1), Vector3(minf(26.0, e[1]) * (1.0 - q * 0.17), 0, 0), Vector3(1 if good else 0, scroll, 0.2), Vector3(sim.x, 0.15, 0))
+				burst(Vector3(sim.x, 1.4, 0.2), 3.4 if good else 1.6, 1, 0.35)
+				light_up(Vector3(sim.x, 1.5, -3.0), 7.0 if good else 2.5)
+				shake = minf(1.0, shake + (0.85 if good else 0.3))
+				heard.emit("bell_perfect" if good else ("bell" if e[4] == "good" else "bell_weak"), 1.0)
+				if good: heard.emit("hey", 1.0)
+			"break":
+				_num(sim.x, 3.0, -8.0, 0.0, 1, 0.01)
+				scatter(Vector3(sim.mx[sim.boss], 3.5, -13.5), 14, 0.5, 3)
+				light_up(Vector3(sim.mx[sim.boss], 3.5, -12.5), 6.0)
+				heard.emit("break", 1.0)
 			"flare":
-				ring(Vector3(sim.x, 0.2, -1), 7.0, 0, 0.5)
-				burst(Vector3(sim.x, 1.4, 0), 2.4, 0, 0.4)
+				ring(Vector3(sim.x, 0.2, -1), 9.0, 0, 0.6)
+				burst(Vector3(sim.x, 1.4, 0), 3.0, 0, 0.4)
+				light_up(Vector3(sim.x, 3.0, -6.0), 9.0)
+				shake = minf(1.0, shake + 0.5)
 				heard.emit("flare", 1.0)
+			"snuff": burst(Vector3(e[1], 0.8, 1.2), 0.9, 5, 0.3); heard.emit("snuff", 1.0)
 			"spite": ring(Vector3(sim.x, 0.2, 0), 9.0, 6, 0.45)
 			"hurt":
 				_hurt = 1.0
-				shake = minf(1.0, shake + 0.25 + 1.2 * e[1] / sim.S.hp)
-				heard.emit("hurt", 1.0)
+				shake = minf(1.0, shake + 0.3 + 1.0 * e[1] / sim.S.hp)
+				heard.emit("wax" if e[4] != "dark" else "snuff", 1.0)
 			"block":
 				scatter(Vector3(e[1], 0.8, e[2]), 5, 0.24, 0)
-				burst(Vector3(e[1], 0.9, e[2] - 0.3), 1.1, 6, 0.25)
-			"shield": scatter(Vector3(e[1], 1.0, e[2]), 9, 0.3, 5); heard.emit("shield", 1.0)
+				burst(Vector3(e[1], 0.9, e[2] - 0.3), 1.2, 6, 0.25)
+				heard.emit("block", 1.0)
+			"shield": scatter(Vector3(e[1], 1.0, e[2]), 10, 0.34, 5); heard.emit("shield", 1.0)
 			"slam":
-				for q in 5:
-					burst(Vector3(clampf(e[1], -3.0, 3.0) + randf_range(-0.4, 0.4), 0.8, -1.0 - q * 2.6), 1.9, 0, 0.45)
-				flash.add(Vector3(clock, 0.7, 3), Vector3(e[2] * 0.6, 0, 0), Vector3(3, scroll, randf()), Vector3(e[1], 0.08, -1.5))
-				shake = minf(1.0, shake + 0.4)
+				for q in 5: burst(Vector3(clampf(e[1], -3.0, 3.0) + randf_range(-0.5, 0.5), 0.8, 0.6 - q * 2.8), 2.1, 0, 0.42)
+				for q in 3: scatter(Vector3(clampf(e[1], -3.0, 3.0), 0.3, -1.0 - q * 3.0), 4, 0.26, 1)
+				light_up(Vector3(e[1], 1.6, -4.0), 6.0)
+				shake = minf(1.0, shake + 0.6)
 				heard.emit("slam", 1.0)
 			"boss":
-				skin(_boss_mat, _boss_model().get_file().get_basename())
-				boss_parts = _assemble(boss_root, _boss_model(), _boss_mat)
-				boss_root.visible = true
-				boss_root.rotation = Vector3.ZERO
-				_boss_fall = -1.0
-				shake = 0.8
+				boss.visible = true
+				boss.position = Vector3.ZERO
+				_boss_t = -1.0
+				_roar = 1.6
+				shake = 0.9
 				heard.emit("boss", 1.0)
 			"won":
-				_boss_fall = 0.0
+				_boss_t = 0.0
+				_boss_x = sin(sim.t * 0.7) * 1.5
 				shake = 1.0
-				ring(boss_root.position, 14.0, 1, 0.9)
+				ring(Vector3(0, 0.2, -13.0), 14.0, 1, 0.9)
+				light_up(Vector3(0, 4.0, -12.0), 10.0)
 				heard.emit("won", 1.0)
 			"raise": ring(Vector3(e[1], 0.1, e[2]), 1.8, 4, 0.5); heard.emit("raise", 1.0)
 			"rally": ring(Vector3(e[1], 0.1, e[2]), 3.2, 8, 0.5)
@@ -749,12 +1150,23 @@ func _events() -> void:
 			"dash": burst(Vector3(e[1], 1.0, e[2]), 0.9, 8, 0.2)
 			"saved": ring(Vector3(sim.x, 0.2, 0), 12.0, 7, 0.8); heard.emit("bell", 1.0)
 			"surge": burst(Vector3(sim.x, 1.3, -1), 3.0, 2, 0.5); shake = minf(1.0, shake + 0.4); heard.emit("surge", 1.0)
+			"evolve":
+				look_at_build()
+				for q in 3: flash.add(Vector3(clock + q * 0.12, 0.7, 0), Vector3(3.6 - q * 0.8, 0, 0), Vector3(1, scroll, randf()), Vector3(sim.x + 0.4, 1.5, -0.6))
+				ring(Vector3(sim.x, 0.2, 0), 6.0, 1, 0.8)
+				flash.add(Vector3(clock, 0.9, 4), Vector3(1.6, 0, 0), Vector3(1, scroll, 0.3), Vector3(sim.x, 0, 0))
+				light_up(Vector3(sim.x, 2.0, -1.5), 8.0)
+				shake = minf(1.0, shake + 0.6)
+				heard.emit("evolve", 1.0)
+			"rune":
+				look_at_build()
+				burst(Vector3(sim.x + 0.4, 1.4, -0.6), 2.2, 1, 0.4)
+				heard.emit("rune", 1.0)
 			"hall": enter_hall()
-			"rune", "gem", "seal", "ember", "gold", "dice", "buy", "rush", "windup", "boon", "gate", "choice", "steal", "dead", "miss", "shop", "surge_end": heard.emit(e[0], float(e[3]) if e[0] == "gold" else 1.0)
+			"gem", "seal", "ember", "gold", "dice", "buy", "rush", "windup", "boon", "gate", "choice", "steal", "dead", "miss", "shop", "surge_end": heard.emit(e[0], float(e[3]) if e[0] == "gold" else 1.0)
 	if died > 0: heard.emit("die", float(died))
-	if sim.fired > 0: heard.emit("shot", float(sim.fired))
-
-
-func _boss_model() -> String:
-	var p: String = MODEL % sim.boss_def.sheet
-	return p if ResourceLoader.exists(p) else MODEL % "11-candlemaker"
+	if sim.fired > 0:
+		_kick = 1.0
+		var m := muzzle()
+		flash.add(Vector3(clock, 0.07, 0), Vector3(0.62 * gun_size + 0.12 * randf(), 0, 0), Vector3(0 if randf() < 0.5 else 1, scroll, randf()), m)
+		heard.emit("shot", float(sim.fired))
