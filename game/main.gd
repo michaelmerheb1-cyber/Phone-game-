@@ -468,7 +468,7 @@ func _heard(what: String, amount: float) -> void:
 				if e[0] == "rune" and not sim.events.any(func(q): return q[0] in ["evolve", "fits"]): hud.tell(DB.rune[e[4]].name + (" x%d" % sim.runes[e[4]] if sim.runes[e[4]] > 1 else ""), [DB.rune[e[4]], HallView.rune_color(e[4])])
 		"fits":
 			for e in sim.events:
-				if e[0] == "rune" and not sim.events.any(func(q): return q[0] == "evolve"): hud.tell("%s fits! Gun +35%%" % DB.rune[e[4]].name, [DB.rune[e[4]], HallView.rune_color(e[4])])
+				if e[0] == "rune" and not sim.events.any(func(q): return q[0] == "evolve"): hud.tell("%s fits! Gun +%d%%" % [DB.rune[e[4]].name, roundi(Sim.GROW * 100.0 - 100.0)], [DB.rune[e[4]], HallView.rune_color(e[4])])
 		"gem":
 			for e in sim.events:
 				if e[0] == "gem": hud.tell(DB.gem[e[4]].name)

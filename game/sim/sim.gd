@@ -18,11 +18,11 @@ const BPM := 120.0
 const PIECE := 8.0         ## the hall is laid in pieces this long
 const BOSS_K := 55         ## the piece where the boss waits
 const GOLD := 0.12
-static var RAMP := 42.0
+static var RAMP := 88.0
 static var BEND := 1.8          ## above 1: the hall starts gentle and turns hard later
 static var FILL := 0.30      ## share of empty places that hold one anyway, at the door
 static var FILL2 := 0.58     ## and what is added on the way to the boss
-static var BOSS := 80.0
+static var BOSS := 100.0
 static var BOSS2 := 40.0
 static var FIRST := 16.0
 static var HURT := 1.0
@@ -494,6 +494,9 @@ func _gate(kind: String, at: float) -> void:
 	if kind == "rune" and rune_gates > 0:      # what comes right behind this gate, so the choice has a reason
 		g.next = ["big", "swarm", "doors"][rng.randi() % 3]
 		_behind = [t + 6.6, g.next]
+	elif kind == "surge":
+		g.next = ["big", "swarm"][rng.randi() % 2]
+		_behind = [t + 6.6, g.next]
 	_fill_gate(g)
 	gates.append(g)
 	ev("gate")
@@ -504,9 +507,8 @@ func _fill_gate(g: Dictionary) -> void:
 		# long and gentle against short and huge, or something the bell and the lamps do
 		var o: Array = [{"m": 5.0, "s": 10.0}, {"m": 10.0, "s": 5.5}, {"m": 20.0, "s": 3.0}, {"m": 50.0, "s": 1.4}]
 		var b: Array = [{"m": 0.0, "s": 9.0, "do": "blaze"}, {"m": 0.0, "s": 5.0, "do": "toll"}]
-		var pair := [o[rng.randi() % 4], b[rng.randi() % 2]]
-		if rng.randf() < 0.35: pair[1] = o[rng.randi() % 4]
-		while pair[1] == pair[0]: pair[1] = o[rng.randi() % 4]
+		var pair := [o[rng.randi() % 2], o[2 + rng.randi() % 2]]      # one long, one short: the wave behind decides which is right
+		if rng.randf() < 0.4: pair[1 if g.get("next", "swarm") == "swarm" else 0] = b[rng.randi() % 2]
 		if rng.randf() < 0.5: pair.reverse()
 		g.l = pair[0]
 		g.r = pair[1]
@@ -584,8 +586,19 @@ func reroll() -> bool:
 	return false
 
 
+## Is this the side that suits the wave behind the gate? Long surges are for a swarm, short huge ones for the big ones.
+static func suits(g: Dictionary, o) -> bool:
+	if not g.has("next"): return false
+	if g.kind == "surge": return o.m > 0.0 and (o.s > 4.0) == (g.next == "swarm")
+	return o in GOOD[g.next]
+
+
 func _take(g: Dictionary) -> void:
 	var o = g.l if x < 0.0 else g.r
+	if g.kind != "rune" and suits(g, o):
+		match_t = 9.0
+		fits += 1
+		ev("fits", x, 0.0, 0.0, fits)
 	if g.kind == "surge":
 		match o.get("do", ""):
 			"blaze":
@@ -616,7 +629,7 @@ func _take(g: Dictionary) -> void:
 		var e := evolution_with(o)
 		if not e.is_empty(): evolved[e.id] = true
 		add_rune(o)
-		if g.has("next") and o in GOOD[g.next]:
+		if suits(g, o):
 			match_t = 9.0
 			fits += 1
 			ev("fits", x, 0.0, 0.0, fits)
@@ -1177,7 +1190,7 @@ func stock() -> void:
 	while offers.size() < 3 and not pool.is_empty():
 		var it: Dictionary = pool.pop_at(rng.randi() % pool.size())
 		offers.append({"kind": "item", "id": it.id, "price": price(it.price, it.shop == "seal"), "seals": it.shop == "seal", "sold": false})
-	var ids := rune_pool().filter(func(r): return not rune_gems.has(r))
+	var ids := runes.keys().filter(func(r): return not rune_gems.has(r))      # only for what he carries
 	if not ids.is_empty():
 		offers.append({"kind": "gem", "id": ids[rng.randi() % ids.size()], "price": price(900, false), "seals": false, "sold": false})
 
@@ -1369,7 +1382,7 @@ func _timers(dt: float) -> void:
 
 ## Twice in every hall a cold wind blows the lamps out. A bell on time brings the light back at once.
 const GUSTS: Array[float] = [36.0, 71.0]
-static var GROW := 1.35        ## each rune that fitted keeps making the gun stronger for the rest of the run
+static var GROW := 1.55       ## each rune that fitted keeps making the gun stronger for the rest of the run
 var fits := 0
 var match_t := 0.0         ## seconds left of the push a well chosen rune gives
 var gust_n := 0

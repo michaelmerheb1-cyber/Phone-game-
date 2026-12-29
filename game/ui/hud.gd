@@ -12,6 +12,7 @@ var toast := ""
 var toast_t := 0.0
 var toast_icon: Array = []
 var _gold := 0.0
+var _surge_max := 1.0
 var _hp := 1.0
 var _hurt := 0.0
 var clock := 0.0
@@ -63,6 +64,7 @@ func tick(dt: float) -> void:
 	note_t -= dt
 	toast_t -= dt
 	_ring_t -= dt
+	_surge_max = maxf(_surge_max, sim.surge_t) if sim != null and sim.surge_t > 0.0 else 0.0
 	_teach()
 	_hurt = maxf(0.0, _hurt - dt * 2.5)
 	_gold = lerpf(_gold, sim.gold, minf(1.0, dt * 10.0))
@@ -146,7 +148,7 @@ func _draw() -> void:
 		_text(Vector2(w * 0.5, top + 112), sim.boss_def.name, 21, Color("#ffd9a8"), 1)
 		_bar(r, sim.mhp[sim.boss] / sim.mmax[sim.boss], Kit.RED)
 		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "This one can not be stopped: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
-		elif sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "Ring on the beat to stop it", 17, Color("#ffe27a"), 1, Kit.TEXT, 5)
+		elif sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "Ring on the beat to stop it" if sim.bell > 0.85 else "Dodge!", 17, Color("#ffe27a"), 1, Kit.TEXT, 5)
 	elif sim.phase in ["walk", "rush"]:
 		var r := Rect2(92, top + 14, maxf(60.0, w - 92 - 176), 9)
 		_bar(r, sim.t / sim.length, Color("#c9a27a"))
@@ -196,11 +198,15 @@ func _draw() -> void:
 			if not e.is_empty(): under = "Becomes %s" % e.name
 			elif g.has("next"):
 				var what: String = {"big": "big ones", "swarm": "a swarm", "doors": "shield doors"}[g.next]
-				under = ("Next: %s. Fits: gun +35%%" if coach and o in Sim.GOOD[g.next] else "Next: %s") % what
+				under = ("Next: %s. Fits: gun +" + str(roundi(Sim.GROW * 100.0 - 100.0)) + "%%" if coach and o in Sim.GOOD[g.next] else "Next: %s") % what
 				if coach and o in Sim.GOOD[g.next]: ucol = Color("#b9ff9a")
 			elif heavy >= 18.0:
 				under = "Heavy: gun %d%% slower" % int(roundf(100.0 - 100.0 * (100.0 + sim.S.weight_now * 0.62) / (100.0 + (sim.S.weight_now + heavy) * 0.62)))
 				ucol = Color("#ff9d8a")
+		elif g.kind == "surge" and g.has("next"):
+			var ok_: bool = coach and Sim.suits(g, o)
+			under = ("Next: %s. Fits: gun +%d%%" % [{"big": "big ones", "swarm": "a swarm"}[g.next], roundi(Sim.GROW * 100.0 - 100.0)]) if ok_ else "Next: %s" % {"big": "big ones", "swarm": "a swarm"}[g.next]
+			if ok_: ucol = Color("#b9ff9a")
 		elif g.kind == "gem" and sim.bell > 0.6 and g.z > -30.0: under = "Ring on the beat here: twice"
 		if g.kind == "rune" and under.begins_with("Becomes") and DB.rune[o].mods.get("weight", 0.0) >= 18.0: info.text += ", slower gun"
 		var r := Rect2(12, foot - 158.0, w - 126.0, 88.0)
@@ -236,7 +242,7 @@ func _draw() -> void:
 	if sim.surge_t > 0.0 and note_t <= 0.0:
 		var p := 1.0 + 0.08 * sin(clock * 22.0)
 		_text(Vector2(w * 0.5, slot + 14.0), "x%d" % int(sim.surge), int(54 * p), Kit.BLUE, 1, Kit.TITLE, 14)
-		_bar(Rect2(w * 0.5 - 50, slot + 24.0, 100, 11), sim.surge_t / 6.0, Kit.BLUE)
+		_bar(Rect2(w * 0.5 - 50, slot + 24.0, 100, 11), sim.surge_t / maxf(1.0, _surge_max), Kit.BLUE)
 	# words
 	if note_t > 0.0:
 		var ny := slot + 8.0

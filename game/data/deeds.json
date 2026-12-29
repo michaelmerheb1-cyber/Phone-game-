@@ -6,7 +6,7 @@
   {"id": "break1", "count": "break", "need": 1, "embers": 8, "text": "Stop the boss's swing with a bell on the beat"},
   {"id": "win1", "count": "wins", "need": 1, "embers": 15, "text": "Beat the Candlemaker"},
   {"id": "ring8", "count": "toll", "need": 8, "embers": 12, "text": "Ring 8 bells in a row on the beat"},
-  {"id": "kill3000", "count": "kills", "need": 3000, "embers": 12, "text": "Break 3000 monsters in one run"},
+  {"id": "kill3000", "count": "kills", "need": 3000, "embers": 12, "text": "Break 3000 in one run"},
   {"id": "calm", "count": "clean", "need": 40, "embers": 15, "text": "Go 40 seconds without being hit"},
   {"id": "vow1", "count": "vowwin", "need": 1, "embers": 25, "text": "Beat the Candlemaker under a vow"}
 ]

@@ -68,6 +68,7 @@ static var RANDOM := false
 
 static func _worth(g: Sim, gate: Dictionary, o) -> float:
 	if RANDOM: return float(hash([gate.at, str(o)]) % 1000)
+	if gate.kind == "surge" and Sim.suits(gate, o): return 200.0
 	if gate.kind == "surge": return o.m * o.s if o.m > 0.0 else 62.0
 	if gate.kind == "rune":
 		var fit: float = 6.0 if gate.has("next") and o in Sim.GOOD[gate.next] else 0.0
