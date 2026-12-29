@@ -149,8 +149,17 @@ func _draw() -> void:
 		var r := Rect2(92, top + 26, w - 92 - 66, 22)
 		_text(Vector2(r.get_center().x, top + 18), sim.boss_def.name, 20, Color("#ffd9a8"), 1)
 		_bar(r, sim.mhp[sim.boss] / sim.mmax[sim.boss], Kit.RED)
-		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5 + 24, r.end.y + 26), "This one can not be stopped: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
-		elif sim.boss_wind > 0.0: _text(Vector2(w * 0.5 + 24, r.end.y + 26), "Ring on the beat to stop it" if sim.bell > 0.85 else "Dodge!", 17, Color("#ffe27a"), 1, Kit.TEXT, 5)
+		var under := r.end.y + (42.0 if sim.boss_def.id == "silence" else 26.0)
+		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5 + 24, under), "This one can not be stopped: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
+		elif sim.boss_wind > 0.0: _text(Vector2(w * 0.5 + 24, under), "Ring on the beat to stop it" if sim.bell > 0.85 else "Dodge!", 17, Color("#ffe27a"), 1, Kit.TEXT, 5)
+	if sim.boss >= 0 and sim.boss_def.id == "silence":      # its light: only in the light can it be hurt
+		var r := Rect2(118, top + 52, w - 118 - 66, 13)
+		var dark := sim.light < 0.26
+		_bar(r, sim.light, Color("#5a7dff") if dark else Kit.FIRE)
+		_flame(Vector2(106, top + 60), 11.0, Color("#4a62c8") if dark else Color("#ff7a26"))
+		if dark and sim.boss_wind <= 0.0: _text(Vector2(w * 0.5 + 24, r.end.y + 20), "Too dark to hurt it. Kill to light the hall", 16, Color("#a8c0ff"), 1, Kit.TEXT, 5)
+	elif sim.boss >= 0 and sim.boss_def.id == "paymaster" and sim.boss_wind <= 0.0 and sim.door < 0.5 and sim.fight < 12.0:
+		_text(Vector2(w * 0.5 + 24, top + 74), "Shut tight. Wait until its door opens", 17, Color("#ffd9a8"), 1, Kit.TEXT, 5)
 	_omen(w, top)
 	if sim.phase in ["walk", "rush"]: _road(Rect2(17, top + 122, 13, foot - 190.0 - top - 122.0))
 	if sim.cap_i >= 0 and sim.boss < 0:
@@ -246,7 +255,13 @@ func ouch(amount: float) -> void:
 
 
 func rise(t: String, c: Color, sz := 24) -> void:
-	if floats.size() > 5: floats.pop_front()
+	for q in floats:      # the same thing twice is one line with a number
+		var many: PackedStringArray = q[0].split("  x")
+		if many[0] == t and q[2] > 0.3:
+			q[0] = "%s  x%d" % [t, (int(many[1]) if many.size() > 1 else 1) + 1]
+			q[2] = 1.5
+			return
+	if floats.size() > 3: floats.pop_front()
 	for q in floats:      # the ones before it make room
 		q[4] += 27.0
 		q[2] = minf(q[2], 1.1)

@@ -397,8 +397,8 @@ func to_boss() -> float:
 func wanted(m: float) -> float:
 	var v := 3.0 + 2.5 * smoothstep(20.0, 110.0, m) + 9.0 * smoothstep(170.0, 310.0, m) + 40.0 * smoothstep(385.0, 560.0, m)
 	v = v * (1.0 + 0.30 * (mini(hall_no, 7) - 1)) + 4.0 * (mini(hall_no, 7) - 1)
-	if m > RUSH[0] - 2.0 and m < RUSH[1]: v += 80.0 + 12.0 * mini(hall_no, 6)
-	elif m >= RUSH[1] and m < RUSH[1] + 40.0: v *= 0.45      # everyone breathes
+	if m > RUSH[0] - 2.0 and m < RUSH[1] + 20.0: v += 80.0 + 12.0 * mini(hall_no, 6)
+	elif m >= RUSH[1] + 20.0 and m < RUSH[1] + 40.0: v *= 0.45      # everyone breathes
 	elif m > STRETCH - 2.0: v += 44.0 + STAMPEDE + 10.0 * mini(hall_no, 6) + 40.0 * smoothstep(STRETCH, length * WALK, m)
 	return v * FULL * (1.3 if "full" in vows else 1.0)
 
@@ -466,8 +466,42 @@ func piece_at(z: float) -> String:
 
 
 ## Lays the next group and the open floor behind it. Each group has a shape and keeps to its lanes.
+## Big crowds come in shapes with holes in them, and something big in the middle to deal with. c small, r ram, b powderback, d door, z raiser.
+const PIECES := [
+	["....c....", "...ccc...", "..cc.cc..", ".cc.b.cc.", "cc.....cc", ".cc...cc.", "..cc.cc..", "...ccc...", "....c...."],
+	["ccccccccc", "", "", "cc.ccc.cc", "cc.ccc.cc", "", "", "ccccccccc", "ccccccccc"],
+	["c.......c", "cc.....cc", ".cc...cc.", "..cc.cc..", "...ccc...", "....r....", "c.......c", "cc.....cc", ".cc...cc.", "..cc.cc..", "...ccc..."],
+	["cc.......", "ccc......", ".ccc.....", "..ccc....", "...ccc...", "....ccc..", ".....ccc.", "......ccc", ".......cc"],
+	["dd.....dd", "cc.....cc", "cc..c..cc", "cc.ccc.cc", "cc..c..cc", "cc.....cc", "cc.....cc"],
+	["ccccccccc", "c.......c", "c...z...c", "c.......c", "c.......c", "ccccccccc"],
+	["r.......r", "...ccc...", "...ccc...", "...ccc...", "...ccc...", "...ccc...", "r.......r", "...ccc...", "...ccc..."],
+	["c.c.c.c.c", ".c.c.c.c.", "c.c.c.c.c", ".c.c.c.c.", "..r...r..", "c.c.c.c.c", ".c.c.c.c.", "c.c.c.c.c"],
+	["ccc...ccc", "ccc...ccc", "ccc...ccc", "", "...ddd...", "...ccc...", "...ccc...", "...ccc...", "", "ccc...ccc", "ccc...ccc"],
+	["cccc.....", "cccc.....", "cccc.....", "cccc..b..", "", ".....cccc", ".....cccc", ".....cccc", "..b..cccc"],
+]
+var _last_piece := -1
+
+
+func _queue_piece(v: float) -> void:
+	var k := rng.randi() % PIECES.size()
+	if k == _last_piece: k = (k + 1) % PIECES.size()
+	_last_piece = k
+	var turn := rng.randf() < 0.5
+	var calm := _laid < RUSH[1] + 20.0      # the first rush: only small ones and rams
+	var total := 0
+	for row in PIECES[k]:
+		var s_: String = row if row != "" else "........."
+		if turn: s_ = s_.reverse()
+		if calm: s_ = s_.replace("b", "r").replace("z", "r").replace("d", "c")
+		elif hall_no > 1: s_ = s_.replace("r", "s")
+		total += s_.count("c")
+		rows.append(s_)
+	for i in clampi(roundi(total / (v / 40.0)) - PIECES[k].size(), 2, 5): rows.append(".........")
+
+
 func _queue_wave() -> void:
 	var v := wanted(_laid)
+	if v > 60.0: return _queue_piece(v)
 	var each := maxf(0.02, v / 40.0)      # how many to a row, on average
 	var out: Array = []
 	var a := rng.randi() % 9
@@ -541,6 +575,16 @@ var _row_no := 0
 var _wide := PackedInt32Array([-9, -9, -9, -9, -9, -9, -9, -9, -9, -9, -9])      ## lanes a big one needs for itself, until which row
 
 
+## How tough a monster has to be for the crowd to hold its ground against this gun, measured by what the gun really does to it.
+static var MATCH := 1.75
+var _shed := 0.0
+var _flow := 0.0            ## health shot away per second, smoothed
+var _best := 0.0            ## the most of it lately
+func _match(k: float) -> float:
+	var come := wanted(_laid) * (WALK + 1.3) / 45.0      # this many arrive every second
+	return minf(12.0, k * maxf(_best, power() * 0.45) / maxf(1.0, come * crowd_hp()))
+
+
 func _spawn_row(z: float) -> void:
 	_odd = not _odd
 	_row_no += 1
@@ -552,8 +596,8 @@ func _spawn_row(z: float) -> void:
 		for q in 1 + int(hall_no > 1) + int(_laid > 400.0): rows.push_front("ccccccccc")
 	if rows.is_empty(): _queue_wave()
 	var tough := 1.0
-	if _laid > RUSH[0] - 4.0 and _laid < RUSH[1]: tough = 0.35      # many, but they fall like grass
-	elif _laid > STRETCH: tough = STAND * clampf(sqrt(power() / (crowd_hp() * 3.0)), 1.0, 5.0)      # a strong gun meets a strong crowd here
+	if _laid > RUSH[0] - 4.0 and _laid < RUSH[1] + 20.0: tough = maxf(0.35, _match(0.85))      # many, and they fall like grass
+	elif _laid > STRETCH: tough = maxf(STAND, _match(MATCH + 0.12 * mini(hall_no - 1, 5)))      # a strong gun meets a strong crowd here
 	elif _laid > RUSH[1] + 40.0: tough = clampf(sqrt(power() / (crowd_hp() * PRESS)), 1.0, 2.8)      # they come closer, however strong the gun is
 	var r: String = rows.pop_front()
 	var c := crowding(_laid)
@@ -806,6 +850,17 @@ func _splash(d: float) -> float:
 	return d
 
 
+## How much of a shot gets through to the boss right now. The Paymaster is a safe: shut it shrugs shots off, open it bleeds gold.
+## Nothing hurts the Silence in the dark, so the small ones have to die first to bring the light back.
+var door := 0.0             ## how far the Paymaster's door stands open
+var door_t := 0.0
+func soft() -> float:
+	match boss_def.get("id", ""):
+		"paymaster": return lerpf(0.3, 1.9, door)
+		"silence": return 0.15 + 1.1 * smoothstep(0.10, 0.42, light)
+	return 1.0
+
+
 func _hit(i: int, dmg: float, kind: int) -> void:
 	if mhp[i] <= 0.0: return
 	if ms[i] == S_SHIELD and kind == HIT_BELL and rung != "weak":      # only a bell opens these doors at once
@@ -822,12 +877,13 @@ func _hit(i: int, dmg: float, kind: int) -> void:
 		return
 	if mz[i] < -12.0 and DB.monsters[mk[i]].get("act", "") == "hush": dmg *= 0.3
 	if i == boss:      # a huge gun still has to fight it: past a point most of it splashes off
-		dmg = _splash(dmg)
+		dmg = _splash(dmg * soft())
 	elif i == cap_i:
 		var most := dmg
 		dmg = minf(dmg, _cap_room + (dmg - _cap_room) * 0.02 if dmg > _cap_room else dmg)
 		_cap_room = maxf(0.0, _cap_room - most)
 	var left := mhp[i] - dmg
+	if i != boss and i != cap_i: _shed += minf(dmg, mhp[i])
 	mhp[i] = left
 	if mhit[i] <= -1.0 or left <= 0.0: mhit[i] = 1.0 if kind != HIT_BELL or mz[i] > -8.0 else 0.25      # one short flash, then its own colors again
 	mpop[i] += dmg
@@ -952,6 +1008,7 @@ static var RUNNERS := 0.13     ## share of the crowd that runs, late in a hall
 func _brighten(v: float) -> void:
 	if gust_t > 0.0: return      # only the bell helps now
 	if flare_on > 0.0 and stat("flare_stack") <= 0.0: return
+	if boss >= 0 and boss_def.id == "silence": v *= 7.0      # here light is the weapon
 	light = minf(1.0, light + v * GLOW * 14.0 / S.flare_kills)
 	if light >= 1.0:
 		flare_on = minf(flare_on + S.flare_len, S.flare_len * (1.0 + stat("flare_stack")))
@@ -980,7 +1037,7 @@ func armor() -> float:
 func hurt(raw: float, why := "") -> void:
 	if safe > 0.0 or phase == "won": return
 	raw *= 1.0 - stat("tough")
-	if hall_no == 1: raw *= FIRST_HURT      # the first hall forgives more
+	raw *= [FIRST_HURT, 0.86, 0.94, 1.0][mini(hall_no, 4) - 1]      # the first halls forgive more
 	var a := armor()
 	var d := maxf(raw * 0.1, raw - a)
 	if stat("debt") > 0.0: debt += minf(raw, a) * 0.4 * stat("debt") * 4.0
@@ -1189,7 +1246,7 @@ func _volley(pack: float, fans: int, pairs: int) -> void:
 		_shot(x, a * w + rng.randf_range(-sc, sc), d * 0.5 * sqrt(many), r * 0.85, p, k)
 	if stat("shadow") > 0.0:
 		for f in fans:
-			_shot(-x + (f - (fans - 1) * 0.5) * 0.21, rng.randf_range(-sc, sc), d * 0.33 * stat("shadow") * many / fans, r, p, k)
+			_shot(clampf(-x, -2.6, 2.6) + (f - (fans - 1) * 0.5) * 0.21, rng.randf_range(-sc, sc), d * 0.33 * stat("shadow") * many / fans, r, p, k)
 	if stat("doors") > 0.0:
 		for q in 6:
 			for e in 1 + int(stat("doors_extra")):
@@ -1227,6 +1284,8 @@ func _start_boss() -> void:
 	boss_guard = 0
 	boss_near = 0.0
 	boss_worn = 0
+	door = 0.0
+	door_t = 0.0
 	_boss_room = mmax[i] / 12.0
 	fight = 0.0
 	boss_crowd = 1.5
@@ -1329,6 +1388,9 @@ func _boss_think(dt: float) -> void:
 	boss_near = maxf(0.0, boss_near - dt)
 	mz[boss] = move_toward(mz[boss], -15.0 if boss_near <= 0.0 else -9.2, dt * (9.0 if mz[boss] < -15.1 else 4.6))
 	fight += dt
+	door_t = maxf(0.0, door_t - dt)
+	if boss_def.id == "silence": light = minf(0.5, light + 0.03 * dt) if light < 0.5 else light      # never dark for good
+	door = move_toward(door, 1.0 if door_t > 0.0 or mstun[boss] > 0.0 else 0.0, dt * 4.0)
 	_boss_room = minf(mmax[boss] / 12.0, _boss_room + mmax[boss] / (24.0 + 2.0 * mini(hall_no, 6)) * dt)
 	if t > length + 75.0: mhp[boss] = maxf(1.0, mhp[boss] - mmax[boss] * 0.012 * dt)      # its candles burn down: no fight lasts forever
 	var third := 3 - int(clampf(mhp[boss] / mmax[boss] * 4.0, 0.0, 3.99))
@@ -1395,6 +1457,7 @@ func _boss_think(dt: float) -> void:
 			for q in 4: _zone(rng.randf_range(-HALF + 0.6, HALF - 0.6) if q else x, 1.5, warn, "drop", q * 0.35)
 		"rain":      # it keeps throwing at where he is
 			for q in 6: _zone(NAN, 1.35, 0.95, "drop", q * 0.45)
+			_open(3.0)
 			boss_t += 1.6
 		"cage":      # two walls of ice, and then a block into the gap between them
 			var c := clampf(x, -HALF + 1.7, HALF - 1.7)
@@ -1424,6 +1487,7 @@ func _boss_think(dt: float) -> void:
 		"steal":
 			gold = floorf(gold * 0.93)
 			ev("steal")
+			_open(warn + 0.6)
 			for q in 2: spawn(DB.kind["mimic"], (-1.0 if q else 1.0) * COL * 3.0, -18.0, 0.6)
 			_zone(clampf(x, -HALF + 0.9, HALF - 0.9), 1.8, warn)
 		"swing":      # fire rolls across the floor. One lane stays safe: run through behind it
@@ -1432,6 +1496,13 @@ func _boss_think(dt: float) -> void:
 		"crowd":
 			boss_crowd = 0.0
 			boss_t *= 0.6
+			_open(1.6)
+
+
+func _open(secs: float) -> void:
+	if boss_def.id != "paymaster": return
+	door_t = secs
+	ev("door")
 
 
 ## The whole floor but for one gap.
@@ -1594,6 +1665,9 @@ func step(dt: float) -> void:
 			_send_captain()
 		elif what == "boss": _start_boss()
 		else: _gate(what, next[2])
+	_flow = lerpf(_flow, _shed / dt, minf(1.0, dt * 0.6))
+	_shed = 0.0
+	_best = maxf(_flow, _best * (1.0 - 0.03 * dt))
 	_hero(dt)
 	_timers(dt)
 	_rows(dt)

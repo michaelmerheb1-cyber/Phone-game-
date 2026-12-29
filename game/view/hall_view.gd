@@ -485,7 +485,7 @@ func draw(dt: float, beats: float) -> void:
 	var was := scroll
 	scroll = 1000.0 + sim.dist
 	if absf(scroll - was) > 3.0: scroll = 1000.0 + sim.dist
-	lit = lerpf(lit, (smoothstep(0.06, 1.0, sim.light) if sim.boss < 0 else maxf(0.85, sim.light)) if sim.flare_on <= 0.0 else 1.0, minf(1.0, dt * (2.5 if sim.gust_t <= 0.0 else 9.0)))      # a third of the light still looks like night
+	lit = lerpf(lit, (smoothstep(0.06, 1.0, sim.light) if sim.boss < 0 else (maxf(0.85, sim.light) if sim.boss_def.id != "silence" else maxf(0.10, sim.light))) if sim.flare_on <= 0.0 else 1.0, minf(1.0, dt * (2.5 if sim.gust_t <= 0.0 else 9.0)))      # a third of the light still looks like night
 	party = move_toward(party, 1.0 if sim.flare_on > 0.0 or sim.phase == "won" else 0.0, dt * 3.0)
 	var g := RenderingServer
 	g.global_shader_parameter_set("clock", clock)
@@ -514,10 +514,11 @@ var _dusk := Color.BLACK
 
 func _mood(dt: float) -> void:
 	var h: Dictionary = DB.hall[sim.hall_id]
-	var p := clampf(sim.dist / (sim.length * Sim.WALK), 0.0, 1.0) * 2.0
-	var a := Color(h.lights[int(p)])
-	var want := a.lerp(Color(h.lights[mini(2, int(p) + 1)]), smoothstep(0.3, 0.7, p - int(p)))
-	var night := Color(h.night)
+	var last: int = h.lights.size() - 1
+	var p := clampf(sim.dist / (sim.length * Sim.WALK), 0.0, 0.9999) * last
+	var next := smoothstep(0.35, 0.65, p - int(p))
+	var want := Color(h.lights[int(p)]).lerp(Color(h.lights[mini(last, int(p) + 1)]), next)
+	var night := Color(h.nights[int(p)]).lerp(Color(h.nights[mini(last, int(p) + 1)]), next)
 	if sim.phase == "rush" or (sim.boss >= 0 and sim.boss_mad):
 		want = want.lerp(Color(h.hot), 0.50)
 		night = night.lerp(Color(h.hot).darkened(0.62), 0.6)
@@ -1053,13 +1054,14 @@ func _draw_boss(dt: float) -> void:
 		_flinch = maxf(0.0, _flinch - dt)
 		var jolt := maxf(0.0, sim.mhit[i]) * 0.10 + 1.1 * _flinch
 		at = Transform3D(Basis(Vector3.RIGHT, -0.16 * _flinch - 0.02 * maxf(0.0, sim.mhit[i])) * at.basis, at.origin + Vector3(0, 0, -jolt))
-		_worn = lerpf(_worn, sim.boss_worn * 0.34, minf(1.0, dt * 4.0))
+		_worn = lerpf(_worn, [0.0, 0.05, 0.18, 0.80][clampi(sim.boss_worn, 0, 3)], minf(1.0, dt * 4.0))
 		boss.mat.set_shader_parameter("worn", _worn)
 		_roar = maxf(0.0, _roar - dt)
 		boss._mix = minf(1.0, boss._mix + dt * 6.0)
 		_enter = maxf(0.0, _enter - dt)
 		if _enter > 0.0 and sim.mt[i] <= 0.0: boss.pose("enter", 1.0 - _enter / 3.0, at)
 		elif sim.mstun[i] > 0.0 or _flinch > 0.35: boss.pose("stun", beat * 0.5, at)
+		elif sim.boss_def.id == "paymaster" and sim.door > 0.02: boss.pose("roar", lerpf(0.29, 0.58 + 0.10 * sin(beat * PI * 0.5), sim.door), at)      # the door stands open: now shots bite
 		elif _roar > 0.0: boss.pose("roar", 1.0 - _roar / 1.6, at)
 		elif sim.mt[i] > 0.0:
 			var q := clampf(sim.mt[i], 0.0, 1.4) / 1.4
@@ -1662,7 +1664,7 @@ func _events() -> void:
 				ring(Vector3(at.x, 0.12, at.z), 3.0, 4 if e[4] == "g_health" else 1, 0.5)
 				light_up(at, 2.6)
 				heard.emit("gift", 1.0)
-			"met", "exile", "gem", "seal", "ember", "gold", "dice", "buy", "rush", "windup", "boon", "gate", "choice", "steal", "dead", "miss", "shop", "surge_end": heard.emit(e[0], float(e[3]) if e[0] == "gold" else 1.0)
+			"met", "exile", "gem", "seal", "ember", "gold", "dice", "buy", "rush", "windup", "boon", "gate", "choice", "steal", "door", "dead", "miss", "shop", "surge_end": heard.emit(e[0], float(e[3]) if e[0] == "gold" else 1.0)
 	if died > 0: heard.emit("die", float(died))
 	if sim.fired > 0 and sim.phase in ["walk", "rush", "boss"]:
 		_kick = 1.0
