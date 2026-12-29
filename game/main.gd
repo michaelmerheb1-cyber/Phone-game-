@@ -228,8 +228,8 @@ func _process(dt: float) -> void:
 			if state == "test": _test_step()
 	if state in ["play", "pause", "test"]:
 		audio.cue({"rush": "rush", "boss": "boss", "won": "boss"}.get(sim.phase, "hall"))
-		if sim.phase == "walk" and sim.t > sim.length * 0.7: audio.soon("rush")
-		if sim.phase == "rush": audio.soon("boss")
+		if sim.phase == "walk" and sim.dist > 180.0: audio.soon("rush")
+		if sim.dist > Sim.STRETCH: audio.soon("boss")
 	audio.tick(dt, _loud(), state in ["pause", "menu"])
 	view.draw(dt if running or state == "title" else 0.0, audio.beat)
 	hud.beat = audio.beat
@@ -258,8 +258,9 @@ func _process(dt: float) -> void:
 func _loud() -> float:
 	if state == "title": return 1.0
 	if sim.boss >= 0: return maxf(0.32, 1.0 - sim.mhp[sim.boss] / maxf(1.0, sim.mmax[sim.boss]) * 0.85)
-	if sim.flare_on > 0.0: return 1.0 if sim.t > sim.length * 0.6 else 0.69      # the last voices are kept for the end
-	return clampf(sim.light * 0.70 + minf(1.0, sim.t / 45.0) * 0.22 + sim.t / sim.length * 0.18, 0.0, 1.0)
+	# a pulse and a bass while they walk. All of it only once it gets heated
+	if sim.phase == "rush": return 0.4 if sim.dist < Sim.STRETCH else 1.0
+	return maxf(sim.hot, clampf(0.04 + 0.34 * sim.dist / (sim.length * Sim.WALK) + 0.05 * (sim.hall_no - 1), 0.0, 0.62))
 
 
 ## Opens the right screen when a hall ends.
@@ -491,7 +492,9 @@ func _heard(what: String, amount: float) -> void:
 		"double": hud.shout("Taken twice!")
 		"rage": hud.shout("It is furious!")
 		"flare": hud.shout("Ablaze!")
-		"rush": hud.say("Rush!", "Gold is doubled")
+		"rush":
+			if sim.dist < Sim.STRETCH: hud.say("Rush!", "Gold is doubled")
+		"stretch": hud.say("%d m to the boss" % int(roundf(sim.to_boss() / 10.0) * 10.0), "They throw everything at you")
 		"won": hud.say("It falls", "")
 		"steal": hud.tell("It took some of your gold")
 

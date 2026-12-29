@@ -66,8 +66,8 @@ void fragment() {
 		l += v_move * (0.3 + 0.5 * v_light.g);
 		c = c * c * (1.4 - 0.4 * c) * 1.15;      // deeper paint, so light has something to do
 		// the floor is darker and redder than the walls, so the crowd and the lamps stand out on it
-		c *= mix(vec3(1.0), vec3(0.50, 0.38, 0.38), ground);
-		c *= mix(1.0, 0.45, ground * smoothstep(-5.5, 2.0, v_w.z));      // darker toward us, the fight is further up
+		c *= mix(vec3(1.0), vec3(0.80, 0.66, 0.68), ground);
+		c *= mix(1.0, 0.62, ground * smoothstep(-5.5, 2.0, v_w.z));      // darker toward us, the fight is further up
 		l += hall_light.rgb * vec3(1.0, 0.85, 0.6) * v_wave * 1.2;
 		c *= l;
 		c = c / (1.0 + 0.32 * c);

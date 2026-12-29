@@ -4,7 +4,7 @@ extends Node3D
 ## The rules see a straight hall; the shaders bend it (view/common.gdshaderinc), so everything curves together.
 
 const SHOWN := 11                  ## hall pieces drawn at once
-const PIECES := ["nave", "navefork", "bridge", "fork", "gallery", "gallery2"]
+const PIECES := ["nave", "bridge", "gallery", "gallery2"]
 
 var sim: Sim
 var cam := Camera3D.new()
@@ -403,7 +403,7 @@ func home(t: Tower) -> void:
 ## For the first frames only: puts every kind of thing in view once.
 func show_everything() -> void:
 	for i in DB.monsters.size(): sim.spawn(i, (i % 9 - 4) * 0.8, -8.0 - (i / 9) * 14.0)
-	for k in range(1, 9): sim.course[k] = ["bridge", "gallery", "fork", "navefork"][k % 4]
+	for k in range(1, 9): sim.course[k] = ["bridge", "gallery"][k % 2]
 	sim._gate("rune", 20.0); sim._gate("gem", 26.0); sim._gate("surge", 34.0)
 	sim._zone(0.0, 2.0, 2.0)
 	for q in ["gem", "seal", "ember"]: sim.drops.append({"kind": q, "id": DB.gems[0].id, "x": 0.0, "z": -5.0})
@@ -436,8 +436,7 @@ func watch(s: Sim) -> void:
 
 func enter_hall() -> void:
 	var h: Dictionary = DB.hall[sim.hall_id]
-	RenderingServer.global_shader_parameter_set("hall_light", Color(h.light))
-	RenderingServer.global_shader_parameter_set("hall_night", Color(h.night))
+	_tone = Color.BLACK
 	RenderingServer.set_default_clear_color(Color(h.night).darkened(0.5))
 	for g in gate_nodes.values(): g.queue_free()
 	gate_nodes.clear()
@@ -479,9 +478,9 @@ func draw(dt: float, beats: float) -> void:
 	if absf(scroll - was) > 3.0: scroll = 1000.0 + sim.dist
 	lit = lerpf(lit, smoothstep(0.06, 1.0, sim.light) if sim.flare_on <= 0.0 else 1.0, minf(1.0, dt * (2.5 if sim.gust_t <= 0.0 else 9.0)))      # a third of the light still looks like night
 	party = move_toward(party, 1.0 if sim.flare_on > 0.0 or sim.phase == "won" else 0.0, dt * 3.0)
-	_bend(dt)
 	var g := RenderingServer
 	g.global_shader_parameter_set("clock", clock)
+	_mood(dt)
 	g.global_shader_parameter_set("scroll", scroll)
 	g.global_shader_parameter_set("beat", beat)
 	g.global_shader_parameter_set("dance", sim.dance())
@@ -499,19 +498,32 @@ func draw(dt: float, beats: float) -> void:
 	_camera(dt)
 
 
+## The light of a hall changes along the way, and turns hot when the music kicks in.
+var _tone := Color.BLACK
+var _dusk := Color.BLACK
+
+
+func _mood(dt: float) -> void:
+	var h: Dictionary = DB.hall[sim.hall_id]
+	var p := clampf(sim.dist / (sim.length * Sim.WALK), 0.0, 1.0) * 2.0
+	var a := Color(h.lights[int(p)])
+	var want := a.lerp(Color(h.lights[mini(2, int(p) + 1)]), smoothstep(0.3, 0.7, p - int(p)))
+	var night := Color(h.night)
+	if sim.phase == "rush" or (sim.boss >= 0 and sim.boss_mad):
+		want = Color(h.hot)
+		night = Color(h.hot).darkened(0.72)
+	var k := minf(1.0, dt * 1.8) if _tone != Color.BLACK else 1.0
+	_tone = _tone.lerp(want, k)
+	_dusk = _dusk.lerp(night, k)
+	RenderingServer.global_shader_parameter_set("hall_light", _tone)
+	RenderingServer.global_shader_parameter_set("hall_night", _dusk)
+
+
 func _at_home(dt: float) -> void:
 	var g := RenderingServer
 	lit = 0.10 + 0.55 * _home.built / float(Tower.FLOORS)
 	for q in [["clock", clock], ["scroll", 1000.0], ["beat", beat], ["dance", 0.8], ["lit", lit], ["party", 0.0], ["bend", Vector4.ZERO], ["lamp_a", Vector4.ZERO], ["lamp_b", Vector4.ZERO], ["lamp_c", Vector4.ZERO]]: g.global_shader_parameter_set(q[0], q[1])
 	_home.draw(dt, beat, cam, _fov)
-
-
-func _bend(_dt: float) -> void:
-	var d := sim.dist
-	var end := clampf((sim.length * Sim.WALK - d - 20.0) / 60.0, 0.0, 1.0)
-	var k := (sin(d * 0.021 + 0.4) * 0.0066 + sin(d * 0.0087) * 0.0042) * end
-	var h := (0.0008 + sin(d * 0.0155 + 2.0) * 0.0028) * end
-	bend = Vector4(k, h, k * 42.0, 0.0)
 
 
 func _camera(dt: float) -> void:
@@ -523,13 +535,13 @@ func _camera(dt: float) -> void:
 	var s := shake * shake * (0.0 if calm else 0.32)
 	var r := clampf(_cam_mode, 0.0, 1.0)
 	var b := clampf(_cam_mode - 1.0, 0.0, 1.0)
-	var back := lerpf(lerpf(5.0, 5.6, r), 6.6, b)
-	var up := lerpf(lerpf(4.0, 4.7, r), 3.7, b)
-	var aim := lerpf(lerpf(0.75, 0.45, r), 2.6, b)
+	var back := lerpf(lerpf(6.4, 6.9, r), 7.6, b)
+	var up := lerpf(lerpf(5.6, 6.1, r), 4.9, b)
+	var aim := lerpf(lerpf(0.35, 0.15, r), 2.2, b)
 	cam.fov = _fov + 3.0 * party + 2.0 * r + 3.0 * b
 	cam.position = Vector3(sim.x * 0.62 + sin(clock * 71.0) * s, up + sin(clock * 83.0) * s + 0.03 * sin(beat * PI), back)
-	cam.look_at(Vector3(sim.x * 0.50 + bend.x * 120.0, aim, -7.0))
-	cam.rotate_object_local(Vector3.FORWARD, bend.x * 5.5 + _lean * 0.012)
+	cam.look_at(Vector3(sim.x * 0.50, aim, -7.0))
+	cam.rotate_object_local(Vector3.FORWARD, _lean * 0.012)
 
 
 func _lights(dt: float) -> void:
@@ -637,8 +649,9 @@ func _halos(k0: int) -> void:
 			mm.set_instance_transform(j, Transform3D(Basis(Vector3(randf_range(0.05, 0.12), 1, 1.0), Vector3(0, 0.01, 0), Vector3(randf(), 0, 0.01)), Vector3(randf_range(-6, 6), randf() * 8.0, -randf() * 38.0)))
 
 
-const DANCES := ["pull", "sway", "star", "sway", "pull", "sway", "star", "pull"]
+const DANCES := ["sway", "pull", "sway", "star", "sway", "pull", "sway", "star"]
 const NONE := Color(1, 1, 1, 0)
+const STRIDE := 0.86       ## floor covered in one walk cycle, for a body one unit tall
 
 
 func _draw_crowd(dt: float) -> void:
@@ -646,15 +659,10 @@ func _draw_crowd(dt: float) -> void:
 	_shadow(0, sim.x, 0.1, 2.5)
 	var dark := 1
 	var dn := sim.dance()
-	# the whole hall changes move every two bars
-	var bar := int(floorf(beat / 8.0))
-	var move: String = DANCES[posmod(bar, 8)]
-	if sim.flare_on > 0.0: move = "star" if posmod(bar, 2) == 0 else "sway"
-	var other: String = DANCES[posmod(bar + 1, 8)] if sim.flare_on <= 0.0 else ("sway" if move == "star" else "star")
-	# two bars of every four the whole hall jumps together, arms up
-	var all_ := posmod(int(floorf(beat)), 16) < 8 and dn > 0.3
+	# once the music kicks in, the whole hall does the same move and changes it every four bars
+	var move: String = DANCES[posmod(int(floorf(beat / 16.0)), 8)]
 	var held := _held()
-	var hopping := pow(absf(sin(beat * PI)), 0.8) * (0.35 + 0.65 * dn)
+	_heads()
 	for i in sim.n:
 		var pz := sim.mz[i]
 		var px := sim.mx[i]
@@ -667,41 +675,45 @@ func _draw_crowd(dt: float) -> void:
 		var c: Crowd = kd[0]
 		var clips: Dictionary = c.model.clip
 		var st := sim.ms[i]
-		var id := move if sim.mseed[i] < 0.5 else other      # every second row does another move
+		var id := "walk"
 		var q := 0.0
 		var one := false
-		var hop := 0.0
-		var big := false
+		var into := 0.0      # how far it has gone from walking to dancing. Not all at once: it spreads through the crowd
+		var tall: float = kd[2]
 		if sim.mage[i] < 0.6:
 			id = "rise"; q = sim.mage[i] / 0.6; one = true
-		elif c == crowds.cinderling and (sim.mstun[i] > 0.0 or all_ or (_show > 0.0 and pz > -15.0)):      # a bell on the beat: they can not help it, they all dance as one
-			id = "star"; big = true
 		elif sim.mstun[i] > 0.0: id = "stun"
 		elif st == Sim.S_CHARGE and sim.mt[i] > 0.0:
 			id = "lunge"; q = 0.42 * (1.0 - sim.mt[i] / 0.55); one = true
-		elif st == Sim.S_CHARGE: id = "walk"
-		elif pz > -3.9 and absf(px - sim.x) < 2.0:
+		elif st == Sim.S_WALK and pz > -3.9 and pz < 0.4 and absf(px - sim.x) < sim.mr[i] + 0.9:
 			id = "lunge"; q = clampf((pz + 3.9) / 3.4, 0.0, 1.0); one = true
+		elif st == Sim.S_WALK: into = smoothstep(0.0, 0.35, dn - 0.65 * sim.mseed[i])
+		if _show > 0.0 and c == crowds.cinderling and pz > -15.0 and dn > 0.3 and not one: into = 1.0; move = "star"
+		if into >= 1.0: id = move
 		var cl: Array = clips[id]
 		var f0 := 0
 		var f1 := 0
 		var t := 0.0
 		if one:
 			var f: float = clampf(q, 0.0, 1.0) * (cl[1] - 1)
-			f0 = int(f)
-			f1 = mini(f0 + 1, cl[1] - 1)
-			t = f - f0
+			f0 = cl[0] + int(f)
+			f1 = cl[0] + mini(int(f) + 1, cl[1] - 1)
+			t = f - int(f)
 		else:
-			var b := beat * (2.0 if st == Sim.S_CHARGE else 1.0)
-			if sim.mseed[i] > 0.5 and not big: b += 2.0 if id in ["sway", "star"] else 1.0
-			if st == Sim.S_WALK: hop = 0.30 * hopping if not big else 0.62 * pow(absf(sin(beat * PI)), 0.8)
-			if big: b = held
-			var f: float = fposmod(b / cl[3], 1.0) * cl[1]
-			f0 = int(f)
-			f1 = (f0 + 1) % int(cl[1])
-			t = f - f0
+			# feet follow the floor, dances follow the music
+			var b: float = (sim.dist - pz) / (STRIDE * tall) + sim.mseed[i] * 7.0
+			b = -b if id == "walk" else (held if id == "star" else beat) / cl[3]
+			var f: float = fposmod(b, 1.0) * cl[1]
+			f0 = cl[0] + int(f)
+			f1 = cl[0] + (int(f) + 1) % int(cl[1])
+			t = f - int(f)
+			if into > 0.0 and into < 1.0:
+				var dl: Array = clips[move]
+				f0 = f0 if t < 0.5 else f1
+				f1 = dl[0] + int(fposmod((held if move == "star" else beat) / dl[3], 1.0) * dl[1])
+				t = into
 		var status := 2.0 if sim.mrott[i] > 0.0 else (1.0 if sim.mburnt[i] > 0.0 else 0.0)
-		c.add(px, hop, pz, (0.94 + 0.12 * sim.mseed[i]) * (0.8 if kd[2] > 3.0 else 1.0) * (1.0 - leave), (sim.mseed[i] - 0.5) * 0.12, cl[0] + f0, cl[0] + f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
+		c.add(px, 0.0, pz, (0.95 + 0.10 * sim.mseed[i]) * (0.8 if kd[2] > 3.0 else 1.0) * (1.0 - leave), 0.0, f0, f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
 		# only the big ones wear their health
 		if kd[2] >= 1.7 and hn < 5 and pz > -14.0 and pz < -1.5 and sim.mhp[i] > 0.0 and (st == Sim.S_SHIELD or sim.mhp[i] < sim.mmax[i] * 0.995):
 			var h := hn * 16
@@ -713,7 +725,6 @@ func _draw_crowd(dt: float) -> void:
 			_hbuf[h + 5] = 1.0; _hbuf[h + 10] = 1.0
 			_hbuf[h + 12] = clampf(sim.mshield[i] / 60.0, 0.05, 1.0) if st == Sim.S_SHIELD else clampf(sim.mhp[i] / sim.mmax[i], 0.0, 1.0)
 			_hbuf[h + 13] = 1.0 if st == Sim.S_SHIELD else 0.0
-	_fans("star" if all_ or _show > 0.0 else move, dn)
 	# the ones that are still falling over
 	var i := _dead.size() - 1
 	while i >= 0:
@@ -735,56 +746,60 @@ func _draw_crowd(dt: float) -> void:
 		health.multimesh.visible_instance_count = hn
 
 
-## The ones that only came for the music: they stand behind the curb and dance. Nobody can hit them and they hurt nobody.
-var _fan_at := {}
-
-
-func _fans(move: String, _dn: float) -> void:
-	if _fan_at.is_empty():
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 5
-		for p in PIECES:
-			var l := []
-			for g in [-1.0, 1.0]:
-				var open: bool = p in ["bridge", "fork"] or (p == "gallery" and g > 0.0) or (p == "gallery2" and g < 0.0)
-				for q in (3 if open else 7):
-					if open: l.append([g * 4.34, 0.42, -2.3 - q * 1.2 - rng.randf() * 0.3, 1.0])
-					else: l.append([g * (4.5 + 0.8 * (q % 2)), 0.34, (-2.0 - q * 0.75) if q < 4 else (-5.9 - (q - 4) * 0.8), rng.randf_range(1.2, 1.35)])
-			_fan_at[p] = l
-	var c: Crowd = crowds.cinderling
-	var cl: Array = c.model.clip["star" if party > 0.5 else ("sway" if move == "walk" else move)]
-	var f: float = fposmod((_held() if move == "star" else beat) / cl[3], 1.0) * cl[1]
-	var a := int(f)
-	var b := (a + 1) % int(cl[1])
-	var k0 := int(floorf(sim.dist / Sim.PIECE)) - 1
-	for q in 8:
-		var k := k0 + q
-		if k < 0 or k >= Sim.BOSS_K: continue
-		var z0 := sim.dist - k * Sim.PIECE
-		for e in _fan_at[sim.course[k]]:
-			var z: float = z0 + e[2]
-			if z > 2.0: continue
-			c.add(e[0], e[1] + 0.24 * beat_hop(), z, e[3], -signf(e[0]) * 0.55, cl[0] + a, cl[0] + b, f - a, 0.0, Color(0.52, 0.36, 0.46, 0.30))
-
-
-	# round the boss they stand in a half ring and cheer for whoever is winning
-	var az := sim.dist - Sim.BOSS_K * Sim.PIECE
-	if az > -30.0:
-		for e in 63:
-			var w := (e % 21 - 10) * 0.15
-			var r := 7.6 + 1.05 * (e / 21)
-			var x := sin(w) * r
-			c.add(x, 0.05 + 0.22 * beat_hop() + 0.35 * (e / 21), az - 19.0 - cos(w) * r, 1.0, -w * 0.9, cl[0] + a, cl[0] + b, f - a, 0.0, Color(0.42, 0.30, 0.42, 0.35))
-
-
 ## The star jump, one a beat: arms fly up at once, stay up most of the beat, and drop just before the next.
 func _held() -> float:
 	var q := fposmod(beat, 1.0)
 	return posmod(int(floorf(beat)), 2) + 0.56 * smoothstep(0.0, 0.2, q) + 0.44 * smoothstep(0.82, 1.0, q)
 
 
-func beat_hop() -> float:
-	return absf(sin(beat * PI))
+## Every one at the head of its lane, and every big one, wears what is left of its health over its head.
+var tags: MultiMeshInstance3D
+var _tbuf := PackedFloat32Array()
+const TAGS := 40
+
+
+func _heads() -> void:
+	if tags == null:
+		tags = MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = _quad()
+		mm.instance_count = TAGS
+		tags.multimesh = mm
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://view/number.gdshader")
+		mat.set_shader_parameter("digits", preload("res://textures/digits.png"))
+		mat.render_priority = 5
+		tags.material_override = mat
+		tags.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
+		add_child(tags)
+		_tbuf.resize(TAGS * 16)
+		_tbuf.fill(0.0)
+	var first := PackedInt32Array([-1, -1, -1, -1, -1, -1, -1, -1, -1])
+	var pick := []
+	for i in sim.n:
+		if i == sim.boss or sim.mz[i] > -1.6 or sim.mz[i] < (-34.0 if sim.n < 45 else -17.0) or sim.mhp[i] <= 0.0 or sim.mage[i] < 0.6: continue
+		if kinds[sim.mk[i]][2] > 1.6: pick.append(i)
+		else:
+			var l := clampi(roundi(sim.mx[i] / Sim.COL) + 4, 0, 8)
+			if first[l] < 0 or sim.mz[i] > sim.mz[first[l]]: first[l] = i
+	for i in first:
+		if i >= 0: pick.append(i)
+	var m := mini(TAGS, pick.size())
+	for q in m:
+		var i: int = pick[q]
+		var o := q * 16
+		var big: bool = kinds[sim.mk[i]][2] > 1.6
+		var s := 0.50 if big else 0.36
+		_tbuf[o] = s; _tbuf[o + 3] = sim.mx[i]
+		_tbuf[o + 5] = s; _tbuf[o + 7] = kinds[sim.mk[i]][2] * (0.92 if kinds[sim.mk[i]][2] > 3.0 else 1.05) + 0.42
+		_tbuf[o + 10] = 1.0; _tbuf[o + 11] = sim.mz[i]
+		_letters(_tbuf, o + 12, maxf(1.0, ceilf(sim.mhp[i])), 6 if not big else 7)
+	tags.visible = m > 0 and sim.phase != "dead"
+	if m > 0:
+		tags.multimesh.buffer = _tbuf
+		tags.multimesh.visible_instance_count = m
 
 
 ## Packs a number into four floats for number.gdshader: up to five letters.
@@ -914,7 +929,7 @@ func _draw_hero(dt: float) -> void:
 	elif _ring_t < 0.55: hero.pose("ring", _ring_t / 0.55, at)
 	elif _hurt > 0.55: hero.pose("hurt", (1.0 - _hurt) / 0.45, at)
 	elif sim.phase == "boss" and absf(sim.tx - sim.x) < 0.05: hero.pose("idle", beat * 0.25, at)
-	else: hero.pose("walk", beat * 0.5, at)
+	else: hero.pose("walk", sim.dist / 2.1, at)
 	gear.follow(at, hero)
 	# the gun hangs on his right arm and always looks up the hall
 	var arm := at * hero.model.bone_at(hero.frame, "arm_l") * hero.model.pivot("fore_l")
@@ -956,16 +971,21 @@ func _draw_boss(dt: float) -> void:
 			at.origin.z += 0.7 * pow(absf(sin(beat * PI * 0.25)), 3.0)
 			at.origin.y += 0.16 * absf(sin(beat * PI * 0.5))
 			boss.pose("dance", beat * 0.25, at)
-	elif sim.phase in ["walk", "rush"] and sim.length - sim.t < 3.2:
-		# three tolls and a growing shadow, then it drops out of the dark
+	elif sim.phase in ["walk", "rush"]:
+		# three tolls before it gets up
 		var left := sim.length - sim.t
-		if int(ceilf(left)) != _toll and left > 0.05:
+		if left < 3.2 and int(ceilf(left)) != _toll and left > 0.05:
 			_toll = int(ceilf(left))
 			shake = minf(1.0, shake + 0.4)
 			heard.emit("toll", 1.0)
 			ring(Vector3(0, 0.2, -16.0), 6.0 + 3.0 * (3 - _toll), 3, 0.8)
-		boss.visible = left < 0.9
-		if boss.visible: boss.pose("roar", 0.2, Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(0, left * 28.0, -20.0)))
+		# it waits at the end of the hall, in sight long before he gets there
+		var z := sim.dist - sim.length * Sim.WALK - 20.0
+		boss.visible = z > -84.0
+		if boss.visible:
+			boss.mat.set_shader_parameter("worn", 0.0)
+			boss.hit = 0.0
+			boss.pose("dance", beat * 0.125, Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(0, 0, z)))
 	elif _boss_t >= 0.0:
 		_boss_t += dt
 		boss.pose("die", minf(1.0, _boss_t / 2.4), Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(_boss_x, -maxf(0.0, _boss_t - 2.4) * 5.0, -15.0)))
@@ -989,7 +1009,7 @@ func _draw_boss(dt: float) -> void:
 		if _boss_t > 3.4: boss.visible = false
 
 
-const BIG := 1.25         ## the boss fills the end of the hall
+const BIG := 1.65         ## the boss fills the end of the hall
 var _boss_x := 0.0
 var _toll := 0
 var _moth := Sprite3D.new()
@@ -1374,10 +1394,11 @@ func _events() -> void:
 				ring(Vector3(sim.mx[sim.boss], 0.2, -12.0), 12.0, 3, 0.8)
 				for q in 5: burst(Vector3(sim.mx[sim.boss] + randf_range(-1.5, 1.5), randf_range(1.0, 4.5), -12.0), 1.6, 3, 0.4)
 				heard.emit("rage", 1.0)
-			"climb":
-				for q in 3: burst(Vector3(e[1], 0.5, e[2] - q), 0.7, 0, 0.3)
-				scatter(Vector3(e[1], 0.4, e[2] - 1.0), 6, 0.2, 5)
-				heard.emit("raise", 1.0)
+			"stretch":
+				shake = minf(1.0, shake + 0.6)
+				ring(Vector3(0, 0.2, -10.0), 14.0, 3, 0.9)
+				heard.emit("rush", 1.0)
+				heard.emit("stretch", 1.0)
 			"flare":
 				_show = 1.5
 				ring(Vector3(sim.x, 0.2, -1), 9.0, 0, 0.6)

@@ -149,27 +149,20 @@ func _draw() -> void:
 		_bar(r, sim.mhp[sim.boss] / sim.mmax[sim.boss], Kit.RED)
 		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "This one can not be stopped: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
 		elif sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "Ring on the beat to stop it" if sim.bell > 0.85 else "Dodge!", 17, Color("#ffe27a"), 1, Kit.TEXT, 5)
-	elif sim.phase in ["walk", "rush"]:
-		var r := Rect2(92, top + 14, maxf(60.0, w - 92 - 176), 9)
-		_bar(r, sim.t / sim.length, Color("#c9a27a"))
-		# the crown at its end is the boss, the dot is him
-		var e := Vector2(r.end.x + 5.0, r.get_center().y)
-		draw_circle(e, 9.0, Color("#3a130c"))
-		draw_colored_polygon(PackedVector2Array([e + Vector2(-6, 4), e + Vector2(-7, -4), e + Vector2(-3, 0), e + Vector2(0, -7), e + Vector2(3, 0), e + Vector2(7, -4), e + Vector2(6, 4)]), Color("#ff9a3a"))
-		draw_circle(Vector2(r.position.x + 3.0 + (r.size.x - 6.0) * clampf(sim.t / sim.length, 0.0, 1.0), e.y), 5.0, Color("#fff0d8"))
+	if sim.phase in ["walk", "rush"]: _road(Rect2(17, top + 122, 13, foot - 190.0 - top - 122.0))
 	# how much of the hall burns. Empty means the dark bites
 	if sim.phase in ["walk", "rush", "boss"]:
-		var r := Rect2(110, top + 38, maxf(60.0, w - 92 - 168), 15)
+		var r := Rect2(110, top + 16, maxf(60.0, w - 92 - 168), 15)
 		var burning := sim.flare_on > 0.0
 		var lv: float = 1.0 if burning else sim.light
 		var low_ := lv < 0.14 and not burning
 		_bar(r, lv, (Color("#fff0a0") if fposmod(clock, 0.24) < 0.12 else Kit.GOLD) if burning else (Color("#5a7dff") if low_ and fposmod(clock, 0.5) < 0.25 else Kit.FIRE))
-		var fc := Vector2(100, top + 45)
+		var fc := Vector2(100, top + 23)
 		var fs := 1.0 + 0.12 * exp(-4.5 * fposmod(beat, 1.0))
 		_flame(fc + Vector2(0, 2), 13.0 * fs, Color("#ff7a26") if not low_ else Color("#4a62c8"))
 		_flame(fc + Vector2(0, 5), 7.0 * fs, Color("#ffe27a") if not low_ else Color("#a8b8ff"))
 		if burning: draw_arc(fc, 15.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(sim.flare_on / maxf(0.1, sim.S.flare_len), 0.0, 1.0), 32, Color("#fff6c8"), 4.0, true)      # how long it still burns
-		if low_: _text(Vector2(r.position.x + 6, top + 72), "The dark bites", 15, Color("#a8b8ff"), 0, Kit.TEXT, 4)
+		if lv < 0.02 and not burning: _text(Vector2(r.position.x + 6, top + 50), "The dark bites", 15, Color("#a8b8ff"), 0, Kit.TEXT, 4)
 	# the bell. When it is ready a ring closes in on it with every beat: tap when they meet
 	var b := Vector2(w - 56, foot - 92)
 	var on_beat := sim.off_beat() <= 0.17
@@ -267,6 +260,38 @@ func _draw() -> void:
 			draw_style_box(Kit.box(Color(0.08, 0.03, 0.05, 0.85 * a), Color(Kit.BRONZE, a), 12, 2, 0), Rect2(w * 0.5 - tw * 0.5, slot - 24, tw, 34))
 		if not quiet: _text(Vector2(w * 0.5, slot), toast, 23, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
 	if show_fps: _text(Vector2(8, foot - 12), fps_text, 13, Color("#b9ffb0"), 0, Kit.TEXT, 4)
+
+
+## The road to the boss, up the left edge: where he is, where it gets hot, and how many meters are left.
+func _road(r: Rect2) -> void:
+	var all := sim.length * Sim.WALK
+	var at := func(m: float) -> float: return r.end.y - r.size.y * clampf(m / all, 0.0, 1.0)
+	var hot := sim.phase == "rush"
+	draw_style_box(Kit.box(Color("#120808e6"), Kit.BRONZE, 7, 2, 0), r.grow(2))
+	for z in [[Sim.RUSH[0], Sim.RUSH[1], Color("#7a2a12")], [Sim.STRETCH, all, Color("#a01c14")]]:      # the hot parts are marked, so you see them coming
+		var y1: float = at.call(z[1])
+		draw_rect(Rect2(r.position.x, y1, r.size.x, float(at.call(z[0])) - y1), z[2])
+	var y: float = at.call(sim.dist)
+	var col := Color("#ff4a2a") if hot else Color("#ffb45a")
+	draw_rect(Rect2(r.position.x, y, r.size.x, r.end.y - y), col)
+	draw_rect(Rect2(r.position.x + 2.0, y, 3.0, r.end.y - y), Color(1, 1, 1, 0.28))
+	for g in Sim.GATES: draw_rect(Rect2(r.position.x, at.call(g[0] * Sim.PIECE + 4.0), r.size.x, 1.5), Color(1, 0.9, 0.7, 0.35))
+	# the boss waits at the top
+	var e := Vector2(r.get_center().x, r.position.y - 6.0)
+	var near := all - sim.dist < all - Sim.STRETCH
+	var k := 1.0 + (0.16 * exp(-4.0 * fposmod(beat, 1.0)) if near else 0.0)
+	draw_circle(e, 15.0 * k, Kit.BRONZE)
+	draw_circle(e, 12.5 * k, Color("#c21f14") if near else Color("#3a130c"))
+	var p := PackedVector2Array()
+	for q in [[-7, 5], [-8, -5], [-3.5, -0.5], [0, -8], [3.5, -0.5], [8, -5], [7, 5]]: p.append(e + Vector2(q[0], q[1]) * k)
+	draw_colored_polygon(p, Color("#ffe0a0"))
+	# him, and how far it still is
+	var c := Vector2(r.get_center().x, y)
+	draw_circle(c, 11.0, Color("#120808"))
+	draw_circle(c, 9.0, Color("#fff0d8"))
+	draw_circle(c, 5.0, col)
+	var left := int(ceilf(sim.to_boss()))
+	_text(c + Vector2(17, 7), "%d m" % left, 23 if near else 20, Color("#ff9a80") if near else Color("#fff0d8"), 0, Kit.TITLE, 7)
 
 
 func _flame(c: Vector2, r: float, col: Color) -> void:
