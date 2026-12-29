@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
 // Broken pieces. Each one is written once and then flies, lands and slides back with the floor by itself.
-// The model matrix holds: [0] start time, size, color number  [1] push x, y, z  [2] spin, walk at start, 0  [3] start place
+// The model matrix holds: [0] start time, size, color number  [1] push x, y, z  [2] spin, walk at start, resting height  [3] start place
 #include "common.gdshaderinc"
 uniform float stay = 15.0;          // seconds a piece lies there
 varying flat vec3 col;
@@ -18,7 +18,8 @@ void vertex() {
 	float land = (v.y + sqrt(v.y * v.y + 2.0 * 15.0 * max(0.05, MODEL_MATRIX[3].y))) / 15.0;
 	float air = min(age, land);
 	vec3 at = MODEL_MATRIX[3].xyz + v * air - vec3(0.0, 7.5 * air * air, 0.0);
-	at.y = max(at.y, 0.05);
+	float rest = MODEL_MATRIX[2].z;       // what lies on top of a heap lies higher
+	at.y = max(at.y, 0.05 + rest);
 	at.z += scroll - MODEL_MATRIX[2].y;
 	float pick = fract(a.x * 37.7 + v.x * 5.3 + MODEL_MATRIX[3].x * 3.71);
 	int k = int(a.z + 0.5);
@@ -36,7 +37,7 @@ void vertex() {
 	if (lies) r = 1.5708;                        // it comes to rest on its side
 	vec3 p = VERTEX;
 	p.xz *= mix(1.0, tip, p.y + 0.5);
-	size *= mix(1.0, 0.62, smoothstep(-5.0, 0.5, at.z));      // only crumbs close to him
+	size *= mix(1.0, 0.62, smoothstep(-5.0, 0.5, at.z) * (1.0 - smoothstep(0.0, 0.05, rest)));      // only crumbs close to him
 	p *= form * size;
 	vec3 n = normalize(NORMAL / form);
 	float c1 = cos(r), s1 = sin(r), c2 = cos(yaw), s2 = sin(yaw);
@@ -56,6 +57,7 @@ void vertex() {
 	far = -at.z;
 	w_ = at + p;
 	light_ = moving_light(at, vec3(0.0, 1.0, 0.0)) * (0.45 + 0.65 * n.y) + mix(hall_night.rgb, hall_light.rgb * 0.8, lit) * (0.42 + 0.75 * n.y);
+	light_ *= rest < 0.01 ? 1.0 : 0.68 + 0.6 * smoothstep(0.0, 0.8, rest);
 	light_ = max(light_, vec3(0.03)) * mix(0.30, 1.0, smoothstep(-0.02, size * 0.45, p.y));      // dark where it meets the floor
 	hot_ = k == 1 ? 1.0 : (k == 13 ? 0.6 : 0.0);
 	up_ = n.y;

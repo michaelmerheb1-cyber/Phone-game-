@@ -29,7 +29,7 @@ static var BOSS := 60.0
 static var BOSS2 := 16.0
 static var FIRST := 1.0
 static var STAMPEDE := 45.0     ## how many more come in the last stretch
-static var FIRST_HURT := 0.72
+static var FIRST_HURT := 0.68
 static var PRESS := 1.1
 static var STAND := 1.25         ## how much they take there
 static var FULL := 1.0          ## how many come
@@ -413,7 +413,7 @@ func _reading(z: float) -> bool:
 	var there := dist - z * WALK / (WALK + 1.3)
 	for g in GATES:
 		var at: float = g[0] * PIECE + 4.0
-		var before := 15.0 if at < STRETCH else 1.5
+		var before := (15.0 if at < 380.0 else 10.0) if at < STRETCH else 1.5
 		if there > at - before and there < at + 2.0: return true
 	return false
 
@@ -608,6 +608,15 @@ func _spawn_row(z: float) -> void:
 		var who: String = _carry.pop_front()[1]
 		if spawn(DB.kind[who], (lane - 4) * COL, z) >= 0:
 			for q in [lane - 1, lane, lane + 1]: _wide[q + 1] = _row_no + 2
+	var ranks := (_laid > RUSH[0] - 4.0 and _laid < RUSH[1] + 20.0) or _laid > STRETCH      # in the rush and in the last stretch they march in ranks
+	var loose := 0.12 if ranks else 1.1      # on the way there everyone walks at his own pace
+	var brute := -1      # now and then a small one that never stopped growing: it takes the room of three
+	if _laid > 45.0 and rng.randf() < 0.10 + 0.08 * smoothstep(60.0, 300.0, _laid) + 0.02 * mini(hall_no, 5):
+		var at := rng.randi() % 9
+		if r[at] == "c":
+			brute = at
+			for q in [at - 1, at + 1]:
+				if q >= 0 and q < 9 and r[q] == "c": r[q] = "."
 	for i in 9:      # a big one walks alone in its lanes
 		if r[i] in "rb" or (r[i] == "s"):
 			for q in [i - 1, i, i + 1]: _wide[q + 1] = _row_no + (2 if r[i] == "b" else 1)
@@ -622,7 +631,8 @@ func _spawn_row(z: float) -> void:
 		elif ch == "h":
 			id = ["helper_die", "helper_bell", "helper_fire", "helper_speed"][rng.randi() % 4]
 		elif ch == "c":
-			if rng.randf() < 0.012 * (1.0 + 2.0 * stat("gilts")): id = "gilt"
+			if i == brute: pass
+			elif rng.randf() < 0.012 * (1.0 + 2.0 * stat("gilts")): id = "gilt"
 			elif rng.randf() < 0.004 * (1.0 + 2.0 * stat("leads")): id = "lead"
 			elif _laid > 60.0 and hall_no > 1:
 				var own: String = DB.hall[hall_id].small      # every hall has a small one of its own, and the ones you met before come back
@@ -638,7 +648,12 @@ func _spawn_row(z: float) -> void:
 			else:
 				_big = id
 				_big_t = t
-		var j := spawn(DB.kind[id], (i - 4) * COL, z + rng.randf_range(-0.12, 0.12), tough)
+		var j := spawn(DB.kind[id], (i - 4) * COL, z + rng.randf_range(-loose * 0.5, 0.12), tough * (2.6 if i == brute and ch == "c" else 1.0))
+		if j >= 0 and loose > 0.2: mv[j] *= rng.randf_range(0.86, 1.22)
+		if j >= 0 and i == brute and ch == "c":
+			mr[j] *= 1.5
+			mv[j] *= 0.8
+			continue
 		# deeper in, some can not wait: they break out of the row and run
 		if j >= 0 and ch == "c" and id not in ["gilt", "lead"] and rng.randf() < RUNNERS * smoothstep(0.3, 0.7, c): mv[j] += rng.randf_range(2.0, 4.0)
 

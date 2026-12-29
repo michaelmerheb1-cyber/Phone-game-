@@ -223,7 +223,7 @@ func _ready() -> void:
 	add_child(boss)
 	bits.setup(_rock(), preload("res://view/bits.gdshader"), 1800)
 	add_child(bits)
-	litter.setup(_rock(), preload("res://view/bits.gdshader"), 760)
+	litter.setup(_rock(), preload("res://view/bits.gdshader"), 1500)
 	litter.material_override.set_shader_parameter("stay", 9000.0)
 	add_child(litter)
 	flash.setup(_quad(), preload("res://view/flash.gdshader"), 180)
@@ -312,7 +312,7 @@ func _piece(p: String, count: int) -> MultiMeshInstance3D:
 func _make_crowds() -> void:
 	for d in DB.monsters:
 		var name: String = d.id if Model.exists(d.id) else d.model
-		kinds.append([null, Color(Color(d.tint), 0.85) if d.has("tint") and name != d.id else Color(1, 1, 1, 0), d.tall, name, name == "cinderling" or name == d.id and d.get("part", "") in ["crowd", "helper"]])
+		kinds.append([null, Color(Color(d.tint), 0.85) if d.has("tint") and name != d.id else (Color(0.22, 0.17, 0.42, 0.8) if name == "hush" else Color(1, 1, 1, 0)), d.tall, name, name == "cinderling" or name == d.id and d.get("part", "") in ["crowd", "helper"]])
 
 
 ## The body of a kind of monster. Loaded when it is first needed.
@@ -701,6 +701,19 @@ func _strew(k: int) -> void:
 		var big := randf()
 		litter.add(Vector3(clock - 5.0, 0.17 + 0.42 * big * big * big, [0, 2, 5, 5, own][randi() % 5]), Vector3.ZERO,
 			Vector3(randf_range(-40.0, 40.0), scroll, 0), Vector3(px, 0.06, sim.dist - k * Sim.PIECE - randf() * Sim.PIECE))
+	if k < 1: return
+	# heaps against the walls, higher the further in
+	for h in (2 if randf() < 0.35 + 0.65 * far_ else 1):
+		var wall := 1.0 if (k + h) % 2 == 0 else -1.0
+		var mid := sim.dist - k * Sim.PIECE - randf() * Sim.PIECE
+		var tall := randf_range(0.60, 0.85) + 0.35 * far_
+		var long := randf_range(0.9, 1.3) + 0.5 * far_
+		for i in int(30 + 16 * far_):
+			var a := randf() * TAU
+			var out := sqrt(randf())
+			var side := absf(cos(a)) * out          # it leans on the wall
+			litter.add(Vector3(clock - 5.0, randf_range(0.42, 0.78) * (1.0 - 0.35 * out), [0, 0, 5, own, 0][randi() % 5]), Vector3.ZERO,
+				Vector3(randf_range(-40.0, 40.0), scroll, 0.02 + tall * (1.0 - out)), Vector3(wall * (3.72 - side * (1.0 + 0.4 * far_)), 0.06, mid + sin(a) * out * long))
 
 
 ## Where a leaning wall carries something that hangs on it. The same sum as lean() in world.gdshader.
@@ -877,7 +890,7 @@ func _size(i: int) -> float:
 	if i == sim.cap_i: return 2.1
 	if DB.monsters[sim.mk[i]].id == "thin": return 1.2
 	var own: float = DB.monsters[sim.mk[i]].radius
-	return (1.34 if kinds[sim.mk[i]][2] < 1.6 else 1.0) * (0.95 + 0.10 * sim.mseed[i]) * (0.8 if kinds[sim.mk[i]][2] > 3.0 else 1.0) * (0.7 if sim.mr[i] < own * 0.8 else 1.0)
+	return (1.34 if kinds[sim.mk[i]][2] < 1.6 else 1.0) * (0.90 + 0.17 * fposmod(sim.mseed[i] * 7.3, 1.0)) * (0.8 if kinds[sim.mk[i]][2] > 3.0 else 1.0) * (0.7 if sim.mr[i] < own * 0.8 else (1.5 if sim.mr[i] > own * 1.3 else 1.0))
 
 
 ## Every one at the head of its lane, and every big one, wears what is left of its health over its head.

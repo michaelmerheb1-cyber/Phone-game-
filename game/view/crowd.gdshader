@@ -118,7 +118,7 @@ void fragment() {
 	if (hero < 0.5 && top > 0.62) o *= mix((0.62 + (top - 0.62) / (1.0 + 2.2 * (top - 0.62))) / top, 1.0, own);
 	float f = haze_amount(dist) * thin;
 	// they come out of the dark: far away only eyes and flames, then a shape, then a face
-	float deep_in = smoothstep(21.0, 46.0, dist) * (1.0 - hero) * mix(0.92, 0.45, lit);      // in a lit hall you see who is coming
+	float deep_in = smoothstep(21.0, 46.0, dist) * (1.0 - hero) * mix(0.94, 0.68, lit * (1.0 - 0.5 * dance) );      // in a lit hall you see who is coming
 	float line_ = pow(1.0 - max(0.0, dot(n, -dir)), 2.2) * smoothstep(-0.3, 0.8, n.y);
 	o *= 1.0 - 0.88 * deep_in * (1.0 - own);
 	o += own * o * 1.4 * deep_in;
