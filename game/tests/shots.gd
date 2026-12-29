@@ -44,7 +44,7 @@ func _go() -> void:
 			else: main.view.clock += 1.0 / 60.0; main.view.scroll += Sim.WALK / 60.0
 			main.hud.tick(1.0 / 60.0)
 			g.events.clear()
-		await _snap("%03d" % int(m))
+		await _snap(str(snappedf(m, 0.01)).replace(".", "_"))
 	for s in a.screen.split(",", false):
 		g.gold = 2400
 		if s == "shop": g.stock()

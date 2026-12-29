@@ -27,7 +27,7 @@ void vertex() {
 	}
 	vec4 v = VIEW_MATRIX * vec4(at, 1.0);
 	// far numbers stay a little bigger than they should, so they can be read
-	float keep = 0.55 + 0.45 * clamp(-v.z / 13.0, 0.6, 2.6);
+	float keep = 0.55 + 0.45 * clamp(-v.z / 13.0, 0.6, 2.1);
 	v.xy += VERTEX.xy * vec2(many * 0.54, 1.0) * size * keep;
 	UV = vec2(UV.x * many, UV.y);
 	POSITION = PROJECTION_MATRIX * v;

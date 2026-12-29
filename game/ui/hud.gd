@@ -14,6 +14,8 @@ var _gold := 0.0
 var _hp := 1.0
 var _hurt := 0.0
 var clock := 0.0
+const ORB := preload("res://textures/15-orb.png")
+const PLATE := preload("res://textures/15-plate.png")
 var fps_text := ""
 
 
@@ -73,17 +75,15 @@ func _draw() -> void:
 			draw_rect(Rect2(g, g, w - g * 2, h - g * 2), Color(0.9, 0.08, 0.03, red * (1.0 - i / 6.0) * 0.5), false, 7.0)
 	# health
 	var c := Vector2(44, top + 40)
-	draw_circle(c, 34, Kit.BRONZE)
-	draw_circle(c, 30, Color("#250b09"))
+	draw_texture_rect(ORB, Rect2(c - Vector2(38, 38), Vector2(76, 76)), false)
 	var q := clampf(_hp, 0.0, 1.0)
 	var pts := PackedVector2Array()
-	var y := 28.0 - 56.0 * q
-	var a0 := asin(clampf(y / 28.0, -1.0, 1.0))
+	var y := 27.0 - 54.0 * q
+	var a0 := asin(clampf(y / 27.0, -1.0, 1.0))
 	for i in 21:
-		var a := lerpf(a0, PI - a0, i / 20.0)
-		pts.append(c + Vector2(cos(a), sin(a)) * 28.0)
-	if q > 0.02: draw_colored_polygon(pts, Color("#ff6a2a").lerp(Kit.RED, 1.0 - q))
-	draw_circle(c - Vector2(9, 11), 6, Color(1, 1, 1, 0.18))
+		var a := lerpf(PI - a0, TAU + a0, i / 20.0)
+		pts.append(c + Vector2(cos(a), sin(a)) * 27.0)
+	if q < 0.98: draw_colored_polygon(pts, Color(0.09, 0.02, 0.02, 0.86))       # the empty part of the glass
 	_text(c + Vector2(0, 8), DB.short(maxf(1.0, ceilf(sim.hp)) if sim.phase != "dead" else 0.0), 21, Color.WHITE, 1)
 	var ar := sim.armor()
 	if ar > 0.0:
@@ -115,12 +115,12 @@ func _draw() -> void:
 			var info := HallView.gate_info(g.kind, o)
 			var on := left == (s == 0)
 			var cw := (w - 28.0) * 0.5
-			var r := Rect2(10 + s * (cw + 8), top + 104 - (1.0 - show) * 30.0, cw, 74 if g.kind == "rune" else 56)
+			var r := Rect2(10 + s * (cw + 8), top + 104 - (1.0 - show) * 30.0, cw, 86 if g.kind == "rune" else 56)
 			draw_style_box(Kit.box(Color(info.color.darkened(0.45), 0.93 * show), Kit.GOLD if on else Color(Kit.BRONZE, 0.8), 13, 4 if on else 2, 0), r)
 			var tx := r.position.x + 10
 			var room := cw - 16
 			if g.kind == "rune":
-				Icon.paint(self, Rect2(r.position + Vector2(7, 13), Vector2(46, 46)), DB.rune[o], HallView.rune_color(o), DB.rune[o].name.left(1) + (DB.rune[o].name.split(" ")[1].left(1) if DB.rune[o].name.contains(" ") else DB.rune[o].name.substr(1, 1)))
+				Icon.paint(self, Rect2(r.position + Vector2(7, 17), Vector2(46, 46)), DB.rune[o], HallView.rune_color(o), DB.rune[o].name.left(1) + (DB.rune[o].name.split(" ")[1].left(1) if DB.rune[o].name.contains(" ") else DB.rune[o].name.substr(1, 1)))
 				tx += 48
 				room -= 48
 			var ts := 20
@@ -138,10 +138,11 @@ func _draw() -> void:
 		break
 	# bell and flare, bottom right, under the thumb's reach
 	var b := Vector2(w - 56, h - 92)
-	draw_circle(b, 42, Color("#1d0d0bcc"))
-	draw_arc(b, 38, -PI * 0.5, -PI * 0.5 + TAU * sim.bell, 40, Kit.GOLD if sim.bell >= 1.0 else Kit.BRONZE, 8, true)
+	draw_texture_rect(PLATE, Rect2(b - Vector2(44, 44), Vector2(88, 88)), false, Color.WHITE if sim.bell >= 1.0 else Color(0.62, 0.58, 0.56))
+	draw_arc(b, 39, -PI * 0.5, -PI * 0.5 + TAU * sim.bell, 40, Color("#ffe27a") if sim.bell >= 1.0 else Kit.FIRE, 7, true)
 	var k := 1.0 + (0.08 * sin(clock * 9.0) if sim.bell >= 1.0 else 0.0)
-	_bell(b, 20.0 * k, Kit.GOLD if sim.bell >= 1.0 else Color("#a57a4a"))
+	_bell(b + Vector2(0, 2), 21.0 * k, Color("#3a160c"))
+	_bell(b, 20.0 * k, Color("#ffe39a") if sim.bell >= 1.0 else Color("#d8ab78"))
 	var f := Vector2(w - 56, h - 158)
 	if sim.flare > 0.02 or sim.flare_on > 0.0:
 		draw_circle(f, 18, Color("#1d0d0bcc"))

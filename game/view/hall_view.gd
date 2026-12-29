@@ -10,6 +10,8 @@ var sim: Sim
 var cam := Camera3D.new()
 var crowds: Array = []          ## one per monster kind
 var health: MultiMeshInstance3D
+var shade: MultiMeshInstance3D       ## soft shadows on the floor
+var _shbuf := PackedFloat32Array()
 var pops := Pool.new()
 var bits := Pool.new()
 var flash := Pool.new()
@@ -39,6 +41,7 @@ var _spin := 0.0
 var _boss_fall := -1.0
 var _arcs := 0
 var _pops := 0
+var _first := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0])
 var _font: Font = preload("res://fonts/lilita-one.woff2")
 
 
@@ -56,6 +59,7 @@ func _ready() -> void:
 	add_child(hall_root)
 	_make_hall()
 	_make_crowds()
+	_make_shade()
 	_make_numbers()
 	_make_shots()
 	_make_hero()
@@ -88,6 +92,13 @@ static func parts(path: String) -> Dictionary:
 	return out
 
 
+## The painted sheet a model wears. Models without one keep their plain block colors.
+static func skin(mat: ShaderMaterial, sheet: String) -> void:
+	var p := "res://textures/%s.png" % sheet
+	mat.set_shader_parameter("skin", load(p) if ResourceLoader.exists(p) else null)
+	mat.set_shader_parameter("painted", 1.0 if ResourceLoader.exists(p) else 0.0)
+
+
 func _make_crowds() -> void:
 	var first := {}
 	for d in DB.monsters:
@@ -107,6 +118,7 @@ func _make_crowds() -> void:
 		mm.instance_count = c.cap
 		var mat := ShaderMaterial.new()
 		mat.shader = preload("res://view/crowd.gdshader")
+		skin(mat, path.get_file().get_basename())
 		var tall: float = d.height * 2.0
 		mat.set_shader_parameter("tall", tall)
 		mat.set_shader_parameter("stomp", clampf(1.25 / (0.45 + tall * 0.45), 0.5, 1.0))
@@ -147,6 +159,37 @@ func _make_numbers() -> void:
 	pm.set_shader_parameter("flying", true)
 	pm.render_priority = 6
 	add_child(pops)
+
+
+func _make_shade() -> void:
+	shade = MultiMeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	q.orientation = PlaneMesh.FACE_Y
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = q
+	mm.instance_count = Sim.MAX_M + 2
+	shade.multimesh = mm
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://view/shade.gdshader")
+	mat.render_priority = -1
+	shade.material_override = mat
+	shade.custom_aabb = AABB(Vector3(-6, -1, -60), Vector3(12, 2, 70))
+	add_child(shade)
+	_shbuf.resize((Sim.MAX_M + 2) * 12)
+	_shbuf.fill(0.0)
+	for i in Sim.MAX_M + 2:
+		_shbuf[i * 12 + 5] = 1.0
+		_shbuf[i * 12 + 7] = 0.03
+
+
+func _shadow(i: int, px: float, pz: float, w: float) -> void:
+	var b := i * 12
+	_shbuf[b] = w
+	_shbuf[b + 3] = px
+	_shbuf[b + 10] = w * 0.8
+	_shbuf[b + 11] = pz
 
 
 func _make_shots() -> void:
@@ -191,6 +234,7 @@ func _make_hero() -> void:
 	_boss_mat = ShaderMaterial.new()
 	_boss_mat.shader = preload("res://view/hero.gdshader")
 	_boss_mat.set_shader_parameter("fog_from", 26.0)
+	skin(_hero_mat, "02-bellkeeper")
 	add_child(hero_root)
 	hero = _assemble(hero_root, MODEL % "02-bellkeeper", _hero_mat)
 
@@ -198,6 +242,7 @@ func _make_hero() -> void:
 func _make_hall() -> void:
 	_hall_mat = ShaderMaterial.new()
 	_hall_mat.shader = preload("res://view/world.gdshader")
+	skin(_hall_mat, "10-ember-crypt")
 	var p := parts(MODEL % "10-ember-crypt")
 	for k in p:
 		var mm := MultiMesh.new()
@@ -270,8 +315,16 @@ func draw(dt: float, beats: float) -> void:
 func _draw_crowd() -> void:
 	for c in crowds: c.count = 0
 	var hn := 0
-	var beat_f := fmod(beat, 1.0)
+	_shadow(0, sim.x, 0.1, 2.3)
+	var dark := 1
+	# Small ones only show their number when it helps: close by, just hit, or first in their lane. Otherwise numbers bury the dance.
+	for q in 9: _first[q] = -1
 	for i in sim.n:
+		var q := clampi(int((sim.mx[i] + 3.6) / 0.8), 0, 8)
+		if _first[q] < 0 or sim.mz[i] > sim.mz[_first[q]]: _first[q] = i
+	for i in sim.n:
+		_shadow(dark, sim.mx[i], sim.mz[i], sim.mr[i] * (2.7 if i != sim.boss else 4.2))
+		dark += 1
 		if i == sim.boss: continue
 		var k := sim.mk[i]
 		var c: Crowd = crowds[k]
@@ -291,11 +344,11 @@ func _draw_crowd() -> void:
 		c.buf[b + 18] = pose
 		c.buf[b + 19] = 2.0 if sim.mrott[i] > 0.0 else (1.0 if sim.mburnt[i] > 0.0 else 0.0)
 		# health above its head
-		if pz > -34.0 and sim.mhp[i] > 0.0:
+		var tall: float = DB.monsters[k].height * 2.0
+		if pz > -34.0 and sim.mhp[i] > 0.0 and (tall >= 1.2 or pz > -6.5 or sim.mhit[i] > 0.02 or _first[clampi(int((px + 3.6) / 0.8), 0, 8)] == i):
 			var h := hn * 16
 			hn += 1
-			var tall: float = DB.monsters[k].height * 2.0
-			var big := 0.5 if tall < 1.2 else 0.72
+			var big := 0.5 if tall < 1.2 else 0.66
 			_hbuf[h] = big
 			_hbuf[h + 3] = px
 			_hbuf[h + 7] = tall * (1.55 if tall < 1.2 else 1.12) + 0.15
@@ -308,6 +361,8 @@ func _draw_crowd() -> void:
 		if c.count > 0:
 			c.node.multimesh.buffer = c.buf
 			c.node.multimesh.visible_instance_count = c.count
+	shade.multimesh.buffer = _shbuf
+	shade.multimesh.visible_instance_count = dark
 	health.visible = hn > 0
 	if hn > 0:
 		health.multimesh.buffer = _hbuf
@@ -675,6 +730,7 @@ func _events() -> void:
 				shake = minf(1.0, shake + 0.4)
 				heard.emit("slam", 1.0)
 			"boss":
+				skin(_boss_mat, _boss_model().get_file().get_basename())
 				boss_parts = _assemble(boss_root, _boss_model(), _boss_mat)
 				boss_root.visible = true
 				boss_root.rotation = Vector3.ZERO

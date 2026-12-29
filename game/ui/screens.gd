@@ -167,9 +167,23 @@ func keep() -> void:
 
 func shop() -> void:
 	var names := {"tallow": "The Tallow Man", "bell": "The Bell Cart", "coal": "The Coal Seller", "bone": "The Bone Doctor", "money": "The Moneylender", "seal": "The Seal Keeper"}
-	var c := _sheet("shop", 0.93)
+	var c := _sheet("shop", 0.93, true)
+	var paint: String = {"tallow": "12-shop-tallow-man", "bell": "19-shop-bell-seller", "coal": "24-shop-coal-seller", "bone": "28-shop-bone-doctor", "money": "36-shop-moneylender", "seal": "32-shop-seal-keeper"}.get(DB.hall[sim.hall_id].shop, "")
+	if ResourceLoader.exists("res://textures/%s.jpg" % paint):
+		var t := TextureRect.new()
+		t.texture = load("res://textures/%s.jpg" % paint)
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		t.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		t.offset_bottom = maxf(size.x * 1.5, size.y * 0.62)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(t)
+		move_child(t, 1)
 	c.add_child(Kit.label(names[DB.hall[sim.hall_id].shop], 38, Kit.INK, true))
 	c.add_child(Kit.label("%s gold%s     Health %s of %s" % [DB.short(sim.gold), "   %d seals" % sim.seals if sim.seals else "", DB.short(sim.hp), DB.short(sim.S.hp)], 19, Kit.GOLD))
+	for q in c.get_children():
+		q.add_theme_constant_override("outline_size", 10)
+		q.add_theme_color_override("font_outline_color", Color("#1d0805"))
 	for i in sim.offers.size():
 		var o: Dictionary = sim.offers[i]
 		var poor: bool = (sim.seals if o.seals else sim.gold) < o.price

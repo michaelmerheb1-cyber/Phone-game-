@@ -15,6 +15,7 @@ uniform vec4 flame : source_color = vec4(1.0, 0.65, 0.15, 1.0);
 varying float v_hit;
 varying float v_burn;
 varying float v_far;
+uniform float painted = 0.0;           // the painting already has soft light in it, so add less
 varying vec3 v_n;
 varying float v_up;
 
@@ -65,8 +66,8 @@ void vertex() {
 	if (pose == 1) { lean = 0.0; arm = sin(b * PI * 2.0) * 1.1; }
 	if (pose == 3) { p.x += sin(beat * 60.0) * 0.04 * tall; }
 	float a = 0.0;
-	if (part == 1) a = arm - raise;
-	else if (part == 2) a = -arm - raise;
+	if (part == 1) a = arm ;
+	else if (part == 2) a = -arm ;
 	else if (part == 3) a = -sw * 0.8;
 	else if (part == 4) a = sw * 0.8;
 	else if (part == 5) a = sw * 0.06 * (1.0 + 3.0 * d);
@@ -75,6 +76,12 @@ void vertex() {
 		p = turn_x(p, a);
 		n = turn_x(n, a);
 		p.y += pivot;
+	}
+	if ((part == 1 || part == 2) && raise > 0.0) {     // arms go up and out, so they show from above
+		float hand = part == 1 ? -1.0 : 1.0;
+		vec3 at_shoulder = vec3(hand * 0.2 * tall, pivot, 0.0);
+		p = turn_z(p - at_shoulder, hand * raise) + at_shoulder;
+		n = turn_z(n, hand * raise);
 	}
 	if (part == 6) {
 		float up = (p.y - pivot) / (tall * 0.4);
@@ -99,15 +106,16 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = COLOR.rgb * texture(skin, UV).rgb;
-	float glow = 1.0 - COLOR.a;
+	vec4 paint = texture(skin, UV);          // alpha is how solid the paint is: 0 glows
+	vec3 c = COLOR.rgb * paint.rgb;
+	float glow = max(1.0 - COLOR.a, 1.0 - paint.a);
 	c = mix(c, tint.rgb * (0.35 + 0.65 * dot(c, vec3(0.6))) * 1.3, tint_mix * (1.0 - glow));
 	vec3 n = normalize(v_n);
 	float key = max(0.0, dot(n, normalize(vec3(0.25, 0.75, 0.65))));
 	float edge = max(0.0, dot(n, normalize(vec3(-0.7, 0.35, -0.55))));
-	vec3 lit = c * (0.72 + key * 1.1) * mix(vec3(1.0), hall_light.rgb, 0.35) + hall_light.rgb * edge * 0.55 + hall_light.rgb * pow(1.0 - clamp(n.y * 0.6 + n.z * 0.7, 0.0, 1.0), 3.0) * 0.12;
+	vec3 lit = c * mix(0.72 + key * 1.1, 0.72 + key * 0.5, painted) * mix(vec3(1.0), hall_light.rgb, 0.35) + hall_light.rgb * edge * mix(0.55, 0.3, painted) + hall_light.rgb * pow(1.0 - clamp(n.y * 0.6 + n.z * 0.7, 0.0, 1.0), 3.0) * mix(0.12, 0.1, painted);
 	lit *= 0.7 + 0.45 * clamp(v_up, 0.0, 1.0);
-	vec3 hot = mix(flame.rgb, c, 0.35) * 1.5;
+	vec3 hot = mix(mix(flame.rgb, c, 0.35) * 1.5, mix(c, flame.rgb * max(c.r, c.g), 0.45) * 1.35, painted);
 	lit = mix(lit, hot, glow);
 	lit = mix(lit, vec3(1.0, 0.42, 0.08), clamp(v_burn, 0.0, 1.0) * 0.45);
 	lit = mix(lit, vec3(0.4, 0.95, 0.25), clamp(v_burn - 1.0, 0.0, 1.0) * 0.45);
