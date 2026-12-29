@@ -2,7 +2,7 @@
 import math
 import numpy as np
 from rig import Rig, R, S, C, TAU, ease, ease5, key, spline
-PX = 288.0; FPS = 30
+PX = 288.0; FPS = 60
 BALL = np.array([98., -48, 0]); ANK = np.array([98., 8, 44]); A2 = ANK - BALL
 SPR = [dict(bone="bell", tip=(0, 40, -170), k=105., c=7., g=0, max=30, stop=(0, 1, .3)), dict(bone="clap", tip=(0, 70, -130), k=120., c=5., g=0, max=26)] + \
       [dict(bone=n, tip=(26 * S(math.radians(a)), -20 * C(math.radians(a)), -118), k=150., c=13., g=0, wind=.6, max=30) for n, a in (("sk_fl", 28), ("sk_l", 90), ("sk_bl", 150), ("sk_br", -150), ("sk_r", -90), ("sk_fr", -28))]
@@ -34,19 +34,20 @@ def skirts(rig, pose):
     """The cloth is pushed out of the way by the knees in front and the boots behind."""
     G, T, _, _ = rig.solve(pose); h = rig.i["hips"]; inv = G[h].T
     for n in ("l", "r"):
-        d = pose["thigh_" + n] @ np.array([0, 0, -1.]); a = math.degrees(math.atan2(-d[1], -d[2])); pf = max(a - 6, -4) * .80; pb = max(-a - 10, -3) * .55; ps = 0
+        d = pose["thigh_" + n] @ np.array([0, 0, -1.]); a = math.degrees(math.atan2(-d[1], max(-d[2], .12))); pf = max(a - 6, -4) * .80; pb = max(-a - 10, -3) * .55; ps = 0
         for f, b, r in (("sk_f" + n, -1, 46), ("sk_b" + n, 1, 52)):
             piv = rig.at[rig.i[f]] - rig.at[h]
             for bone, off in (("shin_" + n, (0, 0, 0)), ("shin_" + n, (0, 0, -34)), ("foot_" + n, (0, 0, 40)), ("foot_" + n, (0, 38 if b > 0 else -40, 10))):
                 k = rig.i[bone]; p = inv @ (T[k] + G[k] @ np.array(off, float) - T[h]) - piv; low = -p[2]
-                if low < 14 or low > 128: continue
-                need = math.degrees(math.atan2(b * p[1] + r, low)) - 9
+                w = smooth01((low - 6) / 18) * smooth01((142 - low) / 26)      # comes and goes softly, so the cloth never jumps
+                if w <= 0: continue
+                need = (math.degrees(math.atan2(b * p[1] + r, low)) - 9) * w
                 if b < 0: pf = max(pf, min(need, 78))
                 else: pb = max(pb, min(need, 82))
         m = 1 if n == "l" else -1; piv = rig.at[rig.i["sk_" + n]] - rig.at[h]
         for bone, off, r in (("shin_" + n, (0, 0, -14), 58), ("shin_" + n, (0, 0, -40), 54), ("foot_" + n, (0, 0, 0), 60)):
             k = rig.i[bone]; p = inv @ (T[k] + G[k] @ np.array(off, float) - T[h]) - piv; low = -p[2]
-            if 14 < low < 128: ps = max(ps, min(60, math.degrees(math.atan2(m * p[0] + r, low)) - 13))
+            w = smooth01((low - 6) / 18) * smooth01((142 - low) / 26); ps = max(ps, min(60, math.degrees(math.atan2(m * p[0] + r, max(low, 1))) - 13) * w)
         pose["sk_f" + n] = R(-pf, -m * ps * .5); pose["sk_b" + n] = R(pb, -m * ps * .5); pose["sk_" + n] = R(-a * .18, -m * ps)
 def gunarm(rig, pose, aim=R(), at=GUN, lift=0):
     """The gun arm: upper arm reaches for the elbow spot, the forearm points where the gun points."""
@@ -76,9 +77,10 @@ def gait(rig, T, travel, st, lift, bob, crouch, lean, side=0, turn=0, sway=7, ar
 
 
 def clips(bones):
-    rig = Rig(bones); o = {}
+    rig = Rig(bones); rig.soft = .07; o = {}
+    def bake(n, fn, loop, spr): return rig.bake(n * FPS // 30, fn, loop, spr, fps=FPS)
     def cyc(name, T, travel, **k):
-        F = round(T * FPS); st = k["st"]; v = math.hypot(*travel) / (st * T); o[name] = rig.bake(F, gait(rig, T, travel, **k), True, SPR, speed=v if abs(travel[1]) > 1 else 0, extra={"meters": round(v * T / PX, 3), "seconds": round(F / FPS, 4)})
+        F = round(T * FPS); st = k["st"]; v = math.hypot(*travel) / (st * T); o[name] = rig.bake(F, gait(rig, T, travel, **k), True, SPR, speed=v if abs(travel[1]) > 1 else 0, fps=FPS, extra={"meters": round(v * T / PX, 3), "seconds": round(F / FPS, 4)})
     # travel = how far the foot goes back while it is down; the ground passes at travel / (time down)
     cyc("walk", .8, (0, 128), st=.56, lift=34, bob=5, crouch=9, lean=7, sway=10, arm=.62, track=86, kick=44, strike=-16, hipyaw=7)
     cyc("run", 17 / 30, (0, 190), st=.285, lift=80, bob=17, crouch=20, lean=14, track=90, hipyaw=17, roll=7, sway=11)
@@ -89,22 +91,22 @@ def clips(bones):
         a = TAU * p; b = S(a); pose = {"hips": (R(3, 0, 6), np.array([5 * S(a + .6), 0, -15 - 3.0 * b])), "chest": R(5 - 2.0 * S(a - .5), 0, -5 + 1.2 * S(a))}
         stand(rig, pose, (np.array([96., -66, 0]), np.array([-100., -26, 0])), yaw=(12, -16)); pose["uarm_l"] = R(-6 + 3 * S(a - .8), -13, 0); pose["farm_l"] = R(-52 + 4 * S(a - 1.1), 0, 18); pose["fing_l"] = R(-30); pose["pad_l"] = R(0, 1.6 * S(a - .6), 0)
         gunarm(rig, pose, R(1.2 * S(a - .9), 0, 1.0 * S(a - .4)), GUN + [0, 0, 2.5 * S(a - .7)]); look(rig, pose, R(2 + 1.5 * S(a - 1.2), 0, 3 * S(a * 1)), .9); skirts(rig, pose); return pose
-    o["idle"] = rig.bake(66, idle, True, SPR)
+    o["idle"] = bake(66, idle, True, SPR)
     def home(p):      # at the title: gun at rest, looks about
         a = TAU * p; b = S(2 * a); nod = key(p, (0, 0), (.18, 0), (.30, 1), (.48, 1), (.60, -.6), (.78, -.6), (.90, 0), (1, 0)); pose = {"hips": (R(1, 1.2 * S(a), 3), np.array([7 * S(a), 0, -6 - 2.4 * b])), "chest": R(2 - 2.2 * S(2 * a - .5), -1.2 * S(a), 5 * nod)}
         stand(rig, pose, (np.array([100., -54, 0]), np.array([-100., -42, 0])), yaw=(14, -14)); pose["uarm_l"] = R(2 * S(2 * a - .8), -5 + 1.5 * S(2 * a - .6), 0); pose["farm_l"] = R(-14 + 3 * S(2 * a - 1.2), 0, 6); pose["fing_l"] = R(-12 + 8 * S(2 * a - 1)); 
         gunarm(rig, pose, R(38 + 2 * S(2 * a - .9), 0, 12), [-160, 10, 322]); look(rig, pose, R(2 - 3 * abs(nod), 5 * nod, 24 * nod), .95); skirts(rig, pose); return pose
-    o["home"] = rig.bake(150, home, True, SPR)
+    o["home"] = bake(150, home, True, SPR)
     def ring(t):      # swings the bell off his back with his whole body
-        w = key(t, (0, 0), (.22, 1), (.42, -.9), (.66, -.25), (1, 0)); u = key(t, (0, 0), (.24, 1), (.40, 0), (1, 0)); up = key(t, (0, 0), (.24, 0), (.44, 1), (.62, .85), (1, 0)); q = key(t, (0, 0), (.24, .3), (.42, 1), (.7, .3), (1, 0))
+        w = key(t, (0, 0), (.22, 1), (.42, -.9), (.66, -.25), (1, 0)); u = key(t, (0, 0), (.24, 1), (.40, 0), (1, 0)); up = key(t, (0, 0), (.16, 0), (.46, 1), (.64, .88), (1, 0)); q = key(t, (0, 0), (.24, .3), (.42, 1), (.7, .3), (1, 0))
         pose = {"hips": (R(10 + 6 * w, 0, 6 * q), np.array([0, 0, -16 - 26 * u + 10 * up])), "chest": R(6 + 24 * w, 0, 10 * q)}; stand(rig, pose, (np.array([104., -70, 0]), np.array([-104., -22, 0])), yaw=(12, -14))
         pose["uarm_l"] = R(20 * u - 150 * up, -14 - 22 * up, 0); pose["farm_l"] = R(-70 - 25 * u + 52 * up, 0, 10); pose["fing_l"] = R(-34); pose["pad_l"] = part(pose["uarm_l"], .30); pose["bell"] = R(46 * q * (1 if t < .5 else 1)); pose["clap"] = R(-30 * S(q * 6))
         gunarm(rig, pose, R(-10 * q, 0, -8 * q), GUN + [-6 * q, 0, 8 * q]); look(rig, pose, R(-14 * q + 6 * u, 0, 0), .8); skirts(rig, pose); return pose
-    o["ring"] = rig.bake(22, ring, False, SPR[1:])
+    o["ring"] = bake(22, ring, False, SPR[1:])
     def hit(t):      # folds away from the blow, elbows in, then shoves back up
         k = key(t, (0, 0), (.13, 1), (.45, .45), (.8, -.08), (1, 0)); q = key(t, (0, 0), (.17, 1), (.55, -.2), (1, 0)); pose = {"hips": (R(6 + 10 * k, 7 * q, 14 * q), np.array([10 * k, 20 * k, -15 - 30 * k])), "chest": R(6 + 24 * k, 10 * q, 20 * q)}; stand(rig, pose, (np.array([98., -52 + 20 * k, 0]), np.array([-108., -20 + 44 * ease(t * 4) * (1 - ease(t * 1.7 - .7)), 0])))
         pose["uarm_l"] = R(-26 * k, 6 * k - 8, 26 * k); pose["farm_l"] = R(-60 - 34 * k, 0, 26); pose["fing_l"] = R(-34); pose["pad_l"] = part(pose["uarm_l"], .3); gunarm(rig, pose, R(17 * q, 0, -12 * q), GUN + [16 * k, 12 * k, -10 * k]); look(rig, pose, R(20 * q, 12 * q, -16 * q), .65); skirts(rig, pose); return pose
-    o["hit"] = rig.bake(15, hit, False, SPR)
+    o["hit"] = bake(15, hit, False, SPR)
     def die(t):      # staggers back, drops to his knees, sways, topples onto his side; the bell drags him over and rolls once
         s = t * 2.2; back = key(s, (0, 0), (.20, 1), (.55, .45), (.85, 0)); kn = ease(max(0, (s - .38) / .36)); land = key(s, (.70, 0), (.78, 1), (.95, 0)); tip = max(0., min(1., (s - 1.02) / .50)) ** 2.0; b = key(s, (1.52, 0), (1.64, 1), (1.78, 0), (1.86, .22), (1.95, 0)); wob = S(s * 8.5) * (1 - ease(s / 1.15))
         pose = {}; pit = 16 * kn - 18 * back + 9 * land + 62 * tip - 4 * b; side = 52 * tip - 7 * b
@@ -112,9 +114,9 @@ def clips(bones):
         fb = kn; stand(rig, pose, (np.array([92. + 26 * tip, -50 + 118 * fb, 6 * fb]), np.array([-94. - 8 * tip, -26 + 100 * fb, 6 * fb + 34 * tip])), pit=(86 * fb, 86 * fb), hint=(.30, -1, -.25))
         pose["uarm_l"] = R(-24 * back + 20 * kn * (1 - tip) - 96 * tip, -34 * back - 12 - 14 * tip, 0); pose["farm_l"] = R(-44 * back - 22 + 6 * tip, 0, 10); pose["fing_l"] = R(16 - 26 * tip); pose["pad_l"] = part(pose["uarm_l"], .25)
         gunarm(rig, pose, R(0, side * .4, 0) @ R(-24 * back + 38 * kn * (1 - tip) + 24 * tip - 6 * b, 0, 24 * back - 22 * tip), GUN + [10 * tip, -10 * tip, -30 * kn + 34 * tip]); look(rig, pose, R(0, side * .75, 0) @ R(-22 * back + 24 * kn + 6 * land + 26 * tip, 8 * wob, 26 * tip), .8); skirts(rig, pose); return pose
-    o["die"] = rig.bake(66, die, False, [{**x, "k": x["k"] * .7} for x in SPR])
+    o["die"] = bake(66, die, False, [{**x, "k": x["k"] * .7} for x in SPR])
     def cheer(p):
         a = TAU * p; b = abs(S(a)) ** 1.0; up = .5 - .5 * C(2 * a); pose = {"hips": (R(2, 3 * S(a), 5 * S(a)), np.array([8 * S(a), 0, -18 + 12 * up])), "chest": R(-6 - 5 * up, 5 * S(a), 0)}
         stand(rig, pose, (np.array([104., -54, 0]), np.array([-104., -40, 0])), yaw=(16, -16)); pose["uarm_l"] = R(-150 - 12 * up, -26 - 10 * S(a), 0); pose["farm_l"] = R(-30 - 38 * (1 - up), 0, 0); pose["fing_l"] = R(-34); pose["pad_l"] = part(pose["uarm_l"], .3); gunarm(rig, pose, R(-46 - 14 * up, 0, -10 + 6 * S(a)), [-158, -30, 392 + 10 * up]); look(rig, pose, R(-12 - 6 * up, 5 * S(a), 0), .85); skirts(rig, pose); return pose
-    o["cheer"] = rig.bake(36, cheer, True, SPR)
+    o["cheer"] = bake(36, cheer, True, SPR)
     return o

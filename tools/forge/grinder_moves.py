@@ -14,7 +14,7 @@ def skirts(rig, pose):
         w = Ro.from_matrix(np.asarray(pose["clap"])).as_rotvec()[0]; pose["clap"] = Ro.from_rotvec(np.array([0, .955, .295]) * w * 4.5).as_matrix()
     def at(bone, off, piv): k = rig.i[bone]; return inv @ (T[k] + G[k] @ np.array(off, float) - T[h]) - piv
     for n, m in (("l", 1), ("r", -1)):
-        d = pose["thigh_" + n] @ np.array([0, 0, -1.]); a = math.degrees(math.atan2(-d[1], -d[2])); pf = max(a - 6, -4) * .80; pb = max(-a - 10, -3) * .55; ps = 0.
+        d = pose["thigh_" + n] @ np.array([0, 0, -1.]); a = math.degrees(math.atan2(-d[1], max(-d[2], .12))); pf = max(a - 6, -4) * .80; pb = max(-a - 10, -3) * .55; ps = 0.
         piv = rig.at[rig.i["sk_f" + n]] - rig.at[h]
         for b, o in FRONT:
             p = at(b + n, o, piv)

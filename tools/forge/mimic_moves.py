@@ -37,7 +37,7 @@ class Chest(Two):
     def lunge(s, t):
         """Rears back with the mouth thrown wide, leaps, and bites shut."""
         c = key(t, (0, 0.), (.38, 1.), (.46, 1.), (.64, 0.)); f = key(t, (.44, 0.), (.68, 1.), (1, .9)); bite = key(t, (.58, 0.), (.68, 1.), e=lambda u: u * u if u > 0 else 0); sh = math.sin(t * 60) * (1 - ease((t - .7) / .28)) if t > .7 else 0; hop = math.sin(math.pi * np.clip((t - .44) / .24, 0, 1))
-        p = s.base(z=-.06 * c + .10 * hop - .03 * f * (1 - hop), y=.10 * c - .30 * f, lean=-20 * c + 27 * f, roll=3 * sh, yaw=4 * sh, sq=.09 * c - .07 * hop + .05 * bite); op = -1.30 * c - .9 * hop * (1 - bite); s.mouth(p, op * (1 - bite) + 1.05 * bite); p["top"] = R(14 * c - 24 * f); p["coat"] = R(-10 * hop)
+        p = s.base(z=-.06 * c + .10 * hop - .03 * f * (1 - hop), y=.10 * c - .30 * f, lean=-20 * c + 27 * f, roll=3 * sh, yaw=4 * sh, sq=.09 * c - .07 * hop + .05 * bite); op = -1.30 * c - .9 * hop * (1 - bite); s.mouth(p, op * (1 - bite) + 1.05 * bite); o_ = max(0, -op) * (1 - bite); p["top"] = (R(-20 * o_ - 24 * f * bite), np.array([0, 44 * o_, 34 * o_])); p["coat"] = R(-10 * hop)      # the coins ride up on the lid, they never poke through it
         return s.fin(p, "lunge", t, (.02, .03 * c - .28 * f, .07 * hop), (-.02, .05 * c - .20 * f, .09 * hop), (18 * hop, 24 * hop), (8, -8))
     def die(s, t):
         """The lid claps shut, it totters, its legs go, and it melts down into a loose heap with the chest askew on it."""
@@ -53,13 +53,14 @@ class Chest(Two):
     def stun(s, t):
         a = TAU * t; p = s.base(x=.035 * S(a), z=-.03, lean=5 + 6 * C(a), roll=11 * S(a), yaw=9 * S(a + .8)); s.mouth(p, -.05 + .40 * S(2 * a + .6)); p["jaw"] = R(6 + 5 * C(2 * a), 5 * S(a)); p["top"] = R(8 * C(a - .8), 14 * S(a - .8)); return s.fin(p, "stun", t, (.02, -.02, 0), (-.02, .03, 0), (0, 0), (10, -10))
 def far_heap(V, N, uv, T, tris, W):
-    """The light version, made here because the shared one tears a coat of eighty loose coins: only the faces of the coins that look forward, and a simpler chest."""
+    """The light version, made here because the shared one tears a coat of eighty loose coins: only the faces of the coins, and a simpler chest."""
     import pickle, make, mimic, meshoptimizer
     pid = pickle.load(open(f"{make.CACHE}/mimic_mesh.pkl", "rb"))["pid"][T[:, 0]]; g = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); g /= np.maximum(np.linalg.norm(g, axis=1), 1e-9)[:, None]; keep = []; P = np.ascontiguousarray(V.astype("f4"))
     for i, p in enumerate(mimic.parts):
         t = T[pid == i]; n = g[pid == i]
         if p.name.startswith("row") or p.name == "top":
-            row = mimic.TOP if p.name == "top" else mimic.CO[int(p.name[3:])]; c = V[t].mean(1); k = np.argmin(np.linalg.norm(c[:, None] - np.array([x[0] for x in row])[None], axis=2), 1); D = np.array([x[1] for x in row])[k]; t = t[((n * D).sum(1) > .8) & (D[:, 1] < .30)]; want = .38
+            row = mimic.TOP if p.name == "top" else mimic.CO[int(p.name[3:])]; c = V[t].mean(1); k = np.argmin(np.linalg.norm(c[:, None] - np.array([x[0] for x in row])[None], axis=2), 1); D = np.array([x[1] for x in row])[k]; t = t[(n * D).sum(1) > .8]; want = .34
+        elif p.name in ("back", "bstr", "bband", "bhin", "bst", "core"): t = t[(n[:, 1] > -.6) | (p.name == "core")]; want = .4      # the shut lid behind
         elif p.name in ("well", "under", "lst", "hinge"): t = t[n[:, 1] < .1]; want = .45
         else: t = t[n[:, 1] < .55]; want = .4
         if not len(t): continue

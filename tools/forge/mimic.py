@@ -10,6 +10,8 @@ rng = np.random.default_rng(34); F = -math.pi / 2
 # ---- the heap under the coins, and the coins on it like roof tiles
 B0 = [(92, -178, 178, -140, 158), (112, -200, 200, -158, 184), (180, -204, 204, -156, 196), (290, -172, 172, -128, 162), (345, -156, 156, -60, 154), (400, -156, 156, 30, 150), (480, -146, 146, 46, 132), (540, -106, 106, 40, 104), (584, -40, 40, 16, 62)]
 core = bodyform(B0, seg=14, lo_rows=8, n=2.1, hseg=300)
+_fat = lambda k, m: (k[0], k[1] - m, k[2] + m, k[3] - m * (k[0] < 330), k[4] + m)
+fill = bodyform([_fat(k, 13 if k[0] < 330 else 5) if k[0] > 100 else k for k in B0], seg=16, lo_rows=8, n=2.1, hseg=300)      # what shows between the coins: more gold
 def coin(c, d, r, h, seg=11, dome=0):
     """A worn coin with a raised rim. The light one has no back, it is never seen."""
     hi = turned([(0, -h * .5), (r, -h * .5), (r, h * .5), (r - 9, h * .5), (r - 12, h * .5 - 3.2), (0, h * .5 - 2.2)], [0, 2, 4, 2, 2, 0], c, d, (0, 0, 1), seg=seg)[0]
@@ -24,9 +26,10 @@ for i, (z, n, r, h, tl, out) in enumerate(ROWS):
     for j in range(n):
         a = F + (j + (.5 if i % 2 else 0)) * math.tau / n + rng.uniform(-.09, .09); zz = z + rng.uniform(-13, 13); front = math.cos(a - F)
         if (z > 330 and front > -.02) or (z > 300 and front > .45): continue
+        if z > 400 and front < -.52: continue      # the back of the chest is there
         row.append(place(zz, a, out + rng.uniform(-3, 4), tl + rng.uniform(-.12, .12), r * rng.uniform(.88, 1.10), h, rng.uniform(-.18, .18)))
     CO.append(row)
-TOP = [((8, 26, 600), (.12, -.10, 1), 44, 17), ((-8, -4, 574), (-.06, -.50, 1), 46, 17), ((62, 16, 574), (.55, -.25, 1), 42, 16), ((-76, 18, 566), (-.72, -.28, 1), 41, 16), ((-124, 20, 516), (-1.25, -.45, .8), 42, 16), ((128, 22, 512), (1.35, -.4, .8), 42, 16), ((-160, 30, 462), (-1.6, -.4, .7), 42, 16), ((158, 32, 446), (1.6, -.4, .7), 40, 16)]; TOP = [(np.array(c, float), unit(np.array(d, float)), r, h) for c, d, r, h in TOP]
+TOP = [((10, 40, 596), (.22, -.16, 1), 46, 17), ((-8, -4, 574), (-.06, -.50, 1), 46, 17), ((-44, 74, 578), (-.42, .42, 1), 44, 16), ((62, 84, 568), (.58, .42, 1), 44, 16), ((62, 16, 574), (.55, -.25, 1), 42, 16), ((-76, 18, 566), (-.72, -.28, 1), 41, 16), ((-124, 20, 516), (-1.25, -.45, .8), 42, 16), ((128, 22, 512), (1.35, -.4, .8), 42, 16), ((-160, 30, 462), (-1.6, -.4, .7), 42, 16), ((158, 32, 446), (1.6, -.4, .7), 40, 16)]; TOP = [(np.array(c, float), unit(np.array(d, float)), r, h) for c, d, r, h in TOP]
 CO[7] += [place(z, F + a, -8, tl, 44, 15, 0) for z, a, tl in ((506, -.62, .25), (500, 0, .2), (506, .62, .25))]; CO[8] += [place(z, F + a, -10, tl, 42, 15, 0) for z, a, tl in ((548, -.42, .45), (552, .45, .45))]
 def coins(row, seg=12): return group([coin(c, d, r, h, seg) for c, d, r, h in row])
 # ---- the chest: rings with the plan of a rounded box
@@ -59,16 +62,31 @@ buckle = block((56, 20, 60), 5, (0, CY - RY - 13, 22), seg=1)
 lst = group([rivet((s * 97, front_y(97) + 22, 58), unit(np.array([s * .25, -1, .55])), 12, 9, seg=7) for s in (1, -1)] + [rivet((s * (RX - 1), CY - 26, 58), unit(np.array([s, 0, .45])), 12, 9, seg=7) for s in (1, -1)])
 bowl = fix(loop([(-20, -2), (6, -2), (8, -62), (-14, -66)], [4, 6, 8, 3], 20)); well = fix(loop([(-19, -4), (-24, -44), (-50, -58)], 0, 16, cap=True), True); under = fix(loop([(6, -60), (-30, -84), (-60, -90)], 4, 14, cap=True))
 jst = group([rivet((s * 100, front_y(100) - 1, -32), unit(np.array([s * .45, -1, 0])), 15, 11, seg=8) for s in (1, -1)])
-hinge = group([turned([(0, 18), (12, 18), (14, 12), (20, 11), (22, 16), (28, 14), (30, 8), (30, -30), (0, -30)], [0, 3, 2, 2, 2, 3, 3, 0, 0], (s * 146, 4, 410), (s, 0, 0), (0, 0, 1), seg=12, arc=0) for s in (1, -1)])
+hinge = group([turned([(0, 18), (12, 18), (14, 12), (20, 11), (22, 16), (28, 14), (30, 8), (30, -30), (0, -30)], [0, 3, 2, 2, 2, 3, 3, 0, 0], (s * 157, 4, 410), (s, 0, 0), (0, 0, 1), seg=10, arc=0) for s in (1, -1)])
 for q in (dome, brim, roof, straps, buckle, lst): tip(q, LID)
 for q in (bowl, well, under, jst): tip(q, JAW)
+# ---- the back of the chest: a shut lid with straps, a band and two hinges
+BY, BX, BZ, BH, BD = 58., 152., 420., 152., 112.
+def backp(a, t): k = np.clip(1 - t ** 2.1, 0, 1) ** (1 / 2.3); c, s = np.cos(a), np.sin(a); q = (np.abs(c) ** NP + np.abs(s) ** NP) ** (-1 / NP); return np.stack([BX * c * q * k, BY + BD * s * q * k, np.broadcast_to(BZ + BH * t, np.shape(c * k))], -1)
+back = shell(lambda u, v: backp(-.10 + u * (math.pi + .20), v * .96), 13, 6, 6, (300, 120))
+def bstrap(s):
+    x0 = 92 * s; t = np.linspace(.0, .93, 16); P = []
+    for q in t:
+        a = np.linspace(.02, math.pi - .02, 400); w = backp(a, np.full(400, q)); x = x0 * (1 - .22 * q); P.append(w[np.argmin(np.abs(w[:, 0] - x))])
+    P = np.array(P); return sweep(P, [(-15, -4), (15, -4), (15, 7), (-15, 7)], 3, lambda p: unit((p - [0, BY - 20, BZ - 30]) * [.7, 1, .9]), lo=6, arc=0)
+bband = sweep(backp(np.linspace(-.10, math.pi + .10, 40), np.full(40, .0)) + [0, 0, 2], [(-15, -4), (15, -4), (15, 9), (-15, 9)], 3, lambda p: unit((p - [0, BY, 0]) * [1, 1, 0]), lo=13, arc=0)
+_yb = BY + BD + 13
+bhin = group([limb([(-108, _yb, 412), (0, _yb, 412), (108, _yb, 412)], [11, 11, 11], lo=2, seg=6, round_=(False, False))] + [turned([(0, -10), (15, -10), (18, -6), (18, 6), (15, 10), (0, 10)], [0, 3, 3, 3, 3, 0], (s * x, _yb, 412), (1, 0, 0), seg=7, arc=0) for s in (1, -1) for x in (60, 86)])
+bst = group([rivet(backp(np.array([a]), np.array([.36]))[0] + np.array([0, 2, 0]), (s * .25, 1, .3), 12, 9, seg=7) for s, a in ((1, 1.13), (-1, math.pi - 1.13))])
 leg = turned([(0, 0), (68, 0), (70, 6), (69, 40), (64, 45), (56, 47), (61, 51), (60, 77), (54, 81), (57, 84), (64, 87), (63, 110), (50, 116), (0, 122)], [0, 5, 4, 6, 3, 2, 3, 5, 2, 2, 3, 5, 5, 0], (104, 0, 0), seg=13, squash=(1, 1.17), arc=0)
 leg = (leg[0], turned([(0, 0), (69, 0), (69, 44), (56, 47), (60, 52), (59, 79), (55, 82), (64, 88), (62, 112)], 0, (104, 0, 0), seg=13, squash=(1, 1.17), arc=0)[1])
-def share(k): return lambda V: [("coat", np.full(len(V), k)), ("body", np.full(len(V), 1 - k))]
+def share(k):
+    def f(V): u = 1. * ((V[:, 2] > 440) & (V[:, 1] < 92) & (np.abs(V[:, 0]) < 135)); return [("coat", k * (1 - u)), ("body", (1 - k) * (1 - u)), ("top", u)]      # what lies on the lid rides with the top coins
+    return f
 SH = [1, 1, .75, .4, .15, 0, 0, 0, 0]
-parts = [Part("core", core, "dark", lambda V: [("coat", smooth(330, 200, V[:, 2])), ("body", 1 - smooth(330, 200, V[:, 2]))], .35),
-         *[Part(f"row{i}", coins(CO[i], 12 if i else 10), "gold", share(SH[i]), 1.0) for i in range(len(ROWS)) if CO[i]], Part("top", coins(TOP, 12), "gold", "top", 1.05),
-         Part("dome", dome, "wood", "lid", 1.1), Part("brim", brim, "bronze", "lid", 1.2), Part("roof", roof, "in", "lid", .5), Part("straps", straps, "bronze", "lid", 1.1), Part("buckle", buckle, "brass", "lid", 1.3), Part("lst", lst, "brass", "lid", 1.0),
+parts = [Part("core", fill, "dark", lambda V: [("coat", smooth(330, 200, V[:, 2])), ("body", 1 - smooth(330, 200, V[:, 2]))], .35),
+         *[Part(f"row{i}", coins(CO[i], (12 if i in (1, 2, 7, 8) else 13) if i else 9), "gold", share(SH[i]), 1.0) for i in range(len(ROWS)) if CO[i]], Part("top", coins(TOP, 12), "gold", "top", 1.05),
+         Part("back", back, "wood", "body", .95, sheet=70), Part("bstr", group([bstrap(1), bstrap(-1)]), "bronze", "body", .9), Part("bband", bband, "bronze", "body", .95), Part("bhin", bhin, "bronze", "body", .9), Part("bst", bst, "brass", "body", .9), Part("dome", dome, "wood", "lid", 1.1), Part("brim", brim, "bronze", "lid", 1.2), Part("roof", roof, "in", "lid", .5), Part("straps", straps, "bronze", "lid", 1.1), Part("buckle", buckle, "brass", "lid", 1.3), Part("lst", lst, "brass", "lid", 1.0),
          Part("bowl", bowl, "bronze", "jaw", 1.25), Part("well", well, "in", "jaw", .5), Part("under", under, "dark", "jaw", .3), Part("jst", jst, "brass", "jaw", 1.1), Part("hinge", hinge, "bronze", "body", .9), Part("leg_l", leg, "goldleg", "leg_l", 1.0), Part("leg_r", mirrored(leg), "goldleg", "leg_r", 1.0)]
 def metal(t, tones, edge, dark, big_=.20, vein=.35, vsize=52, hi=.30, pct=95, ek=.80, chip=.90, gloss=.8, soft=.0):
     """The sheet's worked metal: broad soft light, thin bright worn edges, dark seams, faint pale veins."""
@@ -84,14 +102,14 @@ def gold(row):
         q = t.p; w = q[:, None] - C_[None]; ax = (w * D[None]).sum(2); rd = np.linalg.norm(w - ax[..., None] * D[None], axis=2); i = np.argmin(np.maximum(np.abs(ax) / (Hh * .5), rd / Rr), 1); k = np.arange(len(q)); a = ax[k, i]; r = rd[k, i]; h = Hh[i] * .5; e = Rr[i]
         c, *z = metal(t, GOLD, (255, 236, 132), (96, 36, 0), vein=.0, vsize=30, ek=.0, chip=2, soft=.06, gloss=.35, hi=.08, big_=.14); sn = sun(t.n); L = (.62 + .46 * sn)[:, None]; face = smooth(h - 5.5, h - 3.2, a) * smooth(e + 1, e - 2, r); br = noise(q, 26, 77, 2); d1, d2, idn = cells(q, 26, 5, .95, .2)
         up = ((q - C_[i]) / e[:, None])[:, 2]; c = c * (1 + .07 * np.sin(i * 7.7))[:, None]; c = c * (1.04 - .34 * smooth(-.3, .8, up) * face)[:, None]; c = mix(c, c * [.84, .72, .55], (1 - face) * .6); c = mix(c, np.array([255., 206, 84]) * L, smooth(.05, .01, d2) * smooth(.5, .68, noise(q, 40, 8, 2)) * face * .28)
-        rim = smooth(e - 13.5, e - 11, r) * smooth(h - 6, h - 4, a); c = mix(c, np.array([255., 190, 58]) * L, rim * .55); c = mix(c, np.array([168., 78, 6]) * L, smooth(3.4, 1.2, np.abs(r - (e - 13))) * smooth(h - 7, h - 4, a) * .7)
-        lip = smooth(3.0, 1.2, np.hypot(a - (h - 1.5), r - (e - 1.5))) ; c = mix(c, np.array([255., 236, 136]) * (.74 + .34 * sn)[:, None], lip * (.45 + .5 * smooth(.35, .6, br))); low = smooth(2.6, 1.0, np.abs(a + h - 1.8)) * smooth(e - 5, e - 2, r); c = mix(c, np.array([255., 196, 70]) * L, low * .35)
-        nk = smooth(.955, .985, noise(q, 13, 91, 1)) * (r > e - 9); c = mix(c, np.array([130., 58, 4]), nk * .7); c = mix(c, np.array([92., 34, 0]), smooth(.70, .20, t.near) * .65); z[2] = .30 * smooth(.25, .7, t.ao) * (.55 + .45 * smooth(-.6, .6, -up)); return c, *z
+        rim = smooth(e - 14.5, e - 8.5, r) * smooth(h - 6, h - 4, a); c = mix(c, np.array([255., 190, 58]) * L, rim * .55); c = mix(c, np.array([168., 78, 6]) * L, smooth(6.5, 1.0, np.abs(r - (e - 16.5))) * smooth(h - 14, h - 9, a) * .62)
+        lip = smooth(3.0, 1.2, np.hypot(a - (h - 1.5), r - (e - 1.5))) ; c = mix(c, np.array([255., 218, 98]) * (.74 + .34 * sn)[:, None], lip * (.35 + .45 * smooth(.35, .6, br))); low = smooth(2.6, 1.0, np.abs(a + h - 1.8)) * smooth(e - 5, e - 2, r); c = mix(c, np.array([255., 196, 70]) * L, low * .35)
+        nk = smooth(.975, .995, noise(q, 13, 91, 1)) * (r > e - 9); c = mix(c, np.array([130., 58, 4]), nk * .7); c = mix(c, np.array([92., 34, 0]), smooth(.70, .20, t.near) * .65); z[2] = .30 * smooth(.25, .7, t.ao) * (.55 + .45 * smooth(-.6, .6, -up)); return c, *z
     return f
 def legp(t):
     c, *z = metal(t, GOLD, (255, 232, 124), (92, 34, 0), vein=.30, vsize=34, ek=.5, pct=93, gloss=.5, hi=.12); h = t.p[:, 2]; L = (.62 + .46 * sun(t.n))[:, None]; br = .3 + .7 * smooth(.3, .55, noise(t.p, 22, 41, 2)); e = np.max([smooth(3.4, 1.4, np.abs(h - q)) for q in (42, 53, 75, 87, 108, 3)], 0); g = np.max([smooth(3.4, 1.4, np.abs(h - q)) for q in (48, 81, 114)], 0)
     c = mix(c, np.array([255., 220, 110]) * L, e * br * .8); c = mix(c, np.array([84., 32, 0]), g * .8); return c * (.55 + .45 * smooth(122, 60, h))[:, None], z[0], z[1], .28 * smooth(.2, .6, t.ao), z[3]
-BRZ = lambda t: metal(t, [(58, 22, 6), (142, 68, 22), (214, 118, 44), (255, 182, 92)], (255, 212, 122), (34, 11, 3), vein=.30, vsize=44, pct=84, soft=.15, hi=.18, ek=.9); BOW = lambda t: metal(t, [(48, 18, 8), (112, 50, 22), (166, 80, 36), (232, 138, 70)], (255, 184, 96), (30, 10, 4), vein=.22, vsize=46, pct=92, soft=.12, hi=.18); BRS = lambda t: metal(t, [(90, 36, 6), (178, 92, 22), (240, 148, 50), (255, 202, 108)], (255, 232, 156), (48, 16, 3), vein=0, pct=88, ek=.7, soft=.2)
+BRZ = lambda t: metal(t, [(58, 22, 6), (142, 68, 22), (214, 118, 44), (255, 182, 92)], (255, 212, 122), (34, 11, 3), vein=.30, vsize=44, pct=84, soft=.15, hi=.18, ek=.9); BOW = lambda t: metal(t, [(48, 18, 8), (112, 50, 22), (166, 80, 36), (232, 138, 70)], (255, 184, 96), (30, 10, 4), vein=.22, vsize=46, pct=92, soft=.12, hi=.18); BOW2 = lambda t: metal(t, [(58, 22, 6), (142, 68, 22), (214, 118, 44), (255, 182, 92)], (255, 196, 104), (34, 11, 3), vein=.1, vsize=44, soft=.2, hi=.1, ek=.25, chip=2); BRS = lambda t: metal(t, [(90, 36, 6), (178, 92, 22), (240, 148, 50), (255, 202, 108)], (255, 232, 156), (48, 16, 3), vein=0, pct=88, ek=.7, soft=.2)
 def banded(fn, ang, z0, z1, k=1.0):
     """A band of the chest with the bright worn lines along both its edges."""
     M = rot("x", ang)
@@ -103,6 +121,6 @@ WOOD = lambda t: metal(t, [(34, 13, 8), (82, 37, 23), (122, 58, 37), (172, 94, 6
 def buck(t):
     c, *z = BRS(t); v = (t.p - HG) @ rot('x', LID) - [0, CY - RY - 13, 22]; d = np.minimum(28 - np.abs(v[:, 0]), 30 - np.abs(v[:, 2])); f = v[:, 1] < -7; L = (.64 + .46 * sun(t.n))[:, None]; c = mix(c, c * .5, smooth(2.6, 1, np.abs(d - 10)) * f * .7); c = mix(c, np.array([255., 214, 124]) * L, smooth(3.4, 1.4, np.abs(d - 5)) * f * .8); return c, *z
 def inside(t): z = t.p[:, 2]; b = np.abs(((t.p[:, 0] / 34) % 1) - .5); c = mix(np.tile([34., 13, 8], (len(z), 1)), np.array([66., 28, 16]), np.clip(-t.n[:, 1] * .7 + .25, 0, 1)); c = c * (.45 + .55 * smooth(.47, .40, b))[:, None]; return c * (.5 + .5 * t.ao)[:, None], None, 0 * z, 0 * z, 0 * z
-dk = lambda t: (mix(np.tile([92., 38, 4], (len(t.p), 1)), np.array([34., 13, 7]), smooth(318, 336, t.p[:, 2]) * smooth(462, 440, t.p[:, 2]) * (t.p[:, 1] < 60)) * (.35 + .5 * t.ao)[:, None], None, 0 * t.ao, 0 * t.ao, 0 * t.ao)
-PAINT = {"core": dk, "under": dk, "top": gold(TOP), **{f"row{i}": gold(CO[i]) for i in range(len(ROWS)) if CO[i]}, "dome": WOOD, "brim": banded(BRZ, LID, 30, 0), "roof": inside, "straps": BRZ, "buckle": buck, "lst": BRS, "bowl": banded(BOW, JAW, -2, -62, .9), "well": inside, "jst": BRS, "hinge": BRZ, "leg_l": legp, "leg_r": legp}
+dk = lambda t: (mix(np.array([214., 118, 12]) * (.45 + .75 * np.clip(noise(t.p * [1, 1, 1.6], 30, 3, 2), 0, 1))[:, None], np.array([34., 13, 7]), smooth(318, 336, t.p[:, 2]) * smooth(462, 440, t.p[:, 2]) * (t.p[:, 1] < 60)) * (.42 + .62 * t.ao)[:, None], None, 0 * t.ao, 0 * t.ao, 0 * t.ao)
+PAINT = {"back": WOOD, "bstr": BRZ, "bband": BRZ, "bhin": BOW2, "bst": BRS, "core": dk, "under": dk, "top": gold(TOP), **{f"row{i}": gold(CO[i]) for i in range(len(ROWS)) if CO[i]}, "dome": WOOD, "brim": banded(BRZ, LID, 30, 0), "roof": inside, "straps": BRZ, "buckle": buck, "lst": BRS, "bowl": banded(BOW, JAW, -2, -62, .9), "well": inside, "jst": BRS, "hinge": BRZ, "leg_l": legp, "leg_r": legp}
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 118)), ("coat", 1, (0, 10, 330)), ("jaw", 1, (0, 4, 410)), ("lid", 1, (0, 4, 410)), ("top", 1, (0, 40, 520)), ("leg_l", 0, (104, 0, 118)), ("leg_r", 0, (-104, 0, 118))]

@@ -98,14 +98,16 @@ tower = (join([tower[0], arcs[0]]), tower[1])
 wsec = [(-24, -8), (24, -8), (24, 8), (-24, 8)]
 def fall(x, pts, w, inw=0): return sweep([(x - inw * float(smooth(370, 290, z)), y, z) for y, z in pts], [(-w, -9), (w, -9), (w, 9), (-w, 9)], 6, (0, -1, .35), lo=11, arc=1, size=lambda k: (1.10 - .16 * float(smooth(0, .45, k)) + .08 * k, .9 + .9 * k))
 wc = fall(0, [(8, 410), (-14, 412), (-34, 406), (-55, 384), (-70, 340), (-80, 290), (-86, 238)], 33); ws = fall(SX, [(-36, 375), (-54, 377), (-72, 371), (-90, 350), (-103, 315), (-111, 280), (-113, 238)], 24, 9)
+def lipw(x, y, z, r): return turned([(0, -10), (r * .8, -9), (r * .94, -2), (r * .84, 8), (r * .50, 14), (0, 16.5)], [0, 3, 4, 5, 6, 0], (x, y, z), unit(np.array([0, -.28, 1])), seg=13, squash=(1, .95), arc=0)
+wc = group([wc, lipw(0, -8, 412, 34)]); ws = group([ws, lipw(SX, -52, 376, 25.5)])
 pool = shell(lambda u, v: np.concatenate([along(u, -6) * (1 - v)[..., None] + np.stack([along(u, -6)[..., 0] * .9, 0 * u - 58], -1) * v[..., None], (0 * u + 247 + 10 * smooth(60, 20, np.abs(along(u, -6)[..., 0])) * smooth(1, .3, v))[..., None]], -1), 11, 3, 4, (200, 60))
 def foam():
-    c = Clay(2.5); rng = np.random.default_rng(4)
-    for x0, y0, sp, n, h in ((0, -106, 60, 17, 20), (SX, -124, 24, 6, 8), (-SX, -124, 24, 6, 8)):
+    c = Clay(1.6); rng = np.random.default_rng(4)
+    for x0, y0, sp, n, h in ((0, -106, 62, 22, 30), (SX, -124, 26, 8, 15), (-SX, -124, 26, 8, 15)):
         for i in range(n):
-            x = x0 + ((i + .5) / n * 2 - 1) * sp; y = y0 + (-1) ** i * rng.uniform(3, 20) - (6 if x0 == 0 else 0); y = max(y, -142); x = np.clip(x, -106, 106); e = 1 - abs(x - x0) / sp; c.ball((x, y, 249 + h * max(e, 0) ** .7 * rng.uniform(.6, 1)), rng.uniform(11, 14.5) + 3 * e)
+            x = x0 + ((i + .5) / n * 2 - 1) * sp; y = y0 + (-1) ** i * rng.uniform(3, 20) - (6 if x0 == 0 else 0); y = max(y, -142); x = np.clip(x, -106, 106); e = 1 - abs(x - x0) / sp; c.ball((x, y, 249 + h * max(e, 0) ** .7 * rng.uniform(.6, 1)), rng.uniform(9, 14) + 3 * e)
     for i, x in enumerate(np.linspace(-108, 108, 13)): c.ball((x, -138 + 8 * abs(x / 112) ** 4, 250 + h_arch(x) * .75 + (i % 2) * 2), 12.5 + (i % 3) * 1.6)
-    return clay(c, 760, 1.8, 1)
+    return clay(c, 860, 1.8, 1)
 foam_ = foam()
 # ---- candles
 CAN = [(170, 54, 18, 393), (180, 20, 13.5, 376)]
@@ -126,7 +128,9 @@ def jaw_():
     c = Clay(8)
     for s in (1, -1): c.ball((s * 30, -140, 106), (33, 34, 21)).ball((s * 26, -132, 82), (30, 32, 15)).ball((s * 60, -128, 100), (22, 28, 20))
     for a, b in (((0, -190, 128), (0, -170, 64)), ((-70, -160, 91), (70, -160, 91)), ((48, -178, 122), (52, -160, 92)), ((-48, -178, 122), (-52, -160, 92))): c.cap(a, b, 2.4, 2.4, k=4, cut=True)
-    return clay(c, 340, 2, 1)
+    m = clay(c, 340, 2, 1)
+    for q in m: q.V += (0, -20, 4)
+    return m
 def eye_(s):
     at, d = np.array([s * 57, -168, 164.]), unit(np.array([s * .16, -1, .10])); return turned([(22, -26), (27, -10), (28, 4), (26, 12), (21, 15), (18, 11), (17, 4)], [0, 6, 6, 4, 3, 2, 0], at, d, seg=16, arc=0), turned([(18, 4), (16.5, 9), (9, 14), (0, 15.5)], [0, 4, 6, 0], at, d, seg=12, arc=0)
 E1, E2 = eye_(1), eye_(-1); sock = group([E1[0], E2[0]]); lens = group([E1[1], E2[1]]); EP = [np.array([s * 57, -168, 164.]) for s in (1, -1)]
@@ -137,23 +141,32 @@ LEGS = {"a": [(156, 4, 128), (202, 2, 104), (232, 0, 58), (243, -4, 0)], "b": [(
 def leg(k, s):
     h, kn, an, f = [np.array(p, float) for p in LEGS[k]]; q = .94 if k != "b" else .90; e = unit(f - an); th = plate(h - unit(kn - h) * 10, kn + unit(kn - h) * 5, 33 * q, 32 * q); sh1 = plate(kn - unit(an - kn) * 8, an + unit(an - kn) * 2, 28 * q, 29 * q); L = np.linalg.norm(f - an)
     ft = turned([(0, -8), (22 * q, -6), (25 * q, 6), (23 * q, L * .36), (12.5 * q, L - 3), (9 * q, L), (0, L)], [0, 5, 5, 8, 4, 3, 0], an, e, (0, -1, 0), seg=11, arc=0); r = [th, group([sh1, ft])]; return r if s > 0 else [mirrored(x) for x in r]
-SH, WR, HG = np.array([136, -72, 142.]), np.array([131, -122, 122.]), np.array([112, -176, 118.])
+SH, WR, HG = np.array([136, -72, 142.]), np.array([140, -118, 118.]), np.array([98, -166, 110.])
 def arm(s):
     d = unit(np.array([-.06, -.86, -.42])); cup = lambda a, L, ra, rb: turned([(0, -20), (ra * .7, -14), (ra, L * .2), (rb, L * .75), (rb * 1.05, L * .88), (rb * 1.03, L + 2), (rb * .84, L + 12), (rb * .4, L + 22), (0, L + 24)], [0, 8, 12, 3, 3, 4, 8, 0, 0], a, d, (1, 0, 0), seg=18, arc=0); g = [turned([(0, -10), (52, -8), (56, 4), (54, 14), (44, 18), (0, 18)], [0, 6, 6, 5, 3, 0], (134, -62, 143), unit(np.array([.10, -.95, -.18])), seg=18, arc=0), cup(SH + [3, -8, 2], 44, 50, 52), turned([(17, -8), (17, 4), (14, 9), (0, 13)], [0, 4, 5, 0], (182, -98, 128), unit(np.array([.96, -.16, .14])), seg=12, arc=0)]; g = [x if s > 0 else mirrored(x) for x in g]; return group(g[:2]), g[2]
 FD = unit(np.array([-.52, -.78, -.42]))
+CO_, CN_, CP0 = unit(np.array([-.80, -.60, 0])), unit(np.array([.60, -.80, 0])), np.array([172, -108, 0.])      # the claw lies in a plane: out along CO_, thickness along CN_
+_cl = [(1195, 690), (1120, 700), (1040, 738), (975, 800), (938, 872), (934, 922), (956, 906), (966, 884), (984, 872), (990, 856), (1012, 858), (1020, 838), (1040, 830), (1054, 852), (1046, 902), (1022, 920), (1014, 938), (994, 938), (986, 960), (966, 962), (944, 986), (966, 1010), (1030, 1022), (1105, 1014), (1185, 980), (1244, 925), (1286, 850), (1276, 785), (1236, 726)]
+CLQ = np.array([((1290 - x) / 2.143 * 1.14, (212 - (y - 580) / 2.143) * .93 - 3) for x, y in _cl]); _sm = lambda i0, i1: curve(CLQ[i0:i1], .6)
+CLO = np.concatenate([curve(np.concatenate([CLQ[21:], CLQ[:6]]), .6), _sm(5, 14)[1:], _sm(13, 22)[1:-1]])
+def cl2d(p):
+    """Where a point lies in the claw's own plane."""
+    q = (np.asarray(p, float) - CP0) * [1, 1, 1]; return np.stack([q @ CO_, q[:, 2]], 1), q @ CN_
+def clsd(uv):
+    from skimage.measure import points_in_poly
+    from scipy.spatial import cKDTree
+    d, _ = cKDTree(CLO).query(uv); return np.where(points_in_poly(uv, CLO), -d, d)
 def claw():
-    ax = unit(np.array([-.28, -.80, -.50])); Rm = frame(ax, (0, 0, 1)); c = Clay(16).ball((126, -146, 90), (46, 60, 63), Rm).ball((116, -178, 84), (43, 62, 50), Rm)
-    def finger(p, r, k): q = curve(p, 1, n=34); t = np.linspace(0, 1, 34); c.line(q, np.interp(t, np.linspace(0, 1, len(r)), r), k=k)
-    finger([(110, -190, 116), (84, -222, 119), (58, -242, 104), (40, -249, 80), (32, -249, 56)], [33, 30, 25, 15, 4], 9); finger([(112, -190, 50), (86, -222, 27), (60, -240, 18), (40, -247, 20), (22, -246, 32)], [35, 28, 21, 13, 4], 9)
-    c.cap((74, -290, 73), (92, -170, 72), 18, 14, k=6, cut=True); c.cap((30, -290, 48), (66, -196, 66), 9, 12, k=5, cut=True)
-    for p, r in (((74, -243, 90), 8), ((59, -250, 78), 6), ((77, -242, 45), 8), ((60, -248, 38), 7)): c.ball(p, r, k=7)
-    return clay(c, 960, 2.0, 1)
+    """Two hard shells in one piece: thick in the middle, thinning to a firm edge, with teeth inside the bite."""
+    T, R_ = 41.0, 40.0; c = Clay(0); ps = np.concatenate([CP0 + CO_ * u + [0, 0, v] + CN_ * w for u, v in ((-4, 0), (186, 0), (-4, 160), (186, 160)) for w in (-52, 52)]).reshape(-1, 3); c.ball((110, -150, 80), 1); c.lo.append(ps.min(0)); c.hi.append(ps.max(0))
+    def f(p, d):
+        uv, w = cl2d(p); s_ = clsd(uv); t = T * (1 - .34 * smooth(70, 182, uv[:, 0])); rr = R_ * (1 - .45 * smooth(90, 170, uv[:, 0])); a = np.maximum(s_ + rr, 0); b = np.abs(w) * rr / t; return (np.hypot(a, b) - rr) * .85 + .8 * smooth(3.0, .6, np.abs(s_ + 9.5)) * (a > 0)
+    c.also(f); return clay(c, 1150, 1.8, 1)
 CW = claw()
-for m_ in CW: m_.V[:] = WR + (m_.V - WR) * [.94, .97, .93] + [2, 0, -4]
 # ---- joints and skin weights
 def jawish(s):
     def f(V):
-        q = V * [s, 1, 1]; d = (q - HG) @ unit(np.array([-.5, -.85, 0])); above = q[:, 2] - (78 - .10 * (-(q[:, 1]) - 190)); k = smooth(-4, 40, d) * smooth(-14, 14, above); return [("claw_" + "lr"[s < 0], 1 - k), ("jaw_" + "lr"[s < 0], k)]
+        q = V * [s, 1, 1]; d = (q - HG) @ unit(np.array([-.5, -.85, 0])); uv = cl2d(q)[0]; above = uv[:, 1] - 63; k = smooth(92, 128, uv[:, 0]) * smooth(-10, 10, above); return [("claw_" + "lr"[s < 0], 1 - k), ("jaw_" + "lr"[s < 0], k)]
     return f
 def fallw(b, top): return lambda V: (lambda k: [(b, 1 - k), ("foam", k)])(smooth(top, 262, V[:, 2]))
 parts = [Part("tower", tower, "copper", "body", .95), Part("deck", deck, "bronze", "body", .9), Part("slab", slab, "bronze", "body", .95), Part("chin", chin, "copper", "body", .6), Part("steps", steps, "copper", "body", .7), Part("rv", rv, "stud", "body", .9),
@@ -169,11 +182,16 @@ GR = dict(tones=[(12, 21, 20), (38, 58, 54), (70, 99, 90), (128, 164, 148)], edg
 def patches(p, seed, at, size=46, soft=.012):
     """Torn-edged patches of another metal. at = how much is covered."""
     q = p + (np.stack([noise(p, 13, seed + i, 2) for i in range(3)], 1) - .5) * 16; return smooth(at + soft, at - soft, 1 - noise(q, size, seed + 5, 2))
+def metal(t, tones, edge, dark, gloss=.8, big_=.22, vein=.35, vsize=30, hi=.28, dent=.6, pct=94, ek=.62):
+    n = t.n; big = noise(t.p, 60, t.seed + 1, 2); d1, d2, idn = cells(t.p, vsize, t.seed + 3, .95, .22); f = np.clip(rel(t.fine, pct), -1, 1); ao = smooth(.08, .92, t.ao); v = .05 + .66 * sun(n) ** 1.35 + big_ * (big - .5) + .05 * (idn - .5) + .08 * (noise(t.p, 9, t.seed + 2, 2) - .5); v = v * (.24 + .76 * ao)
+    c = ramp(v, *zip((0, .30, .56, .90), tones)).astype(float); c = c * (1 + hi * smooth(.55, .85, noise(t.p, 42, t.seed + 7, 2)) * ao)[:, None]; L = (.42 + .62 * sun(n))[:, None]; on_ = smooth(.50, .68, noise(t.p, 40, t.seed + 8, 2)); c = mix(c, np.asarray(edge, float) * L, smooth(.05, .012, d2) * on_ * vein)
+    c = mix(c, np.asarray(dark, float), np.clip(smooth(.30, .95, -f) * .7 + smooth(.40, .10, t.near) * .55, 0, 1)); e = smooth(.30, .74, f + .40 * (noise(t.p, 15, t.seed + 9, 2) - .5)) * smooth(.25, .6, t.ao); c = mix(c, np.asarray(edge, float) * (.62 + .45 * sun(n))[:, None], e * ek); s = shine(n, 16) * ao * gloss; c = c + s[:, None] * np.array([92, 66, 40.]); sd = t.seed
+    return c, (lambda p: dent * (5 * noise(p, 30, sd + 21, 1) + 1.8 * noise(p, 12, sd + 22, 1))), np.clip((.40 + .30 * e + .25 * (big - .5)) * min(1, .35 + gloss * .6) * smooth(.15, .55, t.ao), 0, 1), 0 * v, 1 + 0 * v
 def copper(green=.30, k=1.0, **o):
-    d = {**CP, **o}
+    d = {"tones": [(38, 18, 10), (98, 48, 24), (156, 82, 40), (226, 138, 76)], "edge": (250, 172, 98), "dark": (24, 10, 5), "gloss": .8, "vein": .15}; d.update({a: b for a, b in o.items() if a in ("tones", "edge", "gloss", "vein", "vsize")})
     def f(t):
-        c, h, g, e, m = iron(t, **d); s = t.seed * 0 + 7; big = noise(t.p, 34, s + 40, 2); c = mix(c, c * [1.18, .94, .74], smooth(.55, .75, big) * .6)
-        if green: v = (.35 + .75 * sun(t.n))[:, None]; w = patches(t.p, s + 3, green, 40, .05) * (.55 + .45 * smooth(.35, .65, noise(t.p, 9, s + 9, 2))) * (1 - .6 * smooth(.2, .8, np.clip(rel(t.fine, 95), -1, 1))); c = mix(c, np.array([92, 106, 82.]) * v * (.8 + .4 * noise(t.p, 10, 3, 2))[:, None] * (.3 + .7 * t.ao)[:, None], w * .78); g = g * (1 - .6 * w)
+        c, h, g, e, m = metal(t, **d); s = 7
+        if green: v = (.35 + .75 * sun(t.n))[:, None]; w = patches(t.p, s + 3, green, 44, .02) * (.6 + .4 * smooth(.35, .65, noise(t.p, 9, s + 9, 2))) * (1 - .6 * smooth(.2, .8, np.clip(rel(t.fine, 95), -1, 1))); c = mix(c, np.array([255., 176, 104]) * v, smooth(.0, .5, w) * smooth(.95, .45, w) * .30); c = mix(c, np.array([104, 124, 96.]) * v * (.8 + .4 * noise(t.p, 10, 3, 2))[:, None] * (.3 + .7 * t.ao)[:, None], w * .82); g = g * (1 - .6 * w)
         return c * k, h, g, e, m
     return f
 def crab(worn=lambda p: 0 * p[:, 0], spots=.24, bone=lambda p: 0 * p[:, 0]):
@@ -186,9 +204,10 @@ def under(fn, a=.42):
     def f(t): t.n = unit(t.n * [1, 1, .62] + [0, 0, .24]); t.ao = a + (1 - a) * t.ao; t.near = a + (1 - a) * t.near; return fn(t)
     return f
 def legw(p): return smooth(44, 4, p[:, 2]) * .84
-def clawp(p): q = np.abs(p[:, 0]); a = (92 - q) * .75 + (-p[:, 1] - 204) * .60; return smooth(-14, 54, a) * .98
+def clawp(p): uv = cl2d(p * np.where(p[:, :1] < 0, [[-1., 1, 1]], [[1., 1, 1]]))[0]; sd = clsd(uv); u = uv[:, 0]; return np.maximum(smooth(92, 150, u + 22 * smooth(60, 20, uv[:, 1])), .26 * smooth(-6, -1, sd) + .30 * smooth(60, 110, u) * smooth(-16, -3, sd)) * .98
 def bonep(t):
-    c, h, g, e, m = iron(t, [(34, 22, 12), (82, 58, 34), (132, 98, 62), (182, 144, 98)], (214, 172, 118), (18, 11, 6), plate=40, gloss=.2, rust=.26); return c, h, g * .6, e, m
+    t.ao = .35 + .65 * t.ao; t.near = .45 + .55 * t.near
+    c, h, g, e, m = iron(t, [(34, 22, 12), (82, 58, 34), (132, 98, 62), (196, 156, 106)], (232, 190, 132), (18, 11, 6), plate=40, gloss=.2, rust=.2); return c * 1.15, h, g * .6, e, m
 def waterp(t):
     p = t.p; big = np.abs(p[:, 0]) < 50; top = np.where(big, 408, 374); dn = np.clip((top - p[:, 2]) / (top - 250), 0, 1); u = p[:, 0] + 3 * np.sin(p[:, 2] / 31); a = noise(np.stack([u, 0 * u, p[:, 2] * .035], 1), 6.5, 3, 2); b = noise(np.stack([u, 0 * u, p[:, 2] * .05], 1), 3.2, 9, 1); v = .46 + .46 * (a - .5) + .20 * (b - .5) + .20 * (sun(t.n) - .5) - .10 * dn; v = v * (.55 + .45 * smooth(.1, .7, t.ao))
     c = ramp(v, (0, (26, 72, 74)), (.32, (56, 122, 120)), (.62, (98, 170, 164)), (.95, (184, 230, 222))).astype(float); st = smooth(.66, .82, b) * smooth(.45, .7, noise(p, 40, 4, 1)) * smooth(.55, .08, dn) * smooth(-.02, .10, dn); c = mix(c, np.array([224., 250, 246]), st * .75)
@@ -217,8 +236,8 @@ def inside(fn, cs):
     return f
 def basinp(t):
     c, h, g, e, m = copper(0, .9)(t); q = t.near; c = mix(c, c * .45, smooth(.75, .45, q) * .8); return c, h, g, e, m
-COP = copper(.25); BRZ = copper(.13, 1.06, tones=[(44, 21, 12), (102, 52, 27), (156, 86, 45), (222, 142, 82)], edge=(255, 200, 126), plate=34, rust=.24); STD = copper(0, 1.1, tones=[(62, 30, 11), (134, 72, 31), (198, 118, 56), (255, 186, 102)], edge=(255, 218, 136), gloss=1.0, rust=.12)
-PIP = copper(.30, 1.08, tones=[(40, 20, 12), (96, 48, 26), (152, 82, 43), (216, 134, 78)], rust=.36, plate=30, gloss=.75); WX = lambda t: wax(t, [(150, 92, 40), (214, 160, 90), (246, 210, 146), (255, 236, 188)], (246, 170, 74), (156, 92, 36), soft=.3)
+COP = copper(.25); BRZ = copper(.13, 1.06, tones=[(44, 20, 10), (110, 54, 26), (170, 92, 46), (238, 152, 86)], edge=(255, 186, 108), plate=34, rust=.24); STD = copper(0, 1.1, tones=[(62, 30, 11), (134, 72, 31), (198, 118, 56), (255, 186, 102)], edge=(255, 206, 122), gloss=1.0, rust=.12)
+PIP = copper(.30, 1.08, tones=[(40, 19, 10), (102, 50, 25), (160, 84, 41), (228, 142, 80)], rust=.36, plate=30, gloss=.75); WX = lambda t: wax(t, [(150, 92, 40), (214, 160, 90), (246, 210, 146), (255, 236, 188)], (246, 170, 74), (156, 92, 36), soft=.3)
 th = [(CX, CY, CR, 424, 36), (SX, SY, SR, 385, 27), (-SX, SY, SR, 385, 27)]
 PAINT = {"tower": copper(.24, .80), "deck": BRZ, "slab": copper(.24), "chin": copper(0, .62), "steps": COP, "rv": STD, "pc": inside(PIP, th), "psl": inside(PIP, th), "psr": inside(PIP, th), "rc": BRZ, "rsl": BRZ, "rsr": BRZ, "basin": basinp, "lip": BRZ, "boss": STD, "scr": lamp(BRZ, BAYL, 40, k=.25), "bscr": BRZ, "bays": bayp, "fall_c": waterp, "fall_l": waterp, "fall_r": waterp, "pool": foamp, "foam": foamp, "candles": lamp(WX, [np.array(q[:3]) + [0, 0, 8] for q in FL], 34, (255, 200, 90), .45), "wicks": lambda t: heavy(t, [(30, 16, 8), (60, 34, 18), (90, 54, 30), (130, 84, 50)]), "flames": many_flames(FL),
          "under": crab(bone=lambda p: smooth(98, 78, p[:, 2] + 14 * (noise(p, 30, 8, 1) - .5)) * .9), "head": lamp(crab(), [e + [0, -24, 0] for e in EP], 24, k=.35), "jaw": bonep, "sock": lamp(crab(spots=.36), [e + [0, -18, 0] for e in EP], 22, k=.6), "lens": lensp}

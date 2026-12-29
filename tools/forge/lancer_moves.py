@@ -56,7 +56,7 @@ class Lancer(Two):
         p = s.base(z=-.272 * kn - .010 * sl + .012 * b, y=.03 * h - .03 * kn - .035 * sl, lean=-15 * h + 8 * kn + 26 * sl - 3 * b, roll=5 * h - 7 * sl, yaw=-8 * h + 6 * sl); p["head"] = R(-20 * h + 14 * kn + 22 * sl + 8 * b, 5 * h, 8 * sl); s.armrest(p, "l", .4 * h)
         s.feet(p, (.03 * kn, .235 * kn - .01, -.022 * kn), (-.03 * kn, .25 * kn + .05 * h, -.022 * kn), (152 * kn, 152 * kn), (6 * kn, -6 * kn)); return s._x(p, "die", t)
     def all(s, speed=None):
-        d, x = super().all(speed); d["run"] = (s.rig.bake(18, s.run, True, s.sp, speed=3.0 * s.H, fps=30), 2); d["die"] = (s.rig.bake(28, s.die, False, s.sp, fps=26), 2); d["lunge"] = (s.rig.bake(20, s.lunge, False, s.sp, fps=22), 2); x["deep"] = .45; return d, x
+        d, x = super().all(speed); d["run"] = (s.rig.bake(18, s.run, True, s.sp, speed=3.0 * s.H, fps=30), 2); d["die"] = (s.rig.bake(28, s.die, False, s.sp, fps=26), 2); d["lunge"] = (s.rig.bake(20, s.lunge, False, s.sp, fps=22), 2); x["deep"] = .12; return d, x
 def clips(rig):
     sp = [dict(bone="tass_" + q, tip=t, k=170, c=13, g=60, wind=.12, max=26) for q, t in (("f", (0, -20, -160)), ("b", (0, 20, -160)), ("l", (40, 0, -110)), ("r", (-40, 0, -110)))]
     m = Lancer(rig, H, stride=.72, hand=(.14, -.12, -1), springs=sp, lift=.05, lean=2.5, heavy=.1, swing=.6, wide=.8); return m.all(1.6 / 2.0 * H)

@@ -34,25 +34,25 @@ def ridge(hulls, w):
     return f
 def sym(pts): return [p for q in pts for p in ([q] if q[0] == 0 else [q, (-q[0], q[1], q[2])])]
 def flip(pts): return [(-x, y, z) for x, y, z in pts]
-skull = sym([(58, -88, 752), (86, -62, 748), (88, -66, 700), (84, -70, 662), (78, -76, 647), (48, -108, 652), (42, -102, 630), (0, -114, 655), (0, -106, 626), (40, -98, 706), (86, 26, 748), (92, 34, 690), (76, 36, 634), (40, 50, 640), (50, 52, 720)])
-top = sym([(0, 14, 815), (34, -24, 784), (30, 8, 790), (0, -76, 780), (0, -108, 722), (20, -94, 730), (30, -40, 740), (28, 10, 740), (0, 24, 780), (0, 20, 735)])
-side = [(56, 64, 790), (98, 40, 766), (66, -66, 762), (96, -38, 750), (32, -34, 752), (34, 44, 740), (44, 58, 712), (92, 50, 716), (30, 30, 770)]
-ear = [(100, 57, 676), (105, 8, 676), (92, 26, 712), (80, -26, 692), (90, -12, 640), (70, 54, 636), (58, 60, 712), (40, 62, 660)]
-nose = sym([(0, -108, 742), (9, -98, 740), (18, -96, 696), (17, -108, 694), (0, -127, 693), (0, -112, 682), (10, -92, 684)])
+skull = sym([(58, -88, 742), (78, -58, 742), (74, -78, 712), (86, -60, 660), (76, -76, 641), (50, -106, 634), (0, -115, 630), (46, -100, 672), (0, -106, 670), (0, -70, 622), (58, -30, 622), (76, 20, 740), (84, 30, 690), (72, 36, 636), (42, -92, 706), (0, 40, 630)])
+top = sym([(0, 20, 832), (36, 12, 792), (33, -40, 786), (0, -70, 792), (30, -96, 734), (0, -108, 716), (24, 46, 668), (0, 56, 664), (0, 40, 780), (34, 34, 770)])
+side = [(66, 72, 800), (98, 44, 772), (30, 40, 772), (28, -36, 768), (95, -44, 764), (84, -78, 734), (26, -90, 738), (70, -66, 770), (24, 58, 678), (86, 60, 694), (32, 62, 760)]
+ear = [(92, 46, 722), (104, 60, 680), (106, 18, 690), (92, -4, 710), (96, -18, 668), (86, 56, 646), (82, -14, 648), (24, 62, 704), (14, 60, 640)]
+nose = sym([(0, -108, 742), (10, -99, 740), (19, -96, 698), (18, -108, 694), (0, -126, 692), (0, -112, 681), (10, -92, 684)])
 MOUTH = np.array([(-52, 0, 648), (-44, 0, 662), (-24, 0, 675), (0, 0, 679), (24, 0, 675), (44, 0, 662), (52, 0, 648)], float)
 FOLD = np.array([(-20, 0, 696), (-42, 0, 682), (-60, 0, 662), (-66, 0, 640)], float)
 def onface(p, ln): return line_dist(p * [1, 0, 1], ln)[0]
 def dents(p):
     fr = smooth(-20, -55, p[:, 1]); d = 7.5 * smooth(7, 1.2, onface(p, MOUTH)); a = np.abs(p[:, 0]); q = np.stack([-a, p[:, 1], p[:, 2]], 1); d = d + 4.0 * smooth(6, 1, onface(q, FOLD)); d = np.maximum(d, 11 * smooth(1.0, .45, np.hypot((a - 38) / 27, (p[:, 2] - 714) / 15)))
     return d * fr
-head = crystal([skull, nose], 640, 2.0, 3.0, dents, soft=[((0, -92, 652), (54, 27, 25), None, 9)])
-shards = crystal([top, side, flip(side), ear, flip(ear)], 330, 2.0, 1.6)
+head = crystal([skull, nose], 700, 2.0, 3.0, dents, soft=[((0, -92, 652), (54, 27, 25), None, 9)])
+shards = crystal([top, side, flip(side), ear, flip(ear)], 380, 2.0, 1.4)
 eyes = group([turned([(7, -4), (6, 1.5), (3.5, 3.5), (0, 4)], [0, 2, 1, 0], (s * 37, -91.5, 714), (s * .22, -1, .0), seg=14, arc=0) for s in (1, -1)])
 rng = np.random.default_rng(4)
 def icicle(c, p, l, r, k=3): p = np.array(p, float); c.cap(p, p - [0, 0, l], r, .7, k=k)
 def brow(s):
-    c = Clay(6); L = [(s * 13, -110, 729), (s * 30, -109, 735), (s * 52, -102, 743), (s * 74, -88, 750), (s * 90, -58, 750), (s * 93, -34, 745)]; c.line(L, [7, 9, 10, 9.5, 8, 5.5])
-    for i, (x, y, z) in enumerate(L[1:]): c.ball((x + s * 3, y - 1, z + 4), rng.uniform(6, 8))
+    c = Clay(6); L = [(s * 11, -112, 725), (s * 30, -110, 731), (s * 52, -103, 738), (s * 74, -88, 745), (s * 88, -64, 748), (s * 92, -42, 744)]; c.line(L, [7.5, 9, 9, 8.5, 7, 5])
+    for i, (x, y, z) in enumerate(L[1:]): c.ball((x + s * 3, y - 2, z + 2), rng.uniform(6, 7.5))
     for x, y, z, l in ((60, -100, 742, 22), (70, -92, 744, 30), (81, -78, 744, 20), (92, -52, 742, 26), (94, -40, 742, 18), (46, -106, 738, 13)): icicle(c, (s * x, y, z), l, 4)
     return clay(c, 260, 1.8, 1)
 brows = group([brow(1), brow(-1)])
@@ -74,12 +74,12 @@ def strap(pts, w, th, lo): c = np.array([0, 0, 470.]); return sweep(pts, [(-w, -
 straps = group([strap([on(body, z, b + s * g * a, 7)[0] for z, a in ((584, .24), (562, .44), (536, .67), (506, .88), (470, 1.05), (424, 1.13))], 15, 8, 9) for s in (1, -1) for b, g in ((F, 1), (-F, 1))])
 
 # ---- shoulders and arms (the left one; the right is its mirror)
-GC = np.array([132, 14, 566.]); GR = np.array([74, 98, 92.]); GA = frame((.36, 0, 1), (0, 1, 0))
+GC = np.array([136, 14, 562.]); GR = np.array([80, 106, 100.]); GA = frame((.40, 0, 1), (0, 1, 0))
 def gp(th, ph, out=0): d = np.stack([np.sin(th) * np.cos(ph), np.sin(th) * np.sin(ph), np.cos(th) * np.ones_like(ph)], -1) @ GA.T; p = d * GR; n = unit(d / GR); return GC + p + n * out
 def gm(ph): c = np.cos(ph); return 1.17 - .20 * smooth(-.2, 1, c) + .34 * np.exp(-((np.abs((np.asarray(ph) + math.pi) % math.tau - math.pi) - 1.95) / .42) ** 2) - .06 * smooth(.6, 1, -c)
 def dome(u, v): a, b = 2 * u - 1, 2 * v - 1; ph = np.arctan2(b, a); return gp(gm(ph) * np.maximum(np.maximum(np.abs(a), np.abs(b)), 1e-3), ph)
 guard = shell(dome, 9, 9, 7, (180, 180)); _ph = np.linspace(0, math.tau, 36, endpoint=False)
-rim = sweep(gp(gm(_ph) * .95, _ph, 3), [(-17, -8), (17, -8), (17, 8), (-17, 8)], 6, lambda p: unit((p - GC) / GR ** 2), closed=True, lo=26, arc=1)
+rim = sweep(gp(gm(_ph) * .95, _ph, 3), [(-18, -11), (18, -11), (18, 11), (-18, 11)], 7, lambda p: unit((p - GC) / GR ** 2), closed=True, lo=26, arc=1)
 
 A0 = [(486, 124, 208, -42, 78), (505, 112, 216, -54, 88), (545, 98, 214, -58, 94), (590, 90, 206, -52, 88), (625, 96, 184, -34, 70), (645, 112, 164, -8, 46)]; upper = bodyform(A0, seg=16, lo_rows=7, hseg=300)
 A1 = [(330, 146, 212, -36, 62), (352, 138, 218, -46, 70), (400, 126, 222, -56, 82), (450, 118, 222, -60, 88), (490, 118, 218, -56, 88), (515, 132, 206, -36, 70)]; fore = bodyform(A1, seg=16, lo_rows=7, hseg=300)
@@ -162,9 +162,12 @@ AS, BF = anklestrap(), bootfrost()
 
 def two(n, q, m, b, **k): return [Part(n + "_" + s, q if s == "l" else mirrored(q), m, (b + "_" + s) if isinstance(b, str) else b(s), **k) for s in "lr"]
 def skw(V): f = smooth(45, -45, V[:, 1]); k = smooth(376, 330, V[:, 2]); return [("body", 1 - k), ("skirt", k * f), ("skirt_b", k * (1 - f))]
+def handw(s):      # the four fingers close into a fist, the thumb stays
+    def f(V): q = V * [1 if s == "l" else -1, 1, 1]; k = smooth(272, 244, q[:, 2]) * smooth(171, 178, q[:, 0] + .12 * (q[:, 2] - 200)); return [("fore_" + s, 1 - k), ("fing_" + s, k)]
+    return f
 def armw(s): g = 1 if s == "l" else -1; return bend_weights((g * .05, 0, -1), (g * 168, 14, 500), 16, "arm_" + s, "fore_" + s)
 parts = [Part("head", head, "ice", "head", 1.55), Part("shards", shards, "ice", "head", 1.2), Part("eyes", eyes, "eye", "head", 1.3, noao=True), Part("brows", brows, "frost", "head", 1.2), Part("body", body, "ice", "body", 1.0), Part("belt", belt, "bronze", "body", 1), Part("rimb", rimb, "bronze", "body", .8), Part("studs", studs, "brass", "body", .9), Part("clasp", clasp, "brass", "body", 1), Part("link", link, "brass", "body", 1), Part("straps", straps, "bronze", "body", .9),
-         *two("guard", guard, "bronze", "arm", res=1), *two("rim", rim, "brass", "arm", res=.9), *two("upper", upper, "ice", armw, res=.95), *two("fore", fore, "ice", armw, res=.85), *two("cuff", cuff, "bronze", "fore", res=.85), *two("cf", CF, "frost", "fore", res=.7), *two("wrist", wrist, "pale", "fore", res=.7), *two("wf", WF, "frost", "fore", res=.7), *two("hand", HA, "ice", "fore", res=1), *two("cage", cage, "bronze", "fore", res=1), *two("cstud", cstud, "brass", "fore", res=.8), *two("pane", pane, "deepice", "fore", res=.7), *two("bars", bars, "pale", "fore", res=.7), *two("cg", CG, "frost", "fore", res=.85),
+         *two("guard", guard, "bronze", "arm", res=1), *two("rim", rim, "brass", "arm", res=.9), *two("upper", upper, "ice", armw, res=.95), *two("fore", fore, "ice", armw, res=.85), *two("cuff", cuff, "bronze", "fore", res=.85), *two("cf", CF, "frost", "fore", res=.7), *two("wrist", wrist, "pale", "fore", res=.7), *two("wf", WF, "frost", "fore", res=.7), *two("hand", HA, "ice", handw, res=1), *two("cage", cage, "bronze", "fore", res=1), *two("cstud", cstud, "brass", "fore", res=.8), *two("pane", pane, "deepice", "fore", res=.7), *two("bars", bars, "pale", "fore", res=.7), *two("cg", CG, "frost", "fore", res=.85),
          Part("ring", ringp, "brass", "ring", .9), *[Part("key" + n, q, "brass", "key_" + n, .95) for n, q in zip("abc", keys)], Part("skirt", skirt, "cloth", skw, .9), Part("under", under, "dark", "body", .2),
          *two("leg", leg, "ice", "leg", res=.9), *two("toe", toe, "ice", "leg", res=.9), *two("sole", sole, "bronze", "leg", res=.85), *two("heel", heel, "bronze", "leg", res=.75), *two("as", AS, "bronze", "leg", res=.8), *two("bf", BF, "frost", "leg", res=.7)]
 
@@ -191,9 +194,9 @@ def cast(fn, size=52, crack=1.0):
     """Old cast bronze: hammer planes, a few hairline cracks with a bright lip, nicks along the edges."""
     def f(t):
         c, h, g, e, m = fn(t); d1, d2, idn = cells(t.p, size * .5, 51, .9, .2); a1, a2, i2 = cells(t.p, size * 1.5, 52, .95, .35); on_ = smooth(.60, .74, noise(t.p, 50, 53, 2)) * crack; c = c * (.90 + .20 * idn)[:, None]; c = mix(c, c * 1.22 + 12, smooth(.12, .03, d2) * .35)
-        c = mix(c, np.array([250, 176, 84.]), smooth(.055, .035, a2) * on_ * .55); c = mix(c, c * .28, smooth(.026, .010, a2) * on_ * .9); k = smooth(.70, .78, noise(t.p, 9, 54, 2)) * smooth(.15, .6, np.clip(rel(t.fine, 95), -1, 1)); c = mix(c, c * .45, k * .6); r_ = smooth(.30, .80, np.clip(rel(t.fine, 93), -1, 1) + .25 * (noise(t.p, 16, 55, 2) - .5)) * smooth(.35, .75, t.ao); return mix(c, np.array([255, 196, 104.]) * (.55 + .5 * sun(t.n))[:, None], r_ * .55), h, g, e, m
+        c = mix(c, np.array([250, 176, 84.]), smooth(.055, .035, a2) * on_ * .55); c = mix(c, c * .28, smooth(.026, .010, a2) * on_ * .9); k = smooth(.70, .78, noise(t.p, 9, 54, 2)) * smooth(.15, .6, np.clip(rel(t.fine, 95), -1, 1)); c = mix(c, c * .45, k * .6); r_ = smooth(.30, .80, np.clip(rel(t.fine, 93), -1, 1) + .25 * (noise(t.p, 16, 55, 2) - .5)) * smooth(.35, .75, t.ao); return mix(c, np.array([255, 196, 104.]) * (.55 + .5 * sun(t.n))[:, None], r_ * .78), h, g, e, m
     return f
-BRZ = lambda t: iron(t, [(34, 13, 6), (92, 42, 14), (156, 78, 24), (222, 134, 54)], (255, 190, 96), (24, 9, 4), plate=60, gloss=.95, rust=.20); BRS = lambda t: iron(t, [(56, 21, 4), (138, 64, 14), (200, 104, 28), (244, 160, 64)], (252, 184, 88), (36, 13, 4), plate=60, gloss=1.15, rust=.12)
+BRZ = lambda t: iron(t, [(38, 15, 6), (102, 48, 18), (168, 88, 32), (234, 146, 66)], (255, 206, 112), (24, 9, 4), plate=60, gloss=.95, rust=.20); BRS = lambda t: iron(t, [(60, 23, 5), (146, 69, 18), (208, 112, 36), (252, 172, 76)], (255, 206, 106), (36, 13, 4), plate=60, gloss=1.15, rust=.12)
 BRZ, BRS = cast(BRZ), cast(BRS, 40, .25)
 CL = lambda t: heavy(t, [(17, 14, 30), (40, 35, 62), (64, 58, 92), (92, 86, 124)], (116, 112, 152), (9, 7, 18), fuzz=.03)
 def up(z0, z1, a=.45, b=.95): return lambda t: smooth(a, b, t.n[:, 2]) * smooth(z0, z1, t.p[:, 2]) * .95
@@ -202,9 +205,9 @@ def bodyp(t):
 def skirtp(t):
     c, h, g, e, m = CL(t); a = np.arctan2(t.p[:, 1] - 8, t.p[:, 0]); zb = SR[0][0] - hemf(a); q = t.p[:, 2] - zb; w = smooth(34, 0, q) * .85 + smooth(70, 30, q) * .7 * (noise(t.p * [1, 1, .5], 13, 8, 3) - .5); k = smooth(.42, .72, w); c = mix(c, np.array([112, 124, 168.]), smooth(.15, .5, w) * .45); c = mix(c, frost(t)[0] * .92, k * .85); return c, h, g, e, m
 def eyep(t): d = np.hypot(np.abs(t.p[:, 0]) - 37, t.p[:, 2] - 714) / 7; return ramp(d, (0, (240, 255, 255)), (.6, (190, 248, 255)), (1, (90, 200, 250))).astype(float), None, 0 * d, 1 + 0 * d, 0 * d
-RH, RS = ridge([skull, nose], 5), ridge([top, side, flip(side), ear, flip(ear)], 5)
+RH, RS = ridge([skull, nose], 3.6), ridge([top, side, flip(side), ear, flip(ear)], 3.6)
 def cut_(t, R_, vein, k0):
-    c, h, g, e, m = ice(t, 60, vein=vein, k0=k0); q, f = R_(t.p); c = c * (.86 + .28 * f)[:, None]; c = mix(c, np.array([150, 222, 252.]), smooth(.2, 1, q) * .45 * smooth(.2, .6, t.ao)); c = mix(c, np.array([232, 251, 255.]), smooth(.80, 1, q) * .70 * smooth(.25, .7, t.ao)); return c, h, g, e, m
+    c, h, g, e, m = ice(t, 60, vein=vein, k0=k0); q, f = R_(t.p); c = c * (.86 + .28 * f)[:, None]; c = mix(c, np.array([150, 222, 252.]), smooth(.2, 1, q) * .45 * smooth(.2, .6, t.ao)); c = mix(c, np.array([232, 251, 255.]), smooth(.70, 1, q) * (.30 + .5 * smooth(.35, .65, noise(t.p, 22, 77, 2))) * smooth(.25, .7, t.ao)); return c, h, g, e, m
 def shardp(t):
     c, h, g, e, m = cut_(t, RS, .35, .16); k = smooth(735, 815, t.p[:, 2]); return mix(c, np.array([186, 232, 252.]), k * .34), h, g, e, m
 def headp(t):
@@ -214,4 +217,4 @@ DARK = lambda t: heavy(t, [(8, 7, 14), (14, 12, 24), (20, 18, 34), (28, 26, 46)]
 GF = frosted(BRZ, lambda t: smooth(.55, 1.0, t.n[:, 2]) * smooth(60, 160, np.abs(t.p[:, 0])) * .92); RF = frosted(BRS, lambda t: smooth(.55, 1.0, t.n[:, 2]) * .74)
 PAINT = {"head": headp, "shards": shardp, "eyes": eyep, "brows": frost, "body": bodyp, "belt": frosted(BRZ, lambda t: smooth(.3, .9, t.n[:, 2]) * .5), "rimb": BRZ, "studs": BRS, "clasp": BRS, "link": BRS, "straps": BRZ, "ring": BRS, "keya": BRS, "keyb": BRS, "keyc": BRS, "skirt": skirtp, "under": DARK}
 for s in "lr": PAINT.update({"guard_" + s: GF, "rim_" + s: RF, "upper_" + s: lambda t: ice(t, 60), "fore_" + s: lambda t: ice(t, 60), "cuff_" + s: frosted(BRZ, lambda t: smooth(.4, .95, t.n[:, 2]) * .9), "cf_" + s: frost, "wrist_" + s: PALE, "wf_" + s: frost, "hand_" + s: lambda t: ice(t, 48, k0=.04), "cage_" + s: frosted(BRZ, lambda t: smooth(.4, .95, t.n[:, 2]) * .8), "cstud_" + s: BRS, "pane_" + s: DEEP, "bars_" + s: PALE, "cg_" + s: frost, "leg_" + s: lambda t: ice(t, 64), "toe_" + s: lambda t: ice(t, 54, k0=.05), "sole_" + s: frosted(BRZ, lambda t: np.maximum(smooth(.35, .9, t.n[:, 2]), smooth(36, 44, t.p[:, 2]) * .62)), "heel_" + s: frosted(BRZ, lambda t: smooth(.5, 1, t.n[:, 2]) * .8), "as_" + s: frosted(BRZ, lambda t: smooth(.3, .95, t.n[:, 2]) * .8), "bf_" + s: frost})
-BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 300)), ("head", 1, (0, 0, 632)), ("arm_l", 1, (138, 14, 600)), ("fore_l", 3, (168, 14, 500)), ("arm_r", 1, (-138, 14, 600)), ("fore_r", 5, (-168, 14, 500)), ("leg_l", 0, (102, 16, 226)), ("leg_r", 0, (-102, 16, 226)), ("skirt", 1, (0, -90, 372)), ("skirt_b", 1, (0, 96, 372)), ("ring", 1, (0, RY + 10, 402)), ("key_a", 11, tuple(KA[0])), ("key_b", 11, tuple(KA[1])), ("key_c", 11, tuple(KA[2]))]
+BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 300)), ("head", 1, (0, 0, 632)), ("arm_l", 1, (138, 14, 600)), ("fore_l", 3, (168, 14, 500)), ("arm_r", 1, (-138, 14, 600)), ("fore_r", 5, (-168, 14, 500)), ("leg_l", 0, (102, 16, 226)), ("leg_r", 0, (-102, 16, 226)), ("skirt", 1, (0, -90, 372)), ("skirt_b", 1, (0, 96, 372)), ("ring", 1, (0, RY + 10, 402)), ("key_a", 11, tuple(KA[0])), ("key_b", 11, tuple(KA[1])), ("key_c", 11, tuple(KA[2])), ("fing_l", 4, (196, 0, 258)), ("fing_r", 6, (-196, 0, 258))]

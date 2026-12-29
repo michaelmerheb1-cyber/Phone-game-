@@ -43,17 +43,21 @@ class Rig:
     def ik(s, pose, up, lo, end, target, hint, endrot=None, stretch=1.0):
         """Two-bone reach: puts bone `end` at the target. hint = where the knee or elbow points. endrot = world turn of the end."""
         G, T, _, _ = s.solve(pose); a, b, c = s.i[up], s.i[lo], s.i[end]; A = T[a]; l1 = np.linalg.norm(s.at[b] - s.at[a]); l2 = np.linalg.norm(s.at[c] - s.at[b])
-        d = np.asarray(target, float) - A; L = np.linalg.norm(d); Lm = (l1 + l2) * .9985; L2 = min(L, Lm); u = d / max(L, 1e-9)
+        d = np.asarray(target, float) - A; L = np.linalg.norm(d); Lm = (l1 + l2) * .9985; ds = s.soft * Lm; L2 = min(L, Lm) if ds <= 0 or L < Lm - ds else Lm - ds + ds * (1 - math.exp(-(L - Lm + ds) / ds)); u = d / max(L, 1e-9)
         h = np.asarray(hint, float); h = h - u * (h @ u); h /= max(np.linalg.norm(h), 1e-9); ca = np.clip((l1 * l1 + L2 * L2 - l2 * l2) / (2 * l1 * L2), -1, 1); K = A + u * l1 * ca + h * l1 * math.sqrt(1 - ca * ca); E = A + u * L2
-        def aim(rest, want, rest_h, want_h):
-            f = lambda d_, h_: (lambda z: (lambda y: np.stack([np.cross(y, z), y, z], 1))((h_ - z * (h_ @ z)) / max(np.linalg.norm(h_ - z * (h_ @ z)), 1e-9)))(d_ / np.linalg.norm(d_)); return f(want, want_h) @ f(rest, rest_h).T
-        rh = np.asarray(s.hint0.get(up, (0, -1, 0)), float); W1 = aim(s.at[b] - s.at[a], K - A, rh, h); W2 = aim(s.at[c] - s.at[b], E - K, rh, h); P0 = G[s.par[a]]
+        # a knee is a hinge: both halves turn about the same side axis, so the shin can swing up behind him without ever flipping over
+        def aim(rest, want, rest_s, want_s):
+            f = lambda d_, s_: (lambda z: (lambda x: np.stack([x, np.cross(z, x), z], 1))(unit3(s_ - z * (s_ @ z))))(d_ / np.linalg.norm(d_)); return f(want, want_s) @ f(rest, rest_s).T
+        rh = np.asarray(s.hint0.get(up, (0, -1, 0)), float); r1, r2 = s.at[b] - s.at[a], s.at[c] - s.at[b]; W1 = aim(r1, K - A, np.cross(rh, r1), np.cross(h, u)); W2 = aim(r2, E - K, np.cross(rh, r2), np.cross(h, u)); P0 = G[s.par[a]]
         pose[up] = P0.T @ W1; pose[lo] = W1.T @ W2
         if endrot is not None: pose[end] = W2.T @ endrot
         return pose
     hint0 = {}
+    dense = dense_loop = 1          # more pictures for quick strikes: between two pictures the game only blends, and a big turn would shrink the arm
+    soft = 0.0          # share of the leg over which a knee eases into being straight, so it never snaps
     def bake(s, frames, fn, loop, springs=(), speed=None, settle=3, fps=30, extra=None):
         """Poses for every frame, then the loose parts (bell, cloth) follow with real weight. speed: ground speed in model units a second, so cloth trails."""
+        kd = s.dense_loop if loop else s.dense; frames = int(frames * kd); fps = fps * kd
         P = [fn(i / frames if loop else i / max(1, frames - 1)) for i in range(frames)]
         if any(isinstance(v, tuple) and len(v) > 2 for p in P for v in p.values()):      # squash of one bone's own body: (turn, shift, (sx, sy, sz))
             Sc = np.tile(np.eye(3), (frames, len(s.names), 1, 1))

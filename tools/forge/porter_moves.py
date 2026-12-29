@@ -9,19 +9,19 @@ def clips(rig, kind, D):
     def x(p, n, t):
         b = t * 4; sx = sy = sz = rx = ry = rz = 0.0; spin = clap = 0.0; follow = .5      # shift in body heights, turn in degrees
         if n == "walk":
-            rx, ry, sz = 2.5 * C(2 * TAU * t), -3.5 * S(TAU * t + .3), .008 * C(2 * TAU * t + .6); spin, clap = 120 * t, 0
+            rx, ry, sz = 2.5 * C(2 * TAU * t), -3.5 * S(TAU * t + .3), .008 * C(2 * TAU * t + .6); spin, clap = 360 * t, 0
             if kind == "ringer": spin = 13 * S(TAU * t - .5); clap = 16 * S(TAU * t - 1.5)
         elif n == "sway":
             s_ = math.tanh(2.2 * C(math.pi * b)) / .976; up = 1 - snap(b, .3); sx, sz, ry = .07 * s_, .05 + .05 * up, 17 * s_; spin, clap = 360 * t, 0
             if kind == "ringer": spin, clap = 26 * S(math.pi * b + .5), 30 * S(math.pi * b - .6)
             if kind in ("plater", "smith"): sz += .06
         elif n == "pull":
-            q = (t * 2) % 1; k = snap(q, .24); sg = 1 if t < .5 else -1; sz, ry, sx, rz = .11 * k - .02, 9 * k * sg, .03 * k * sg, 12 * k * sg; spin = 240 * t if kind != "ringer" else 22 * S(TAU * t); clap = 26 * S(TAU * t - 1)
+            q = (t * 2) % 1; k = snap(q, .24); sg = 1 if t < .5 else -1; sz, ry, sx, rz = .11 * k - .02, 9 * k * sg, .03 * k * sg, 12 * k * sg; spin = 360 * t if kind != "ringer" else 22 * S(TAU * t); clap = 26 * S(TAU * t - 1)
         elif n == "star":
             o = math.sin(math.pi * (b % 1)) ** .8; sz, rx = .14 * o - .03 * (1 - o), -8 * o; spin = 360 * t if kind != "ringer" else 24 * S(math.pi * b); clap = 28 * S(math.pi * b - 1)
             if not high: sz += .10 * o
         elif n == "bang":
-            d = snap((t * 2) % 1, .22); sy, sz, rx = -.05 * d, .06 * (1 - d) - .03 * d, 20 * d - 6; spin = 240 * t if kind != "ringer" else 26 * S(TAU * t); clap = 30 * S(TAU * t - 1)
+            d = snap((t * 2) % 1, .22); sy, sz, rx = -.05 * d, .06 * (1 - d) - .03 * d, 20 * d - 6; spin = 360 * t if kind != "ringer" else 26 * S(TAU * t); clap = 30 * S(TAU * t - 1)
             if kind == "smith": rx = 52 * d - 14; sz += .06 * (1 - d)
         elif n == "stomp":
             g = 1 if int(b) % 2 else -1; u = math.sin(math.pi * (b % 1)); sz, ry = .07 * u, 14 * g * u; spin = 360 * t if kind != "ringer" else 22 * S(math.pi * b); clap = 28 * S(math.pi * b - 1)

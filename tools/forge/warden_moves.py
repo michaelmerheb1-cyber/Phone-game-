@@ -8,7 +8,7 @@ class Warden(Boss):
     def slam(s, t):
         """Both fists go up behind his head, hang there, and come down together at .64. They stay down a moment."""
         c = key(t, (0, 0.), (.38, 1.), (.52, 1.05), (.63, 0.)); f = key(t, (.53, 0.), (.64, 1.), (.80, 1.), (1, .10), e=lambda u: ease(u) ** 1.3); sh = math.sin(math.pi * np.clip((t - .64) / .14, 0, 1)); st = math.sin(math.pi * np.clip((t - .48) / .16, 0, 1))
-        p = s.base(z=.014 * c - .080 * f - .022 * sh, y=.040 * c - .075 * f, lean=-13 * c + 36 * f + 2 * sh, sq=-.03 * c + .05 * f + .03 * sh); p["head"] = R(12 * c - 24 * f + 6 * sh)
+        p = s.base(z=.014 * c - .080 * f - .022 * sh, y=.040 * c - .075 * f, lean=-13 * c + 29 * f + 2 * sh, sq=-.03 * c + .05 * f + .03 * sh); p["head"] = (R(12 * c - 34 * f + 6 * sh), np.array([0, -14 * f, 12 * f]))
         for sd in "lr": s.arm(p, sd, slerp3(via((.55, .12, -.95), (.75, .85, .05), (.62, .05, .85), min(1, c)), (.34, .92, -.45), f), slerp3(via((.10, .35, -.95), (-.20, .75, .70), (-.42, -.30, 1), min(1, c)), (-.30, .80, -.80), f))
         s.feet(p, (.035, .02 * c, .030 * st), (-.035, .02 * c, 0), (4 * f, 4 * f), (9, -9)); return s._x(p, "slam", t)
     def pour(s, t):
@@ -29,6 +29,8 @@ class Warden(Boss):
 def clips(rig):
     sp = [dict(bone="skirt", tip=(0, -10, -190), k=70, c=8, g=250, wind=.2, max=26, stop=(0, -1, 0)), dict(bone="skirt_b", tip=(0, 14, -190), k=70, c=8, g=250, wind=.2, max=26, stop=(0, 1, 0)), dict(bone="ring", tip=(0, 0, -110), k=50, c=4.5, g=700, wind=.1, max=48, stop=(0, -1, 0))] + [dict(bone="key_" + q, tip=(0, 0, -130), k=60, c=c, g=700, wind=.1, max=44, stop=(0, -1, 0)) for q, c in (("a", 3.2), ("b", 4.0), ("c", 3.6))]
     def cloth(p, n, t):
+        q = {"slam": 78, "dance": 62, "rave": 40, "walk": 24, "roar": 30 + 40 * (t < .3), "pour": 50}.get(n, 12)
+        for sd, g in (("l", 1), ("r", -1)): p["fing_" + sd] = (R(0, q * g, 0), np.array([-10 * g, 0, 6.]) * q / 78)
         G, T, _, _ = rig.solve(p); B = G[rig.i["body"]]; a = b = 0
         for sd in "lr": f = B.T @ G[rig.i["leg_" + sd]] @ np.array([0, 0, -1.]); q = math.degrees(math.atan2(-f[1], -f[2])); a = max(a, q); b = min(b, q)
         yw = math.degrees(math.atan2(-B[0, 1], B[1, 1])); Z = R(z=-yw * .75)      # the hem stays with the legs when the chest turns

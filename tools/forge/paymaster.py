@@ -72,19 +72,18 @@ def along(s): return np.array([np.interp(s, AS, AP[:, i]) for i in range(3)])
 def coin(c, d, r, h, seg=17, e=3.6):
     """A thick worn coin: soft edges and a rim on its face."""
     return pair(lambda hi: (turned([(0, -h * .5 + 2), (r - 11, -h * .5 + 2), (r - 9, -h * .5), (r, -h * .5), (r, h * .5), (r - 9, h * .5), (r - 11, h * .5 - 2), (0, h * .5 - 2)], [0, 1, 1, 3, 3, 1, 1, 0], c, d, (0, 1, 0), seg=seg)[0] if hi else turned([(0, -h * .5), (r * 1.01 - e * .5, -h * .5), (r * 1.01, -h * .5 + e * .5), (r * 1.01, h * .5 - e * .5), (r * 1.01 - e * .5, h * .5), (0, h * .5)], 0, c, d, (0, 1, 0), seg=seg, arc=0)[1]))
-rng = np.random.default_rng(35); TH = np.array([20, 26, 18, 27, 24, 17, 28, 25, 17, 29, 20, 30.]); TH = TH * (AL + 6) / TH.sum(); CO, s0 = [], -2.0
+rng = np.random.default_rng(35); TH = np.array([22, 27, 22, 29, 25, 30, 24, 31, 26, 30.]); TH = TH * (AL + 6) / TH.sum(); CO, s0 = [], -2.0
 for i, h in enumerate(TH):
-    s = s0 + h / 2; s0 += h; k = np.clip(s / AL, 0, 1); c = along(s); d = unit(along(min(s + 6, AL)) - along(max(s - 6, 0)) + 1e-9); thin = h < 21 * (AL + 6) / 281
-    r = np.interp(k, (0, .15, .5, .85, 1), (38, 43, 48, 50, 49)) - (3.5 if thin else 0); j = rng.normal(size=3) * .055; c = c + np.array([rng.uniform(-2.2, 2.2), rng.uniform(-2.2, 2.2), 0]); CO.append((c, unit(d + j), r, h - 1.6, s))
-coins = group([coin(c, d, r, h) for c, d, r, h, _ in CO]); spine = limb([along(q) for q in np.linspace(4, AL - 6, 6)], [30, 34, 37, 38, 38, 36], lo=9, seg=9)
+    s = s0 + h / 2; s0 += h; k = np.clip(s / AL, 0, 1); c = along(s); d = unit(along(min(s + 6, AL)) - along(max(s - 6, 0)) + 1e-9); thin = i % 2 == 0
+    r = np.interp(k, (0, .15, .5, .85, 1), (38, 43, 48, 50, 49)) - (3.5 if thin else 0); j = np.array([(-1) ** i * rng.uniform(.02, .075), rng.uniform(-.055, .055), 0]); c = c + np.array([(-1) ** (i // 1) * rng.uniform(2, 4.5), rng.uniform(-4, 4), 0]); r = r + rng.uniform(-2.5, 2.5); CO.append((c, unit(d + j), r, h - 1.2, s))
+coins = [coin(c, d, r, h) for c, d, r, h, _ in CO]; spine = limb([along(q) for q in np.linspace(4, AL - 6, 6)], [30, 34, 37, 38, 38, 36], lo=9, seg=9)
 NB = ["arm_", "ar2_", "ar3_", "hand_"]; BS = np.array([0, .31, .60, .86]) * AL; BM = np.array([.12, .45, .72, .95]) * AL; BP = [along(s) for s in BS]
 def chain(sd):
     g = 1 if sd == "l" else -1
     def wt(s): return [(NB[i] + sd, np.interp(s, BM, np.eye(4)[i])) for i in range(4)]
-    def f(V):
-        q = V * [g, 1, 1]; c = np.stack([np.maximum(np.abs((q - a) @ d) / (h * .5), np.linalg.norm((q - a) - ((q - a) @ d)[:, None] * d, axis=1) / r) for a, d, r, h, _ in CO]); return wt(np.array([x[4] for x in CO])[np.argmin(c, 0)])
+    def fk(k): return lambda V: wt(np.full(len(V), CO[k][4]))
     def g_(V): q = V * [g, 1, 1]; i = np.argmin(np.linalg.norm(q[:, None] - AP[None, ::3], axis=2), 1); return wt(AS[::3][i])
-    return f, g_
+    return fk, g_
 def joint(a, b, r, tip=False, seg=10):
     a, b = np.array(a, float), np.array(b, float); L = np.linalg.norm(b - a); return turned([(0, 0), (r * .86, 0), (r, 4), (r, L - 4), (r * .86, L), (0, L)] if not tip else [(0, 0), (r * .86, 0), (r, 4), (r, L * .45), (r * .78, L * .82), (r * .4, L), (0, L * 1.02)], [0, 3, 4, 4, 3, 0] if not tip else [0, 3, 6, 10, 10, 6, 0], a, b - a, (0, 1, 0), seg=seg, arc=0)
 def finger(ps, r): return [joint(ps[i], ps[i + 1], r * (1 - .03 * i), i == len(ps) - 2) for i in range(len(ps) - 1)]
@@ -102,7 +101,7 @@ fc, fs = chain("l"); fcr, fsr = chain("r")
 parts = [Part("body", body, "iron", "body", 1), Part("flank", flank, "iron", "body", .9), Part("caps", caps, "bronze", "body", 1), Part("bolts", bolts, "stud", "body", .8), Part("door", door, "bronze", "door", 1.15), Part("drv", drv, "stud", "door", .9), Part("hub", hub, "bronze", "dial", 1.1), Part("clamps", clamps, "bronze", "dial", 1.05), Part("hinge", hinge, "bronze", "body", .8),
          Part("heap", heap, "glow", "body", .8, noao=True), Part("hoard", hoard, "glow", "body", .8, noao=True), Part("hback", hback, "glow", "body", .5, noao=True)]
 for sd, m, a, b in (("l", lambda q: q, fc, fs), ("r", mirrored, fcr, fsr)):
-    parts += [Part("socket_" + sd, m(socket), "bronze", "body", .95), Part("srv_" + sd, m(srv), "stud", "body", .7), Part("coins_" + sd, m(coins), "gold", a, 1.0), Part("spine_" + sd, m(spine), "dark", b, .4), Part("fing_" + sd, m(fing), "gold", "fing_" + sd, 1.0), Part("knuck_" + sd, m(knuck), "gold", "hand_" + sd, .7),
+    parts += [Part("socket_" + sd, m(socket), "bronze", "body", .95), Part("srv_" + sd, m(srv), "stud", "body", .7), *[Part(f"coin{k}_" + sd, m(coins[k]), "gold", a(k), 1.0) for k in range(len(CO))], Part("spine_" + sd, m(spine), "dark", b, .4), Part("fing_" + sd, m(fing), "gold", "fing_" + sd, 1.0), Part("knuck_" + sd, m(knuck), "gold", "hand_" + sd, .7),
               Part("leg_" + sd, m(leg), "iron", "leg_" + sd, .9), Part("band_" + sd, m(band), "bronze", "leg_" + sd, .9), Part("brv_" + sd, m(brv), "stud", "leg_" + sd, .7), Part("sole_" + sd, m(sole), "bronze", "leg_" + sd, .95), Part("toe_" + sd, m(toe), "bronze", "leg_" + sd, 1)]
 # ---- paint
 def metal(t, tones, edge, dark, gloss=.8, big_=.20, vein=.35, vsize=52, hi=.30, dent=.5, k=1.0, pct=95, ek=.80, chip=.84):
@@ -113,17 +112,25 @@ def metal(t, tones, edge, dark, gloss=.8, big_=.20, vein=.35, vsize=52, hi=.30, 
     c = mix(c, np.asarray(dark, float), smooth(chip, chip + .06, noise(t.p, 11, t.seed + 12, 1)) * smooth(.25, .6, f) * smooth(-.92, -.7, n[:, 2]) * .7); s = shine(n, 16) * ao * gloss; c = c + s[:, None] * np.array([92, 66, 40.]); sd = t.seed; gl = np.clip((.42 + .30 * e + .25 * (big - .5)) * min(1, .35 + gloss * .6) * smooth(.15, .55, t.ao), 0, 1)
     return c, (lambda p: dent * (6 * noise(p, 36, sd + 21, 1) + 1.6 * noise(p, 15, sd + 22, 1))), gl, 0 * v, 1 + 0 * v
 PL = lambda t: metal(t, [(24, 13, 15), (50, 32, 35), (76, 52, 52), (118, 86, 78)], (196, 124, 84), (15, 8, 10), gloss=.18, vein=.22, vsize=70, dent=.35, pct=97)
-CU = lambda t: metal(t, [(40, 16, 7), (104, 52, 24), (172, 98, 48), (252, 174, 98)], (255, 204, 126), (30, 10, 3), gloss=1.0, vein=.34, pct=93, chip=.90)
-CT = lambda t: metal(t, [(44, 18, 8), (104, 52, 25), (164, 92, 46), (240, 160, 88)], (255, 196, 118), (30, 10, 3), gloss=.9, vein=.14, vsize=34, chip=2, pct=93, hi=.4)
+CU = lambda t: hammer(metal(t, [(38, 15, 6), (98, 48, 22), (160, 88, 42), (238, 156, 84)], (255, 198, 116), (28, 10, 3), gloss=1.0, vein=.15, pct=93, chip=.90), t)
+def hammer(r, t, size=17):
+    """Small flat dents, each with one lighter side."""
+    d1, d2, idn = cells(t.p, size, 31, .9, .25); big = smooth(.35, .65, noise(t.p, 46, 33, 2)); c = r[0] * (1 + (.26 * (idn - .5) + .10 * smooth(.10, .0, d2)) * (.4 + .6 * big))[:, None]; return (c, *r[1:])
+CT = lambda t: metal(t, [(34, 14, 6), (84, 41, 19), (138, 74, 36), (206, 128, 66)], (255, 196, 118), (30, 10, 3), gloss=.9, vein=.14, vsize=34, chip=2, pct=93, hi=.4)
 ST = lambda t: metal(t, [(80, 32, 10), (150, 76, 28), (206, 118, 52), (250, 172, 92)], (255, 212, 134), (40, 14, 4), gloss=1.0, vein=0, dent=.2, ek=.35, chip=2)
-AU0 = lambda t: metal(t, [(120, 52, 2), (200, 116, 6), (246, 166, 18), (255, 212, 66)], (255, 236, 134), (92, 36, 0), gloss=1.1, vein=.30, vsize=34, dent=.4, ek=.5, chip=2)
+AU0 = lambda t: metal(t, [(78, 28, 3), (168, 82, 12), (226, 132, 28), (253, 190, 76)], (255, 226, 130), (62, 26, 2), gloss=1.1, vein=.34, vsize=26, dent=.4, ek=.5, chip=2)
 AU = AU0
 CA, CB, CR_, CH_ = (np.array([x[i] for x in CO]) for i in range(4))
-def coinp(t):
+def coinp(t, who):
     """Every coin of the stack: a bright worn lip along both rims, a dark gap between, nicks here and there."""
-    c, h, g, e, m = AU0(t); q = t.p * np.where(t.p[:, :1] < 0, [-1, 1, 1], [1, 1, 1]); w = q[:, None] - CA[None]; ax = (w * CB[None]).sum(2); rd = np.linalg.norm(w - ax[..., None] * CB[None], axis=2); i = np.argmin(np.maximum(np.abs(ax) / (CH_ * .5), rd / CR_), 1); k = np.arange(len(q)); a = ax[k, i]; r = rd[k, i]; hh = CH_[i] * .5
-    side = smooth(-4.5, -2.5, r - CR_[i]); L = (.55 + .55 * sun(t.n))[:, None]; br = noise(t.p, 16, 77, 2); up = a < 0; c = c * (1 - .26 * a / hh)[:, None]; lip = smooth(3.4, 1.6, np.abs(np.abs(a) - (hh - 2.6))) * side; c = c * (1 + .10 * np.sin(i * 7.7))[:, None]; c = mix(c, np.array([255., 220, 84]) * L, lip * smooth(.28, .5, br) * np.where(up, .85, .3)); c = mix(c, np.array([88., 36, 0]), np.maximum(smooth(hh - .8, hh - .1, np.abs(a)), smooth(-5, -9, r - CR_[i])) * .8)
-    nk = smooth(.95, .98, noise(t.p * [1, 1, .6], 12, 91, 1)) * smooth(hh - 9, hh - 3, np.abs(a)) * side; c = mix(c, np.array([112., 50, 2]), nk * .8); return c, h, g, e, m
+    c, h, g, e, m = AU0(t); q = t.p * np.where(t.p[:, :1] < 0, [-1, 1, 1], [1, 1, 1]); w = q[:, None] - CA[None]; ax = (w * CB[None]).sum(2); rd = np.linalg.norm(w - ax[..., None] * CB[None], axis=2); i = np.full(len(q), who); k = np.arange(len(q)); a = ax[k, i]; r = rd[k, i]; hh = CH_[i] * .5
+    side = smooth(-4.5, -2.5, r - CR_[i]); L = (.50 + .60 * sun(t.n))[:, None]; br = noise(t.p, 16, 77, 2); up = -a / hh; c = c * (.98 + .22 * up)[:, None] * (1 + .13 * np.sin(i * 7.7))[:, None]      # lighter to its upper edge
+    lip = smooth(3.0, 1.0, np.abs(a + hh - 1.8)) * side; c = mix(c, np.array([255., 218, 118]) * L, lip * smooth(.26, .5, br) * .9); low = smooth(hh * .55, hh - .5, a) * side; c = mix(c, np.array([118., 56, 6]) * (.7 + .4 * sun(t.n))[:, None], low * .5)
+    face = smooth(hh - 2.6, hh - 1.2, np.abs(a)) * smooth(-3.5, -5.5, r - CR_[i]); c = mix(c, np.array([176., 98, 20]) * (.8 + .35 * noise(t.p, 14, 78, 2))[:, None], face * .95); gr = smooth(1.6, .5, np.abs(r - CR_[i] + 10)) * face; c = mix(c, np.array([70., 28, 0]), gr * .7)
+    ang = np.arctan2(((q - CA[i]) * [0, 1, 0]).sum(1), ((q - CA[i]) * [1, 0, 0]).sum(1)); nt = smooth(.86, .97, np.cos(ang * 3 + i * 2.1)) * smooth(-hh * .2, -hh + 1, a) * smooth(.45, .6, noise(t.p, 26, 92, 1)) * side; c = mix(c, np.array([86., 38, 2]), nt * .75); return c, h, g, e, m
+def capp(t):
+    """The steel toe cap: a bright worn ridge along its back edge and a few cracks."""
+    c, h, g, e, m = CT(t); y, z = t.p[:, 1], t.p[:, 2]; k = np.exp(-(((t.p[:, 0] - np.sign(t.p[:, 0]) * 96) / 34) ** 2 + ((y + 96) / 26) ** 2)); c = c * (1 + .22 * k)[:, None]; b = smooth(3.4, 1.2, np.abs(z - 27)) ; c = mix(c, c * .4, b * .6); return c, h, g, e, m
 def bodyp(t):
     hid = (t.p[:, 1] < -20) * (np.hypot(t.p[:, 0], t.p[:, 2] - DZ) < 178); t.ao = np.where(hid, np.maximum(t.ao, .80), t.ao); t.near = np.where(hid, np.maximum(t.near, .8), t.near); c, h, g, e, m = PL(t); x, y, z = t.p.T
     inside = smooth(-88, -80, y) * (np.hypot(x, z - DZ) < 116.5) * (y < -20); w = np.clip(noise(t.p, 30, 4, 2) * .5 + .8 * smooth(420, 260, z), 0, 1); c = mix(c, ramp(w, (0, (120, 44, 6)), (.6, (214, 110, 14)), (1, (255, 176, 40))).astype(float), inside); e = np.maximum(e, inside * .75)
@@ -154,7 +161,7 @@ def heapp(t): v = smooth(250, 330, t.p[:, 2]); return ramp(v, (0, (150, 62, 4)),
 def backp(t): r = np.hypot(t.p[:, 0], t.p[:, 2] - 330) / 130; z = 0 * r; return ramp(r, (0, (255, 214, 84)), (.45, (250, 150, 22)), (1, (130, 48, 6))).astype(float), None, z, z + .95, z
 HO = lambda t: tuple(x * .55 if i == 0 else x for i, x in enumerate(AU(t)))
 PAINT = {"body": bodyp, "flank": PL, "caps": CU, "bolts": ST, "door": doorp, "drv": ST, "hub": hubp, "clamps": CU, "hinge": CU, "heap": heapp, "hoard": hot, "hback": backp}
-for s in "lr": PAINT.update({"socket_" + s: CU, "srv_" + s: ST, "coins_" + s: coinp, "spine_" + s: HO, "fing_" + s: AU, "knuck_" + s: HO, "leg_" + s: legp, "band_" + s: CU, "brv_" + s: ST, "sole_" + s: CU, "toe_" + s: CT})
+for s in "lr": PAINT.update({"socket_" + s: CU, "srv_" + s: ST, **{f"coin{k}_" + s: (lambda t, k=k: coinp(t, k)) for k in range(len(CO))}, "spine_" + s: HO, "fing_" + s: AU, "knuck_" + s: HO, "leg_" + s: legp, "band_" + s: CU, "brv_" + s: ST, "sole_" + s: CU, "toe_" + s: lambda t: hammer(capp(t), t)})
 m_ = lambda p: (-p[0], p[1], p[2])
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 172)), ("door", 1, (-152, DY, DZ)), ("dial", 2, (0, DY, DZ))]
 for g, sd in ((1, "l"), (-1, "r")):

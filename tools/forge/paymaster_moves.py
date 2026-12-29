@@ -20,7 +20,7 @@ class Pay(Boss):
         elif n == "walk": cl = [10, 10]; door = 5 * snap(t * 2 + .02, .12); dial = 0
         elif n == "dance": door = 34 * shut(b); dial = 90 * (int(b) + ease(q / .4)); st = [1 + .14 * math.sin(math.pi * q)] * 2; cl = [30 * snap(b), 30 * snap(b)]
         elif n == "rave": door = 100 * shut(b, .14); dial = 90 * (int(b) + ease(q / .4)); st = [1.12 + .16 * math.sin(math.pi * q)] * 2; cl = [-14 + 40 * snap(b)] * 2
-        elif n == "slam": c = key(t, (0, 0.), (.44, 1.), (.56, .9), (.64, 0.)); f = key(t, (.54, 0.), (.64, 1.), (.78, .8), (1, .02)); st = [1 + .42 * c + .52 * f] * 2; cl = [45 * max(c, f)] * 2; door = 26 * math.exp(-max(0, t - .64) * 16) * abs(math.sin((t - .64) * 26)) if t > .64 else 0; dial = 0
+        elif n == "slam": c = key(t, (0, 0.), (.44, 1.), (.56, .9), (.64, 0.)); f = key(t, (.54, 0.), (.64, 1.), (.78, .8), (1, .02)); st = [1 + .20 * c + .24 * f] * 2; cl = [45 * max(c, f)] * 2; door = 26 * math.exp(-max(0, t - .64) * 16) * abs(math.sin((t - .64) * 26)) if t > .64 else 0; dial = 0
         elif n == "pour": c = key(t, (0, 0.), (.44, 1.), (.52, 1.), (.64, 0.)); f = key(t, (.50, 0.), (.66, 1.), (.76, .7), (1, .0)); st = [1, 1 + .12 * c + .62 * f]; cl = [10, 40 * c - 16 * f]; dial = 180 * ease5((t - .1) / .4)
         elif n == "roar": f = key(t, (.30, 0.), (.40, 1.12), (.48, 1.), (.84, 1.), (.93, 0.), (.96, .10), (1, 0.)); door = 108 * f; dial = -90 * ease5(t / .28) + 90 * ease5((t - .93) / .07); st = [1 + .22 * f] * 2; cl = [-18 * f] * 2
         elif n == "hurt": k = key(t, (0, 0.), (.18, 1.), (.55, .3), (.7, 0.), (1, 0.)); door = 42 * k; st = [1 + .18 * k] * 2; cl = [-15 * k] * 2; dial = 90 * ease(t / .5)
