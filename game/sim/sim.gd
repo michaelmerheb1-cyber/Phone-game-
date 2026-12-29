@@ -395,7 +395,7 @@ func _spawn_row(z: float) -> void:
 			id = ["helper_die", "helper_bell", "helper_fire", "helper_speed"][rng.randi() % 4]
 		elif ch == "c":
 			if rng.randf() < 0.012 * (1.0 + 2.0 * stat("gilts")): id = "gilt"
-			elif rng.randf() < 0.008 * (1.0 + 2.0 * stat("leads")): id = "lead"
+			elif rng.randf() < 0.004 * (1.0 + 2.0 * stat("leads")): id = "lead"
 		spawn(DB.kind[id], (i - 4) * COL + rng.randf_range(-0.07, 0.07), z + rng.randf_range(-0.1, 0.1))
 
 

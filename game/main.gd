@@ -66,8 +66,28 @@ func _ready() -> void:
 	if OS.has_feature("web"): dpr = float(JavaScriptBridge.get_interface("window").devicePixelRatio)
 	_scale = 0.7 if dpr >= 2.6 else (0.85 if dpr >= 1.8 else 1.0)
 	get_viewport().scaling_3d_scale = _scale
-	_demo()
+	_warm()
+
+
+## Draws one of everything behind a dark sheet, so nothing has to be prepared in the middle of a fight.
+func _warm() -> void:
+	var cover := ColorRect.new()
+	cover.color = Color("#100404")
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(cover)
+	sim = Sim.new(1)
+	view.watch(sim)
 	_fit()
+	state = "warm"
+	hud.visible = false
+	_buttons()
+	view.show_everything()
+	for i in 3: await get_tree().process_frame
+	view.end_show()
+	sim = null
+	_demo()
+	await get_tree().process_frame
+	cover.queue_free()
 
 
 func _fit() -> void:
@@ -154,6 +174,9 @@ func _buttons() -> void:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
+	if state == "warm":
+		view.draw(1.0 / 60.0, 1.0)
+		return
 	_watch_speed(dt)
 	var running := state in ["play", "test"]
 	if running:
@@ -377,13 +400,14 @@ func _heard(what: String, amount: float) -> void:
 		"boon":
 			for e in sim.events:
 				if e[0] == "boon": hud.tell(e[4])
-		"seal": hud.tell("Seal, +10 health")
+		"seal":
+			if sim.seals <= 2: hud.tell("Seal, +10 health")
 		"ember": hud.tell("Ember for the tower")
 		"evolve":
 			for e in sim.events:
 				if e[0] == "evolve": hud.say(DB.evolve[e[4]].name, DB.evolve[e[4]].text, 2.4)
-		"break": hud.say("Swing broken!", "")
-		"flare": hud.say("Ablaze!", "The whole hall burns for you")
+		"break": hud.say("Swing broken!", "", 1.1)
+		"flare": hud.say("Ablaze!", "", 1.1)
 		"rush": hud.say("Rush!", "Gold is doubled")
 		"boss": hud.say(sim.boss_def.name, "Ring on the beat to break its swing")
 		"won": hud.say("It falls", "")

@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/39-item-icons-2.png-326c86ea85c116688477a76f5
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

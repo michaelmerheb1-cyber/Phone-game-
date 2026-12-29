@@ -17,7 +17,7 @@ func _init() -> void:
 func _go() -> void:
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
-	await process_frame
+	for i in 8: await process_frame
 	main.set_process(false)
 	main.save.keeper = a.get("keeper", "bell")
 	main._start()
@@ -30,6 +30,9 @@ func _go() -> void:
 	for r in a.runes.split(",", false):
 		var q: PackedStringArray = r.split(":")
 		g.add_rune(q[0], int(q[1]) if q.size() > 1 else 1)
+	for e in a.get("evolved", "").split(",", false): g.evolved[e] = true
+	g.calc()
+	main.view.look_at_build()
 	var t := 0.0
 	for m in marks:
 		while t < m:

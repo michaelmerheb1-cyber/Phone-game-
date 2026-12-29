@@ -346,7 +346,7 @@ class Sculpt:
             head["meshes"][n] = [len(blob), len(v), len(blob) + v.nbytes, len(t) * 3]; blob += v.tobytes() + t.tobytes()
         head["anim"] = len(blob); blob += M.tobytes()
         h = json.dumps(head).encode(); h += b" " * (-(len(h) + 4) % 4)
-        open(f"{ROOT}/game/models/{s.name}.bin", "wb").write(struct.pack("<I", len(h)) + h + blob)
+        open(f"{ROOT}/game/models/{s.name}.bin", "wb").write(__import__("gzip").compress(struct.pack("<I", len(h)) + h + blob, 9, mtime=0))
 
 
 def euler(x, y, z):

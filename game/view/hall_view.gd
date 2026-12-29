@@ -190,6 +190,7 @@ func _ready() -> void:
 	set_gun("chain")
 	boss = Actor.new()
 	boss.setup("candlemaker", 1.25)
+	boss.mat.set_shader_parameter("thin", 0.22)
 	boss.visible = false
 	add_child(boss)
 	bits.setup(_rock(), preload("res://view/bits.gdshader"), 420)
@@ -362,6 +363,32 @@ func home(t: Tower) -> void:
 		if c is Tower: c.visible = t != null
 		elif c is GeometryInstance3D or c is MultiMeshInstance3D: c.visible = t == null or c == sky
 	if t == null: boss.visible = false
+
+
+## For the first frames only: puts every kind of thing in view once.
+func show_everything() -> void:
+	for i in DB.monsters.size(): sim.spawn(i, (i % 9 - 4) * 0.8, -8.0 - (i / 9) * 14.0)
+	for k in range(1, 9): sim.course[k] = ["bridge", "gallery", "fork", "navefork"][k % 4]
+	sim._gate("rune", 20.0); sim._gate("gem", 26.0); sim._gate("surge", 34.0)
+	sim._zone(0.0, 2.0, 2.0)
+	for q in ["gem", "seal", "ember"]: sim.drops.append({"kind": q, "id": DB.gems[0].id, "x": 0.0, "z": -5.0})
+	sim._shot(0.0, 0.0, 1.0, 0.2, 0, 0)
+	apse.multimesh.set_instance_transform(0, Transform3D(Basis(), Vector3(0, 0, -20)))
+	boss.visible = true
+	boss.pose("dance", 0.0, Transform3D(Basis(), Vector3(0, 0, -14)))
+	for q in 5: flash.add(Vector3(clock, 9.0, q), Vector3(1, 1, -4), Vector3(0, scroll, 0), Vector3(0, 1, -4))
+	scatter(Vector3(0, 1, -5), 3, 0.2, 0)
+	_num(0.0, 2.0, -5.0, 12.0, 1, 0.5)
+	for k in ["chain", "rapid", "fan", "heavy", "lens"]: Model.get_("gun_" + k)
+
+
+func end_show() -> void:
+	for g in gate_nodes.values(): g.queue_free()
+	gate_nodes.clear()
+	for p in pickup_nodes.values(): p.queue_free()
+	pickup_nodes.clear()
+	for z in zone_nodes: z.visible = false
+	boss.visible = false
 
 
 func watch(s: Sim) -> void:
@@ -769,7 +796,7 @@ func look_at_build() -> void:
 	for e in sim.evolved: want = DB.evolve[e].gun
 	var all := 0
 	for r in sim.runes.values(): all += r
-	gun_size = 0.92 + 0.05 * minf(8.0, all) + 0.08 * sim.evolved.size()
+	gun_size = 0.95 + 0.06 * minf(8.0, all) + 0.12 * sim.evolved.size()
 	if want != gun_kind: set_gun(want)
 
 
@@ -1089,7 +1116,7 @@ func _events() -> void:
 					heard.emit("die_big", 1.0)
 			"num":
 				# only what stands out gets a number
-				if e[3] > sim.crowd_hp() * 2.6 and (e[4] != Sim.HIT_BELL or randf() < 0.25):
+				if e[2] > -21.0 and e[3] > sim.crowd_hp() * 2.6 and (e[4] != Sim.HIT_BELL or randf() < 0.25):
 					_pops += 1
 					if _pops <= 3: _num(e[1], 1.7, e[2], e[3], e[4], 0.5 + 0.12 * clampf(e[3] / maxf(1.0, sim.crowd_hp()) * 0.3, 0.0, 3.0))
 			"spark":
@@ -1116,10 +1143,10 @@ func _events() -> void:
 			"bell":
 				_ring_t = 0.0
 				var good: bool = e[4] == "perfect"
-				var many := 4 if good else (3 if e[4] == "good" else 1)
-				for q in many: flash.add(Vector3(clock + q * 0.09, 0.8 if good else 0.55, 1), Vector3(minf(26.0, e[1]) * (1.0 - q * 0.17), 0, 0), Vector3(1 if good else 0, scroll, 0.2), Vector3(sim.x, 0.15, 0))
+				var many := 3 if good else (2 if e[4] == "good" else 1)
+				for q in many: flash.add(Vector3(clock + q * 0.09, 0.8 if good else 0.55, 1), Vector3(minf(26.0, e[1]) * (1.0 - q * 0.17), 0, 0), Vector3(0, scroll, 0.2), Vector3(sim.x, 0.15, 0))
 				burst(Vector3(sim.x, 1.4, -0.6), 1.9 if good else 1.2, 1, 0.22)
-				light_up(Vector3(sim.x, 1.8, -4.0), 5.0 if good else 2.0)
+				light_up(Vector3(sim.x, 1.8, -4.0), 3.0 if good else 1.4)
 				shake = minf(1.0, shake + (0.85 if good else 0.3))
 				heard.emit("bell_perfect" if good else ("bell" if e[4] == "good" else "bell_weak"), 1.0)
 				if good: heard.emit("hey", 1.0)
@@ -1131,7 +1158,7 @@ func _events() -> void:
 			"flare":
 				ring(Vector3(sim.x, 0.2, -1), 9.0, 0, 0.6)
 				burst(Vector3(sim.x, 1.4, 0), 3.0, 0, 0.4)
-				light_up(Vector3(sim.x, 3.0, -6.0), 9.0)
+				light_up(Vector3(sim.x, 3.0, -8.0), 4.0)
 				shake = minf(1.0, shake + 0.5)
 				heard.emit("flare", 1.0)
 			"snuff": burst(Vector3(e[1], 0.8, 1.2), 0.9, 5, 0.3); heard.emit("snuff", 1.0)

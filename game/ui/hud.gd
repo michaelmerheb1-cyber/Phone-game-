@@ -151,14 +151,15 @@ func _draw() -> void:
 	# what the next gates give, big enough to read with one glance
 	for g in sim.gates:
 		if g.used or g.z < -40.0: continue
-		var show := clampf((g.z + 40.0) / 4.0, 0.0, 1.0)
+		var show := clampf((g.z + 40.0) / 4.0, 0.0, 1.0) * clampf((-9.5 - g.z) / 3.0, 0.0, 1.0)    # once the banner can be read, it speaks for itself
+		if show <= 0.0: continue
 		var left := sim.x < 0.0
 		for s in 2:
 			var o = g.l if s == 0 else g.r
 			var info := HallView.gate_info(g.kind, o)
 			var on := left == (s == 0)
 			var cw := (w - 28.0) * 0.5
-			var r := Rect2(10 + s * (cw + 8), top + 104 - (1.0 - show) * 30.0, cw, 88 if g.kind == "rune" else 52)
+			var r := Rect2(10 + s * (cw + 8), top + 104 - (1.0 - show) * 30.0, cw, 88 if g.kind == "rune" else (62 if g.kind == "surge" else 48))
 			draw_style_box(Kit.box(Color(info.color.darkened(0.45), 0.93 * show), Kit.GOLD if on else Color(Kit.BRONZE, 0.8), 13, 4 if on else 2, 0), r)
 			var tx := r.position.x + 10
 			var room := cw - 16
@@ -208,7 +209,7 @@ func _draw() -> void:
 	if note_t > 0.0:
 		var ny := h * (0.27 if sim.surge_t > 0.0 else 0.36)
 		var a := clampf(note_t * 3.0, 0.0, 1.0)
-		var fs := 54
+		var fs := 46
 		while fs > 26 and Kit.TITLE.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40: fs -= 2
 		_text(Vector2(w * 0.5, ny), note, fs, Color(1, 0.9, 0.72, a), 1, Kit.TITLE, int(12 * a))
 		if note_small != "": _text(Vector2(w * 0.5, ny + 28), note_small, 20 if Kit.TEXT.get_string_size(note_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x < w - 24 else 16, Color(1, 0.85, 0.65, a), 1, Kit.TEXT, int(7 * a))

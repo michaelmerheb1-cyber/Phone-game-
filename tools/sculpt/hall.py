@@ -2,7 +2,7 @@
 Every corner stores how much lamp light, open air and moonlight reaches it (worked out here by casting rays), so the game
 can light lamps one by one for almost nothing. Output: game/models/hall_*.bin, game/textures/hall.png
 Vertex: position, normal, uv, light (lamp, air, moon, own glow), kind (0 stone, 1 keeps its own color, 2 cloth, 3 swings)."""
-import sys, json, math, struct, os
+import gzip, sys, json, math, struct, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
@@ -158,7 +158,7 @@ class H:
         # shared corners are stored once
         _, first, inv = np.unique(np.round(vert, 4), axis=0, return_index=True, return_inverse=True); vert = vert[first]; F = inv.ravel()[np.array(s.F)][:, ::-1].astype("<i4")
         h = json.dumps(dict(name=name, lamps=[list(map(float, l)) for l in s.lamps], verts=len(vert), tris=len(F))).encode(); h += b" " * (-(len(h) + 4) % 4)
-        open(f"{ROOT}/game/models/hall_{name}.bin", "wb").write(struct.pack("<I", len(h)) + h + vert.tobytes() + F.tobytes()); print(name, len(F), "tris", len(vert), "verts", len(s.lamps), "lamps")
+        open(f"{ROOT}/game/models/hall_{name}.bin", "wb").write(gzip.compress(struct.pack("<I", len(h)) + h + vert.tobytes() + F.tobytes(), 9, mtime=0)); print(name, len(F), "tris", len(vert), "verts", len(s.lamps), "lamps")
 
 
 W = 4.0      # half the floor
@@ -319,7 +319,15 @@ def tower_base(s):
         for q in range(4):
             M = turned(q)
             for k in range(5): s.stone(M @ np.array([-r + (k + .5) * 2 * r / 5, y, r - .5]), (r / 5 - .015, .16, .52), "ft" + ("l" if k == 0 else "") + ("r" if k == 4 else ""), None, .05, M=M)
-    s.face([(-60, -.02, 60), (60, -.02, 60), (60, -.02, -60), (-60, -.02, -60)], s.uvq(0), 0, 0, .55)
+    for i in range(-9, 9):      # the square in front: worn paving that thins out into grass-dark ground
+        for k in range(-5, 13):
+            x, z = i * 2.2 + 1.1 + (.6 if k % 2 else 0), k * 1.5 + .75; r = math.hypot(x, z)
+            if abs(x) < 4.6 and abs(z) < 4.6: continue
+            if r < 17: s.stone((x, -.14 + rnd.uniform(-.03, .03), z), (1.08, .14, .73), "tf", None, .05, max(.35, 1.05 - r / 26))
+    for k in range(20):         # and the road that leads back to where we stand
+        for i in range(-5, 5):
+            x, z = i * 2.6 + 1.3 + (.8 if k % 2 else 0), 17.6 + k * 1.6
+            if math.hypot(x * 1.0, z) >= 17: s.stone((x, -.14 + rnd.uniform(-.03, .03), z), (1.28, .14, .78), "t", None, .05, max(.3, .62 - abs(x) / 40))
     tower_wall(s, .84, 5, .72, 2.9, window=False, door=True); z = 2.9
     s.face([(-.95, .86, z), (.95, .86, z), (.95, 3.1, z), (-.95, 3.1, z)], s.uvq("wood"), 1); s.stone((0, 3.28, z + .1), (1.4, .2, .4), "ftlrd", 4, .06)
     for x in (-1.12, 1.12): s.stone((x, 2.0, z + .1), (.17, 1.2, .34), "flrt", 1, .05)

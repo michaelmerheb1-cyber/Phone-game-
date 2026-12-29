@@ -23,7 +23,7 @@ static func exists(name: String) -> bool:
 
 
 func _init(name: String) -> void:
-	var raw := FileAccess.get_file_as_bytes("res://models/%s.bin" % name)
+	var raw := unpack("res://models/%s.bin" % name)
 	var n := raw.decode_u32(0)
 	head = JSON.parse_string(raw.slice(4, 4 + n).get_string_from_utf8())
 	var at := 4 + n
@@ -72,9 +72,14 @@ func pivot(id: String) -> Vector3:
 	return Vector3(p[0], p[1], p[2])
 
 
+## The files are gzipped, so the game downloads faster.
+static func unpack(path: String) -> PackedByteArray:
+	return FileAccess.get_file_as_bytes(path).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+
+
 ## One hall piece: see tools/sculpt/hall.py
 static func hall(name: String) -> Dictionary:
-	var raw := FileAccess.get_file_as_bytes("res://models/hall_%s.bin" % name)
+	var raw := unpack("res://models/hall_%s.bin" % name)
 	var n := raw.decode_u32(0)
 	var h: Dictionary = JSON.parse_string(raw.slice(4, 4 + n).get_string_from_utf8())
 	var c := int(h.verts)

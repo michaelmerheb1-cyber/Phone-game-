@@ -28,7 +28,7 @@ func _ready() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://view/world.gdshader")
 	mat.set_shader_parameter("skin", load("res://textures/hall.png"))
-	mat.set_shader_parameter("thin", 0.28)
+	mat.set_shader_parameter("thin", 0.40)
 	_base = _piece("tower_base", mat, 1)
 	_floors = _piece("tower_floor", mat, FLOORS)
 	_ruin = _piece("tower_ruin", mat, 1)

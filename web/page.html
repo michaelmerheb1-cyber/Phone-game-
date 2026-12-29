@@ -92,6 +92,15 @@ const hordeAudio = window.hordeAudio = (() => {
 })();
 for (const e of ['touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(e, x => x.preventDefault(), { passive: false });
 </script>
+<script>
+// ---------- the engine is sent zipped (about a quarter of the size) and unpacked here
+{
+	const plain = window.fetch.bind(window);
+	if (typeof DecompressionStream === 'function') window.fetch = (u, o) => /engine\.wasm$/.test(String(u?.url || u))
+		? plain('engine.PACK', o).then(r => r.ok ? new Response(r.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'content-type': 'application/wasm' } }) : plain(u, o)).catch(() => plain(u, o))
+		: plain(u, o);
+}
+</script>
 <script>/*ENGINE*/</script>
 <script>
 {
