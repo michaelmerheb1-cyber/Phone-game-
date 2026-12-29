@@ -10,6 +10,7 @@ func _init() -> void:
 		var q := s.split("=")
 		match q[0]:
 			"stampede": Sim.STAMPEDE = float(q[1])
+			"press": Sim.PRESS = float(q[1])
 			"stand": Sim.STAND = float(q[1])
 			"ramp": Sim.RAMP = float(q[1])
 	var see := []; var kill := []; var dps := []; var hit := []; var loss := []; var front := []; var near := []

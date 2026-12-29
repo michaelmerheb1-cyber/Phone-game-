@@ -29,6 +29,8 @@ static var BOSS := 60.0
 static var BOSS2 := 16.0
 static var FIRST := 1.0
 static var STAMPEDE := 45.0     ## how many more come in the last stretch
+static var FIRST_HURT := 0.72
+static var PRESS := 1.1
 static var STAND := 1.25         ## how much they take there
 static var FULL := 1.0          ## how many come
 static var HURT := 1.0
@@ -393,7 +395,7 @@ func to_boss() -> float:
 
 ## How many should be in sight at this many meters from the door. A handful first: he can look at each one.
 func wanted(m: float) -> float:
-	var v := 3.0 + 2.5 * smoothstep(20.0, 110.0, m) + 9.0 * smoothstep(170.0, 310.0, m) + 34.0 * smoothstep(395.0, 600.0, m)
+	var v := 3.0 + 2.5 * smoothstep(20.0, 110.0, m) + 9.0 * smoothstep(170.0, 310.0, m) + 40.0 * smoothstep(385.0, 560.0, m)
 	v = v * (1.0 + 0.30 * (mini(hall_no, 7) - 1)) + 4.0 * (mini(hall_no, 7) - 1)
 	if m > RUSH[0] - 2.0 and m < RUSH[1]: v += 80.0 + 12.0 * mini(hall_no, 6)
 	elif m >= RUSH[1] and m < RUSH[1] + 40.0: v *= 0.45      # everyone breathes
@@ -552,7 +554,7 @@ func _spawn_row(z: float) -> void:
 	var tough := 1.0
 	if _laid > RUSH[0] - 4.0 and _laid < RUSH[1]: tough = 0.35      # many, but they fall like grass
 	elif _laid > STRETCH: tough = STAND * clampf(sqrt(power() / (crowd_hp() * 3.0)), 1.0, 5.0)      # a strong gun meets a strong crowd here
-	elif _laid > RUSH[1] + 40.0: tough = clampf(sqrt(power() / (crowd_hp() * 7.0)), 1.0, 2.2)      # they come closer, however strong the gun is
+	elif _laid > RUSH[1] + 40.0: tough = clampf(sqrt(power() / (crowd_hp() * PRESS)), 1.0, 2.8)      # they come closer, however strong the gun is
 	var r: String = rows.pop_front()
 	var c := crowding(_laid)
 	if not _carry.is_empty() and _laid >= _carry[0][0]:
@@ -978,6 +980,7 @@ func armor() -> float:
 func hurt(raw: float, why := "") -> void:
 	if safe > 0.0 or phase == "won": return
 	raw *= 1.0 - stat("tough")
+	if hall_no == 1: raw *= FIRST_HURT      # the first hall forgives more
 	var a := armor()
 	var d := maxf(raw * 0.1, raw - a)
 	if stat("debt") > 0.0: debt += minf(raw, a) * 0.4 * stat("debt") * 4.0
@@ -1253,7 +1256,7 @@ func _send_captain() -> void:
 	mage[i] = 0.0
 	cap = mid[i]
 	mr[i] = 1.15
-	mhp[i] = roundf(crowd_hp() * 14.0 + power() * 8.0)
+	mhp[i] = roundf(crowd_hp() * 13.0 + power() * 5.5)
 	mmax[i] = mhp[i]
 	ms[i] = S_WALK
 	mshield[i] = 0.0

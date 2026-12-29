@@ -3,6 +3,7 @@ render_mode unshaded, cull_back, shadows_disabled;
 // Moves a whole crowd in one draw. Poses were baked by tools/sculpt, one row of the picture per frame, three texels per bone.
 // UV2: x = bone + 64 * second bone, y = share of the first.  INSTANCE_CUSTOM: x = frame, y = next frame, z = hit flash + 2 * status, w = blend
 #include "common.gdshaderinc"
+uniform float dye = 0.0;            // 1: the glow takes the coat's color too, for the carriers
 uniform sampler2D bones : filter_nearest, repeat_disable;
 uniform sampler2D skin : source_color, filter_linear_mipmap, repeat_disable;
 uniform float tall = 1.2;
@@ -57,7 +58,7 @@ void fragment() {
 	vec4 paint = texture(skin, UV);
 	float own = 1.0 - paint.a;
 	vec3 c = paint.rgb;
-	c = mix(c, v_tint.rgb * (0.14 + 2.1 * dot(c, vec3(0.5, 0.4, 0.1))), v_tint.a * (1.0 - own * 0.8));
+	c = mix(c, v_tint.rgb * (0.14 + 2.1 * dot(c, vec3(0.5, 0.4, 0.1))), v_tint.a * (1.0 - own * 0.8 * (1.0 - dye)));
 	c = mix(c, c * c * 1.7, deep);
 	c *= mix(vec3(0.92, 0.84, 0.90), vec3(1.0), max(max(own, hero), smoothstep(0.1, 0.4, calm)));      // coal, not clay
 	vec3 n = normalize(v_n);
@@ -78,7 +79,7 @@ void fragment() {
 	o += pow(1.0 - max(0.0, dot(n, -dir)), 3.0) * vec3(0.42, 0.46, 1.0) * edge;
 	o += pow(1.0 - max(0.0, dot(n, -dir)), 2.0) * smoothstep(-0.2, 0.9, n.y) * hall_light.rgb * vec3(1.0, 0.72, 0.6) * (0.16 + 0.34 * lit) * (1.0 - hero);      // firelight along the top edges, as on the sheets
 	float edge_on = pow(1.0 - max(0.0, dot(n, -dir)), 1.3);
-	vec3 hot = mix(c * vec3(1.9, 1.75, 1.35) + vec3(0.20, 0.11, 0.0), vec3(1.0, 0.34, 0.05), clamp(edge_on * 0.95 - 0.22, 0.0, 0.70) * (1.0 - hero)) * (1.0 + 0.35 * beat_pulse() * dance);
+	vec3 hot = mix(c * vec3(1.9, 1.75, 1.35) + vec3(0.20, 0.11, 0.0), mix(vec3(1.0, 0.34, 0.05), v_tint.rgb * 0.7, dye), clamp(edge_on * 0.95 - 0.22, 0.0, 0.70) * (1.0 - hero)) * (1.0 + 0.35 * beat_pulse() * dance);
 	o = mix(o, hot, own);
 	if (v_state > 0.5) {      // burning, rotting or dazed: a colored edge and only a breath of it on the body
 		vec3 st = v_state < 1.5 ? vec3(1.0, 0.42, 0.08) : (v_state < 2.5 ? vec3(0.4, 0.95, 0.25) : vec3(0.45, 0.7, 1.0));

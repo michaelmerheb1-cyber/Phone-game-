@@ -10,6 +10,8 @@ uniform vec4 paint : source_color = vec4(1.0, 0.4, 0.1, 1.0);      // the color 
 uniform vec2 size = vec2(2.0, 16.0);
 varying vec3 w_;
 void vertex() { w_ = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(bent(w_), 1.0); }
+float h_(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 4375.5); }
+float n_(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h_(i), h_(i + vec2(1.0, 0.0)), f.x), mix(h_(i + vec2(0.0, 1.0)), h_(i + vec2(1.0, 1.0)), f.x), f.y); }
 void fragment() {
 	vec2 m = UV * size;
 	float side = min(m.x, size.x - m.x);
@@ -20,7 +22,10 @@ void fragment() {
 	c = mix(c, mix(vec3(0.55, 0.12, 1.0), vec3(0.80, 0.55, 1.0), on), iron);
 	float a = rim * 0.95 + (0.16 + 0.20 * chev) * (0.6 + on) ;
 	c = mix(c, paint.rgb * mix(0.9, 1.5, on), 0.45);
-	if (hit > 0.0) { float lick = 0.5 + 0.5 * sin(m.y * 5.0 + clock * 26.0 + sin(m.x * 6.0 + clock * 11.0)); c = mix(paint.rgb, mix(paint.rgb, vec3(1.0, 0.9, 0.6), 0.6), lick * hit); a = hit * (0.75 + 0.25 * lick); }
+	if (hit > 0.0) { float lick = n_(m * vec2(2.2, 1.5) + vec2(0.0, clock * 3.0)) * 0.6 + n_(m * vec2(5.0, 3.2) - vec2(clock, clock * 5.0)) * 0.4;
+		float edge = smoothstep(0.0, 0.34, side + 0.16 * lick - 0.05);
+		c = mix(paint.rgb * 0.55, mix(paint.rgb, vec3(1.0, 0.92, 0.66), 0.75), smoothstep(0.35, 0.72, lick));
+		a = hit * edge * (0.55 + 0.45 * smoothstep(0.25, 0.65, lick)); }
 	ALBEDO = c;
 	ALPHA = clamp(a, 0.0, 0.95) * smoothstep(0.0, 0.06, UV.y) * smoothstep(1.0, 0.95, UV.y);
 	if (ball > 0.5) {

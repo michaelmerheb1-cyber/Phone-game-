@@ -51,6 +51,8 @@ func _go() -> void:
 			g.step(1.0 / 60.0)
 			if a.has("log") and g.events.any(func(e): return e[0] in ["gust", "relight"]): print("GUST ", g.t)
 			if g.phase == "dead": g.revive()
+			if a.has("jump") and steps == 0: g.t = g.length - float(a.jump); g.dist = g.t * Sim.WALK
+			if a.has("kill") and g.boss >= 0 and t > float(a.kill): g.mhp[g.boss] = 1.0; g.mstun[g.boss] = 0.0
 			steps += 1
 			t += 1.0 / 60.0
 			main.audio.tick(1.0 / 60.0, 0, true)

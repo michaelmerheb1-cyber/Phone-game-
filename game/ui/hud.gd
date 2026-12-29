@@ -84,7 +84,7 @@ func _teach() -> void:
 	if lesson == 0 and sim.t > 0.2: lesson = 1; say("", "Drag to walk. Pick by walking through a banner", 3.4)
 	elif lesson == 1 and sim.bell >= 1.0 and sim.t > 5.0: lesson = 2; say("", "Tap when the ring closes on the bell", 5.0)
 	elif lesson == 2 and sim.t > 17.0: lesson = 3; say("", "Their number is what it costs to block them", 3.6)
-	elif lesson == 3 and sim.t > 30.0: lesson = 9; say("", "Boxes over their heads show what a kill gives you", 3.6)
+	elif lesson == 3 and sim.t > 30.0: lesson = 9; say("", "The box they carry is yours when they fall", 3.6)
 
 
 ## One short shout over the hero, where nothing else is written.

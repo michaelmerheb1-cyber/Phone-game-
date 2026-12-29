@@ -102,6 +102,7 @@ class Crowd:
 		mat.set_shader_parameter("bones", model.bones)
 		mat.set_shader_parameter("skin", skin)
 		mat.set_shader_parameter("tall", tall)
+		mat.set_shader_parameter("dye", float(model.head.get("dye", 0.0)))
 		mat.set_shader_parameter("calm", 0.72 if tall > 1.3 else 0.12)
 		mat.set_shader_parameter("deep", float(model.head.get("deep", {1.8: 0.85, 3.4: 0.8, 2.6: 0.3, 2.4: 0.3}.get(tall, 0.0))))
 		node.material_override = mat
@@ -295,11 +296,11 @@ func _make_crowds() -> void:
 	for d in DB.monsters:
 		var name: String = d.id if Model.exists(d.id) else d.model
 		if not crowds.has(name):
-			var c := Crowd.new(name, Sim.MAX_M + 170 if name == "cinderling" else 40, d.tall)
+			var c := Crowd.new(name, Sim.MAX_M + 170 if name == "cinderling" or name == d.id and d.get("part", "") in ["crowd", "helper"] else 40, d.tall)
 			add_child(c.near)
 			add_child(c.far)
 			crowds[name] = c
-			if name != "cinderling": c.split = -22.0
+			if name != "cinderling" and d.get("part", "") not in ["crowd", "helper"]: c.split = -22.0
 		kinds.append([crowds[name], Color(Color(d.tint), 0.85) if d.has("tint") and name != d.id else Color(1, 1, 1, 0), d.tall])
 
 
@@ -1090,8 +1091,8 @@ func _draw_boss(dt: float) -> void:
 			boss.pose("idle", beat * 0.25, Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(0, 0, z)))
 	elif _boss_t >= 0.0:
 		_boss_t += dt
-		var sink := clampf(_boss_t - 0.5, 0.0, 2.0)      # his legs give way, he drops to the floor and goes under in his own heap
-		boss.pose("die", minf(1.0, _boss_t / 1.6), Transform3D(Basis(Vector3.RIGHT, 0.10 * sink) * Basis.from_scale(Vector3(1.0 + 0.10 * sink, 1.0 - 0.16 * sink, 1.0 + 0.10 * sink) * BIG), Vector3(_boss_x + 0.06 * sin(clock * 60.0) * minf(1.0, sink), -0.35 * minf(1.0, _boss_t * 2.0) - sink * sink * 1.1 - maxf(0.0, _boss_t - 1.7) * 7.0, -15.0)))
+		boss._mix = minf(1.0, boss._mix + dt * 6.0)
+		boss.pose("die", minf(1.0, _boss_t / 2.2), Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(_boss_x, -maxf(0.0, _boss_t - 1.9) * 4.0, -15.0)))      # he hits the floor at 1.65
 		if int(_boss_t * 12.0) != int((_boss_t - dt) * 12.0) and _boss_t < 2.0:
 			var p := Vector3(_boss_x + randf_range(-1.8, 1.8), randf_range(0.6, 5.0), -13.8)
 			burst(p, 2.6, randi() % 2)
@@ -1210,12 +1211,13 @@ func _draw_things(_dt: float) -> void:
 		m.position = Vector3((l + r) * 0.5, 0.06, 0.1 if long < 4.0 else -5.6)
 		m.scale = Vector3(r - l, 1, long)
 		m.material_override.set_shader_parameter("size", Vector2(r - l, long))
-		m.material_override.set_shader_parameter("ball", 1.0 if ball else 0.0)
+		m.material_override.set_shader_parameter("ball", 1.0 if ball or z.kind == "clapper" else 0.0)
 		m.material_override.set_shader_parameter("paint", Color(DB.hall[sim.hall_id].hot))
 		m.material_override.set_shader_parameter("fill", 1.0 - z.t / z.m if z.t > 0.0 else 1.0)
 		m.material_override.set_shader_parameter("iron", 1.0 if z.get("iron", false) else 0.0)
 		m.material_override.set_shader_parameter("hit", 0.0 if z.t > 0.0 else clampf(z.done * 2.8, 0.0, 1.0))
 	_falling()
+	_standing()
 	# things to pick up
 	var seen := {}
 	for d in sim.drops:
@@ -1234,15 +1236,53 @@ func _draw_things(_dt: float) -> void:
 
 ## What hangs over a marked spot comes down on it: wax, ice, coins, or the clapper of the great bell.
 var _heavy: Array = []
+var _props := {}
+var _thorns: MultiMeshInstance3D      ## what stays standing in a lane after the blow: walls of ice, roots
+
+
+func _standing() -> void:
+	var what: String = {"warden": "ice", "gardeners": "roots"}.get(sim.boss_def.get("id", ""), "") if sim.boss >= 0 else ""
+	if _thorns == null:
+		_thorns = MultiMeshInstance3D.new()
+		_thorns.multimesh = MultiMesh.new()
+		_thorns.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		_thorns.multimesh.instance_count = 0
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://view/brass.gdshader")
+		mat.set_shader_parameter("painted", 1.0)
+		_thorns.material_override = mat
+		_thorns.custom_aabb = AABB(Vector3(-20, -5, -40), Vector3(40, 20, 60))
+		add_child(_thorns)
+	var mm := _thorns.multimesh
+	var k := 0
+	if what != "":
+		if not _props.has(what): _props[what] = Props.make(what)
+		if mm.mesh != _props[what]:
+			mm.instance_count = 0
+			mm.mesh = _props[what]
+			mm.instance_count = 60
+		for z in sim.zones:
+			if z.kind != "lane" or z.stay <= 0.0 or z.wait > 0.0 or z.t > 0.0: continue
+			var up := smoothstep(0.0, 0.16, z.stay - maxf(0.0, z.done)) * smoothstep(0.0, 0.10, z.age)
+			for q in 9:
+				if k >= 60: break
+				var h := fposmod(sin(q * 12.9 + z.x * 7.0) * 43.7, 1.0)
+				var tall := (0.85 + 0.55 * h) * up
+				var at := Vector3(z.x + (h - 0.5) * z.w * 0.35, 0.5 * tall * (1.35 if what == "ice" else 1.9) - 0.05, 0.9 - q * 1.45)
+				mm.set_instance_transform(k, Transform3D(Basis.from_euler(Vector3(PI if what == "ice" else 0.0, h * 6.0, (h - 0.5) * 0.3)).scaled(Vector3(z.w * 0.62, tall * 1.35, z.w * 0.62) if what == "ice" else Vector3(z.w * 0.95, tall * 1.9, z.w * 0.95)), at))
+				k += 1
+	mm.visible_instance_count = k
+	_thorns.visible = k > 0
+
 
 
 func _falling() -> void:
 	var need := sim.zones.filter(func(z): return z.wait <= 0.0 and z.kind in ["drop", "clapper"] and (z.t > 0.0 or z.kind == "clapper"))
 	while _heavy.size() < need.size():
 		var m := MeshInstance3D.new()
-		m.mesh = _rock()
 		var mat := ShaderMaterial.new()
 		mat.shader = preload("res://view/brass.gdshader")
+		mat.set_shader_parameter("painted", 1.0)
 		m.material_override = mat
 		m.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40))
 		add_child(m)
@@ -1252,17 +1292,18 @@ func _falling() -> void:
 		m.visible = i < need.size()
 		if not m.visible: continue
 		var z: Dictionary = need[i]
-		m.material_override.set_shader_parameter("color", {"warden": Color("#a8dcff"), "paymaster": Color("#ffc23a"), "silence": Color("#c8ccd8"), "candlemaker": Color("#ffa040")}.get(sim.boss_def.get("id", ""), Color("#9a8a7a")))
-		m.material_override.set_shader_parameter("glow", 0.25)
+		var what: String = "clapper" if z.kind == "clapper" else {"warden": "ice", "paymaster": "sack", "gardeners": "pot"}.get(sim.boss_def.get("id", ""), "wax")
+		if not _props.has(what): _props[what] = Props.make(what)
+		m.mesh = _props[what]
 		if z.kind == "clapper":
 			var a: float = z.x / 9.0
 			m.position = Vector3(z.x, 1.3 + (9.0 * maxf(0.0, z.t / z.m) if z.t > 0.0 else absf(z.x) * 0.35), 0.1)
 			m.rotation = Vector3(0, 0, a)
-			m.scale = Vector3(2.0, 2.6, 2.0)
+			m.scale = Vector3.ONE * 2.1
 		else:
 			m.position = Vector3(z.x, 0.5 + 13.0 * pow(z.t / z.m, 0.7), 0.1)
-			m.rotation = Vector3(clock * 3.0, clock * 2.0, i)
-			m.scale = Vector3.ONE * z.w * 1.1
+			m.rotation = Vector3(0.35 * sin(clock * 4.0 + i * 2.0), i * 1.3 + clock * 0.8, 0.30 * cos(clock * 3.3 + i))
+			m.scale = Vector3.ONE * z.w * 1.15
 
 
 var _pick := {}
@@ -1333,9 +1374,9 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		var many: Array = []      # [words, size, height]
 		if g.kind == "gem":
 			var but: String = info.text
-			many = [[info.sign[0], 200 if info.sign[0].length() < 4 else 168, 2.0], [info.sign[1], 104, 1.06 if but != "" else 0.78]]
-			if but != "": many.append([but, 84 if but.length() < 14 else 74, 0.42])      # the catch, on a line of its own, in yellow
-		elif g.kind == "surge" and not o.has("do"): many = [[info.title, 230, 1.95], ["gun power", 88, 0.95], ["for %s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), 66, 0.38]]
+			many = [[info.sign[0], 200 if info.sign[0].length() < 4 else 168, 2.06], [info.sign[1], 104, 1.12 if but != "" else 0.78]]
+			if but != "": many.append([but, 84 if but.length() < 14 else 74, 0.50])      # the catch, on a line of its own, in yellow
+		elif g.kind == "surge" and not o.has("do"): many = [[info.title, 230, 1.95], ["gun power", 88, 0.95], ["for %s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), 74, 0.48]]
 		elif g.kind == "surge": many = [[info.get("sign", info.title), 120, 1.6]]
 		else: many = [[info.title, 88 if info.title.length() < 11 else 74, 0.62]]
 		for q in many:
