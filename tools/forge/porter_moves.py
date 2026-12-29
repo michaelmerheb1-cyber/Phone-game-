@@ -10,6 +10,11 @@ def beats(t, slow=0):
     return key(t, (0, 0.), (.32, 1.), (a, 1.05), (z - .01, 0.)), key(t, (a - .01, 0.), (z, 1.), (z + .10, 1.), (1, .48)), math.sin(math.pi * np.clip((t - z) / .16, 0, 1))
 BALL, HEEL = np.array([0, -116., -66]), np.array([0, 44., -66])
 class Porter(Two):
+    def sway(s, t):
+        """Knees bend on the beat, hips go out one way, what he carries sails over to the other."""
+        b = t * 4; a = math.pi * b; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); dip = snap(b, .30)
+        p = s.base(z=-.045 * dip - .01, x=(-.01 if s.shield else -.035) * side, lean=1 + 3 * dip, roll=(11 if s.shield else -8) * side, yaw=14 * side, sq=.05 * dip); p["head"] = R(-7 + 6 * dip, 15 * side, -6 * side)
+        tl, tr = max(0, -C(a)), max(0, C(a)); s.feet(p, (.015, 0, .035 * tl ** 2), (-.015, 0, .035 * tr ** 2), (0, 0), (8, -8)); return s._x(p, "sway", t)
     shield = slow = False
     def feet(s, p, l, r, pit=(0, 0), yaw=(0, 0)):
         """Hip, knee and ankle under the robe. A lifted heel turns about the ball of the foot, a landing one about the heel, so what touches the floor stays where it is."""
@@ -45,9 +50,11 @@ def clips(rig, kind, D):
             rx, ry, sz = 7.5 * C(2 * TAU * t - 1.7), -5 * S(TAU * t - .5), .012 * C(2 * TAU * t - 1.2); spin, clap = 360 * t, 0
             if kind == "ringer": spin = 13 * S(TAU * t - .5); clap = 16 * S(TAU * t - 1.5)
         elif n == "sway":
-            s_ = math.tanh(2.2 * C(math.pi * b)) / .976; up = 1 - snap(b, .3); sx, sz, ry = .07 * s_, .05 + .05 * up, 17 * s_; spin, clap = 360 * t, 0
+            s_ = math.tanh(2.2 * C(math.pi * b)) / .976; up = 1 - snap(b, .3); lt = C(math.pi * b - .6); sx, sz, ry = .19 * s_, .045 + .085 * up, 24 * s_ + 14 * lt; spin, clap = 360 * t, 0      # high from side to side over his head, tipping over late
+            if kind == "smith": sx, sz, rx, ry = .10 * s_, .03 + .17 * up, -14 * up + 6, 12 * s_ + 22 * lt      # pumped at the roof
+            if kind == "plater": sx, sz, rx, rz, ry = .12 * s_, .02 + .17 * up, -10 * up, 14 * lt, 14 * s_      # held up for all to see
             if kind == "ringer": spin, clap = 26 * S(math.pi * b + .5), 30 * S(math.pi * b - .6)
-            if kind in ("plater", "smith"): sz += .06
+            if kind in ("plater", "smith"): sz += .02
         elif n == "pull":
             q = (t * 2) % 1; k = snap(q, .24); sg = 1 if t < .5 else -1; sz, ry, sx, rz = .11 * k - .02, 9 * k * sg, .03 * k * sg, 12 * k * sg; spin = 360 * t if kind != "ringer" else 22 * S(TAU * t); clap = 26 * S(TAU * t - 1)
         elif n == "star":

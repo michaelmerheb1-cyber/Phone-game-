@@ -136,13 +136,13 @@ def keyp(a, d, y=0):
 keys = [keyp(a, d, y) for a, d, y in zip(KA, KD, (3, -7, 1))]
 
 # ---- skirt and legs
-NU = 48; NT = np.array([0, 3, 7, 10, 14, 17, 21, 24, 27, 31, 34, 38, 41, 45, 48]); NL = rng.uniform(30, 50, len(NT) - 1)
+NU = 48; NT = np.array([0, 3, 7, 10, 14, 17, 21, 24, 27, 31, 34, 38, 41, 45, 48]); NL = rng.uniform(34, 56, len(NT) - 1)
 def hemf(a):
-    a = np.asarray(a, float); f = 40 * np.exp(-(np.abs((a - F + math.pi) % math.tau - math.pi) / .50) ** 2); u = ((a + math.pi * 1.5) / math.tau * NU) % NU; k = np.clip(np.searchsorted(NT, u, side="right") - 1, 0, len(NL) - 1); q = (u - NT[k]) / (NT[k + 1] - NT[k]); return f + NL[k] * np.clip(np.minimum(q, 1 - q) / .22, 0, 1) ** .7 * (1 + .12 * np.sin(q * 7 + k))
-FD = lambda a, z: (.026 * np.sin(a * 7 + .6) + .008 * np.sin(a * 13)) * smooth(372, 210, z)
-SR = [(206, -184, 184, -112, 134), (280, -164, 164, -110, 122), (340, -130, 130, -102, 106), (376, -124, 124, -102, 102)]
+    a = np.asarray(a, float); f = 16 * np.exp(-(np.abs((a - F + math.pi) % math.tau - math.pi) / .50) ** 2); u = ((a + math.pi * 1.5) / math.tau * NU) % NU; k = np.clip(np.searchsorted(NT, u, side="right") - 1, 0, len(NL) - 1); q = (u - NT[k]) / (NT[k + 1] - NT[k]); return f + NL[k] * np.clip(np.minimum(q, 1 - q) / .22, 0, 1) ** .7 * (1 + .12 * np.sin(q * 7 + k))
+FD = lambda a, z: (.026 * np.sin(a * 7 + .6) + .008 * np.sin(a * 13)) * smooth(372, 240, z)
+SR = [(266, -170, 170, -111, 126), (306, -164, 164, -110, 122), (340, -130, 130, -102, 106), (376, -124, 124, -102, 102)]
 skirt = drape(SR, hemf, NU, 5, 9, folds=FD, hi_n=(900, 240)); under = turned([(118, 340), (128, 230), (0, 226)], 0, (0, 8, 0), seg=16, squash=(1, .72), arc=0)
-G0 = [(58, 40, 188, -66, 104), (90, 36, 178, -62, 104), (130, 32, 172, -58, 102), (180, 36, 162, -56, 98), (230, 40, 150, -48, 88), (262, 52, 146, -30, 74)]; leg = bodyform(G0, seg=18, lo_rows=7, hseg=320, n=2.4)
+G0 = [(58, 34, 194, -72, 110), (90, 30, 186, -70, 110), (118, 27, 180, -68, 110), (136, 27, 178, -67, 109), (150, 37, 165, -56, 98), (200, 38, 160, -55, 96), (230, 40, 150, -48, 88), (262, 52, 146, -30, 74)]; leg = bodyform(G0, seg=18, lo_rows=7, hseg=320, n=2.4)
 toe = clay(Clay(10).ball((116, -52, 46), (80, 74, 46)).ball((116, 20, 40), (80, 86, 34)), 280, 2.6, 1)
 sole = bodyform([(0, 24, 206, -130, 114, 3.0), (5, 19, 211, -136, 120, 3.0), (20, 19, 211, -136, 120, 3.0), (36, 20, 210, -135, 119, 3.0), (43, 26, 204, -129, 113, 3.0)], seg=26, n=3.0, hseg=560)
 heel = bodyform([(40, 28, 202, -14, 114, 3.0), (46, 24, 206, -18, 118, 3.0), (72, 25, 202, -16, 116, 3.0), (80, 32, 194, -8, 108, 3.0)], seg=20, n=3.0, hseg=460)
@@ -151,12 +151,11 @@ def anklestrap():
     for q in a:
         fr = .5 - .5 * math.sin(q); z = 62 + 50 * smooth(.30, .95, fr) + 8 * math.cos(q); p, n = on(leg, max(z, 60), q, 3); p[1] -= 14 * smooth(.5, 1, fr) * (1 - (z - 62) / 90); P.append(p)
     c = np.array([106, 20, 40.]); return sweep(np.array(P), [(-13, -7), (13, -7), (13, 7), (-13, 7)], 4, lambda p: unit((p - c) * [1, 1, .6]), closed=True, lo=24, arc=1)
-def bootfrost():
-    c = Clay(6)
-    P = []
-    for q in np.linspace(-3.0, -.05, 15): fr = .5 - .5 * math.sin(q); z = 62 + 50 * smooth(.30, .95, fr) + 8 * math.cos(q) + 12; p, n = on(leg, max(z, 60), q, 2); p[1] -= 12 * smooth(.5, 1, fr) * .5; P.append(p)
-    snow(c, P, 5, 11)
-    return clay(c, 230, 2.2, 1)
+def bootfrost():      # the frozen cuff of the boot
+    c = Clay(7); A = np.linspace(-math.pi, math.pi, 22, endpoint=False); snow(c, [on(leg, 134 + 5 * math.sin(3 * a), a, 5)[0] for a in A], 13, 20, closed=True)
+    for i, a in enumerate(A):
+        if i % 2: icicle(c, on(leg, 128, a, 13)[0], (26, 44, 20, 36, 30)[i // 2 % 5], 7, 5)
+    return clay(c, 230, 2.4, 1)
 AS, BF = anklestrap(), bootfrost()
 
 
@@ -173,7 +172,7 @@ parts = [Part("head", head, "ice", "head", 1.55), Part("shards", shards, "ice", 
 
 
 # ---- paint
-ICE = [(16, 62, 130), (40, 126, 204), (84, 178, 236), (184, 234, 253)]
+ICE = [(10, 38, 96), (24, 84, 164), (52, 134, 206), (156, 220, 250)]
 def ice(t, size=62, tones=ICE, vein=1.0, facet=0.0, k0=0.0):
     """Deep glassy ice: dark in the hollows, soft light round every crack, pale worn edges."""
     d1, d2, idn = cells(t.p, size, 11, .90, .12); e2, e3, id2 = cells(t.p, size * .55, 23, .95, .16); big = noise(t.p, 70, 3, 2); wob = noise(t.p, 30, 7, 2); f = np.clip(rel(t.fine, 95), -1, 1); b = np.clip(rel(t.broad, 92), -1, 1)
@@ -181,8 +180,8 @@ def ice(t, size=62, tones=ICE, vein=1.0, facet=0.0, k0=0.0):
     if facet: q = np.round(n * 6) @ np.array([12.99, 78.23, 37.72]); h = np.modf(np.sin(q) * 4375.5)[0]
     v = .10 + k0 + .56 * sun(n) ** 1.2 + .34 * (big - .5) + .16 * (idn - .5) + .07 * (id2 - .5) + facet * h; v = v * (.36 + .64 * smooth(.10, .95, t.ao)); c = ramp(v, *zip((0, .30, .58, 1.0), tones)).astype(float)
     on1 = (.35 + .65 * smooth(.36, .62, wob)) * vein; halo = smooth(.34, .0, d2) ** 1.5 * on1; line = smooth(.075, .012, d2) * on1; thin = smooth(.06, .008, e3) * smooth(.56, .76, noise(t.p, 44, 9, 2)) * vein
-    lit_ = (.55 + .45 * sun(n)) * (.35 + .65 * smooth(.15, .8, t.ao)); c = mix(c, np.array([104, 200, 246.]), halo * .72 * lit_); c = mix(c, np.array([196, 241, 255.]), line * .72 * lit_); c = mix(c, np.array([160, 226, 252.]), thin * .38 * lit_)
-    c = mix(c, np.array([10, 44, 104.]), np.clip(smooth(.25, .95, -f) * .60 + smooth(.40, .10, t.near) * .55, 0, 1)); e = smooth(.30, .85, np.maximum(f, b * .55) + .16 * (noise(t.p, 14, 5, 2) - .5)) * smooth(.25, .65, t.ao); c = mix(c, np.array([214, 246, 255.]), e * .62)
+    lit_ = (.55 + .45 * sun(n)) * (.35 + .65 * smooth(.15, .8, t.ao)); c = mix(c, np.array([104, 200, 246.]), halo * .50 * lit_); c = mix(c, np.array([196, 241, 255.]), line * .72 * lit_); c = mix(c, np.array([160, 226, 252.]), thin * .38 * lit_)
+    c = mix(c, np.array([10, 44, 104.]), np.clip(smooth(.25, .95, -f) * .60 + smooth(.40, .10, t.near) * .55, 0, 1)); e = smooth(.30, .85, np.maximum(f, b * .55) + .16 * (noise(t.p, 14, 5, 2) - .5)) * smooth(.25, .65, t.ao); c = mix(c, np.array([220, 248, 255.]), e * .80)
     s = shine(n, 26) * smooth(.4, .8, t.ao); c = c + s[:, None] * np.array([70, 74, 70.]); return c, (lambda p: 2.4 * noise(p, 40, 31, 1)), np.clip((.72 + .2 * (big - .5)) * smooth(.15, .6, t.ao), 0, 1), np.clip(.20 * line + .05 * halo, 0, 1) * lit_, 0 * v
 def frost(t):
     g = noise(t.p, 7, 3, 2); big = noise(t.p, 24, 4, 2); v = .16 + .66 * sun(t.n) ** 1.1 + .22 * (g - .5) + .16 * (big - .5); v = v * (.45 + .55 * smooth(.10, .9, t.ao)); c = ramp(v, (0, (70, 128, 186)), (.30, (138, 194, 230)), (.58, (206, 234, 248)), (.90, (250, 254, 255))).astype(float); return c, (lambda p: 1.6 * noise(p, 8, 3, 1)), .25 + 0 * v, 0 * v, 0 * v
@@ -196,14 +195,15 @@ def cast(fn, size=52, crack=1.0):
         c, h, g, e, m = fn(t); d1, d2, idn = cells(t.p, size * .5, 51, .9, .2); a1, a2, i2 = cells(t.p, size * 1.5, 52, .95, .35); on_ = smooth(.60, .74, noise(t.p, 50, 53, 2)) * crack; c = c * (.90 + .20 * idn)[:, None]; c = mix(c, c * 1.22 + 12, smooth(.12, .03, d2) * .35)
         c = mix(c, np.array([250, 176, 84.]), smooth(.055, .035, a2) * on_ * .55); c = mix(c, c * .28, smooth(.026, .010, a2) * on_ * .9); k = smooth(.70, .78, noise(t.p, 9, 54, 2)) * smooth(.15, .6, np.clip(rel(t.fine, 95), -1, 1)); c = mix(c, c * .45, k * .6); r_ = smooth(.30, .80, np.clip(rel(t.fine, 93), -1, 1) + .25 * (noise(t.p, 16, 55, 2) - .5)) * smooth(.35, .75, t.ao); return mix(c, np.array([255, 196, 104.]) * (.55 + .5 * sun(t.n))[:, None], r_ * .78), h, g, e, m
     return f
-BRZ = lambda t: iron(t, [(38, 15, 6), (102, 48, 18), (168, 88, 32), (234, 146, 66)], (255, 206, 112), (24, 9, 4), plate=60, gloss=.95, rust=.20); BRS = lambda t: iron(t, [(60, 23, 5), (146, 69, 18), (208, 112, 36), (252, 172, 76)], (255, 206, 106), (36, 13, 4), plate=60, gloss=1.15, rust=.12)
+BRZ = lambda t: iron(t, [(38, 15, 6), (102, 48, 18), (168, 88, 32), (234, 146, 66)], (255, 206, 112), (24, 9, 4), plate=60, gloss=.95, rust=.20); BRS = lambda t: iron(t, [(84, 34, 5), (186, 96, 18), (240, 150, 40), (255, 208, 96)], (255, 206, 106), (36, 13, 4), plate=60, gloss=1.15, rust=.12)
 BRZ, BRS = cast(BRZ), cast(BRS, 40, .25)
 CL = lambda t: heavy(t, [(17, 14, 30), (40, 35, 62), (64, 58, 92), (92, 86, 124)], (116, 112, 152), (9, 7, 18), fuzz=.03)
 def up(z0, z1, a=.45, b=.95): return lambda t: smooth(a, b, t.n[:, 2]) * smooth(z0, z1, t.p[:, 2]) * .95
 def bodyp(t):
     c = ice(t, 66); d = CL(t); x, y, z = np.abs(t.p[:, 0]), t.p[:, 1], t.p[:, 2]; k = smooth(-3, 3, z - (594 - .10 * x + 10 * (noise(t.p, 40, 2, 1) - .5))); r = [mix(c[0], d[0], k), c[1], c[2] * (1 - k) + d[2] * k, c[3] * (1 - k), c[4]]; r[0] = r[0] * (1 - .45 * smooth(14, 0, np.abs(z - 594 + .10 * x - 4)) * (1 - k))[:, None]; return tuple(r)
 def skirtp(t):
-    c, h, g, e, m = CL(t); a = np.arctan2(t.p[:, 1] - 8, t.p[:, 0]); zb = SR[0][0] - hemf(a); q = t.p[:, 2] - zb; w = smooth(34, 0, q) * .85 + smooth(70, 30, q) * .7 * (noise(t.p * [1, 1, .5], 13, 8, 3) - .5); k = smooth(.42, .72, w); c = mix(c, np.array([112, 124, 168.]), smooth(.15, .5, w) * .45); c = mix(c, frost(t)[0] * .92, k * .85); return c, h, g, e, m
+    """Heavy near-black cloth, stiff with white ice along the torn hem."""
+    c, h, g, e, m = heavy(t, [(6, 6, 16), (15, 15, 34), (27, 27, 54), (54, 56, 92)], (92, 98, 140), (3, 3, 9), fuzz=.03); a = np.arctan2(t.p[:, 1] - 8, t.p[:, 0]); zb = SR[0][0] - hemf(a); q = t.p[:, 2] - zb; w = smooth(40, 10, q) + smooth(74, 26, q) * .75 * (noise(t.p * [1, 1, .4], 13, 8, 3) - .35); k = smooth(.40, .60, w); c = mix(c, np.array([70, 96, 160.]), smooth(.12, .42, w) * .55); return mix(c, frost(t)[0], k), h, g * (1 - k), e, m
 def eyep(t): d = np.hypot(np.abs(t.p[:, 0]) - 37, t.p[:, 2] - 714) / 7; return ramp(d, (0, (240, 255, 255)), (.6, (190, 248, 255)), (1, (90, 200, 250))).astype(float), None, 0 * d, 1 + 0 * d, 0 * d
 RH, RS = ridge([skull, nose], 3.6), ridge([top, side, flip(side), ear, flip(ear)], 3.6)
 def cut_(t, R_, vein, k0):
@@ -212,9 +212,16 @@ def shardp(t):
     c, h, g, e, m = cut_(t, RS, .35, .16); k = smooth(735, 815, t.p[:, 2]); return mix(c, np.array([186, 232, 252.]), k * .34), h, g, e, m
 def headp(t):
     c, h, g, e, m = cut_(t, RH, .45, .13); x, z = np.abs(t.p[:, 0]), t.p[:, 2]; fr = smooth(-40, -70, t.p[:, 1]); k = smooth(1, .45, np.hypot((x - 38) / 25, (z - 714) / 13)) * fr; c = mix(c, np.array([18, 72, 142.]), k * .62); k = smooth(4.5, 1, onface(t.p, MOUTH)) * fr; c = mix(c, np.array([10, 46, 108.]), k * .85); c = mix(c, np.array([176, 232, 254.]), smooth(4, 1, np.abs(onface(t.p, MOUTH) - 7.5)) * fr * .45); return c, h, g, e * (1 - k), m
-DEEP = lambda t: ice(t, 50, [(6, 26, 66), (16, 62, 126), (34, 108, 184), (80, 170, 226)], .7); PALE = lambda t: ice(t, 40, [(60, 128, 186), (112, 184, 226), (170, 222, 246), (232, 250, 255)], .4)
+def LAMP(t):
+    """A small stolen flame burns behind the bars of each arm."""
+    q = t.p * [np.sign(t.p[:, 0].mean()), 1, 1]; o = TW @ (np.array([CX - 12., CY, CZ]) - TC) + TC + [0, -4, 0]; d = np.hypot(np.linalg.norm(q[:, :2] - o[:2], axis=1) / 44, (q[:, 2] - o[2]) / 74); d = d + .22 * (noise(t.p, 22, 5, 2) - .5); c = ramp(np.clip(d, 0, 1.1), (0, (255, 240, 170)), (.35, (255, 188, 66)), (.7, (232, 104, 22)), (1.05, (120, 40, 12))).astype(float); return c, None, 0 * d, .78 - .30 * smooth(.4, 1.0, d), 0 * d
+PALE = lambda t: ice(t, 40, [(60, 128, 186), (112, 184, 226), (170, 222, 246), (232, 250, 255)], .4)
+def bootp(t):
+    """Black hide, frozen: white where snow lies on it, pale scuffed edges."""
+    c, h, g, e, m = heavy(t, [(10, 10, 24), (24, 26, 52), (42, 48, 86), (84, 98, 146)], (120, 140, 184), (4, 4, 10), fuzz=.03); f = np.clip(rel(t.fine, 95), 0, 1); c = mix(c, np.array([150, 186, 224.]), smooth(.3, .9, f) * .55); w = smooth(.50, .95, t.n[:, 2]) * .95 + .55 * (noise(t.p, 20, 41, 3) - .5); return mix(c, frost(t)[0], smooth(.44, .62, w)), h, g, e, m
+def legp(t): a, b = ice(t, 64), bootp(t); k = smooth(130, 138, t.p[:, 2]); return (*(b[0] + (a[0] - b[0]) * k[:, None],), a[1], b[2] + (a[2] - b[2]) * k, a[3] * k, a[4])
 DARK = lambda t: heavy(t, [(8, 7, 14), (14, 12, 24), (20, 18, 34), (28, 26, 46)])
 GF = frosted(BRZ, lambda t: smooth(.55, 1.0, t.n[:, 2]) * smooth(60, 160, np.abs(t.p[:, 0])) * .92); RF = frosted(BRS, lambda t: smooth(.55, 1.0, t.n[:, 2]) * .74)
 PAINT = {"head": headp, "shards": shardp, "eyes": eyep, "brows": frost, "body": bodyp, "belt": frosted(BRZ, lambda t: smooth(.3, .9, t.n[:, 2]) * .5), "rimb": BRZ, "studs": BRS, "clasp": BRS, "link": BRS, "straps": BRZ, "ring": BRS, "keya": BRS, "keyb": BRS, "keyc": BRS, "skirt": skirtp, "under": DARK}
-for s in "lr": PAINT.update({"guard_" + s: GF, "rim_" + s: RF, "upper_" + s: lambda t: ice(t, 60), "fore_" + s: lambda t: ice(t, 60), "cuff_" + s: frosted(BRZ, lambda t: smooth(.4, .95, t.n[:, 2]) * .9), "cf_" + s: frost, "wrist_" + s: PALE, "wf_" + s: frost, "hand_" + s: lambda t: ice(t, 48, k0=.04), "cage_" + s: frosted(BRZ, lambda t: smooth(.4, .95, t.n[:, 2]) * .8), "cstud_" + s: BRS, "pane_" + s: DEEP, "bars_" + s: PALE, "cg_" + s: frost, "leg_" + s: lambda t: ice(t, 64), "toe_" + s: lambda t: ice(t, 54, k0=.05), "sole_" + s: frosted(BRZ, lambda t: np.maximum(smooth(.35, .9, t.n[:, 2]), smooth(36, 44, t.p[:, 2]) * .62)), "heel_" + s: frosted(BRZ, lambda t: smooth(.5, 1, t.n[:, 2]) * .8), "as_" + s: frosted(BRZ, lambda t: smooth(.3, .95, t.n[:, 2]) * .8), "bf_" + s: frost})
+for s in "lr": PAINT.update({"guard_" + s: GF, "rim_" + s: RF, "upper_" + s: lambda t: ice(t, 60), "fore_" + s: lambda t: ice(t, 60), "cuff_" + s: frosted(BRZ, lambda t: smooth(.4, .95, t.n[:, 2]) * .9), "cf_" + s: frost, "wrist_" + s: PALE, "wf_" + s: frost, "hand_" + s: lambda t: ice(t, 48, k0=.04), "cage_" + s: frosted(BRZ, lambda t: smooth(.4, .95, t.n[:, 2]) * .8), "cstud_" + s: BRS, "pane_" + s: LAMP, "bars_" + s: BRS, "cg_" + s: frost, "leg_" + s: legp, "toe_" + s: bootp, "sole_" + s: frosted(BRZ, lambda t: np.maximum(smooth(.35, .9, t.n[:, 2]), smooth(36, 44, t.p[:, 2]) * .62)), "heel_" + s: frosted(BRZ, lambda t: smooth(.5, 1, t.n[:, 2]) * .8), "as_" + s: frosted(BRZ, lambda t: smooth(.3, .95, t.n[:, 2]) * .8), "bf_" + s: frost})
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 300)), ("head", 1, (0, 0, 632)), ("arm_l", 1, (138, 14, 600)), ("fore_l", 3, (168, 14, 500)), ("arm_r", 1, (-138, 14, 600)), ("fore_r", 5, (-168, 14, 500)), ("leg_l", 0, (102, 16, 226)), ("leg_r", 0, (-102, 16, 226)), ("skirt", 1, (0, -90, 372)), ("skirt_b", 1, (0, 96, 372)), ("ring", 1, (0, RY + 10, 402)), ("key_a", 11, tuple(KA[0])), ("key_b", 11, tuple(KA[1])), ("key_c", 11, tuple(KA[2])), ("fing_l", 4, (196, 0, 258)), ("fing_r", 6, (-196, 0, 258))]

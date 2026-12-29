@@ -20,8 +20,10 @@ class Chest(Two):
         """Four beats: a heap of gold with a shut chest in it. Once it peeps."""
         b = t * 4; br = S(TAU * t); pk = key(b % 4, (2.0, 0.), (2.25, 1.), (2.9, 1.), (3.05, 0.)); p = {"root": (np.eye(3), np.array([0, 0, -.158]) * s.H), "body": (R(0, 0, 7 * pk * S((b - 2.25) * 4.5)), np.zeros(3), (1.03 - .006 * br, 1.03 - .006 * br, .97 + .010 * br)), "coat": (np.eye(3), np.zeros(3), (1.05, 1.05, 1))}; s.mouth(p, 1 - .42 * pk); return s.fin(p, "hide", t, (0, 0, -.02), (0, 0, -.02))
     def sway(s, t):
-        b = t * 4; a = math.pi * b; side = math.tanh(2.2 * C(a)) / math.tanh(2.2); dip = snap(b, .30); p = s.base(z=-.045 * dip, x=.055 * side, lean=-3 + 5 * dip, roll=13 * side, yaw=8 * side, sq=.07 * dip); s.mouth(p, -.30 + .75 * dip); p["top"] = R(-6 + 10 * dip, 9 * side)
-        tl, tr = max(0, -C(a)), max(0, C(a)); return s.fin(p, "sway", t, (0, 0, .045 * tl ** 2), (0, 0, .045 * tr ** 2), (12 * tl, 12 * tr), (8, -8))
+        """The lid flies open on every beat and the heap inside jumps, then it claps shut again; it rocks from foot to foot under it."""
+        b = t * 4; a = math.pi * b; side = math.tanh(2.2 * C(a)) / math.tanh(2.2); q = b % 1; o = ease(q / .20) if q < .20 else 1 - ease((q - .20) / .62); o = max(0, o); hop = math.sin(math.pi * np.clip(q / .62, 0, 1)); cl = math.exp(-((q - .86) / .07) ** 2)
+        p = s.base(z=-.050 * (1 - o), x=.045 * side, lean=4 - 9 * o + 5 * cl, roll=9 * side, yaw=11 * side, sq=.08 * (1 - o) - .05 * o); s.mouth(p, .72 - 1.85 * o + .20 * cl, .4); p["top"] = (R(-10 * o, 12 * C(a - .8), 0), np.array([10 * C(a - .8), 8 * o, 46 * hop])); w = 1 + .07 * hop; p["coat"] = (R(0, -5 * side), np.zeros(3), (w, w, 1 - .03 * hop))
+        tl, tr = max(0, -C(a)), max(0, C(a)); return s.fin(p, "sway", t, (0, 0, .035 * tl ** 2), (0, 0, .035 * tr ** 2), (10 * tl, 10 * tr), (12, -12))
     def pull(s, t):
         """Two beats: swings to one side with the mouth open, snaps it shut on the beat, then the other."""
         b = t * 2; q = b % 1; first = b < 1; k = (2 * ease(q / .24) - 1) * (1 if first else -1); d = snap(q, .16); p = s.base(z=-.035 * d, x=.03 * k, lean=5 * d, roll=6 * k, yaw=26 * k, sq=.06 * d); s.mouth(p, 1.0 - 1.45 * math.sin(math.pi * q) ** 1.2); p["top"] = R(-8 * (1 - d) + 6 * d, 6 * k)

@@ -3,6 +3,12 @@ H = 640
 def slerpm(a, b, t):
     from scipy.spatial.transform import Rotation as Q; d = Q.from_matrix(a.T @ b).as_rotvec(); return a @ Q.from_rotvec(d * t).as_matrix()
 class Hush(Two):
+    def sway(s, t):
+        """Slinks: hips one way, hood the other, one finger ticking high over its head like a metronome, the point of the hood cracking after it."""
+        b = t * 4; a = math.pi * b; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); dip = snap(b, .30)
+        late = C(a - .55); p = s.base(z=-.045 * dip, x=.035 * side, lean=3 + 2 * dip, roll=-9 * side, yaw=9 * side, sq=.06 * dip); p["head"] = R(-7 + 9 * dip, 23 * side, 7 * side); p["tip"] = R(-10 + 14 * dip, 40 * C(a - 1.2), 0)
+        aw, s.aw = s.aw, .3; s.arm(p, "r", (.70, .05, 1), (.10 - .75 * late, .05, 1)); s.aw = aw; s.arm(p, "l", (1.0, -.05, -.15 + .20 * side), (.75, .35, .55 + .35 * C(a - .9)))
+        tl, tr = max(0, -C(a)), max(0, C(a)); g0 = s.grow; s.grow = 1.6; s.feet(p, (.01, 0, .035 * tr ** 2), (-.01, 0, .035 * tl ** 2), (10 * tr, 10 * tl), (10, -10)); s._x(p, "sway", t); s.grow = g0; return p
     def shh(s, p, k=1.0, w=0.0):
         """The right hand: one finger up in front of the bound mouth."""
         G, T, _, _ = s.rig.solve({b: v for b, v in p.items() if b not in ("arm_r", "fore_r")}); h = s.i["head"]; m = T[h] + G[h] @ (np.array([-6 + 40 * w, -186, 352.]) - s.at[h]); reach(s.rig, p, "arm_r", "fore_r", np.array([-188., -74, 88]), m, (-.55, -.45, -1))
@@ -21,7 +27,7 @@ class Hush(Two):
         l, r = step(t), step(t + .5); s.feet(p, (0, -l[0], l[1]), (0, -r[0], r[1]), (l[2], r[2]))
     def _x(s, p, n, t):
         a = TAU * t      # the hem follows whatever the body does
-        q = {"sway": (0, -9 * C(4 * a), 0), "pull": (6 * C(2 * a * 2), 0, -12 * C(a * 1)), "stomp": (7 * C(4 * a), 0, 0), "bang": (-10 * snap(t * 2, .22), 0, 0), "star": (8 * C(4 * a), 0, 0), "stun": (4 * S(2 * a), 3 * S(a), 0)}.get(n)
+        q = {"sway": (0, 13 * C(4 * a - .7), 0), "pull": (6 * C(2 * a * 2), 0, -12 * C(a * 1)), "stomp": (7 * C(4 * a), 0, 0), "bang": (-10 * snap(t * 2, .22), 0, 0), "star": (8 * C(4 * a), 0, 0), "stun": (4 * S(2 * a), 3 * S(a), 0)}.get(n)
         if q: p["hem"] = R(*q)
         return Two._x(s, p, n, t)
     def lunge(s, t):

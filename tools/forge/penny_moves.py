@@ -18,13 +18,15 @@ class Penny(Two):
         for sd, g in (("l", 1), ("r", -1)): s.arm(p, sd, slerp3(slerp3((.8, .2, -.6), (.75, -.5, .8), c), (.6, .8, .5), f), slerp3(slerp3((.4, .5, -.6), (.3, -.5, 1), c), (.05, 1, .3), f))
         s.feet(p, (.02, -.16 * f + .02 * c, .06 * math.sin(math.pi * np.clip((t - .44) / .22, 0, 1))), (-.02, .06 * f + .03 * c, 0), (-6 * f, 26 * f)); return p
     def die(s, t):
-        """Arms and legs pop in and it is only a coin: spins on its edge, wobbles lower and faster, rings flat."""
-        u = np.clip((t - .06) / .80, 0, 1); th = 90 * (1 - u ** 1.7) if u < 1 else 0; th = max(th, 0); ph = 360 * (1.15 * u + 1.35 * u ** 2.2) if u < 1 else 360 * 2.5; k = ease(np.clip(t / .20, 0, 1)); hop = math.sin(math.pi * np.clip(t / .26, 0, 1)) * .10
-        W = R(z=ph) @ R(x=th) @ R(z=-ph) @ R(x=-90); hgt = (RC + 3) * abs(math.sin(math.radians(th))) + TH * abs(math.cos(math.radians(th))); st = np.array([0, 0, ZC]); W = align(W @ np.array([0, -1., 0]), W @ np.array([0, -1., 0])) @ W; c = np.array([0, .10 * k * s.H, st[2] * (1 - k) + hgt * k + hop * s.H]); sh = c - W @ st
-        p = {"root": (W, sh)}; q = 1 - .92 * k
-        for sd, g in (("l", 1), ("r", -1)):
-            s.arm(p, sd, (.8, .2, .2), (.6, .3, .6)); p["arm_" + sd] = (p["arm_" + sd], np.array([-120 * g * k, 0, 0]), (q, q, q)); p["fore_" + sd] = (p["fore_" + sd], np.array([-60 * g * k, 0, 0]), (q, q, q)); p["leg_" + sd] = (np.eye(3), np.array([-30 * g * k, 0, 190 * k]), (q, q, q))
+        """A start, then boots and gloves are drawn in one after the other while it hops up on its edge: only a coin is left. It turns once and a half, wobbles lower and faster, and rings flat."""
+        u = np.clip((t - .20) / .68, 0, 1); th = max(90 * (1 - u ** 1.7) if u < 1 else 0, 0); ph = 360 * (.55 * u + .95 * u ** 2.2); g0 = key(t, (0, 0.), (.10, 1.), (.24, 0.)); k = ease(np.clip((t - .10) / .26, 0, 1)); hop = math.sin(math.pi * np.clip((t - .10) / .30, 0, 1)) * .13
+        W = R(z=ph) @ R(x=th) @ R(z=-ph) @ R(x=-90); hgt = (RC + 3) * abs(math.sin(math.radians(th))) + TH * abs(math.cos(math.radians(th))); st = np.array([0, 0, ZC]); W = align(W @ np.array([0, -1., 0]), W @ np.array([0, -1., 0])) @ W @ R(-12 * g0); c = np.array([0, .12 * k * s.H, st[2] * (1 - k) + hgt * k + hop * s.H]); sh = c - W @ st
+        p = {"root": (W, sh)}
+        for n, (sd, g) in enumerate((("l", 1), ("r", -1))):
+            q = ease(np.clip((t - .08 - .05 * n) / .30, 0, 1)); e = ease(np.clip((t - .04 - .05 * n) / .30, 0, 1)); v = 1 - .55 * q ** 3; w = 1 - .55 * e ** 3      # they slide in behind the face and only shrink once they are inside it
+            s.arm(p, sd, slerp3((.8, .2, -.2 + 1.0 * g0), (-.9 * g, .3, .2) if 0 else (.5, .5, -.9), q), slerp3((.6, .3, .4 + .8 * g0), (.2, .7, -.8), q)); p["arm_" + sd] = (p["arm_" + sd], np.array([-118 * g * q, 20 * q, -6 * q]), (v, v, v)); p["fore_" + sd] = (p["fore_" + sd], np.array([-44 * g * q, 70 * q, 40 * q]), (v * .8, v * .55, v * .8))
+            p["leg_" + sd] = (R(26 * g0 * (1 - e)), np.array([-34 * g * e, 6 * e, 178 * e]), (w, w * .8, w))
         return p
 def clips(rig):
     m = Penny(rig, 608, stride=.60, foot=(80, -4, 0), hand=(-.12, -.58, -.80), lift=.055, lean=4, aw=.75); m.grow = 1.45; A, x = m.all()
-    A["run"] = (rig.bake(16, m.run, True, (), fps=40), 2); A["die"] = (rig.bake(30, m.die, False, (), fps=26), 2); A["lunge"] = (rig.bake(16, m.lunge, False, (), fps=22), 2); return A, x
+    A["run"] = (rig.bake(16, m.run, True, (), fps=40), 2); A["die"] = (rig.bake(34, m.die, False, (), fps=26), 2); A["lunge"] = (rig.bake(16, m.lunge, False, (), fps=22), 2); return A, x

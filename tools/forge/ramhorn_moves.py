@@ -34,6 +34,10 @@ class Ram(Four):
         b = t * 4; q = b % 1; o = math.sin(math.pi * q) ** .85; g = 1 if int(b) % 2 else -1; lo = 1 - o; a = -27 * o; p = s.b0(z=.115 * o - .03 * lo, y=.03 * o, lean=a, roll=4 * o * g, yaw=5 * g * o, sq=.05 * lo); p["head"] = R(14 * lo + 9 * o, 0, -6 * g * o); p["tail"] = R(-10 - 26 * o)
         s.set(p, {"back_l": (.01, 0, 0), "back_r": (-.01, 0, 0)}); s.rear(p, min(1, o * 1.6), *(((-34, 44), (-58, 66)) if g > 0 else ((-58, 66), (-34, 44)))); return p
     def bang(s, t): p = Four.bang(s, t); return p
+    def sway(s, t):
+        """Heaves its front end up a little to one side, swings the horns across at the top, drops, and heaves to the other."""
+        b = t * 4; a = math.pi * b; q = b % 1; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); o = math.sin(math.pi * q) ** .85; lo = 1 - o; p = s.b0(z=.050 * o - .035 * lo, x=.055 * side, y=.015 * o, lean=-13 * o + 2 * lo, roll=8 * side, yaw=8 * side, sq=.05 * lo); p["head"] = R(9 * lo - 8 * o, 13 * C(a - .5), 24 * C(a - .5)); p["tail"] = R(-16 * o, 0, -34 * C(a - .9))
+        s.set(p, {"back_l": (.01, 0, 0), "back_r": (-.01, 0, 0)}); s.rear(p, min(1, o * 1.5), (-16, 26), (-22, 32)); return p
     def lunge(s, t):
         """The charge: sinks back on its haunches, horn aimed at the floor, one hoof tearing at it; then everything goes forward at once and the horn comes up through you."""
         c = key(t, (0, 0.), (.30, 1.), (.44, 1.08), (.58, 0.)); f = key(t, (.42, 0.), (.64, 1.), (1, .86)); hook = key(t, (.54, 0.), (.70, 1.), (1, .55)); paw = math.sin(TAU * np.clip(t / .42, 0, 1) * 2 - 1.2) * (1 if .05 < t < .42 else 0) * ease(t / .1) * (1 - ease((t - .34) / .08)); sk = c * math.sin(t * 95) * .4

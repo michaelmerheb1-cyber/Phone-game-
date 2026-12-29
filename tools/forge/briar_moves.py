@@ -3,6 +3,12 @@ from scipy.spatial.transform import Rotation as Ro
 H = 784; D2 = math.pi / 180; ANG = [90, 171, 9, 234, 306]
 class Briar(Two):
     """The flower opens and shuts: o > 0 wide open, o < 0 shut like a bud. Every petal a little after the last."""
+    def sway(s, t):
+        """The flower opens wide on the beat and folds between; its head tips against the pot, and the two vines snake overhead one bend after the other."""
+        b = t * 4; a = math.pi * b; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); dip = snap(b, .30)
+        p = s.base(z=-.045 * dip, x=.03 * side, lean=-2 + 3 * dip, roll=-9 * side, yaw=15 * side, sq=.06 * dip); p["head"] = R(-6 + 8 * dip, 27 * side, -8 * side)
+        for sd, g in (("l", 1), ("r", -1)): u = C(a - .8) * g; v = C(a - 1.7) * g; s.arm(p, sd, (.75 + .35 * u, .05, 1), (.10 - .95 * v, .05, 1))
+        tl, tr = max(0, -C(a)), max(0, C(a)); s.feet(p, (.02, 0, .04 * tr ** 2), (-.02, 0, .04 * tl ** 2), (12 * tr, 12 * tl), (10, -10)); s._x(p, "sway", t); s.reach_(p); return p
     def petals(s, p, o, flut=0.0, t=0.0, each=None):
         import briar as B
         h = p.get('head'); h = h[0] if isinstance(h, tuple) else h; nod = max(0, math.degrees(math.atan2(h[2, 1], h[1, 1])) * -1 if h is not None else 0); nod = max(nod, math.degrees(math.asin(np.clip(-h[1, 2], -1, 1))) if h is not None else 0)
@@ -11,7 +17,8 @@ class Briar(Two):
     def _x(s, p, n, t):
         b = t * {"sway": 4, "pull": 2, "star": 4, "bang": 2, "stomp": 4}.get(n, 1)
         if n == "walk": s.petals(p, 2 + 3 * C(2 * TAU * t), 3, t)
-        elif n in ("sway", "pull", "bang", "stomp"): s.petals(p, 16 * snap(b, .25) - 14, 2, t)
+        elif n == "sway": s.petals(p, 28 * snap(b, .20) - 25, 2, t)
+        elif n in ("pull", "bang", "stomp"): s.petals(p, 16 * snap(b, .25) - 14, 2, t)
         elif n == "star": o = math.sin(math.pi * (b % 1)) ** .8; s.petals(p, -30 * (1 - o) + 6 * o)
         elif n == "rise": s.petals(p, -62 * (1 - ease((t - .45) / .4)) + 12 * math.sin(math.pi * np.clip((t - .6) / .4, 0, 1)))
         elif n == "stun": s.petals(p, -16, 7, t)

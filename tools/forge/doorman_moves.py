@@ -1,16 +1,16 @@
 from crowdmoves import *
-DY = -162; HH = 752
+DY = -168; HH = 752
 def clips(rig):
     # the door is a partner: it stays in front in the walk, and goes up and round in the dances. Hands never leave it until he dies.
-    hands = {"l": np.array([200, -140, 350.]), "r": np.array([-200, -140, 350.])}; d0 = rig.at[rig.i["door"]]; ib = rig.i["body"]
+    hands = {"l": np.array([190, -146, 356.]), "r": np.array([-190, -146, 356.])}; d0 = rig.at[rig.i["door"]]; ib = rig.i["body"]
     def grip(p, n, t):
         b = t * 4
         if n == "walk": x, y, z, rx, ry, rz = 0, 0, .030 + .012 * C(2 * TAU * t - 1.2), -1.5 + 5 * C(2 * TAU * t - 1.2), -4.0 * S(TAU * t - .3), 3 * C(TAU * t)
-        elif n == "sway": s_ = math.tanh(2.2 * C(math.pi * b)) / .976; x, y, z, rx, ry, rz = .05 * s_, 0, .12 + .03 * (1 - snap(b, .3)), 0, 15 * s_, 6 * s_
-        elif n == "pull": q = (t * 2) % 1; k = snap(q, .24) * (1 if t < .5 else -1); x, y, z, rx, ry, rz = .02 * k, -.02, .05, 0, 9 * k, 20 * k
-        elif n == "star": q = b % 1; o = math.sin(math.pi * q) ** .8; x, y, z, rx, ry, rz = 0, -.02, .20 * o - .02 * (1 - o), -10 * o, 8 * o * (1 if int(b) % 2 else -1), 0
+        elif n == "sway": s_ = math.tanh(2.2 * C(math.pi * b)) / .976; x, y, z, rx, ry, rz = .05 * s_, 0, .0 + .02 * (1 - snap(b, .3)), 0, 15 * s_, 6 * s_
+        elif n == "pull": q = (t * 2) % 1; k = snap(q, .24) * (1 if t < .5 else -1); x, y, z, rx, ry, rz = .02 * k, -.02, .0, 0, 9 * k, 20 * k
+        elif n == "star": q = b % 1; o = math.sin(math.pi * q) ** .8; x, y, z, rx, ry, rz = 0, -.02, .08 * o - .03 * (1 - o), -10 * o, 8 * o * (1 if int(b) % 2 else -1), 0
         elif n == "bang": q = (t * 2) % 1; d = snap(q, .22); x, y, z, rx, ry, rz = 0, -.02, .04 * (1 - d), -8 + 16 * d, 0, 0
-        elif n == "stomp": q = b % 1; g = 1 if int(b) % 2 else -1; u = math.sin(math.pi * q); x, y, z, rx, ry, rz = 0, 0, .06 * u, 0, 12 * g * u, 10 * g * u
+        elif n == "stomp": q = b % 1; g = 1 if int(b) % 2 else -1; u = math.sin(math.pi * q); x, y, z, rx, ry, rz = 0, 0, .03 * u, 0, 12 * g * u, 10 * g * u
         elif n == "lunge": c = key(t, (0, 0.), (.40, 1.), (.54, 1.08), (.66, 0.)); f = key(t, (.54, 0.), (.68, 1.), (.88, 1.), (1, .8)); x, y, z, rx, ry, rz = -.02 * c, .045 * c - .15 * f, .15 * c - .02 * f, -18 * c + 4 * f, 0, 14 * c
         elif n == "die": return
         elif n == "rise": x, y, z, rx, ry, rz = 0, 0, .10 * (1 - ease(t)), 0, 0, 0
@@ -34,10 +34,10 @@ def clips(rig):
             for sd, q in (("l", 1), ("r", -1)): u = key(t - .05 * (q < 0), (.10, 0.), (.34, 1.), (.62, .1), (.72, .35), (1, .0)); p["leg_" + sd] = R(-44 * u, 0, 7 * q * k)
             G, T, _, _ = s.rig.solve(p)
             # the door stands on its own foot, teeters, then follows him down: it turns about its lower edge
-            foot = np.array([0, DY, 100.]); ang = 6 * g - 88 * fl + 6 * th; W = R(ang, 0, 7 * math.sin(math.pi * min(1, t / .5)) * (1 - fl)); base = foot + np.array([.0, .10 * fl, -.100 * (1 - 0) * g * (1 - fl) + (.40 - 100 / HH) * fl + .012 * th]) * H; Dw = base + W @ (d0 - foot)
+            foot = np.array([0, DY, 92.]); ang = 6 * g - 88 * fl + 6 * th; W = R(ang, 0, 7 * math.sin(math.pi * min(1, t / .5)) * (1 - fl)); base = foot + np.array([.0, .10 * fl, -.100 * (1 - 0) * g * (1 - fl) + (.40 - 100 / HH) * fl + .012 * th]) * H; Dw = base + W @ (d0 - foot)
             Gb, Tb = G[ib], T[ib]; loc = Gb.T @ (Dw - Tb) - (d0 - s.at[ib]); p["door"] = (Gb.T @ W, loc)
             for sd, q in (("l", 1), ("r", -1)):
-                a = s.at[s.i["arm_" + sd]]; v0 = unit(hands[sd] - a); up = np.array([q * .75, -.55, .75]); lie = np.array([q * 1.0, .10 - .25 * tw, .45 + .30 * tw * q]); drop = ease((t - (.48 if q > 0 else .60)) / .14); flop = math.sin(math.pi * np.clip((t - (.62 if q > 0 else .74)) / .14, 0, 1)); lie = np.array([q * 1.0, -.55, .75]) * (1 - drop) + np.array([q * 1.0, .30 - .30 * flop, -.18]) * drop; d = slerp3(slerp3(v0, up, g), lie, k); p["arm_" + sd] = align(v0, d)
+                a = s.at[s.i["arm_" + sd]]; v0 = unit(hands[sd] - a); up = np.array([q * .75, -.55, .75]); lie = np.array([q * 1.0, .10 - .25 * tw, .45 + .30 * tw * q]); drop = ease((t - (.48 if q > 0 else .60)) / .14); flop = math.sin(math.pi * np.clip((t - (.62 if q > 0 else .74)) / .14, 0, 1)); lie = np.array([q * 1.0, -.55, .75]) * (1 - drop) + np.array([q * 1.0, .30 - .30 * flop, .02]) * drop; d = slerp3(slerp3(v0, up, g), lie, k); p["arm_" + sd] = align(v0, d)
             return p
     m = Door(rig, HH, stride=.60, foot=(92, 0, 0), hand=(.3, .9, -.3), lift=.075, lean=4, extra=grip, heavy=.35); m.arm = lambda *a, **k: None; m.armrest = lambda *a, **k: None; m.thick = .20
     c, x = m.all(1.8 / 1.8 * HH); c["die"] = (rig.bake(28, m.die, False, [], fps=24), 2); c["lunge"] = (rig.bake(20, m.lunge, False, [], fps=22), 2); x["deep"] = .28; return c, x

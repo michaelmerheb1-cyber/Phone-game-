@@ -6,6 +6,7 @@ from shapes import _ringout
 from bake import Part
 from paint import smooth, mix, ramp, noise, line_dist
 from crowdkit import *
+from sdf import Clay, clay
 SCALE = 7.6 / 760; FAR = 2500; TEX = 2048; GLOSS = 1024; F = -math.pi / 2
 def table2(rows): q = np.array(sorted(rows), float); return [PchipInterpolator(q[:, 0], q[:, i], extrapolate=True) for i in range(1, 4)]
 def oval(f, a, z, k=1.0, n=2.0):
@@ -28,7 +29,7 @@ def robea(u, z):
     g = gap(z); a = F + g + (math.tau - 2 * g) * u; e = np.minimum(smooth(0, .16, u), smooth(1, .84, u)); return a + (.40 * np.sin(2 * a) + .85 * np.cos(a)) * ((z / 560) ** .9 - .5) * e * .8
 def robefn(u, v): z = ZT * (1 - v) + 13 * v; return robe(robea(u, z), z)
 def robemesh(hi):
-    a, b = (560, 260) if hi else (84, 12); u, v = np.meshgrid(np.linspace(0, 1, a), np.linspace(0, 1, b), indexing="ij"); O = robefn(u, v); z = O[..., 2]; g = gap(z); an = robea(u, z); w = np.clip((560 - z) / 560, 0, 1); e = smooth(.0, .35, adist(an, F) - g); I = oval(RB, an, z, .965 - e * (.02 + .19 * w ** .7))
+    a, b = (560, 260) if hi else (80, 11); u, v = np.meshgrid(np.linspace(0, 1, a), np.linspace(0, 1, b), indexing="ij"); O = robefn(u, v); z = O[..., 2]; g = gap(z); an = robea(u, z); w = np.clip((560 - z) / 560, 0, 1); e = smooth(.0, .35, adist(an, F) - g); I = oval(RB, an, z, .965 - e * (.02 + .19 * w ** .7))
     f, i = skin(O, wv=False), skin(I, wv=False); c = np.array([0, 9, 300.]); d = lambda m: (((m.V - c) * [1, 1, 0]) * m.normals()).sum()
     if d(f) < 0: f.F = f.F[:, ::-1]
     if d(i) > 0: i.F = i.F[:, ::-1]
@@ -44,7 +45,7 @@ def edgept(z, s, o=0.0): g = gap(z); p = robe(F + s * (g + 0 * z), z); return p 
 def edge(s):
     z = np.linspace(2, 566, 14); p = np.array([edgept(np.float64(q), s, 5) for q in z]); return sweep(p, [(-19, -6), (19, -6), (19, 6), (-19, 6)], 3.5, lambda q: unit(np.stack([.18 * s + 0 * q[:, 0], -1 + 0 * q[:, 0], .10 + 0 * q[:, 0]], 1)), lo=8, arc=1, size=lambda t: (1.20 - .52 * t, 1))
 eL, eR = edge(1), edge(-1)
-def edgeriv(s): return group([rivet(edgept(np.float64(z), s, 10), (.18 * s, -1, .1), r, r * .8, seg=8) for z, r in ((84, 13.5), (201, 13), (320, 12), (437, 11))])
+def edgeriv(s): return group([rivet(edgept(np.float64(z), s, 10), (.18 * s, -1, .1), r, r * .8, seg=7) for z, r in ((84, 13.5), (201, 13), (320, 12), (437, 11))])
 # dark cloth deep inside, down to the floor
 def innerfn(u, v): x = (u - .5) * 2; z = 470 * (1 - v) + 3 * v; w = 126 + 62 * v; f = .55 + .45 * np.cos(x * math.pi * 2) ** 2 * 0 + .45 * smooth(0, .5, np.abs(x)); return np.stack([x * w, 66 - 116 * v ** 1.6 * (1 - .55 * x ** 2) + 22 * (1 - f) * v, z], -1)
 inner = shell(innerfn, 15, 6, 5, (200, 200)); 
@@ -81,7 +82,12 @@ def outward2(m):
     N = m.normals(); i = np.argmax(m.V[:, 2]); return m if N[i, 2] > 0 else Mesh(m.V, m.F[:, ::-1])
 hood = pair(hoodmesh)
 EX, EZ, ET = 23., 656., .44      # two slanted slits
-eyes = group([turned([(20, -2), (16, 3), (0, 4.5)], [0, 2, 0], (s * EX, 26, EZ), (s * .10, -1, 0), (math.cos(ET), 0, s * math.sin(ET)), seg=10, arc=0, squash=(.36, 1)) for s in (1, -1)])
+eyes = group([turned([(23, -2), (18, 3), (0, 4.5)], [0, 2, 0], (s * EX, 26, EZ), (s * .10, -1, 0), (math.cos(ET), 0, s * math.sin(ET)), seg=10, arc=0, squash=(.36, 1)) for s in (1, -1)])
+def maskmesh():
+    c = Clay(7); c.ball((0, -72, 670), (45, 15, 50)); c.cap((0, -80, 640), (0, -85, 612), 24, 13); c.cap((0, -86, 668), (0, -91, 640), 4, 5)
+    for s in (1, -1): c.cap((s * 38, -80, 684), (s * 9, -87, 667), 6, 5); c.ball((s * 27, -78, 642), (9, 8, 13))
+    return clay(c, 170, 1.6, 1)
+mask = maskmesh()
 # ---- clasp, chain, the tongue of the bell
 CY = -143; CZ = 576; clasp = sweep([(a * x, CY, CZ + z) for a, x, z in ((-1, 29, -17), (-1, 26.5, -23), (-1, 20, -26), (1, 20, -26), (1, 26.5, -23), (1, 29, -17), (1, 29, 16), (1, 26.5, 22), (1, 20, 25), (-1, 20, 25), (-1, 26.5, 22), (-1, 29, 16))], [(-9.5, -8.5), (9.5, -8.5), (9.5, 8.5), (-9.5, 8.5)], 3.5, (0, -1, 0), closed=True, smooth_=False, arc=2)
 ears = group([turned([(13, -8), (13, 3), (10, 6), (0, 6)], [0, 2.5, 2.5, 0], (s * 50, CY + 5, CZ - 1), (s * .25, -1, 0), seg=10, arc=0) for s in (1, -1)] + [rivet((s * 50, CY, CZ - 1), (s * .25, -1, 0), 7, 5, seg=8) for s in (1, -1)])
@@ -109,6 +115,16 @@ def cuff(hi):
     if hi: q = np.array(pr); s = np.linspace(0, len(q), 150, endpoint=False); q = np.concatenate([q, q[:1]]); pr = np.c_[np.interp(s, np.arange(len(q)), q[:, 0]), np.interp(s, np.arange(len(q)), q[:, 1])]
     P = np.array([sring(1.0, k, m, o) for o, k in pr]); return _ringout(skin(P, wu=True), sring(1.0, 1.0, 60, -12))
 cfL = pair(cuff)
+# ---- hands: long, thin, pale, hanging out of the sleeves
+YS = 1.0
+def hand():
+    c = Clay(7); X = unit(np.array([.86, -.30, .42])); N = NB; Y = np.cross(N, X); w = lambda a, n, y=0.: SB + N * n + X * a + Y * y
+    c.cap(w(0, -26), w(0, 14), 19, 21); c.cap(w(-15, 26), w(15, 26), 17, 17)
+    for a, l, y in ((-24, 78, 5), (-8, 98, 9), (9, 94, 9), (25, 74, 4)):
+        c.line([w(a, 34), w(a * 1.35, 34 + l * .42, -y * 1.6 * YS), w(a * 1.45, 34 + l * .78, -y * .4 * YS), w(a * 1.35, 34 + l * 1.08, y * 1.5 * YS)], [11, 10.5, 9, 4.5], k=4)
+        c.ball(w(a * 1.35, 34 + l * .42, -y * 1.6 * YS), 11.5)
+    c.line([w(-20, 10), w(-46, 32, 4 * YS), w(-50, 62, 12 * YS), w(-42, 84, 16 * YS)], [12, 11, 9.5, 5], k=5); return clay(c, 270, 1.8, 1)
+hdL = hand()
 # ---- who moves what
 PAN = [("fl", F + .52), ("l", -.05), ("bl", .80), ("b", math.pi / 2), ("br", math.pi - .80), ("r", math.pi + .05), ("fr", F + math.tau - .52)]
 def panels(V):
@@ -119,8 +135,8 @@ def capew(k0):
     def f(V): x = np.abs(V[:, 0]); k = smooth(70, 190, x) * k0; s = V[:, 0] > 0; return [("body", 1 - k), ("arm_l", k * s), ("arm_r", k * ~s)]
     return f
 bdL = bend_weights((.43, 0, -.9), (152, -4, 450), 46, "arm_l", "fore_l"); bdR = bend_weights((-.43, 0, -.9), (-152, -4, 450), 46, "arm_r", "fore_r")
-parts = [Part("robe", rb, "robe", panels, 1.0, sheet=70), Part("hem", hem, "bronze", panels, 1), Part("edge_l", eL, "bronze", "p_fl", 1.05), Part("edge_r", eR, "bronze", "p_fr", 1.05), Part("eriv_l", edgeriv(1), "stud", "p_fl", 1), Part("eriv_r", edgeriv(-1), "stud", "p_fr", 1), Part("inner", inner, "inner", "p_b", .6, sheet=70), Part("innerhem", innerhem, "ihem", ihw, .7),
-         Part("cape1", cap1, "robe", capew(.5), 1.05, sheet=70), Part("cape2", cap2, "robe", capew(.72), 1.05, sheet=70), Part("roll1", rol1, "robe", capew(.5), .9), Part("roll2", rol2, "robe", capew(.72), .9), Part("hood", hood, "hood", "head", 1.25), Part("eyes", eyes, "eyes", "eyes", 1.2, noao=True),
+parts = [Part("robe", rb, "robe", panels, 1.0, sheet=70), Part("hem", hem, "bronze", panels, 1), Part("edge_l", eL, "bronze", "p_fl", 1.05), Part("edge_r", eR, "bronze", "p_fr", 1.05), Part("eriv_l", edgeriv(1), "stud", "p_fl", 1), Part("eriv_r", edgeriv(-1), "stud", "p_fr", 1), Part("inner", inner, "inner", "p_b", .6, sheet=70), 
+         Part("cape1", cap1, "robe", capew(.5), 1.05, sheet=70), Part("cape2", cap2, "robe", capew(.72), 1.05, sheet=70), Part("roll1", rol1, "robe", capew(.5), .9), Part("roll2", rol2, "robe", capew(.72), .9), Part("hood", hood, "hood", "head", 1.25), Part("eyes", eyes, "eyes", "eyes", 1.2, noao=True), Part("mask", mask, "mask", "head", 1.5, noao=True), Part("hand_l", hdL, "hand", "fore_l", 1.2), Part("hand_r", mirrored(hdL), "hand", "fore_r", 1.2),
          Part("clasp", clasp, "gold", "body", 1.4), Part("ears", ears, "gold", "body", 1.2), Part("link", link, "gold", "chain", 1.1), Part("chain", chain, "gold", "chain", .6, noao=True), Part("tong", tong, "gold", "clap", 1.2), Part("ball", ball, "ball", "clap", 1.45),
          *[Part(n + s, q if s == "l" else mirrored(q), m, w if s == "l" else w2, r) for s in "lr" for n, q, m, w, w2, r in (("sleeve_", slL, "sleeve", bdL, bdR, .95), ("cuff_", cfL, "bronze", "fore_l", "fore_r", 1.1))]]
 # ---- paint
@@ -133,7 +149,7 @@ def CLOTH(t):
 def RIM(t): c, *r = CLOTH(t); return (mix(c, np.array([176., 182, 224]) * (.45 + .6 * sun(t.n))[:, None], .22 + .40 * smooth(.40, .70, noise(t.p, 24, t.seed, 3))), *r)
 def dark(c, k, col=(8, 5, 7)): return mix(c, np.asarray(col, float), np.clip(k, 0, 1))
 def ROBE(t):
-    c, h, g, e, m = CLOTH(t); a = t.p[:, :2] - [0, 9]; ins = (t.n[:, :2] * unit(a)).sum(1) < -.12; z = t.p[:, 2]; cy = (RB[1](z) + RB[2](z)) / 2; an = np.arctan2((t.p[:, 1] - cy) / (RB[2](z) - RB[1](z)) * 2, t.p[:, 0] / RB[0](z)); s_ = np.abs(np.sin(foldx(an, z))); w = np.clip((560 - z) / 300, 0, 1) * smooth(.05, .22, adist(an, F) - gap(z)); c = c * (1 - w * (.62 - .66 * smooth(.0, .62, s_)))[:, None]; c = mix(c, np.array([134., 128, 176]) * (.5 + .6 * sun(t.n))[:, None], smooth(.90, 1, s_) * w * (.18 + .30 * smooth(.42, .62, noise(t.p * [1, 1, .3], 30, 77, 2)))); k = np.where(ins, .86 - .25 * smooth(120, 10, t.p[:, 2]), 0); q, own = lining(t, c); w = np.where(ins, 1., 0.); return mix(c, q * .10, w), h, g * (1 - w), e + 0 * own, m
+    c, h, g, e, m = CLOTH(t); a = t.p[:, :2] - [0, 9]; ins = (t.n[:, :2] * unit(a)).sum(1) < -.12; z = t.p[:, 2]; cy = (RB[1](z) + RB[2](z)) / 2; an = np.arctan2((t.p[:, 1] - cy) / (RB[2](z) - RB[1](z)) * 2, t.p[:, 0] / RB[0](z)); s_ = np.abs(np.sin(foldx(an, z))); w = np.clip((560 - z) / 300, 0, 1) * smooth(.05, .22, adist(an, F) - gap(z)); c = c * (1 - w * (.62 - .66 * smooth(.0, .62, s_)))[:, None]; c = mix(c, np.array([134., 128, 176]) * (.5 + .6 * sun(t.n))[:, None], smooth(.90, 1, s_) * w * (.18 + .30 * smooth(.42, .62, noise(t.p * [1, 1, .3], 30, 77, 2)))); k = np.where(ins, .86 - .25 * smooth(120, 10, t.p[:, 2]), 0); q, own = lining(t, c); w = np.where(ins, 1., 0.); return mix(c, q * .42 + np.array([4., 6, 20]), w), h, g * (1 - w), np.where(ins, .62 + 0 * own, e), m
 def INNER(t): c, h, g, e, m = CLOTH(t); k, own = lining(t, c); return k, h, g * 0, own, m
 def HOOD(t):
     c, h, g, e, m = CLOTH(t); x, y, z = t.p.T; k = smooth(.60, .98, np.maximum(0, -((t.n * unit(t.p - np.array([0, -20, 655.]))).sum(1))) + .75) * (y > -134); k = np.maximum(k, (np.abs(x) < 56) * (y > -98) * (y < -68) * (z > 600) * (z < 716) * (t.n[:, 1] < -.3)); ry = np.interp(z, [589, 610, 650, 706, 738], [-115, -96, -100, -132, -145]); rim = smooth(16, 3, np.abs(y - ry - 1)) * (1 - k) * (t.n[:, 1] < .2)
@@ -149,20 +165,26 @@ def BALLP(t):
     for l in CRK: d = np.minimum(d, line_dist(s, l)[0])
     d = np.where(fr, d, 99); d = np.minimum(d, np.where(fr, 99, np.minimum(d * 0 + 99, 99))); r = np.linalg.norm(s[:, :2], axis=1); sh = 1.14 - .58 * smooth(10, 80, r - 12 * unit(q)[:, 2]) ; c = c * sh[:, None]
     c = mix(c, np.array([255., 206, 112]), smooth(4.5, 2, d) * .30); return mix(c, np.array([34., 13, 4]), smooth(1.9, .8, d) * .92), h, g * (1 - smooth(2, 1, d)), e, m
-def EYEP(t): sg = np.sign(t.p[:, 0]); x, z = t.p[:, 0] - sg * EX, t.p[:, 2] - EZ; a = x * math.cos(ET) + z * sg * math.sin(ET); b = -x * sg * math.sin(ET) + z * math.cos(ET); d = np.hypot(a / 20, b / 7.2); return ramp(d, (0, (214, 246, 255)), (.55, (150, 214, 255)), (1.05, (70, 120, 236))).astype(float), None, 0 * d, .78 + 0 * d, 0 * d
-FACES = [(-52, 206, 60, -.16), (56, 132, 64, .14), (-46, 74, 50, .10), (44, 326, 42, .12), (-36, 376, 34, -.10)]
+def EYEP(t): sg = np.sign(t.p[:, 0]); x, z = t.p[:, 0] - sg * EX, t.p[:, 2] - EZ; a = x * math.cos(ET) + z * sg * math.sin(ET); b = -x * sg * math.sin(ET) + z * math.cos(ET); d = np.hypot(a / 20, b / 7.2); return ramp(d, (0, (214, 246, 255)), (.6, (176, 228, 255)), (1.05, (70, 120, 236))).astype(float), None, 0 * d, .78 + 0 * d, 0 * d
+FACES = [(-52, 176, 66, -.16), (54, 118, 70, .14), (-40, 70, 58, .10), (44, 262, 54, .12), (-30, 318, 48, -.12), (22, 392, 40, .08), (4, 196, 44, -.04), (-104, 96, 52, .2), (112, 60, 50, -.18)]
 def lining(t, c):
-    """What is in there: black, a cold light that rises from the floor, and long faces of the voices it swallowed, pressing through the cloth."""
-    x, y, z = t.p.T; g = smooth(250, 0, z) ** 1.3; fd = .5 + .5 * np.cos(x * .115 + 1.6 * np.sin(z * .008) + y * .02); st = noise(t.p * [1, 1, .25], 16, 77, 2)
-    k = ramp(np.clip(g * (.45 + .55 * fd) + .10 * (st - .5), 0, 1), (0, (1, 1, 4)), (.25, (8, 8, 34)), (.6, (24, 34, 104)), (1, (66, 112, 196))).astype(float); own = .62 * g * (.5 + .5 * fd)
+    """What is in there: deep blue mist, brightest in the middle, and the long sad faces of the voices it swallowed, rising in it."""
+    x, y, z = t.p.T; mid = np.exp(-((x - 10 * np.sin(z * .02)) / 92) ** 2) * (.35 + .65 * smooth(500, 160, z)); st = noise(t.p * [1, 1, .38], 34, 77, 3); w2 = noise(t.p * [1.2, 1, .5], 15, 78, 2); sd = smooth(.98, .66, np.abs(x) / (126 + 62 * np.clip((470 - z) / 467, 0, 1))) * smooth(474, 400, z); v = np.clip(.08 + .52 * mid + .55 * (st - .5) + .18 * (w2 - .5) + .16 * smooth(120, 0, z), 0, 1)
+    k = ramp(v, (0, (10, 14, 58)), (.30, (18, 34, 112)), (.62, (34, 84, 186)), (1, (96, 170, 238))).astype(float); own = .58 + .17 * v
     for fx, fz, r, tl in FACES:
-        u, w = (x - fx) * math.cos(tl) - (z - fz) * math.sin(tl), (x - fx) * math.sin(tl) + (z - fz) * math.cos(tl); u, w = u / r, w / r; hw = .60 - .20 * smooth(.0, -1, w) + .04 * smooth(.2, .7, w); d = np.hypot(u / hw, (w + .05) / 1.18); on = smooth(1.15, .35, d)
-        # brow, cheekbones, the ridge of the nose, lit from below; hollow slanted eyes and a long open mouth
-        L = .30 * smooth(.62, .40, np.abs(w - .46 - .10 * np.cos(u * 4))) + .50 * np.exp(-(((np.abs(u) - .34) / .13) ** 2 + ((w + .04) / .20) ** 2)) + .45 * np.exp(-((u / .07) ** 2)) * smooth(-.22, -.05, w) * smooth(.42, .2, w) + .42 * np.exp(-((d - .72) / .16) ** 2) * smooth(.1, -.6, w) + .16
-        eye = smooth(1.0, .55, np.hypot((np.abs(u) - .25) / .155, (w - .20 - .22 * (np.abs(u) - .25)) / .13)); mouth = smooth(1.0, .6, np.hypot(u / .17, (w + .56) / .34)); hole = np.maximum(eye, mouth); far = .30 + .70 * smooth(420, 90, z)
-        k = mix(k, np.array([150., 205, 250]), np.clip(on * L * 1.6, 0, 1) * far); k = mix(k, np.array([1., 1, 4]), on ** .5 * hole * .97); own = np.maximum(own, np.clip(on * L * 1.4, 0, .76) * far) * (1 - on ** .5 * hole * .9)
-    return k, np.clip(own, 0, .74)
-PAINT = {"robe": ROBE, "hem": BRZ, "edge_l": BRZ, "edge_r": BRZ, "eriv_l": GOLD, "eriv_r": GOLD, "inner": INNER, "innerhem": IHEM, "cape1": CLOTH, "cape2": CLOTH, "roll1": RIM, "roll2": RIM, "hood": HOOD, "eyes": EYEP, "clasp": GOLD, "ears": GOLD, "link": GOLD, "chain": GOLD, "tong": GOLD, "ball": BALLP, "sleeve_l": SLV, "sleeve_r": SLV, "cuff_l": BRZ, "cuff_r": BRZ}
+        u, w = (x - fx) * math.cos(tl) - (z - fz) * math.sin(tl), (x - fx) * math.sin(tl) + (z - fz) * math.cos(tl); u, w = u / r, w / r; hw = .60 - .20 * smooth(.0, -1, w) + .04 * smooth(.2, .7, w); d = np.hypot(u / hw, (w + .05) / 1.18); on = smooth(1.15, .45, d) * smooth(-1.3, -.6, w)
+        L = .30 * smooth(.62, .40, np.abs(w - .46 - .10 * np.cos(u * 4))) + .50 * np.exp(-(((np.abs(u) - .34) / .13) ** 2 + ((w + .04) / .20) ** 2)) + .45 * np.exp(-((u / .07) ** 2)) * smooth(-.22, -.05, w) * smooth(.42, .2, w) + .42 * np.exp(-((d - .72) / .16) ** 2) * smooth(.1, -.6, w) + .34
+        # closed eyes that droop at the outside, a small mouth turned down, a tear track
+        au = np.abs(u); eye = smooth(.085, .03, np.abs(w - .17 + .55 * (au - .25) + .9 * (au - .25) ** 2)) * smooth(.19, .13, np.abs(au - .25)); mouth = smooth(.075, .025, np.abs(w + .50 + 2.6 * u * u)) * smooth(.21, .15, au); tr = smooth(.05, .02, np.abs(au - .29)) * smooth(.12, .02, w) * smooth(-.42, -.2, w) * .5; mouth = np.maximum(mouth, tr); hole = np.maximum(eye, mouth); far = .62 + .38 * smooth(420, 90, z)
+        k = mix(k, np.array([150., 204, 250]), np.clip(on * L * 1.55, 0, .92) * far); k = mix(k, np.array([8., 16, 70]), on ** .5 * hole * .96); own = np.maximum(own, np.clip(on * L * 1.5, 0, .76) * far)
+    k = np.array([9., 11, 34]) + (k - np.array([9., 11, 34])) * (.06 + .94 * sd)[:, None]; return k, np.clip(own, 0, .76)
+def MASK(t):
+    """Seen only where light catches its edge: brow, cheekbones, chin."""
+    x, z = np.abs(t.p[:, 0]), t.p[:, 2]; wd = np.interp(z, [600, 625, 650, 680, 720], [12, 24, 37, 45, 24]); ed = smooth(.52, .98, np.maximum(x / wd, smooth(696, 722, z))); v = ed * .85 + .34 * np.exp(-((x - 27) / 9) ** 2 - ((z - 645) / 8) ** 2) + .22 * np.exp(-(x / 4) ** 2) * smooth(672, 660, z) * smooth(630, 642, z) + .5 * smooth(622, 606, z)
+    a = (x - EX) * math.cos(ET) + (z - EZ) * math.sin(ET); b = -(x - EX) * math.sin(ET) + (z - EZ) * math.cos(ET); q = np.hypot(a / 17, b / 5); c = ramp(np.clip(v, 0, 1), (0, (7, 7, 20)), (.35, (30, 34, 66)), (.7, (96, 108, 158)), (1, (178, 192, 226))).astype(float); c = mix(c, np.array([4., 4, 14]), smooth(2.2, 1.0, q)); c = mix(c, np.array([120., 190, 255]), smooth(1.0, .6, q)); return c, None, 0 * v, np.maximum(.34 + .26 * np.clip(v, 0, 1), .66 * smooth(1.0, .6, q)), 0 * v
+def HAND(t):
+    p = t.p * [np.sign(t.p[:, 0].mean()), 1, 1]; u = (p - SB) @ NB; v = .20 + .60 * sun(t.n) + .20 * (noise(t.p, 14, 3, 2) - .5) + .25 * np.clip(rel(t.fine, 95), -1, 1); v = v * (.45 + .55 * smooth(.1, .8, t.ao)); c = ramp(np.clip(v, 0, 1), (0, (40, 38, 78)), (.30, (112, 116, 160)), (.62, (186, 194, 220)), (1, (240, 246, 255))).astype(float); c = mix(c, np.array([16., 13, 28]), smooth(8, -16, u) * .9); c = mix(c, np.array([84., 92, 160]), smooth(96, 132, u) * .55); return c, None, 0 * v + .2, .10 + .14 * smooth(.5, 1, v), 0 * v
+PAINT = {"robe": ROBE, "hem": BRZ, "edge_l": BRZ, "edge_r": BRZ, "eriv_l": GOLD, "eriv_r": GOLD, "inner": INNER, "mask": MASK, "hand_l": HAND, "hand_r": HAND, "cape1": CLOTH, "cape2": CLOTH, "roll1": RIM, "roll2": RIM, "hood": HOOD, "eyes": EYEP, "clasp": GOLD, "ears": GOLD, "link": GOLD, "chain": GOLD, "tong": GOLD, "ball": BALLP, "sleeve_l": SLV, "sleeve_r": SLV, "cuff_l": BRZ, "cuff_r": BRZ}
 PZ = 566.
 def ppt(a): p = oval(RB, np.array([a]), np.array([PZ]), .75)[0]; return tuple(p)
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 480)), ("head", 1, (0, -20, 604)), ("eyes", 2, (0, 26, 662)), ("chain", 1, tuple(PV)), ("clap", 1, tuple(PV)), ("arm_l", 1, (112, 2, 540)), ("fore_l", 6, (152, -4, 450)), ("arm_r", 1, (-112, 2, 540)), ("fore_r", 8, (-152, -4, 450))] + [("p_" + n, 1, ppt(a)) for n, a in PAN]

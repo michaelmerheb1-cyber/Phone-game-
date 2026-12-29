@@ -13,7 +13,7 @@ def clips(rig):
             if u < .55: k = u / .55; y, z = -D * .55 * (.5 - k), 0
             else: k = (u - .55) / .45; y, z = -D * .55 * (-.5 + ease5(k)), .05 * H * math.sin(math.pi * k)
             hand(p, hold + [0, y * .8 - 30, z], R(-(y * .10), 0, 0))
-        elif n == "sway": s_ = math.tanh(2.2 * C(math.pi * b)) / .976; hand(p, hold + [-20 + 50 * s_, 0, 110 + 16 * (1 - snap(b, .3))], R(0, 16 * s_, 0))
+        elif n == "sway": s_ = math.tanh(2.2 * C(math.pi * b)) / .976; hand(p, hold + [40 + 55 * s_, 20, 205 - 40 * snap(b, .3)], R(0, 33 * s_, 0))
         elif n == "pull": d = snap(b / 2 % 1, .24); hand(p, hold + [0, -10, 70 * (1 - d)], R(4 * d, 0, 0))
         elif n == "star": o = math.sin(math.pi * (b % 1)) ** .8; hand(p, hold + [-30 * o, 0, 190 * o], R(-6 * o, -14 * o, 0))
         elif n == "bang": d = snap(t * 2, .22); hand(p, hold + [0, -20, 50 * (1 - d)], R(-3 + 6 * d))
@@ -25,6 +25,10 @@ def clips(rig):
             G, T, _, _ = rig.solve(p)
             for sd in "lr": f = G[rig.i["leg_" + sd]] @ np.array([0, 0, -1.]); p["hem_" + sd] = R(-math.degrees(math.atan2(-f[1], -f[2])) * .22)
     class Old(Two):
+        def sway(s, t):
+            """The staff goes up over his head and swings from side to side there, its green light drawing one arc through the hall with all the others."""
+            b = t * 4; a = math.pi * b; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); dip = snap(b, .30); p = s.base(z=-.035 * dip, x=-.015 * side, lean=-3 + 4 * dip, roll=9 * side, yaw=6 * side, sq=.05 * dip); p["head"] = R(-9 + 9 * dip, 4 * side, 5 * side)
+            s.arm(p, "l", (.55 - .25 * side, .25, 1), (-.10 + .55 * side, .15, 1)); tl, tr = max(0, -C(a)), max(0, C(a)); s.feet(p, (.012, 0, .035 * tl ** 2), (-.012, 0, .035 * tr ** 2), (12 * tl, 12 * tr), (10, -10)); return s._x(p, "sway", t)
         def lunge(s, t):
             """Heaves the staff up over his shoulder, hangs there, brings the burning end down on him."""
             c = key(t, (0, 0.), (.42, 1.), (.54, 1.06), (.65, 0.)); f = key(t, (.54, 0.), (.66, 1.), (.84, 1.), (1, .80)); j = f * math.sin(t * 70) * (1 - ease((t - .66) / .2)) * 1.2

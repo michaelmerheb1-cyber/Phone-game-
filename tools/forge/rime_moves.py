@@ -6,6 +6,14 @@ MID = {"body": (0, 0, 165), "head": (78, 0, 410), "headr": (-78, 0, 410), "crown
 #          velocity out, back, up       spin axis            turns       rests at height, bounce
 FLY = {"body": ((0, 120, 60), (-1, .1, 0), 84, 84), "head": ((330, -150, 330), (.25, 1, .2), 112, 118), "headr": ((-300, 120, 390), (-.4, -1, .3), 100, 112), "crown": ((90, 420, 520), (-1, .3, .2), 118, 110), "arm_l": ((460, 150, 260), (0, 1, .4), 200, 46), "arm_r": ((-420, -210, 300), (.3, -1, 0), 230, 66), "leg_l": ((190, -230, 170), (1, .4, 0), 86, 76), "leg_r": ((-210, 210, 200), (-1, -.3, 0), 95, 64), "chain": ((40, -330, 260), (1, 0, .3), 90, 26)}
 class Rime(Two):
+    def sway(s, t):
+        """Knees wide, claws hooked over its crown, and the whole head thrown down on every beat, once to the left, once to the right."""
+        b = t * 4; a = math.pi * b; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); dip = snap(b, .30)
+        d = snap(b, .20); p = s.base(z=-.060 - .030 * d, x=.02 * side, lean=-9 + 24 * d, roll=11 * side, yaw=6 * side, sq=.08 * d); p["head"] = R(-13 + 30 * d, 7 * side, 0); j = .10 * S(a * 4)
+        aw, s.aw = s.aw, 0
+        for sd, g in (("l", 1), ("r", -1)): s.arm(p, sd, slerp3((.55 + j, -.05, 1), (.70, .50, .65), d)); p["arm_" + sd] = (p["arm_" + sd], np.array([26. * g, 10, 62]), (1.7, 1.7, 1.7))      # up beside the crown
+        s.aw = aw
+        s.feet(p, (.060, -.02, 0), (-.060, -.02, 0), (0, 0), (30, -30)); return s._x(p, "sway", t)
     def world(s, p, want):
         """want = {bone: (world turn, world place of its middle)}, parents first."""
         for n in s.rig.names:

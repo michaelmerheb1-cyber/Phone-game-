@@ -2,6 +2,12 @@ from crowdmoves import *
 H = 975
 class Shade(Two):
     """No feet: it hangs over the floor on its own smoke. The tail trails, the arms reach."""
+    def sway(s, t):
+        """One long flame: the wave starts at the tail and runs up through the body to the hands, and it licks up tall between the beats."""
+        b = t * 4; a = math.pi * b; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); dip = snap(b, .30)
+        lick = 1 - dip; p = s.base(z=.020 * lick, x=-.030 * C(a), lean=-3 + 5 * dip, roll=16 * C(a - .15), yaw=8 * C(a - .1), sq=.09 * dip - .09 * lick); p["head"] = (R(-12 + 8 * dip, 10 * C(a - .5), 5 * C(a - .3)), np.zeros(3), (1, 1, 1 + .07 * lick))
+        for sd, g in (("l", 1), ("r", -1)): s.arm(p, sd, (.55 + .35 * g * C(a - .4), .05, 1), (.10 + .80 * g * C(a - .9), .0, 1))
+        s._x(p, "sway", t); p["tail1"] = R(6 * dip, -22 * C(a + .4), 8 * S(a)); p["tail2"] = R(10 * C(2 * a), -34 * C(a + 1.1), 12 * C(a)); p["crest"] = R(-6 + 10 * dip, 16 * C(a - 1.8)); s.reach_(p); return p
     def tail(s, p, n, t):
         a = TAU * t; b = p.get("body"); L = 0
         if isinstance(b, tuple): v = b[0] @ np.array([0, 0, 1.]); L = math.degrees(math.atan2(-v[1], v[2])); r = math.degrees(math.atan2(v[0], v[2]))

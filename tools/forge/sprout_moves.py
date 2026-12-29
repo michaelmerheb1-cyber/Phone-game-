@@ -1,6 +1,13 @@
 from crowdmoves import *
 class Sprout(Two):
     """Light and springy: the bud nods after the body, the leaf arms flap."""
+    def sway(s, t):
+        """Throws its two leaves up together round the bud on every beat, bending at the knees, the point of the bud whipping from side to side."""
+        b = t * 4; a = math.pi * b; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); dip = snap(b, .30)
+        cl = math.exp(-((((b + .5) % 1) - .5) / .25) ** 2); p = s.base(z=-.055 * cl, x=.02 * side, lean=2 + 5 * cl, roll=9 * side, yaw=-9 * side, sq=.09 * cl - .03); p["head"] = R(-6 + 9 * cl, 8 * side, 0); p["tip"] = R(6 * cl, 24 * C(a - .7), 0)
+        aw, s.aw = s.aw, 0      # up past the bud, not round it
+        for sd in "lr": s.arm(p, sd, slerp3((1.0, -.05, .15), (.62, -.10, 1), cl), slerp3((1.0, -.05, .30), (-.10, -.10, 1), cl))
+        s.aw = aw; g0 = s.grow; s.grow = 2.05; s.reach_(p); s.grow = g0; tl, tr = max(0, -C(a)), max(0, C(a)); s.feet(p, (.03, 0, .035 * tl ** 2), (-.03, 0, .035 * tr ** 2), (12 * tl, 12 * tr), (16, -16)); return p
     def _x(s, p, n, t):
         if n == "walk": a = TAU * t; p["arm_l"] = p["arm_l"] @ R(0, -10 * S(2 * a), 0); p["arm_r"] = p["arm_r"] @ R(0, 10 * S(2 * a), 0)
         return p

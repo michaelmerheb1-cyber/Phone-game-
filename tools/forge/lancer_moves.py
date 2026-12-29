@@ -4,6 +4,11 @@ LX, LY, HZ, BREAK = -204.4, -164., 420.8, 364.7; H = 857; HOLD = np.array([LX, L
 def mixR(a, b, k):
     from scipy.spatial.transform import Rotation as Ro; r = Ro.from_matrix(a.T @ b).as_rotvec(); return a @ Ro.from_rotvec(r * k).as_matrix()
 class Lancer(Two):
+    def sway(s, t):
+        """On parade: he keeps upright, the lance is thrust at the roof on every beat, the free fist answers it, and his shoulders turn left and right."""
+        b = t * 4; a = math.pi * b; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); dip = snap(b, .30)
+        p = s.base(z=-.028 * dip, x=.02 * side, lean=-3 + 4 * dip, roll=7 * side, yaw=17 * side, sq=.02 * dip); p["head"] = R(-7 + 7 * dip, 3 * side, -9 * side); k = .5 + .5 * side; s.arm(p, "l", slerp3((.85, .15, .35), (.50, .10, 1), 1 - dip), slerp3((.15, .55, 1), (.05, .05, 1), 1 - dip))
+        tl, tr = max(0, -C(a)), max(0, C(a)); s.feet(p, (.010, -.03 * tl, .045 * tl ** 2), (-.010, -.03 * tr, .045 * tr ** 2), (12 * tl, 12 * tr), (10, -10)); return s._x(p, "sway", t)
     def give(s, p, at, W, grip=HZ, left=None, hint=(-1, .5, -.55), lhint=(1, .2, -.6), take=1.0):
         """Right hand to `at` (world), lance through it turned by W, held at height `grip` of the shaft. left = how far up the shaft the other hand holds."""
         E, _ = reach(s.rig, p, "arm_r", "fore_r", HOLD, at, hint); carry(s.rig, p, "lance", np.array([LX, LY, grip]), E, W)
@@ -17,7 +22,7 @@ class Lancer(Two):
     def _x(s, p, n, t):
         b = t * 4; w = s.body0(p); up = np.array([0, 0, 1.])
         if n == "walk": s.give(p, w(HOLD, .5) + [0, 10 * S(TAU * t), 8 * C(2 * TAU * t)], R(3 + 2.5 * C(2 * TAU * t), 1.5 * S(TAU * t)))
-        elif n == "sway": k = math.tanh(2.2 * C(math.pi * b)) / .976; d = snap(b, .3); s.give(p, w((-232, -95, 640 - 45 * d), .8), R(5, 10 * k, 0), 420, hint=(-1, .3, -.3))      # held high at his side, the free fist up too
+        elif n == "sway": k = math.tanh(2.2 * C(math.pi * b)) / .976; d = snap(b, .3); s.give(p, w((-215, -110, 690 - 175 * d), .8), R(4, 13 * k, 0), 405, hint=(-1, .3, -.3))      # thrust up between the beats, pulled down on them
         elif n == "pull": q = snap(t * 2 % 1, .24); s.give(p, w((-205, -140, 440 + 170 * (1 - q)), .6), R(2, 6 * (1 if t < .5 else -1) * (1 - q)), 405)
         elif n == "star": o = math.sin(math.pi * (b % 1)) ** .8; s.give(p, w((-210, -120 - 10 * o, 470 + 175 * o), .8), R(-4 - 4 * o, -12 * o), 405)
         elif n == "bang": q = b / 2 % 1; d = snap(q, .16); s.give(p, w((LX, LY - 10, 0), 0) * [1, 1, 0] + np.array([0, 0, HZ + 90 * (1 - d)]), R(4 * d, 0), HZ)      # the butt comes down on every beat

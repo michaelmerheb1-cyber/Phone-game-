@@ -1,6 +1,12 @@
 from crowdmoves import *
 H = 958
 class Singer(Two):
+    def sway(s, t):
+        """The choir: head thrown back, the breath fills it on every beat, and both hands wave after the body like weed in water."""
+        b = t * 4; a = math.pi * b; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); dip = snap(b, .30)
+        late = C(a - .75); w2 = C(a - 1.35); p = s.base(z=-.020 * dip, x=-.02 * side, lean=-7 + 4 * dip, roll=12 * side, yaw=5 * side, sq=.05 * dip); q = 1 + .07 * (1 - dip); p["head"] = (R(-17 + 6 * dip, 9 * late, 5 * side), np.zeros(3), (q, q, q))
+        for sd, g in (("l", 1), ("r", -1)): s.arm(p, sd, (.62 + .30 * late * g, .05, 1), (.06 + .85 * w2 * g, -.05, 1))
+        tl, tr = max(0, -C(a)), max(0, C(a)); s.feet(p, (.012, 0, .02 * tl ** 2), (-.012, 0, .02 * tr ** 2), (12 * tl, 12 * tr), (10, -10)); return s._x(p, "sway", t)
     def lunge(s, t):
         """Rears back with a long breath, then throws the whole body and the open mouth at him, claws first."""
         c = key(t, (0, 0.), (.42, 1.), (.52, 1.05), (.64, 0.)); f = key(t, (.50, 0.), (.68, 1.), (.84, 1.), (1, .82)); j = f * math.sin(t * 60) * .8

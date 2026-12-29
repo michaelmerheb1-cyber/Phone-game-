@@ -1,6 +1,14 @@
 from crowdmoves import *
 H = 690
 class Drip(Two):
+    def sway(s, t):
+        """A drop on legs: the bell goes first, the water in it slops after, bulging to the side it runs to, and the curl is thrown over last."""
+        b = t * 4; a = math.pi * b; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); dip = snap(b, .30)
+        l1, l2 = C(a - .3), C(a - 1.1); e = 1 - l1 * l1; p = s.base(z=-.040 * dip, x=-.015 * side, lean=1 + 2 * dip, roll=11 * side, yaw=6 * side, sq=.05 * dip); p["head"] = (R(-5 + 6 * dip, 19 * l1, 0), np.array([16 * l1, 0, -8 * abs(l1)]), (1.09 - .15 * e, 1 + .05 * dip, .93 + .16 * e)); p["curl"] = R(0, 42 * l2, 0)
+        aw, s.aw = s.aw, .75
+        for sd, g in (("l", 1), ("r", -1)): s.arm(p, sd, (.85 + .25 * g * l1, .05, 1.1), (.30 + .55 * g * l2, .05, 1))
+        s.aw = aw
+        tl, tr = max(0, -C(a)), max(0, C(a)); s.feet(p, (.02, 0, .045 * tr ** 2), (-.02, 0, .045 * tl ** 2), (12 * tr, 12 * tl), (12, -12)); return s._x(p, "sway", t)
     def lunge(s, t):
         """Sinks and swells like a wave drawing back, then breaks forward over him."""
         c = key(t, (0, 0.), (.40, 1.), (.50, 1.06), (.62, 0.)); f = key(t, (.48, 0.), (.66, 1.), (.84, 1.), (1, .8))
