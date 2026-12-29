@@ -295,13 +295,44 @@ func _piece(p: String, count: int) -> MultiMeshInstance3D:
 func _make_crowds() -> void:
 	for d in DB.monsters:
 		var name: String = d.id if Model.exists(d.id) else d.model
-		if not crowds.has(name):
-			var c := Crowd.new(name, Sim.MAX_M + 170 if name == "cinderling" or name == d.id and d.get("part", "") in ["crowd", "helper"] else 40, d.tall)
+		kinds.append([null, Color(Color(d.tint), 0.85) if d.has("tint") and name != d.id else Color(1, 1, 1, 0), d.tall, name, name == "cinderling" or name == d.id and d.get("part", "") in ["crowd", "helper"]])
+
+
+## The body of a kind of monster. Loaded when it is first needed.
+func _crowd(k: int) -> Crowd:
+	var kd: Array = kinds[k]
+	if kd[0] == null:
+		if not crowds.has(kd[3]):
+			var c := Crowd.new(kd[3], Sim.MAX_M + 170 if kd[4] else 40, kd[2])
 			add_child(c.near)
 			add_child(c.far)
-			crowds[name] = c
-			if name != "cinderling" and d.get("part", "") not in ["crowd", "helper"]: c.split = -22.0
-		kinds.append([crowds[name], Color(Color(d.tint), 0.85) if d.has("tint") and name != d.id else Color(1, 1, 1, 0), d.tall])
+			crowds[kd[3]] = c
+			if not kd[4]: c.split = -22.0
+		kd[0] = crowds[kd[3]]
+	return kd[0]
+
+
+## A phone has little memory for pictures, so only the monsters of the open hall stay.
+func _cast() -> void:
+	var h: Dictionary = DB.hall[sim.hall_id]
+	var want := ["cinderling", "gilt", "censer", "ramhorn", "powderback", "doorman", "raiser", "mender", "plater", "smith", "crankman", "ringer", h.small, h.special, h.captain.kind]
+	if h.boss == "gardeners": want.append("thin")
+	if h.boss == "paymaster": want.append("mimic")
+	if sim.visited.size() > 2: want.append(DB.hall[sim.visited[-2]].small)
+	var keep := {}
+	for id in want:
+		if id != "": keep[kinds[DB.kind[id]][3]] = true
+	for name in crowds.keys():
+		if keep.has(name): continue
+		var c: Crowd = crowds[name]
+		c.near.queue_free()
+		c.far.queue_free()
+		crowds.erase(name)
+		Model.drop(name)
+		for kd in kinds:
+			if kd[3] == name: kd[0] = null
+	for id in want:
+		if id != "": _crowd(DB.kind[id])
 
 
 func _make_numbers() -> void:
@@ -424,6 +455,7 @@ func enter_hall() -> void:
 	_tone = Color.BLACK
 	RenderingServer.set_default_clear_color(Color(h.night).darkened(0.5))
 	_furnish(sim.hall_id)
+	_cast()
 	var body: String = h.boss if Model.exists(h.boss) else "candlemaker"
 	if boss.who != body: boss.setup(body, 1.02)
 	boss.mat.set_shader_parameter("crack_", {"organ": Vector3(0.35, 1.0, 0.80), "gardeners": Vector3(0.62, 1.0, 0.25), "warden": Vector3(0.75, 0.97, 1.0), "paymaster": Vector3(1.0, 0.80, 0.25), "silence": Vector3(1.0, 0.95, 0.85)}.get(body, Vector3(1.0, 0.50, 0.10)))
@@ -672,7 +704,7 @@ func _draw_crowd(dt: float) -> void:
 		var leave := smoothstep(0.9, 1.9, pz) if kinds[sim.mk[i]][2] > 1.6 else 0.0      # what got past him sinks away, so nothing big covers the buttons
 		if leave > 0.95: continue
 		var kd: Array = kinds[sim.mk[i]]
-		var c: Crowd = kd[0]
+		var c: Crowd = kd[0] if kd[0] != null else _crowd(sim.mk[i])
 		var clips: Dictionary = c.model.clip
 		var st := sim.ms[i]
 		var id := "walk"
@@ -691,9 +723,10 @@ func _draw_crowd(dt: float) -> void:
 			id = "lunge"; q = 0.42 * (1.0 - sim.mt[i] / 0.55); one = true
 		elif st == Sim.S_WALK and pz > -3.9 and pz < 0.4 and absf(px - sim.x) < sim.mr[i] + 0.9:
 			id = "lunge"; q = clampf((pz + 3.9) / 3.4, 0.0, 1.0); one = true
+		elif st == Sim.S_HIDE and clips.has("hide"): id = "hide"
 		elif st == Sim.S_CHARGE and clips.has("run"): id = "run"
 		elif st == Sim.S_WALK: into = smoothstep(0.0, 0.35, dn - 0.65 * sim.mseed[i])
-		if _show > 0.0 and c == crowds.cinderling and pz > -15.0 and dn > 0.3 and not one: into = 1.0; move = "star"
+		if _show > 0.0 and kd[4] and clips.has("star") and pz > -15.0 and dn > 0.3 and not one: into = 1.0; move = "star"
 		if into >= 1.0: id = move
 		if clips.has("mend") and id not in ["stun", "rise", "die"]:
 			id = "mend"
@@ -744,6 +777,7 @@ func _draw_crowd(dt: float) -> void:
 		if d[3] >= 1.0: _dead.remove_at(i)
 		else:
 			var kd: Array = kinds[d[2]]
+			if kd[0] == null: _crowd(d[2])
 			var cl: Array = kd[0].model.clip.die
 			var f: float = d[3] * (cl[1] - 1)
 			kd[0].add(d[0], 0.0, d[1] + scroll - d[4], 1.0, d[5], cl[0] + int(f), cl[0] + mini(int(f) + 1, cl[1] - 1), f - int(f), maxf(0.0, 0.9 - d[3] * 4.0), kd[1])
@@ -884,10 +918,13 @@ func _heads() -> void:
 			if i >= 0 and sim.mz[i] > -24.0: near_.append(i)
 		near_.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
 		pick.append_array(near_.slice(0, 8 - mini(5, pick.size())))
+	_wall_z = -99.0
+	for g in sim.gates:
+		if not g.used and g.z > -30.0: _wall_z = maxf(_wall_z, g.z)
 	var wall_z := -99.0      # numbers do not shine through a banner
 	for g in sim.gates:
 		if not g.used and g.z > -34.0: wall_z = maxf(wall_z, g.z)
-	pick = pick.filter(func(i): return sim.mz[i] > wall_z)
+	pick = pick.filter(func(i): return sim.mz[i] > wall_z and not _on_words(kinds[sim.mk[i]][2] * 1.05 + 0.42, sim.mz[i]))
 	var clear := []      # two numbers never lie on top of each other
 	for i in pick:
 		if not clear.any(func(j): return absf(sim.mx[i] - sim.mx[j]) < 0.7 + 0.02 * absf(sim.mz[i]) and absf(sim.mz[i] - sim.mz[j]) < 0.9 + 0.05 * absf(sim.mz[i])): clear.append(i)
@@ -909,6 +946,15 @@ func _heads() -> void:
 
 
 ## Packs a number into four floats for number.gdshader: up to five letters.
+## Would something this high, here, lie over the words of the nearest banner?
+func _on_words(y: float, z: float) -> bool:
+	if _wall_z < -30.0: return false
+	if z <= _wall_z: return true
+	var c := cam.position
+	var h := c.y + (y - c.y) * (_wall_z - c.z) / minf(-0.5, z - c.z)
+	return h > -0.7 and h < TALL + 0.7
+
+
 func _letters(buf: PackedFloat32Array, at: int, v: float, color: float) -> void:
 	var a := 0
 	var b := 0
@@ -1172,6 +1218,7 @@ func _draw_things(_dt: float) -> void:
 			if g.used and not mine: seen_ = 0.0
 			t.modulate.a = seen_
 			t.outline_modulate.a = seen_
+			t.no_depth_test = speaks and not g.used and g.z < -3.0 and g.z > -26.0      # no monster hides what is on offer
 		for s in 2:
 			var m: ShaderMaterial = n.get_meta("cloth")[s]
 			# it stands whole until he walks through it. Then the one he took flares up and the other just goes dark
@@ -1248,6 +1295,7 @@ func _draw_things(_dt: float) -> void:
 
 ## What hangs over a marked spot comes down on it: wax, ice, coins, or the clapper of the great bell.
 var _tick_t := 0.0
+var _wall_z := -99.0        ## the nearest banner he has not walked through. Numbers keep off its words
 var _heavy: Array = []
 var _props := {}
 var _thorns: MultiMeshInstance3D      ## what stays standing in a lane after the blow: walls of ice, roots
@@ -1505,10 +1553,10 @@ func _events() -> void:
 					heard.emit("die_big", 1.0)
 			"num":
 				# every hit jumps off as a small number, what stands out gets a big one
-				if e[4] != Sim.HIT_BELL and clock - _tick_t > 0.05 and e[2] > -19.0 and e[2] < -2.5 and e[3] <= sim.crowd_hp() * 2.6:
+				if e[4] != Sim.HIT_BELL and clock - _tick_t > 0.05 and e[2] > -19.0 and e[2] < -2.5 and e[3] <= sim.crowd_hp() * 2.6 and not _on_words(1.6, e[2]):
 					_tick_t = clock
 					_num(e[1] + randf_range(-0.25, 0.25), 1.15, e[2] + 0.3, e[3], e[4] if e[4] != Sim.HIT_SHOT else 3, 0.27)
-				elif clock - _num_t > 0.24 and e[2] > -15.0 and e[2] < -5.0 and e[3] > sim.crowd_hp() * 2.6 and (e[4] != Sim.HIT_BELL or randf() < 0.25):
+				elif clock - _num_t > 0.24 and not _on_words(2.2, e[2]) and e[2] > -15.0 and e[2] < -5.0 and e[3] > sim.crowd_hp() * 2.6 and (e[4] != Sim.HIT_BELL or randf() < 0.25):
 					_pops += 1
 					_num_t = clock
 					if _pops <= 3: _num(e[1], 1.7, e[2], e[3], e[4], 0.5 + 0.12 * clampf(e[3] / maxf(1.0, sim.crowd_hp()) * 0.3, 0.0, 3.0))

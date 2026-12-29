@@ -198,7 +198,9 @@ func _draw() -> void:
 	for fl_ in floats:
 		var a_: float = clampf(fl_[2] * 2.5, 0.0, 1.0)
 		var up_: float = (1.5 - fl_[2]) * 34.0
-		_text(hero_px + Vector2(0, -26.0 - up_ - fl_[4]), fl_[0], fl_[3], Color(fl_[1], a_), 1, Kit.TITLE, int(9 * a_))
+		var half_ := Kit.TITLE.get_string_size(fl_[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fl_[3]).x * 0.5
+		var at_ := Vector2(clampf(hero_px.x, 118.0 + half_, maxf(119.0 + half_, w - 50.0 - half_)), hero_px.y)      # clear of the meters on the left and the runes on the right
+		_text(at_ + Vector2(0, -26.0 - up_ - fl_[4]), fl_[0], fl_[3], Color(fl_[1], a_), 1, Kit.TITLE, int(9 * a_))
 	if sim.phase in ["walk", "rush"]: _stats(w, foot)
 	if _ring_t > 0.0:
 		var a := clampf(_ring_t * 4.0, 0.0, 1.0)

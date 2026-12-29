@@ -413,7 +413,7 @@ func _reading(z: float) -> bool:
 	var there := dist - z * WALK / (WALK + 1.3)
 	for g in GATES:
 		var at: float = g[0] * PIECE + 4.0
-		var before := 15.0 if at < STRETCH else 6.0
+		var before := 15.0 if at < STRETCH else 1.5
 		if there > at - before and there < at + 2.0: return true
 	return false
 
@@ -624,8 +624,8 @@ func _spawn_row(z: float) -> void:
 			elif rng.randf() < 0.004 * (1.0 + 2.0 * stat("leads")): id = "lead"
 			elif _laid > 60.0 and hall_no > 1:
 				var own: String = DB.hall[hall_id].small      # every hall has a small one of its own, and the ones you met before come back
-				if own != "" and rng.randf() < 0.30 + 0.12 * smoothstep(100.0, 400.0, _laid): id = own
-				elif visited.size() > 2 and rng.randf() < 0.14:
+				if own != "" and rng.randf() < 0.90: id = own
+				elif visited.size() > 2 and rng.randf() < 0.5:
 					var old: String = DB.hall[visited[1 + rng.randi() % (visited.size() - 2)]].small
 					if old != "": id = old
 				if id != "cinderling" and not met.has(id):
@@ -638,7 +638,7 @@ func _spawn_row(z: float) -> void:
 				_big_t = t
 		var j := spawn(DB.kind[id], (i - 4) * COL, z + rng.randf_range(-0.12, 0.12), tough)
 		# deeper in, some can not wait: they break out of the row and run
-		if j >= 0 and id == "cinderling" and rng.randf() < RUNNERS * smoothstep(0.3, 0.7, c): mv[j] += rng.randf_range(2.0, 4.0)
+		if j >= 0 and ch == "c" and id not in ["gilt", "lead"] and rng.randf() < RUNNERS * smoothstep(0.3, 0.7, c): mv[j] += rng.randf_range(2.0, 4.0)
 
 
 func spawn(k: int, px: float, pz: float, hp_mul := 1.0) -> int:
@@ -1153,7 +1153,7 @@ func _shot(px: float, vx: float, d: float, r: float, p: int, k: int) -> void:
 ## Every banner he walks through oils the gun a little, so a run always ends faster than it began. Most of it in the first hall.
 var banners := 0
 func oil() -> float:
-	return 0.05 * mini(banners, 12) + 0.02 * maxi(0, banners - 12)
+	return 0.07 * mini(banners, 12) + 0.02 * maxi(0, banners - 12)
 
 
 func fire_rate() -> float:
@@ -1412,7 +1412,8 @@ func _boss_think(dt: float) -> void:
 		boss_side += 1
 		for q in 9:
 			if absi(q - 4) < (2 if boss_side % 3 else 1) or rng.randf() > 0.55 + 0.05 * hall_no: continue      # it stands in the middle, they come past it on both sides
-			var i := spawn(0, (q - 4) * COL, -19.0 - rng.randf() * 0.3, 0.8)
+			var home: String = DB.hall[hall_id].small
+			var i := spawn(DB.kind[home] if home != "" and rng.randf() < 0.85 else 0, (q - 4) * COL, -19.0 - rng.randf() * 0.3, 0.8)
 			if i >= 0 and rng.randf() < 0.05: mk[i] = DB.kind["gilt"]
 		if rng.randf() < 0.22: spawn(DB.kind[["censer", "doorman", "ramhorn"][rng.randi() % 3]], (-1.0 if rng.randf() < 0.5 else 1.0) * COL * 3.0, -20.5)
 	boss_t -= dt

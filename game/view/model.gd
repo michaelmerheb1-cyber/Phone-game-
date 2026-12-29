@@ -18,6 +18,10 @@ static func get_(name: String) -> Model:
 	return _have[name]
 
 
+static func drop(name: String) -> void:
+	_have.erase(name)
+
+
 static func exists(name: String) -> bool:
 	return FileAccess.file_exists("res://models/%s.bin" % name)
 

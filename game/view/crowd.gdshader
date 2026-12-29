@@ -112,6 +112,9 @@ void fragment() {
 		float crack = smoothstep(0.03 + 0.17 * worn, 0.01, line) * smoothstep(0.0, 0.3, worn);
 		o = mix(o, vec3(1.0, 0.50, 0.10) * (1.1 + 0.4 * beat_pulse()), crack);
 	}
+	// pale coats keep their paint in bright halls instead of turning white
+	float top = max(o.r, max(o.g, o.b));
+	if (hero < 0.5 && top > 0.62) o *= mix((0.62 + (top - 0.62) / (1.0 + 2.2 * (top - 0.62))) / top, 1.0, own);
 	float f = haze_amount(dist) * thin;
 	// they come out of the dark: far away only eyes and flames, then a shape, then a face
 	float deep_in = smoothstep(21.0, 46.0, dist) * (1.0 - hero);

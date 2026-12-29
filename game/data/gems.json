@@ -1,16 +1,16 @@
 [
   {"id": "damage", "sign": ["+3", "damage"], "name": "+3 damage", "mods": {"dmg": 3}, "color": "#e0382c"},
-  {"id": "rate", "sign": ["+15%", "fire rate"], "name": "+15% fire rate", "mods": {"rate": 0.15}, "color": "#f0982a"},
+  {"id": "rate", "sign": ["+12%", "fire rate"], "name": "+12% fire rate", "mods": {"rate": 0.12}, "color": "#f0982a"},
   {"id": "healing", "sign": ["+100", "health"], "name": "+100 health", "mods": {"hp": 100}, "color": "#54c24a", "but": "and heals you"},
   {"id": "armor", "sign": ["+15", "armor"], "name": "+15 armor", "mods": {"armor": 15}, "color": "#a9b0bd"},
   {"id": "charge", "sign": ["+15%", "bell speed"], "name": "+15% bell speed", "mods": {"bell_cd": 0.15}, "color": "#f2cf4a"},
   {"id": "wild_damage", "sign": ["+8", "damage"], "name": "+8 damage", "mods": {"dmg": 8, "hp": -150}, "color": "#8e1220", "risky": 1, "but": "150 less health"},
-  {"id": "wild_rate", "sign": ["+35%", "fire rate"], "name": "+35% fire rate", "mods": {"rate": 0.35, "noise": 1.1}, "color": "#a8480c", "risky": 1, "but": "aims wild"},
+  {"id": "wild_rate", "sign": ["+25%", "fire rate"], "name": "+25% fire rate", "mods": {"rate": 0.25, "noise": 1.1}, "color": "#a8480c", "risky": 1, "but": "aims wild"},
   {"id": "wild_bell", "sign": ["+50%", "bell speed"], "name": "+50% bell speed", "mods": {"bell_cd": 0.5, "armor": -12}, "color": "#94700c", "risky": 1, "but": "12 less armor"},
   {"id": "wild_health", "sign": ["+300", "health"], "name": "+300 health", "mods": {"hp": 300, "weight": 35}, "color": "#2c6e2a", "risky": 1, "but": "slower gun"},
   {"id": "g_health", "sign": ["+50", "health"], "name": "+50 health", "mods": {"hp": 50}, "color": "#3fd06a"},
   {"id": "g_armor", "sign": ["+10", "armor"], "name": "+10 armor", "mods": {"armor": 10}, "color": "#b8c6dc"},
   {"id": "g_damage", "sign": ["+2", "damage"], "name": "+2 damage", "mods": {"dmg": 2}, "color": "#ff4a38"},
-  {"id": "g_rate", "sign": ["+10%", "fire rate"], "name": "+10% fire rate", "mods": {"rate": 0.10}, "color": "#ffa02a"},
+  {"id": "g_rate", "sign": ["+8%", "fire rate"], "name": "+8% fire rate", "mods": {"rate": 0.08}, "color": "#ffa02a"},
   {"id": "g_bell", "sign": ["+6%", "bell speed"], "name": "+6% bell speed", "mods": {"bell_cd": 0.06}, "color": "#ffe04a"}
 ]
