@@ -136,7 +136,7 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 		# a layer that plays stays until things get clearly quieter, so it never flickers
 		var had: bool = _want.get(i, -60.0) > -59.0
 		var want: float = l.db if level >= l.from - (0.08 if had else 0.0) else -60.0
-		if l.has("turn") and int(floorf(beat / _music.beats)) % 2 != int(l.turn): want = -60.0
+		if l.has("turn") and int(floorf((beat + 0.35) / _music.beats)) % 2 != int(l.turn): want = -60.0
 		if quiet: want = l.db - 12.0 if i <= 1 else -60.0
 		if _js:
 			if _want.get(i) != want:

@@ -29,16 +29,17 @@ def pitches(x, notes):
 if __name__ == "__main__":
     J = json.load(open(os.path.join(G, "data/music.json"))); pre = int(J["pre"] * SR); tot = 0
     for c, cue in J["cues"].items():
-        full = 0; st = {}
+        full = {0: 0, 1: 0}; st = {}; turns = [0, 1] if any('turn' in l for l in cue['layers']) else [0]
         for l in cue["layers"]:
             d = decode(l["file"]); r = decode(l["file"], True); sz = os.path.getsize(os.path.join(G, "sounds", l["file"] + ".mp3")); tot += sz; dl = lag(r[0], d[0]); y = d[:, pre:pre + N]
             wrap = [np.abs(d[:, pre + o + N + np.arange(-64, 64)] - d[:, pre + o + np.arange(-64, 64)]).max() for o in (0, dl, int(.5 * SR))]          # the same sound must stand 32 s later at both loop points
             step = max(np.abs(np.diff(np.concatenate([y[:, -2:], y[:, :2]], 1))[:, 1]) / np.abs(np.diff(y)).max(1)); st[l["file"]] = y
-            z = mix.place(y if y.shape[0] == 2 else y[0], l["pan"]) * 10 ** (l["db"] / 20); full = full + z
+            z = mix.place(y if y.shape[0] == 2 else y[0], l["pan"]) * 10 ** (l["db"] / 20); full = {t: f + z * (l.get("turn", t) == t) for t, f in full.items()}
             print(f"{l['file']:14s} {sz/1000:5.0f} kB {d.shape[1]/SR:6.3f} s  peak {20*np.log10(np.abs(d).max()):5.1f}  raw decoders start {dl/SR*1000:4.1f} ms late  loop mismatch {20*np.log10(max(wrap)+1e-9):6.1f} dB  seam step {step:.2f}  dc {y.mean():.0e}")
-        print(f"== {c}: {meter.lufs(full):.1f} LUFS, {meter.tp(full):.1f} dBTP, bars", np.round([20 * np.log10(b.std()) for b in np.split(full, 16, 1)], 1))
+        for t in turns: print(f"== {c}{' part ' + 'AB'[t] if len(turns) > 1 else ''}: {meter.lufs(full[t]):.1f} LUFS, {meter.tp(full[t]):.1f} dBTP, bars", np.round([20 * np.log10(b.std()) for b in np.split(full[t], 16, 1)], 1))
         if c == "hall":
             o = onsets(st["m_hall_pulse"][0], [k for k in score.pulse_kicks() if k % 8 == 0]); print("   kicks off the grid: mean %.1f ms, worst %.1f ms" % (o.mean(), np.abs(o).max())); print("   tune: %.0f%% of notes read back right, typical error %.0f cents" % (100 * pitches(st["m_hall_tune"][0], score.parse(score.HOOK))[0], pitches(st["m_hall_tune"][0], score.parse(score.HOOK))[1]))
+            for n, q in (("call", score.CALL), ("answer", score.ANSWER)): print("   part B, %s: %.0f%% of notes read back right, typical error %.0f cents" % (n, *(a * b for a, b in zip(pitches(st["m_hall_tune2"][0], score.parse(q)), (100, 1)))))
         if c == "rush": o = onsets(st["m_rush_drive"][0], [k for k in score.rush_kicks() if k % 4 == 0]); print("   kicks off the grid: mean %.1f ms, worst %.1f ms" % (o.mean(), np.abs(o).max())); print("   riff: %.0f%% right" % (100 * pitches(st["m_rush_riff"][0], score.parse(score.RIFF))[0]))
         if c == "boss": o = onsets(st["m_boss_drums"][0], [h for h in score.boss_hits() if h % 16 in (0, 6)]); print("   hits off the grid: mean %.1f ms, worst %.1f ms" % (o.mean(), np.abs(o).max())); print("   finale tune: %.0f%% right" % (100 * pitches(st["m_boss_fast"][0], [(s + 128, m - 12, l, f) for s, m, l, f in score.parse(score.BHOOK)])[0]))
         if c == "menu": st_ = st["m_menu_air"].mean(0)

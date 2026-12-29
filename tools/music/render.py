@@ -6,7 +6,7 @@ from concurrent.futures import ProcessPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
 GAME = os.path.join(HERE, "../../game"); OUT = os.path.join(GAME, "sounds")
-KBPS = {"m_hall_bass": 80, "m_boss_low": 80, "m_hall_pulse": 96, "m_rush_drive": 96, "m_boss_drums": 128}      # the rest: 112 mono, 128 stereo
+KBPS = {"m_hall_bass": 80, "m_boss_low": 80, "m_hall_pulse": 96, "m_rush_drive": 96, "m_boss_drums": 128, "m_hall_bass2": 80, "m_hall_tune2": 96, "m_hall_choir2": 112}      # the rest: 112 mono, 128 stereo
 # the MP3 encoder turns everything down by 0.45 dB, so music.json gives it back
 PEAK = 10 ** (-1.5 / 20)
 
@@ -29,8 +29,8 @@ if __name__ == "__main__":
         if what in ("all", "music"):
             jobs = {(c, l[0]): ex.submit(layer, l[1]) for c in mix.CUES for l in mix.CUES[c]}; res = {k: f.result() for k, f in jobs.items()}; J = {"bpm": 120, "beats": 64, "pre": 1.0, "cues": {}}
             for c, ls in mix.CUES.items():
-                g, m = mix.solve(c, {l[0]: res[c, l[0]] for l in ls}); J["cues"][c] = {"layers": [{"file": f"m_{c}_{l[0]}", "db": round(g[l[0]] + .45, 1), "from": l[3], "pan": l[4]} for l in ls]}
-                print(f"{c}: {meter.lufs(m):.1f} LUFS, peak {meter.tp(m):.1f} dBTP")
+                g, m = mix.solve(c, {l[0]: res[c, l[0]] for l in ls}); J["cues"][c] = {"layers": [{"file": f"m_{c}_{l[0]}", "db": round(g[l[0]] + .45, 1), "from": l[3], "pan": l[4], **({"turn": l[5]} if len(l) > 5 else {})} for l in ls]}
+                print(f"{c}: " + "; ".join(f"{meter.lufs(y):.1f} LUFS, peak {meter.tp(y):.1f} dBTP" for y in m))
             size = dict(ex.map(encode, [(f"m_{c}_{l}", x, scratch) for (c, l), x in res.items()])); print("music", len(size), "files", round(sum(size.values()) / 1e6, 2), "MB")
             cues = ",\n".join('  "%s": {"layers": [\n%s]}' % (c, ",\n".join("    " + json.dumps(l) for l in v["layers"])) for c, v in J["cues"].items())
             open(os.path.join(GAME, "data/music.json"), "w").write('{"bpm": 120, "beats": 64, "pre": 1.0, "cues": {\n%s\n}}\n' % cues)

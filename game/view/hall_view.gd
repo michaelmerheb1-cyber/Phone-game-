@@ -748,6 +748,16 @@ func _fans(move: String, _dn: float) -> void:
 			c.add(e[0], e[1] + 0.10 * beat_hop(), z, e[3], -signf(e[0]) * 0.75, cl[0] + a, cl[0] + b, f - a, 0.0, Color(0.42, 0.30, 0.42, 0.55))
 
 
+	# round the boss they stand in a half ring and cheer for whoever is winning
+	var az := sim.dist - Sim.BOSS_K * Sim.PIECE
+	if az > -30.0:
+		for e in 34:
+			var w := (e % 17 - 8) * 0.185
+			var r := 8.7 + 1.15 * (e / 17)
+			var x := sin(w) * r * (1.0 if e < 17 else 1.02)
+			c.add(x, 0.05 + 0.22 * beat_hop() + 0.35 * (e / 17), az - 19.0 - cos(w) * r, 1.0, -w * 0.9, cl[0] + a, cl[0] + b, f - a, 0.0, Color(0.42, 0.30, 0.42, 0.35))
+
+
 func beat_hop() -> float:
 	return absf(sin(beat * PI))
 

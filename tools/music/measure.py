@@ -51,26 +51,35 @@ def limiter(x):
     return np.mean(out), np.max(out)
 if __name__ == "__main__":
     G = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "../../game")
-    M = json.load(open(os.path.join(G, "data/music.json"))); D = json.load(open(os.path.join(G, "data/sounds.json"))); L = {c: [loop(G, l) for l in q["layers"]] for c, q in M["cues"].items()}
+    M = json.load(open(os.path.join(G, "data/music.json"))); D = json.load(open(os.path.join(G, "data/sounds.json"))); L = {c: [loop(G, l) for l in q["layers"] if l.get("turn", 0) == 0] for c, q in M["cues"].items()}; TWO = any("turn" in l for l in M["cues"]["hall"]["layers"])
+    if TWO: B = {"layers": [l for l in M["cues"]["hall"]["layers"] if l.get("turn", 1) == 1]}; L["hall_b"] = [loop(G, l) for l in B["layers"]]; M["cues"]["hall_b"] = B; M["cues"]["hall"] = {"layers": [l for l in M["cues"]["hall"]["layers"] if l.get("turn", 0) == 0]}
+    ALL = ("hall", "hall_b", "rush", "boss") if TWO else ("hall", "rush", "boss")
     print("1  layer            under120Hz  under200Hz  lost on a phone (LU)")
-    for c in ("hall", "rush", "boss"):
+    for c in ALL:
         for l, x in zip(M["cues"][c]["layers"], L[c]): print(f"   {l['file']:14s} {100*share(x,0,120):8.0f}% {100*share(x,0,200):10.0f}% {meter.lufs(x)-meter.lufs(phone(x)):10.1f}")
     print("2  hall, adding layers one by one: LUFS, LUFS on phone, attacks/s, brightness Hz, 10-90% energy range Hz")
     s = 0
-    for x in L["hall"]:
-        s = s + x; P = np.cumsum(np.abs(np.fft.rfft(phone(s.mean(0)))) ** 2); f = np.fft.rfftfreq(N, 1 / SR); lo, hi = (f[np.searchsorted(P, q * P[-1])] for q in (.1, .9))
+    for i, x in [q for c in ALL[:1 + TWO] for q in enumerate(sorted(L[c], key=lambda x, c=c: [l["from"] for l, y in zip(M["cues"][c]["layers"], L[c]) if y is x][0]))]:
+        s = s * (i > 0) + x; P = np.cumsum(np.abs(np.fft.rfft(phone(s.mean(0)))) ** 2); f = np.fft.rfftfreq(N, 1 / SR); lo, hi = (f[np.searchsorted(P, q * P[-1])] for q in (.1, .9))
         print(f"   {meter.lufs(s):6.1f} {meter.lufs(phone(s)):6.1f} {hits(s):5.1f} {centroid(s):6.0f}   {lo:.0f}-{hi:.0f}")
     for i, n in ((3, "tune"), (4, "choir")):
         a = chroma(L["hall"][i]); print(f"   {n}: notes of bars 9-16 match bars 1-8 {alike(a[:128], a[128:]):.2f}; bars 5-8 match 1-4 {alike(a[:64], a[64:128]):.2f}; brightness {centroid(L['hall'][i][:, :N//2]):.0f} -> {centroid(L['hall'][i][:, N//2:]):.0f} Hz")
     full = {c: sum(q) for c, q in L.items()}; h = np.array([10 * np.log10((phone(b) ** 2).mean()) for b in np.split(full["hall"], 32, 1)]); print("   half-bars on phone, dB:", tidy(h))
     print("3  cue   LUFS  phone  off-16ths  brightness   share 200-700  700-2500  2500+")
-    for c in ("hall", "rush", "boss"): x = phone(full[c]); print(f"   {c}: {meter.lufs(full[c]):6.1f} {meter.lufs(x):6.1f} {off16(full[c]):8.2f} {centroid(full[c]):8.0f} {100*share(x,200,700):12.0f}% {100*share(x,700,2500):8.0f}% {100*share(x,2500,20000):6.0f}%")
+    for c in ALL: x = phone(full[c]); print(f"   {c}: {meter.lufs(full[c]):6.1f} {meter.lufs(x):6.1f} {off16(full[c]):8.2f} {centroid(full[c]):8.0f} {100*share(x,200,700):12.0f}% {100*share(x,700,2500):8.0f}% {100*share(x,2500,20000):6.0f}%")
     r = sum(L["rush"][:2]); print(f"   rush without its last layer: {meter.lufs(r):.1f} LUFS, off-16ths {off16(r):.2f}, {centroid(r):.0f} Hz")
     print("4  effect      dB   loudest 50 ms over full hall / rush / boss     bands (of 15) 6 dB over the hall, boss   best band over hall, boss")
     mu = {c: 10 * np.log10((meter.kw(phone(full[c])) ** 2).mean()) for c in ("hall", "rush", "boss")}; mb = {c: np.median(bands(full[c].mean(0), .02), 1) for c in mu}
     for n in ("shot", "heavy", "laser", "flame", "hit", "kill1", "kill2", "kill3", "kill4", "kill5", "die", "zap", "bell", "bell_perfect", "windup"):
         x = wav(G, n, D[n]["db"]); v = loud(x); d = 20 * np.log10(.62) if n == "bell_perfect" else 0; b = bands(np.concatenate([np.zeros(900), x, np.zeros(2000)]), .02).max(1)
         print(f"   {n:12s} {D[n]['db']:5.0f}   {v-mu['hall']-d:6.1f} {v-mu['rush']-d:6.1f} {v-mu['boss']-d:6.1f}          {(b-mb['hall']-d>6).sum():3d} {(b-mb['boss']-d>6).sum():3d}          {(b-mb['hall']-d).max():6.1f} {(b-mb['boss']-d).max():6.1f}")
+    def edge(x): return signal.sosfilt(signal.butter(4, [2000, 4000], "band", fs=SR, output="sos"), x)
+    def peak(x, w=.02): q = np.concatenate([[0], np.cumsum(edge(np.concatenate([x, np.zeros(int(w * SR) + 1)])) ** 2)]); k = int(w * SR); return 10 * np.log10((q[k:] - q[:-k]).max() / k + 1e-12)
+    print("5  2 to 4 kHz: loudest 20 ms of the sound over the middle 20 ms of the full music"); e = {}
+    for c in ALL: q = np.concatenate([[0], np.cumsum(edge(full[c].mean(0)) ** 2)]); k = int(.02 * SR); e[c] = 10 * np.log10(np.median((q[k:] - q[:-k])[::k // 2]) / k + 1e-12)
+    for n in ("shot", "laser", "flame", "heavy", "hit"): v = peak(wav(G, n, D[n]["db"])); print(f"   {n:6s}", "  ".join(f"{c} {v - q:5.1f}" for c, q in e.items()))
+    p = phone(L["hall"][0].mean(0)); k = 441; q = np.sqrt((p[:N // k * k].reshape(-1, k) ** 2).mean(1)).reshape(16, -1); f, t, S = signal.stft(p, SR, nperseg=2048, noverlap=2048 - 441); i = np.searchsorted(f, np.geomspace(200, 8000, 25)); S = np.stack([np.sqrt((np.abs(S[a:b]) ** 2).sum(0)) for a, b in zip(i, i[1:])]); w = S.shape[1] // 16
+    for n, F in (("loudness every 10 ms", q), ("the same in 24 bands", np.stack([S[:, a * w:(a + 1) * w].ravel() for a in range(16)]))): F = F / np.linalg.norm(F, axis=1, keepdims=True); C = F @ F.T; print(f"6  pulse, bar against bar ({n}): next bar {np.diag(C, 1).mean():.2f}, two bars on {np.diag(C, 2).mean():.2f} (closest {np.diag(C, 2).max():.2f}), any two bars {C[np.triu_indices(16, 1)].mean():.2f}")
     y = np.zeros(N + SR); R = np.random.default_rng(1)
     def fire(n, every, t0=0.):
         x = wav(G, n, D[n]["db"]); t = t0

@@ -927,7 +927,7 @@ func _boss_think(dt: float) -> void:
 		_odd = not _odd
 		for q in 8 + hall_no:
 			var side := -1.0 if q % 2 == 0 else 1.0
-			var i := spawn(0, side * (0.45 + 0.8 * (q / 2)) if q < 8 else rng.randf_range(-3.0, 3.0), -17.5 - (q % 2) * 1.1 - rng.randf() * 0.4)
+			var i := spawn(0, side * (0.45 + 0.8 * (q / 2)) if q < 8 else rng.randf_range(-3.0, 3.0), -17.5 - (q % 2) * 1.1 - rng.randf() * 0.4, 1.5)
 			if i >= 0 and rng.randf() < 0.05: mk[i] = DB.kind["gilt"]
 		if rng.randf() < 0.22: spawn(DB.kind[["censer", "doorman", "ramhorn"][rng.randi() % 3]], rng.randf_range(-2.6, 2.6), -19.5)
 	boss_t -= dt
@@ -1151,6 +1151,7 @@ func _timers(dt: float) -> void:
 		flare_on = maxf(0.0, flare_on - dt)
 		light = 1.0 if flare_on > 0.0 else 0.6
 	else: light = maxf(0.0, light - dt * (0.012 if not ("dark" in vows) else 0.026))
+	if t < 22.0 and hall_no == 1 and not ("dark" in vows): light = maxf(light, 0.10)      # nobody loses to the dark before knowing about it
 	if light <= 0.0 and phase != "won":       # in the dark, the dark bites
 		dark_t -= dt
 		if dark_t <= 0.0:

@@ -227,7 +227,7 @@ func _draw() -> void:
 			var z := 78.0 * (0.55 + 0.45 * minf(1.0, age * 9.0)) * (1.0 + 0.25 * maxf(0.0, 0.16 - age))
 			Icon.paint(self, Rect2(hero_px + Vector2(-z * 0.5, -z - 8.0 - age * 26.0), Vector2(z, z)), toast_icon[0], toast_icon[1], toast_icon[0].name.left(1))
 		var tx := clampf(hero_px.x, 90.0, w - 90.0)
-		_text(Vector2(tx, hero_px.y - (14.0 if toast_icon.is_empty() or age >= 0.62 else -12.0) - (34.0 if _ring_t > 0.0 else 0.0) - age * 8.0), toast, 21, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
+		_text(Vector2(tx, hero_px.y - (14.0 if toast_icon.is_empty() or age >= 0.62 else -12.0) - (66.0 if _ring_t > 0.0 else 0.0) - age * 8.0), toast, 21, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
 	if show_fps: _text(Vector2(8, h - 12), fps_text, 13, Color("#b9ffb0"), 0, Kit.TEXT, 4)
 
 

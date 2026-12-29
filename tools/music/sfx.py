@@ -38,23 +38,26 @@ def mbx(n, dur=1.0, vel=.8): return musicbox(midi(n), dur, vel)
 
 
 def tone(x, *b): return eq(np.concatenate([x, np.zeros(4096)]), *b)[:len(x)]
+def edge(x, g, f=2800., q=.55, cut=5600.):
+    """leans a sound into 2 to 4 kHz, where the music leaves room, and off the harsh top."""
+    return lowp(tone(x, ("pk", f, g, q), ("hs", 6200, -4)), cut, 2)
 # --- the gun. A phone hears 1.5 to 5 kHz best: each shot is a crack there, a short body, and almost no tail
 @sound(.070)
 def shot():
     d = .070; crack = bp(nz(d, "shot"), 1700, 4600) * ex(d, .0050, .0004); snap = np.tanh(1.8 * sweep(d, 3400, 620, .0055)) * ex(d, .010, .0004); b = np.tanh(2 * sweep(d, 560, 185, .009)) * ex(d, .013)
-    return lowp(np.tanh(1.7 * mix(d, (norm(crack), 0, .75), (snap, 0, .75), (b, 0, .50), (bone(1, 1760.), .018, .10))), 6200, 3)
+    return edge(np.tanh(1.7 * mix(d, (norm(crack), 0, .85), (snap, 0, .75), (b, 0, .45), (bone(1, 1760.), .018, .10))), 5)
 @sound(.40)
 def heavy():
     d = .4; b = np.tanh(3.0 * sweep(d, 420, 98, .026)) * ex(d, .070); snap = np.tanh(2.2 * sweep(d, 3000, 430, .010)) * ex(d, .026, .0004); k = bp(nz(d, "heavy"), 1300, 4600) * ex(d, .022, .0004)
-    return room(np.tanh(2.0 * mix(d, (b, 0, .75), (snap, 0, .8), (norm(k), 0, .85), (anvil(0, 1174.7, .08, .3), .003, .28), (chain(2, 4, .05), .10, .12))), .22, .6, 400)
+    return room(edge(np.tanh(2.0 * mix(d, (b, 0, .75), (snap, 0, .8), (norm(k), 0, .85), (anvil(0, 1174.7, .08, .3), .003, .28), (chain(2, 4, .05), .10, .12))), 4.5), .18, .6, 400)
 @sound(.13)
 def laser():
     d = .13; t = T(d); f = 1174.7 + 2600 * np.exp(-t / .022); ph = 2 * np.pi * np.cumsum(f) / SR
-    x = np.sin(ph + 1.8 * np.exp(-t / .04) * np.sin(ph * .5)) * ex(d, .034, .0015); return lowp(x + .30 * np.sin(ph * .5) * ex(d, .040, .002) + .22 * bp(nz(d, "laser"), 2000, 5500) * ex(d, .010), 7000)
+    x = np.sin(ph + 1.8 * np.exp(-t / .04) * np.sin(ph * .5)) * ex(d, .034, .0015); return edge(x + .30 * np.sin(ph * .5) * ex(d, .040, .002) + .40 * bp(nz(d, "laser"), 2000, 4600) * ex(d, .012), 4.5)
 @sound(.40)
 def flame():
     d = .4; e = swell(d, .10, .8, 2.2); fl = 1 + .6 * drift(rs("fl"), len(e), 1, 42); w = band(d, 1500, 2600, "flame", q=.8) + .55 * band(d, 380, 800, "f2", q=.8)
-    return lowp(np.tanh(1.8 * norm(w * e * fl)) + .55 * crunch(d, .16, "fc", lo=1700, hi=5200) * e, 6500)
+    return edge(np.tanh(1.8 * norm(w * e * fl)) + .70 * crunch(d, .16, "fc", lo=1800, hi=4600) * e, 4.5)
 @sound(.28)
 def zap():
     r = rs("zap"); t = T(.28); g = np.zeros(len(t)); at = 0.0
@@ -66,7 +69,7 @@ S["click"] = (.055, lambda: mix(.055, (bone(0, 880.), 0, .9), (np.sin(2 * np.pi 
 
 # --- imps breaking
 @sound(.048)
-def hit(): return lowp(np.tanh(1.9 * mix(.048, (shards(3, .006, 1900, 3900, "hit", d=.006), 0, .8), (norm(bp(nz(.045, "hit"), 1900, 5200) * ex(.045, .005, .0004)), 0, .6), (sweep(.045, 1500, 420, .006) * ex(.045, .009), 0, .55))), 6500)
+def hit(): return edge(np.tanh(1.9 * mix(.048, (shards(3, .006, 1900, 3900, "hit", d=.006), 0, .8), (norm(bp(nz(.045, "hit"), 1900, 5200) * ex(.045, .005, .0004)), 0, .6), (sweep(.045, 1500, 420, .006) * ex(.045, .009), 0, .55))), 4.5)
 def pop(note, v):
     """a crunch with a bell note in it: the streak of kills plays a tune, so the note has to win"""
     f = hz(midi(note)); tone_ = modal(np.array([1, 2.0, 2.01, 3.0, 4.1, 5.4]) * f, [.75, 1., .5, .6, .45, .25], [.060, .050, .048, .034, .024, .014], .17, v)

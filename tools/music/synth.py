@@ -248,6 +248,18 @@ def growl(m, dur, vel=.8, v=0, sub=.35, open_=1.0):
     y += .30 * bp(rs("gr", m, v).normal(0, 1, n), 900, 3500) * np.exp(-t / .004); return norm(fade(y, 250)) * vel
 
 
+@functools.lru_cache(4096)
+def snarl(m, dur, vel=.8, v=0, rasp=.30):
+    """the gritty lead of part B: a squeezed reed horn, overdriven, with a rattle an octave down. Loud from 400 to 2000 Hz and tame above, where the shots live"""
+    n = int((dur + .10) * SR); t = np.arange(n) / SR; r = rs("snarl", m, dur, v); y = np.zeros(n)
+    for c, o, g in ((-9, 0, 1), (8, 0, 1), (0, -12, .45)):
+        f = _track(m + o, n, r, scoop=90, scoop_t=.014, vib=18, vib_hz=5.8, vib_at=.12, wob=2, cents=c)
+        y += g * norm(additive(f, lambda fr, tt: adsr(tt, dur, .006, .10, .75, .022) * lp(fr, 900 + 2600 * vel * np.exp(-tt / .10), 1.5, .4) * (fr / (fr + 120.)), 7000, seed=(m, c, o, v), spread=.2))
+    y = norm(y) * (1 - rasp * (.5 + .5 * np.sign(np.sin(np.pi * np.cumsum(_track(m, n, r, wob=0)) / SR))) * np.minimum(1, t / .03))
+    y = np.tanh(3.2 * y + .25) - np.tanh(.25); y = highp(y, 180) + .9 * bp(y, 800, 1500) + .5 * bp(y, 1700, 2300); y = lowp(y, 3600, 2)
+    y += .25 * np.abs(y).max() * bp(r.normal(0, 1, n), 900, 3000) * np.exp(-t / .005); return norm(fade(y, 300)) * vel
+
+
 # ---------------------------------------------------------------- plucks and bells
 @njit(fastmath=True, cache=True)
 def _ks(exc, n, delay, g, bright):
