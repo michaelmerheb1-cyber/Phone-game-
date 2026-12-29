@@ -647,7 +647,7 @@ func _halos(k0: int) -> void:
 			mm.set_instance_transform(j, Transform3D(Basis(Vector3(randf_range(0.05, 0.12), 1, 1.0), Vector3(0, 0.01, 0), Vector3(randf(), 0, 0.01)), Vector3(randf_range(-6, 6), randf() * 8.0, -randf() * 38.0)))
 
 
-const DANCES := ["sway", "pull", "bang", "star", "sway", "stomp", "bang", "pull"]
+const DANCES := ["star", "sway", "star", "pull", "star", "bang", "star", "stomp"]
 const NONE := Color(1, 1, 1, 0)
 const STRIDE := 0.86       ## floor covered in one walk cycle, for a body one unit tall
 

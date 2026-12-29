@@ -20,6 +20,7 @@ varying vec3 v_move;
 varying float v_hit;
 varying float v_state;
 varying float v_wave;
+varying float v_high;
 varying flat vec4 v_tint;          // COLOR: another coat for the same body, a = how much
 
 mat4 bone(int row, int b) {
@@ -44,6 +45,12 @@ void vertex() {
 	v_hit = clamp(INSTANCE_CUSTOM.z - v_state * 2.0, 0.0, 1.0);
 	p.y *= 1.0 - v_hit * 0.13;
 	p.xz *= 1.0 + v_hit * 0.13;
+	// once the music kicks in the whole hall leans left and right as one. The feet stay in their lane
+	float swing = sin(beat * PI);
+	swing = sign(swing) * pow(abs(swing), 0.65) * dance * (1.0 - hero) * (tall < 1.7 ? 0.34 : 0.13);
+	p.x += p.y * swing;
+	p.y *= 1.0 - 0.07 * dance * (1.0 - hero) * abs(cos(beat * PI));
+	v_high = p.y / tall;
 	vec3 w = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
 	v_wave = bell_wave(w);
 	w.y += v_wave * 0.35 * (1.0 - hero);
@@ -71,7 +78,7 @@ void fragment() {
 	vec3 l = hall_night.rgb * (0.95 + 1.1 * sky) * mix(1.25, 0.7, lit) + hall_light.rgb * (0.45 + 0.75 * sky) * (0.18 + 0.95 * lit);
 	l += v_move * 1.1 + hall_light.rgb * v_wave * mix(0.22, 0.7, hero);
 	l = honest(l, max(calm, 0.55 * (1.0 - hero)));
-	vec3 o = c * l * bright;
+	vec3 o = c * l * bright * (1.0 + 0.9 * dance * (1.0 - hero) * smoothstep(0.35, 1.0, v_high));      // raised hands catch the light
 	o += rim * hall_light.rgb * v_wave * 1.3 * (1.0 - hero);
 	o += rim * (haze * 0.55 + hall_light.rgb * 0.16 * lit + hall_night.rgb * 0.9 * (1.0 - hero)) * (0.35 + 0.65 * sky);
 	o *= 1.0 / (1.0 + 0.22 * hero * max(o.r, o.g));

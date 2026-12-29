@@ -4,14 +4,18 @@ Read this first if you are picking the game up.
 
 ## Done
 
-- **Rules:** the whole run. Six halls, six bosses, 35 runes, 12 rune pairs, items, gems, bell, blaze, lamps that blow out, surge gates, rush, spare or snuff, keep one rune, shop, two doors, endless scaling after hall 6. A hall is 600 m and straight: a slow start, a rush at 272 m, the last 120 m to the boss, then a fixed arena. Monsters keep to nine lanes. They walk, and dance only while the music is hot. Each boss has its own fight.
-- **First hall, finished:** the Ember Crypt with its crowd, boss, shop, music and sounds. Hero, five keepers, guns, monsters and boss are sculpted by `tools/sculpt` from the sheets.
+- **Rules:** the whole run. Six halls, six bosses, 35 runes, 12 rune pairs, items, gems, bell, blaze, surge gates, spare or snuff, keep one rune, shop, two doors, endless scaling after hall 6. A hall is 724 m and straight. It starts slow (4 shots a second, 10 damage, a handful of monsters), has a rush at 312 m, a lesser boss after it, the packed last stretch from 612 m, then a fixed arena. Monsters keep to nine lanes. They walk, and dance only while the music is hot.
+- **Taking damage:** stopping a monster with your body costs what it has left minus your armor. Letting it pass costs light, not health.
+- **Carriers:** five kinds, shuffled each run, each holding a box: health (heals too), armor, damage, fire rate, bell. Kill or stop them to get it.
+- **Banners:** two flat panels from wall to wall, always of two different kinds, nothing is chosen before you walk through. Each one also speeds the gun up a little. Runes can be exiled (gone for the run) or starred (three times as often).
+- **Bosses:** six bodies, each with its own attacks and death.
+- **First hall, finished:** the Ember Crypt with its crowd, boss, shop, music and sounds.
 - **Between runs:** a tower with nine floors, five keepers with three lessons each, deeds and vows.
 - **Runs in a phone browser** as well as on a computer. Laid out for 402 by 874 with the island and home bar kept clear.
 
 ## Not done
 
-- **All six halls** are built from their own art sheets by `tools/sculpt/halls.py`: own stones, floor, fire bowls and things between the pillars. Halls 2 to 6 still borrow the first boss's body and some monsters until the new models are in.
+- **All six halls** are built from their own art sheets by `tools/sculpt/halls.py`: own stones, floor, fire bowls and things between the pillars. Halls 2 to 6 still wear recolored monsters from hall 1 until the new ones are in.
 - **Speed on a real phone** has not been measured. The pause screen has a speed test and a "Picture: light" switch.
 - **The ad** after a death is pretend. No real ads or purchases yet.
 - Saving a run halfway, vibration, story, store builds.
@@ -46,6 +50,10 @@ godot4 --path game
 
 # fights by the computer player. skill 0 only sways, 1 plays well, random=1 picks gates blindly
 godot4 --headless --path game -s tests/balance.gd -- runs=20 skill=1 halls=1 random=0
+
+# how full the hall is every 10 seconds, and how fast the gun gets over 24 runs
+godot4 --headless --path game -s tests/pace.gd
+godot4 --headless --path game -s tests/rates.gd
 
 # time spent on 300 monsters, and on a huge spread build
 godot4 --headless --path game -s tests/perf.gd
