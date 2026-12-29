@@ -5,6 +5,7 @@ extends MultiMeshInstance3D
 
 var _at := 0
 var _size := 0
+var _used := 0            ## what was never written yet is not drawn
 
 
 func setup(mesh: Mesh, shader: Shader, count: int, custom := false) -> ShaderMaterial:
@@ -24,6 +25,9 @@ func setup(mesh: Mesh, shader: Shader, count: int, custom := false) -> ShaderMat
 
 
 func clear() -> void:
+	_at = 0
+	_used = 0
+	multimesh.visible_instance_count = 0
 	for i in _size: multimesh.set_instance_transform(i, Transform3D(Basis(Vector3(-99, 0.01, 0), Vector3.ZERO, Vector3.ZERO), Vector3(0, -50, 0)))
 
 
@@ -31,3 +35,6 @@ func add(a: Vector3, b: Vector3, c: Vector3, at: Vector3, custom := Color.BLACK)
 	multimesh.set_instance_transform(_at, Transform3D(Basis(a, b, c), at))
 	if multimesh.use_custom_data: multimesh.set_instance_custom_data(_at, custom)
 	_at = (_at + 1) % _size
+	if _used < _size:
+		_used += 1
+		multimesh.visible_instance_count = _used

@@ -199,7 +199,7 @@ func _start() -> void:
 	_attach()
 	state = "play"
 	screens.close()
-	hud.say("", DB.hall[sim.hall_id].name + ". Every kill lights the hall", 2.6)
+	hud.say("", DB.hall[sim.hall_id].name + ". Every kill lights the hall", 2.6 if save.runs > 1 else 0.0)
 	hud.lesson = 0 if save.runs <= 1 else 9
 	hud.coach = save.runs <= 5
 	_buttons()
@@ -549,6 +549,7 @@ func _heard(what: String, amount: float) -> void:
 			hud.note_t = 0.0
 			hud.shout("Light!")
 		"double": hud.shout("Taken twice!")
+		"roar": hud.shout("It has seen you!")
 		"rage": hud.shout("It is furious!")
 		"flare": hud.shout("Ablaze!")
 		"rush":

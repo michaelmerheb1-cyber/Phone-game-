@@ -7,6 +7,7 @@ uniform float dim = 1.0;
 varying flat vec4 c_;
 varying vec2 half_;
 varying flat float seed_;
+varying flat float ball_;          // how much of its length a round ball takes, so it looks round from up here
 void vertex() {
 	c_ = INSTANCE_CUSTOM;
 	vec3 a = vec3(MODEL_MATRIX[0].x, MODEL_MATRIX[1].x, MODEL_MATRIX[2].x);
@@ -15,6 +16,14 @@ void vertex() {
 	float wide = a.x * (0.55 + 0.45 * smoothstep(0.0, 5.0, c_.w));
 	float grown = min(a.y * (1.0 + 0.6 * step(3.5, mod(c_.z, 8.0))), 0.3 + c_.w);
 	vec3 dir = normalize(vec3(a.z, 0.0, -1.0));
+	int kind = int(c_.z / 64.0);
+	if (kind == 2 || kind == 3) {
+		vec3 eye = bent(at) - CAMERA_POSITION_WORLD;
+		float slant = max(0.10, length(cross(dir, normalize(eye))));
+		float need = wide * (1.0 + 0.034 * length(eye)) / slant;
+		grown = max(grown, need * 1.7);
+		ball_ = need / grown;
+	}
 	vec3 p = bent(at + dir * VERTEX.y * grown);
 	half_ = vec2(wide, grown) * 0.5;
 	vec3 side = normalize(cross(dir, p - CAMERA_POSITION_WORLD));
@@ -37,16 +46,19 @@ void fragment() {
 	float v = 1.0 - UV.y * 2.0;       // 1 at its nose
 	float in_ = -1.0;                 // over 0 inside the shape, 1 at its heart
 	float trail = 0.0;
+	float shine = -1.0;               // a ball has its bright spot to one side
 	float dark = 0.0;
 	if (shape == 1) {                 // drill: a long lance with a thread that turns
 		float w = 0.62 * smoothstep(1.0, 0.45, v) * smoothstep(-1.05, -0.55, v);
 		in_ = (w - abs(u)) / max(0.05, w);
 		dark = 0.55 * smoothstep(0.1, 0.5, sin(v * 15.0 + u * 2.6 + clock * 34.0));
 	} else if (shape == 2 || shape == 3) {      // bore: a fat ball. cannon: an iron one that burns behind
-		vec2 b = vec2(u, (v - 0.36) * 1.62);
+		vec2 b = vec2(u, (v - 1.0 + ball_) / ball_);
 		in_ = 1.0 - length(b);
-		float w = 0.78 * smoothstep(-1.0, 0.3, v) * (0.8 + 0.2 * sin(clock * 26.0 + v * 7.0 + seed_ * 9.0));
-		trail = max(0.0, (w - abs(u)) / max(0.05, w)) * step(v, 0.36);
+		shine = 0.75 * smoothstep(0.62, 0.05, length(b - vec2(-0.24, 0.30)));
+		float w = 0.62 * smoothstep(-1.0, 0.6, v) * (0.8 + 0.2 * sin(clock * 26.0 + v * 7.0 + seed_ * 9.0));
+		trail = max(0.0, (w - abs(u)) / max(0.05, w)) * step(v, 1.0 - ball_);
+		if (shape == 2) dark = 0.62 * smoothstep(-0.35, 0.95, dot(b, vec2(0.45, -0.75))) + 0.35 * smoothstep(0.62, 0.30, in_); // an iron ball, glowing hot, lit from above
 		if (shape == 3) dark = 0.82 * smoothstep(0.10, 0.34, in_) * (1.0 - 0.7 * smoothstep(0.45, 0.0, length(b - vec2(-0.25, 0.30))));
 	} else if (shape == 4) {          // halo: a ring
 		float r = length(vec2(u, v));
@@ -96,8 +108,8 @@ void fragment() {
 	float heart = 1.0 - smoothstep(0.30, 0.78, d / (0.45 + 0.55 * tail));
 	if (shape > 0) {
 		core = smoothstep(0.0, 0.16, in_);
-		heart = smoothstep(0.30, 0.75, in_);
-		glow = dim * max(0.45 * trail, 0.55 * smoothstep(-0.55, 0.0, in_)) * (1.0 - smoothstep(0.82, 1.0, max(abs(u), abs(v))));
+		heart = shine >= 0.0 ? shine : smoothstep(0.30, 0.75, in_);
+		glow = dim * max(0.45 * trail, 0.55 * smoothstep(shine >= 0.0 ? -0.22 : -0.55, 0.0, in_)) * (1.0 - smoothstep(0.82, 1.0, max(abs(u), abs(v))));
 	}
 	vec3 bolt = mix(col * 1.02, mix(vec3(1.0, 0.95, 0.80), col, dyed > 0 ? 0.30 : 0.0), heart);
 	bolt *= 1.0 - dark;

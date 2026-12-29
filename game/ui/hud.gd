@@ -83,8 +83,8 @@ func _teach() -> void:
 	if sim == null or lesson >= 9 or note_t > 0.0: return
 	if lesson == 0 and sim.t > 0.2: lesson = 1; say("", "Drag to walk. Walk through a banner", 3.4)
 	elif lesson == 1 and sim.bell >= 1.0 and sim.t > 5.0: lesson = 2; say("", "Tap when the ring closes on the bell", 5.0)
-	elif lesson == 2 and sim.t > 17.0: lesson = 3; say("", "Their number is what blocking costs", 3.6)
-	elif lesson == 3 and sim.t > 30.0: lesson = 9; say("", "Beat a carrier, get its box", 3.6)
+	elif lesson == 2 and sim.t > 17.0: lesson = 3; say("", "The number is their health. Shoot first", 3.6)
+	elif lesson == 3 and sim.t > 30.0: lesson = 9; say("", "Kill the colored ones, get what they carry", 3.6)
 
 
 ## One short shout over the hero, where nothing else is written.
@@ -270,6 +270,7 @@ func ouch(amount: float) -> void:
 			return
 	_ow = amount
 	_ow_t = clock
+	floats = floats.filter(func(q): return not q[0].begins_with("-"))      # one pain number at a time
 	rise("-%d" % int(amount), Color("#ff5a48"), mini(42, 27 + int(amount / 12.0)))
 
 

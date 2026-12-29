@@ -383,7 +383,7 @@ func _lay_course() -> void:
 		course[k] = p
 	plan = []
 	for g in GATES: plan.append([maxf(0.0, (g[0] * PIECE + 4.0 - 58.0) / WALK), g[1], g[0] * PIECE + 4.0])
-	for q in [[RUSH[0], "rush"], [RUSH[1], "calm"], [STRETCH, "stretch"]]: plan.append([q[0] / WALK, q[1]])
+	for q in [[RUSH[0], "rush"], [RUSH[1], "calm"], [STRETCH, "stretch"], [length * WALK - 30.0, "roar"]]: plan.append([q[0] / WALK, q[1]])
 	plan.append([length, "boss"])
 	plan.sort_custom(func(u, v): return u[0] < v[0])
 
@@ -433,7 +433,7 @@ func _lay_carriers() -> void:
 	_walls = []
 	for k in GATES.size() - 1:
 		var at: float = GATES[k][0] * PIECE + 4.0
-		if (k % 2 == 1 or hall_no > 1) and at > 80.0 and at < STRETCH - 30.0 and (at + 16.0 < RUSH[0] or at > RUSH[1]): _walls.append(at + rng.randf_range(14.0, 18.0))
+		if (k % 2 == 1 or k == 4 or hall_no > 1) and at > 80.0 and at < STRETCH - 30.0 and (at + 16.0 < RUSH[0] or at > RUSH[1]): _walls.append(at + (rng.randf_range(14.0, 18.0) if k != 4 else 27.0))
 	# two between one gate and the next, the first soon after it: so one can be read at a time, and none hangs before a banner
 	var spots: Array = [22.0]
 	for g in GATES:
@@ -1261,7 +1261,11 @@ func _volley(pack: float, fans: int, pairs: int) -> void:
 
 # ------------------------------------------------------------------ boss
 
+var _run_t := 0.0         ## seconds left in which the whole crowd runs
+
+
 func _start_boss() -> void:
+	_run_t = 0.0
 	phase = "boss"
 	boss_def = DB.boss[DB.hall[hall_id].boss]
 	for j in n:      # it lands so hard that nothing in front of it stays standing
@@ -1670,6 +1674,9 @@ func step(dt: float) -> void:
 			phase = "walk"
 			ev("calm")
 			_send_captain()
+		elif what == "roar":      # it has seen him. Everyone still standing runs
+			ev("roar")
+			_run_t = 2.2
 		elif what == "boss": _start_boss()
 		else: _gate(what, next[2])
 	if surge_t <= 0.0: _flow = lerpf(_flow, _shed / dt, minf(1.0, dt * 0.6))      # what a banner lends the gun does not count
@@ -1694,6 +1701,7 @@ func _hero(dt: float) -> void:
 
 
 func _timers(dt: float) -> void:
+	_run_t = maxf(0.0, _run_t - dt)
 	bell = minf(1.0, bell + dt / S.bell_time_now)
 	bell_on = maxf(0.0, bell_on - dt)
 	if tolls > 0:
@@ -2032,6 +2040,7 @@ func _monsters(dt: float) -> void:
 		var v := (mv[i] if phase != "boss" else mv[i] * 1.6) + walk
 		if ms[i] == S_WALK: v += gloom       # in the dark they run
 		if mz[i] < -5.5: v += press * smoothstep(-5.5, -12.0, mz[i])      # nobody in front of them: they come running
+		if _run_t > 0.0 and mz[i] < -3.0 and mage[i] > 0.6: v += 1.5 if hall_no == 1 else 4.0
 		if i == cap_i:      # it keeps its distance and walks before him, until it has had enough
 			if mage[i] < 1.5: v = walk      # it lands and shakes itself
 			else: v = 0.0 if cap_left > 0.0 and mz[i] > -8.4 and dist < STRETCH - 14.0 else (walk + (9.0 if mz[i] < -10.0 else 3.0))

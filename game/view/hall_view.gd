@@ -25,6 +25,7 @@ var _pace := 0.0
 var _was_dist := 0.0
 var boss: Actor
 var pieces := {}
+var far_pieces := {}              ## the same, without the worn edges of the stones: from 25 m on
 var portal: MultiMeshInstance3D
 var apse: MultiMeshInstance3D
 var sky := MeshInstance3D.new()
@@ -219,9 +220,9 @@ func _ready() -> void:
 	boss.mat.set_shader_parameter("thin", 0.22)
 	boss.visible = false
 	add_child(boss)
-	bits.setup(_rock(), preload("res://view/bits.gdshader"), 2000)
+	bits.setup(_rock(), preload("res://view/bits.gdshader"), 1800)
 	add_child(bits)
-	litter.setup(_rock(), preload("res://view/bits.gdshader"), 900)
+	litter.setup(_rock(), preload("res://view/bits.gdshader"), 640)
 	litter.material_override.set_shader_parameter("stay", 9000.0)
 	add_child(litter)
 	flash.setup(_quad(), preload("res://view/flash.gdshader"), 180)
@@ -235,22 +236,19 @@ func _quad() -> QuadMesh:
 	return q
 
 
-## A lump of coal: twenty sides, a bit uneven.
-## A rounded lump, a little dented, so what lies on the floor reads as pieces of bodies and not as paper.
+## A broken chunk with six rough sides. The shader makes shards, petals, coins and slabs out of it (bits.gdshader).
 func _rock() -> ArrayMesh:
-	var m := SphereMesh.new()
-	m.radius = 0.5; m.height = 1.0; m.radial_segments = 7; m.rings = 3
-	var a := m.get_mesh_arrays()
-	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	for i in v.size():
-		var q := v[i] * 2.0
-		v[i] *= 0.92 + 0.16 * sin(q.x * 3.1 + 1.0) * sin(q.y * 2.7 + 2.0) + 0.10 * sin(q.z * 4.3 + q.x * 2.0)
-	var out := []
-	out.resize(Mesh.ARRAY_MAX)
-	out[Mesh.ARRAY_VERTEX] = v; out[Mesh.ARRAY_NORMAL] = a[Mesh.ARRAY_NORMAL]; out[Mesh.ARRAY_INDEX] = a[Mesh.ARRAY_INDEX]
-	var r := ArrayMesh.new()
-	r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
-	return r
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var c: Array[Vector3] = []
+	for i in 8:
+		var q := Vector3(i & 1, (i >> 1) & 1, i >> 2) - Vector3.ONE * 0.5
+		c.append(q * (Vector3(0.80, 0.80, 0.80) + 0.36 * Vector3(sin(i * 2.1), sin(i * 3.7 + 1.0), sin(i * 5.3 + 2.0))))
+	for f in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]:
+		for q in [f[0], f[1], f[2], f[0], f[2], f[3]]: st.add_vertex(c[q])
+	st.generate_normals()
+	return st.commit()
 
 
 func _make_hall() -> void:
@@ -258,7 +256,9 @@ func _make_hall() -> void:
 	_hall_mat.shader = preload("res://view/world.gdshader")
 	_hall_mat.set_shader_parameter("crooked", 1.0)
 	_hall_mat.set_shader_parameter("skin", load("res://textures/hall_crypt.png"))
-	for p in PIECES: pieces[p] = _piece(p, SHOWN)
+	for p in PIECES:
+		pieces[p] = _piece(p, SHOWN)
+		far_pieces[p] = _piece(p, SHOWN)
 	portal = _piece("portal", 1)
 	apse = _piece("apse", 1)
 	sky.mesh = QuadMesh.new()
@@ -494,7 +494,8 @@ func _furnish(id: String) -> void:
 	for p in ["nave", "alt", "portal", "apse"]:
 		var h := Model.hall("%s_%s" % [id, p])
 		var node: MultiMeshInstance3D = {"portal": portal, "apse": apse}.get(p, pieces.get(p))
-		node.multimesh.mesh = h.mesh
+		node.multimesh.mesh = Model.seen(h.mesh, 0.0)
+		if far_pieces.has(p): far_pieces[p].multimesh.mesh = Model.seen(h.mesh, 0.09)
 		node.set_meta("lamps", h.lamps)
 	_hall_mat.set_shader_parameter("skin", load("res://textures/hall_%s.png" % id))
 	var look: Dictionary = DB.hall[id]
@@ -630,7 +631,8 @@ func _draw_hall(dt: float) -> void:
 	if floorf(lamps_on) > floorf(before) and dt > 0.0: heard.emit("lamp", floorf(lamps_on))
 	var k0 := int(floorf(sim.dist / Sim.PIECE)) - 1
 	var n := {}
-	for p in pieces: n[p] = 0
+	var nf := {}
+	for p in pieces: n[p] = 0; nf[p] = 0
 	var doors := 0
 	var last := Sim.BOSS_K
 	for q in SHOWN:
@@ -638,9 +640,11 @@ func _draw_hall(dt: float) -> void:
 		if k >= last: break
 		var p := sim.course[k] if k >= 0 and k < sim.course.size() else "nave"
 		var z := sim.dist - k * Sim.PIECE
-		var node: MultiMeshInstance3D = pieces[p]
-		var i: int = n[p]
-		n[p] = i + 1
+		var far_ := q > 4
+		var node: MultiMeshInstance3D = far_pieces[p] if far_ else pieces[p]
+		var i: int = nf[p] if far_ else n[p]
+		if far_: nf[p] = i + 1
+		else: n[p] = i + 1
 		node.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(0, 0, z)))
 		node.multimesh.set_instance_color(i, Color.WHITE)
 		node.multimesh.set_instance_custom_data(i, Color(lamps_on, 1.0, 0, 0))      # the shader works out who burns, corner by corner
@@ -660,6 +664,8 @@ func _draw_hall(dt: float) -> void:
 	for p in pieces:
 		pieces[p].multimesh.visible_instance_count = n[p]
 		pieces[p].visible = n[p] > 0
+		far_pieces[p].multimesh.visible_instance_count = nf[p]
+		far_pieces[p].visible = nf[p] > 0
 	portal.multimesh.visible_instance_count = doors
 	portal.visible = doors > 0
 	while _littered < mini(k0 + 9, Sim.BOSS_K):
@@ -1045,6 +1051,7 @@ func _letters(buf: PackedFloat32Array, at: int, v: float, color: float) -> void:
 
 
 var _thick := 0.0
+var _slim := 1.0           ## how small the shaped shots are drawn, so together they never cover more than a part of the floor
 var _show := 0.0           ## seconds left of the big dance after a perfect bell or a blaze
 
 
@@ -1086,6 +1093,7 @@ func _draw_shots() -> void:
 	var lone := lerpf(1.25, 0.9, smoothstep(6.0, 40.0, float(m)))      # a single shot is a fat bright bolt, a storm of them is made of thin ones
 	var pairs_ := mini(10, int(sim.stat("side")) + (int(sim.stat("flare_side")) if sim.flare_on > 0.0 else 0))
 	var gap := 2.0 * Sim.FAN_W[pairs_] / 20.0 / maxf(1.0, Sim.FAN[pairs_] - 1.0)      # how fast the shots of a fan draw apart
+	var covered := 0.0
 	for i in m:
 		var b := i * 16
 		var r := sim.sr[i]
@@ -1093,12 +1101,14 @@ func _draw_shots() -> void:
 		_sbuf[b + 1] = 2.7 + r * 1.6               # length
 		var shape := 2 if sim.sk[i] == Sim.HIT_GIANT and _shape_a != 3 else (_shape_a if absf(sim.svx[i]) < 0.8 else _shape_b)
 		if shape > 0:
-			var full: float = 1.0 - 0.52 * _thick      # a storm of them is made of small ones, so you see who is behind it
-			_sbuf[b] *= lerpf(1.0, WIDER[shape], full) * full
-			_sbuf[b + 1] *= LONGER[shape] * full
-			if _sbuf[b] > 1.35:      # never so big that it hides the crowd
-				_sbuf[b + 1] *= 1.35 / _sbuf[b]
-				_sbuf[b] = 1.35
+			_sbuf[b] *= WIDER[shape]
+			_sbuf[b + 1] *= LONGER[shape]
+			covered += minf(1.35, _sbuf[b]) * _sbuf[b + 1]
+			_sbuf[b] *= _slim      # a storm of them is made of small ones, so you see who is behind it
+			_sbuf[b + 1] *= _slim
+			if _sbuf[b] > 1.0:      # never so big that it hides the crowd
+				_sbuf[b + 1] *= 1.0 / _sbuf[b]
+				_sbuf[b] = 1.0
 		if pairs_ > 0 and absf(sim.svx[i]) > 0.3:      # thin at the barrel, full once there is room beside it
 			_sbuf[b] = minf(_sbuf[b], 0.07 + gap * 0.92 * maxf(0.0, -sim.sz[i]))
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
@@ -1111,6 +1121,7 @@ func _draw_shots() -> void:
 		_sbuf[b + 13] = 1.0 if sim.surge_t > 0.0 else 0.0
 		_sbuf[b + 14] = style + 8.0 * (dye_a if absf(sim.svx[i]) < 0.8 else dye_b) + 64.0 * shape
 		_sbuf[b + 15] = maxf(0.0, from.z - sim.sz[i])
+	_slim = lerpf(_slim, clampf(sqrt(60.0 / maxf(1.0, covered)), 0.36, 1.0), 0.12)
 	shots.visible = m > 0
 	var area := 0.0
 	for i in range(0, m, 4): area += 4.0 * (0.34 + sim.sr[i] * 1.35) * (1.5 + sim.sr[i] * 1.4)
@@ -1614,7 +1625,7 @@ func scatter(at: Vector3, count: int, size: float, color: int) -> void:
 		size *= 0.6
 		count = (count + 1) / 2
 	for i in count:
-		bits.add(Vector3(clock, size * (0.45 + 0.80 * pow(randf(), 1.6)), color if randf() < 0.62 else (8 if randf() < 0.6 else 1)),
+		bits.add(Vector3(clock, size * (0.45 + 0.80 * pow(randf(), 1.6)), color if randf() < 0.80 else (8 if randf() < 0.6 else 1)),
 			Vector3(randf_range(-3.4, 3.4), randf_range(2.0, 6.5), randf_range(-6.0, 1.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), at)
 
 
@@ -1624,7 +1635,7 @@ func _num(px: float, y: float, pz: float, v: float, color: int, size: float) -> 
 	pops.add(Vector3(1, 0, 0), Vector3(clock, randf_range(-1.0, 1.0), size), Vector3.ZERO, Vector3(px, y, pz), Color(c[0], c[1], c[2], c[3]))
 
 
-const BIT := {"cinderling": 0, "gilt": 3, "lead": 4, "censer": 2, "ramhorn": 4, "powderback": 2, "doorman": 5, "raiser": 2, "drip": 3, "sprout": 2, "rime": 4, "penny": 3, "hush": 4}
+const BIT := {"cinderling": 0, "gilt": 3, "lead": 4, "censer": 2, "ramhorn": 4, "powderback": 2, "doorman": 5, "raiser": 2, "drip": 11, "sprout": 9, "rime": 10, "penny": 3, "hush": 12, "briar": 9, "lancer": 10, "singer": 11, "crankman": 4, "mimic": 5, "ringer": 4}
 
 
 func _events() -> void:
@@ -1640,7 +1651,7 @@ func _events() -> void:
 				var at := Vector3(e[1], tall * 0.5, e[2])
 				var small: bool = tall < 1.6
 				if _dead.size() < 46: _dead.append([e[1], e[2], e[4], 0.0, scroll, randf_range(-0.6, 0.6), 0.42 if small else 0.75])
-				var many := (5 if died < 5 else (2 if died < 16 else 0)) if small else 12
+				var many := (4 if died < 5 else (2 if died < 16 else 0)) if small else 12
 				scatter(at, many * 2 if small else many * 2, 0.27 + tall * 0.075, BIT.get(d.id, 0))
 				if died < 5: burst(at, 0.55 + tall * 0.32, 0 if small else 1, 0.2)
 				if not small:
@@ -1750,6 +1761,12 @@ func _events() -> void:
 				light_up(at, 8.0)
 				heard.emit("boom", 1.0)
 				heard.emit("captain_down", 1.0)
+			"roar":
+				shake = 1.0
+				lamps_on = 0.0      # the flames duck and come back
+				for q in 3: ring(Vector3(0, 0.2, -34.0 + q * 9.0), 9.0 + q * 3.0, 3, 0.7 + 0.2 * q)
+				heard.emit("rage", 1.0)
+				heard.emit("boom", 0.8)
 			"stretch":
 				shake = minf(1.0, shake + 0.6)
 				ring(Vector3(0, 0.2, -10.0), 14.0, 3, 0.9)

@@ -108,3 +108,28 @@ static func hall(name: String) -> Dictionary:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	return {"mesh": m, "lamps": h.lamps}
+
+
+## Only what the camera in the hall can ever see: nothing that faces away from it or lies on top of the vault.
+## thin > 0 also leaves out slivers, like the worn edges of the stones, which nobody sees from far away.
+static func seen(m: ArrayMesh, thin: float) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var q: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var t: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var kind: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
+	var keep := PackedInt32Array()
+	for i in range(0, t.size(), 3):
+		var x := t[i]
+		var y := t[i + 1]
+		var z := t[i + 2]
+		var n := q[x] + q[y] + q[z]
+		if n.z < -0.9 or (n.y > 1.5 and minf(p[x].y, minf(p[y].y, p[z].y)) > 9.0): continue
+		if thin > 0.0 and kind[x] < 2.5:
+			var e := maxf(p[x].distance_squared_to(p[y]), maxf(p[y].distance_squared_to(p[z]), p[z].distance_squared_to(p[x])))
+			if (p[y] - p[x]).cross(p[z] - p[x]).length_squared() < thin * thin * e: continue
+		keep.append(x); keep.append(y); keep.append(z)
+	a[Mesh.ARRAY_INDEX] = keep
+	var r := ArrayMesh.new()
+	r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return r

@@ -21,12 +21,23 @@ void vertex() {
 	at.y = max(at.y, 0.05);
 	at.z += scroll - MODEL_MATRIX[2].y;
 	float pick = fract(a.x * 37.7 + v.x * 5.3 + MODEL_MATRIX[3].x * 3.71);
-	// a ball, a chunk or a length of arm or leg
-	vec3 form = pick < 0.40 ? vec3(0.62, 1.45, 0.62) : (pick < 0.75 ? vec3(1.15, 0.80, 0.95) : vec3(0.85));
+	int k = int(a.z + 0.5);
+	// a chunk, a slab or a length of arm or leg. Petals, shards of ice, coins and rags where that is what they were made of
+	vec3 form = pick < 0.35 ? vec3(0.55, 1.35, 0.60) : (pick < 0.70 ? vec3(1.15, 0.55, 0.95) : vec3(0.90));
+	float tip = pick < 0.35 ? 0.75 : 0.9;
+	bool own_ = pick > 0.30;
+	if (k == 9 && own_) { form = vec3(0.95, 1.7, 0.16); tip = 0.10; }
+	if (k == 10 && own_) { form = vec3(0.50, 1.9, 0.50); tip = 0.05; }
+	if (k == 3 && own_) { form = vec3(1.0, 1.0, 0.24); tip = 1.0; }
+	if (k == 12 && own_) { form = vec3(1.5, 1.1, 0.13); tip = 0.6; }
+	form *= vec3(1.12);
 	float r = MODEL_MATRIX[2].x * air, yaw = pick * 43.0;
 	bool lies = age > land;
 	if (lies) r = 1.5708;                        // it comes to rest on its side
-	vec3 p = VERTEX * form * size, n = normalize(NORMAL / form);
+	vec3 p = VERTEX;
+	p.xz *= mix(1.0, tip, p.y + 0.5);
+	p *= form * size;
+	vec3 n = normalize(NORMAL / form);
 	float c1 = cos(r), s1 = sin(r), c2 = cos(yaw), s2 = sin(yaw);
 	p = vec3(p.x * c1 - p.y * s1, p.x * s1 + p.y * c1, p.z);
 	n = vec3(n.x * c1 - n.y * s1, n.x * s1 + n.y * c1, n.z);
@@ -36,10 +47,10 @@ void vertex() {
 	float gone = smoothstep(stay, stay + 1.0, age);
 	p *= (1.0 - gone) * step(0.0, age);
 	if (age > stay + 1.0) p *= 0.0;
-	int k = int(a.z + 0.5);
-	vec3 pal[9] = vec3[](vec3(0.30, 0.17, 0.13), vec3(1.0, 0.32, 0.04), vec3(0.62, 0.5, 0.32), vec3(0.9, 0.55, 0.08), vec3(0.3, 0.33, 0.4), vec3(0.2, 0.09, 0.04), vec3(0.55, 0.75, 0.95), vec3(0.45, 0.9, 0.3), vec3(0.78, 0.36, 0.14));
-	col = pal[clamp(k, 0, 8)];
-	col *= 0.75 + 0.5 * pick;      // no two pieces quite the same
+	vec3 pal[13] = vec3[](vec3(0.30, 0.17, 0.13), vec3(1.0, 0.32, 0.04), vec3(0.62, 0.5, 0.32), vec3(0.9, 0.55, 0.08), vec3(0.3, 0.33, 0.4), vec3(0.2, 0.09, 0.04), vec3(0.55, 0.75, 0.95), vec3(0.45, 0.9, 0.3), vec3(0.78, 0.36, 0.14),
+		vec3(0.52, 0.10, 0.38), vec3(0.34, 0.52, 0.78), vec3(0.08, 0.34, 0.36), vec3(0.20, 0.13, 0.24));
+	col = pal[clamp(k, 0, 12)];
+	col *= (k == 1 ? 1.0 : 0.62) * (0.70 + 0.6 * fract(pick * 7.3));      // no two pieces quite the same
 	if (k == 1) col *= max(0.25, 1.6 - age * 0.9);
 	far = -at.z;
 	w_ = at + p;
