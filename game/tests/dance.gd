@@ -1,35 +1,76 @@
 extends SceneTree
-## Close pictures of the dance, one column for each half beat. -- out=/tmp/dance move=0..3
+## Does the crowd lean on the beat, all to one side, and stay on its line? Measured on what is really drawn, 60 pictures a second:
+## godot --headless --path game -s tests/dance.gd -- hall=orangery no=3
 func _init() -> void: _go.call_deferred()
+
+
 func _go() -> void:
-	var g := Sim.new(3)
-	g.plan = []
-	g.hall_no = 4
-	g.t = 90.0
-	var v := HallView.new()
-	root.add_child(v)
-	v.watch(g)
-	v.fit(Vector2(root.size))
-	var i := 0
-	for id in ["cinderling", "cinderling", "cinderling", "censer", "doorman", "raiser", "ramhorn", "powderback"]:
-		g.spawn(DB.kind[id], [-1.6, -0.8, 0.0, 0.9, 1.9, 2.9, -2.6, 0.2][i], [-3.0, -3.0, -3.0, -3.2, -3.2, -3.4, -3.6, -6.0][i])
-		i += 1
-	var strips: Array = []
-	for m in 4:
-		for f in 5:
-			v.draw(0.016, 8.0 * m + 2.0 + f * 0.5 + (0.9 if m == 2 else 0.25))
-			v.health.visible = false
-			v.hero_root.visible = false
-			v.cam.position = Vector3(0.2, 4.2, 4.6)
-			v.cam.look_at(Vector3(0.2, 0.9, -3.0))
-			v.cam.fov = 50.0
-			await process_frame
-			await process_frame
-			await RenderingServer.frame_post_draw
-			strips.append(root.get_texture().get_image())
-	var w: int = strips[0].get_width()
-	var h: int = strips[0].get_height()
-	var out := Image.create(w * 5, h * 4, false, strips[0].get_format())
-	for k in strips.size(): out.blit_rect(strips[k], Rect2i(0, 0, w, h), Vector2i(k % 5 * w, k / 5 * h))
-	out.save_png("/tmp/dance.png")
+	var a := {"hall": "orangery", "no": "3", "seed": "4"}
+	for q in OS.get_cmdline_user_args(): a[q.get_slice("=", 0)] = q.get_slice("=", 1)
+	var main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	for i in 8: await process_frame
+	main.set_process(false)
+	main.save.runs = 9
+	main._start()
+	var g: Sim = main.sim
+	g.rng.seed = int(a.seed)
+	g.hall_no = int(a.no)
+	g.start_hall(a.hall)
+	main.view.enter_hall()
+	var v: HallView = main.view
+	var t := 0.0
+	var line := {}      # monster -> [where it came in, how far it ever got off that]
+	var lean := {}      # move -> kind -> beat of the bar in sixteenths of a beat -> [sum, count]
+	while t < 125.0:
+		if int(t * 60.0) % 5 == 0: Bot.steer(g)
+		g.hp = g.S.hp
+		if g.phase in ["spare", "keep", "shop", "door"]: break
+		var was := {}
+		for i in g.n: was[g.mid[i]] = [g.mx[i], g.mstun[i]]
+		g.step(1.0 / 60.0)
+		t += 1.0 / 60.0
+		var beat := t * 2.0
+		v.draw(1.0 / 60.0, beat)
+		if g.dance() < 0.95: continue
+		for i in g.n:
+			if not was.has(g.mid[i]) or i == g.boss: continue
+			var w: Array = line.get(g.mid[i], [g.mx[i], 0.0, g.mk[i]])
+			w[1] = maxf(w[1], absf(g.mx[i] - w[0]))
+			line[g.mid[i]] = w
+		for k in v.crowds:
+			var c = v.crowds[k]
+			for part in [[c.near, c.nb], [c.far, c.fb]]:
+				if not part[0].visible: continue
+				for j in part[0].multimesh.visible_instance_count:
+					var o: int = j * 20
+					var f0 := int(part[1][o + 16])
+					for id in ["sway", "star", "pull", "bang", "stomp"]:
+						var cl: Array = c.model.clip[id]
+						if f0 < cl[0] or f0 >= cl[0] + cl[1]: continue
+						var x := lerpf(_x(c.model, f0), _x(c.model, int(part[1][o + 17])), part[1][o + 19])
+						var bin := int(fposmod(beat, 4.0) * 16.0)
+						if not lean.has(id): lean[id] = {}
+						if not lean[id].has(k): lean[id][k] = {}
+						var q: Array = lean[id][k].get(bin, [0.0, 0])
+						q[0] += x; q[1] += 1
+						lean[id][k][bin] = q
+	var far := 0.0
+	var off := {}
+	for w in line.values():
+		far = maxf(far, w[1])
+		if w[1] > 0.02: off[w[2]] = off.get(w[2], 0) + 1
+	print("lines: ", line.size(), " monsters, farthest anyone got from its own line: ", snappedf(far * 100.0, 0.1), " cm; more than 2 cm: ", off)
+	for id in lean:
+		print("--- ", id)
+		for k in lean[id]:
+			var most := -9.0; var least := 9.0; var at := 0.0; var at2 := 0.0
+			for bin in lean[id][k]:
+				var x: float = lean[id][k][bin][0] / lean[id][k][bin][1]
+				if x > most: most = x; at = bin / 16.0
+				if x < least: least = x; at2 = bin / 16.0
+			print("  %-11s right %5.1f cm at beat %.2f, left %5.1f cm at beat %.2f" % [k, most * 100.0, at, least * 100.0, at2])
 	quit()
+
+
+func _x(m, f: int) -> float: return (m.bone_at(f, "body") * Vector3(0, 0.95, 0)).x

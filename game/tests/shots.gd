@@ -50,9 +50,23 @@ func _go() -> void:
 			if not a.has("run") and g.hp < g.S.hp * 0.4: g.hp = g.S.hp
 			g.step(1.0 / 60.0)
 			if a.has("log") and g.events.any(func(e): return e[0] in ["gust", "relight"]): print("GUST ", g.t)
+			if a.has("nobell"): g.bell = 0.0
+			if a.has("blows"):      # when each blow of the boss lands, and when whoever walks into him gets there
+				for e in g.events: if e[0] in ["slam", "hurt"] and t > float(a.blows): print("BLOW %.3f %s %s" % [t, e, g.boss_move])
 			if g.phase == "dead": g.revive()
 			if a.has("jump") and steps == 0: g.t = g.length - float(a.jump); g.dist = g.t * Sim.WALK
 			if a.has("kill") and g.boss >= 0 and t > float(a.kill): g.mhp[g.boss] = 1.0; g.mstun[g.boss] = 0.0
+			if a.has("meet"):      # one of these walks right into him, and he does not shoot
+				g.tx = 0.0; g.sn = 0
+				if steps == int((marks[0] - 0.5) * 60.0):
+					g.spawn(DB.kind[a["meet"]], 0.0, -5.5)
+					g.mx[g.n - 1] = g.x; g.mhp[g.n - 1] = 200.0
+				for e in g.events: if e[0] == "hurt": print("TOUCH %.3f" % t)
+			if a.has("pass"):      # one of these walks by right beside him, nothing else in the way
+				g.tx = 0.0
+				if steps == int((marks[0] - 0.8) * 60.0):
+					g.spawn(DB.kind[a["pass"]], 0.0, -4.0)
+					g.mx[g.n - 1] = g.x + g.mr[g.n - 1] + 0.62; g.mhp[g.n - 1] = 999999.0
 			if a.has("put") and steps == int((marks[0] - 0.6) * 60.0): g.spawn(DB.kind[a.put], 0.0, -20.0)      # one of these walks up in front of the camera
 			steps += 1
 			t += 1.0 / 60.0

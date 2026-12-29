@@ -38,3 +38,17 @@ func add(a: Vector3, b: Vector3, c: Vector3, at: Vector3, custom := Color.BLACK)
 	if _used < _size:
 		_used += 1
 		multimesh.visible_instance_count = _used
+
+
+## Half as many, for a phone that can't keep up: every second one goes, so the floor only looks a little cleaner.
+func halve() -> void:
+	var b := multimesh.buffer
+	var each := b.size() / _size
+	var half := PackedFloat32Array()
+	for i in range(0, _size - 1, 2): half.append_array(b.slice(i * each, (i + 1) * each))
+	_size = half.size() / each
+	multimesh.instance_count = _size
+	multimesh.buffer = half
+	_at = (_at / 2) % _size
+	_used = mini(_size, _used / 2)
+	multimesh.visible_instance_count = _used

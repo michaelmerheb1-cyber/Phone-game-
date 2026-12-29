@@ -28,6 +28,7 @@ var _slow := 0.0
 var _frames := 0
 var _scale := 1.0
 var _ms := 16.0
+var _eased: Array = []      ## every step taken because the phone was too slow, in order. The speed test shows them
 var _test := {}
 var _kick := 0
 var _stomp_b := 0
@@ -573,19 +574,31 @@ func _watch_speed(dt: float) -> void:
 	_ms = lerpf(_ms, dt * 1000.0, 0.05)
 	hud.fps_text = "%d fps  %d monsters  %d shots  %d%%" % [roundi(1000.0 / maxf(1.0, _ms)), sim.n, sim.sn, int(_scale * 100)]
 	if OS.has_feature("headless") or _test.get("fixed", false): return
+	if dt > 0.12 or state not in ["play", "test"]: return      # one long hitch, a loading screen or a switched-off phone says nothing about speed
 	_slow += dt
 	_frames += 1
-	if _frames < 45: return
+	if _slow < 2.0: return
 	var avg := _slow / _frames
 	_slow = 0.0
 	_frames = 0
-	if avg > 0.021:
-		if _scale > 0.5:
-			_scale = maxf(0.5, _scale - 0.1)
-			if _scale < 0.65: HallView.Crowd.closer = 5.0
-			get_viewport().scaling_3d_scale = _scale
-		elif get_viewport().msaa_3d != Viewport.MSAA_DISABLED: get_viewport().msaa_3d = Viewport.MSAA_DISABLED
-		else: sim.shot_cap = maxi(160, sim.shot_cap - 50)
+	if avg <= 0.020: return
+	# two seconds too slow: one step. First a slightly coarser picture, then what only decorates the floor, last the finer edges
+	var step := "picture %d%%" % int(_scale * 100.0 - 10.0)
+	if _scale > 0.5 and view.eased >= _eased.size() - view.eased or view.eased >= HallView.EASE.size() and _scale > 0.5:
+		_scale = maxf(0.5, _scale - 0.1)
+		if _scale < 0.65: HallView.Crowd.closer = 5.0
+		get_viewport().scaling_3d_scale = _scale
+	elif view.eased < HallView.EASE.size():
+		step = HallView.EASE[view.eased]
+		view.ease_off()
+	elif get_viewport().msaa_3d != Viewport.MSAA_DISABLED:
+		step = "smooth edges"
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	else:
+		step = "some shots"
+		sim.shot_cap = maxi(160, sim.shot_cap - 50)
+	_eased.append(step)
+	print("too slow, left out: ", step)
 
 
 ## Speed test: 300 dancing monsters, then a build so full of spread that shots fill the hall.
@@ -637,6 +650,7 @@ func _physics_process(dt: float) -> void:
 		state = "menu"
 		hud.show_fps = false
 		var words := "300 monsters: %d frames a second, lowest %d\nHuge spread: %d frames a second, lowest %d\nHall drawn at %d%% size" % [o[0][0], o[0][1], o[1][0], o[1][1], int(_scale * 100)]
+		words += "\nLeft out to keep up: %s" % (", ".join(_eased.slice(0, 6)) if _eased.size() else "nothing")
 		screens.result("Speed test", words)
 		_test = {}
 		_buttons()

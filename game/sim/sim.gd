@@ -254,7 +254,7 @@ func calc() -> void:
 	S.regen_now = (3.0 + g.call("regen") + g.call("rich_regen") * rich) * (1.0 + g.call("regen_mul"))
 	S.damage = (BASE_DMG + g.call("dmg") + g.call("rich_dmg") * rich + weight * g.call("weight_dmg") + trade) * (1.0 + g.call("dmg_mul"))
 	S.firerate = BASE_RATE * (1.0 + oil() + g.call("rate") + g.call("rich_rate") * rich) * (1.0 + g.call("rate_mul")) * slow
-	S.steer = 13.0 * (1.0 + g.call("move")) * (1.0 if g.call("strong_back") > 0.0 else slow)
+	S.steer = 11.8 * (1.0 + g.call("move")) * (1.0 if g.call("strong_back") > 0.0 else slow)
 	S.body = 0.55 * (1.0 + 0.8 * g.call("size"))
 	S.shot_r = 0.16 * (1.0 + g.call("radius"))
 	S.shot_v = SHOT_SPEED * (1.0 + g.call("shot_speed")) * (0.55 if g.call("halo") > 0.0 else 1.0)
@@ -1713,14 +1713,14 @@ func step(dt: float) -> void:
 	_things(dt)
 
 
-const QUICK := 300.0      ## how fast he gets going sideways, meters a second a second
+const QUICK := 200.0      ## how fast he gets going sideways, meters a second a second
 var _vx := 0.0
 
 
 func _hero(dt: float) -> void:
 	var v: float = S.steer * (1.35 if speed_t > 0.0 else 1.0)
 	var to := clampf(tx, LEFT, HALF) - x
-	# two pictures to reach full speed and two to stop: too short to feel, long enough that he never jerks
+	# three or four pictures to reach full speed and as many to stop: too short to feel, long enough that he never jerks
 	var want := signf(to) * minf(minf(v, sqrt(2.0 * QUICK * absf(to))), absf(to) / dt) if stun <= 0.0 else 0.0
 	_vx = move_toward(_vx, want, QUICK * dt)
 	if absf(to) < 0.004 and absf(_vx) < 0.5: _vx = 0.0

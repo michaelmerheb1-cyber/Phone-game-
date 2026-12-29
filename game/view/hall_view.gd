@@ -19,6 +19,15 @@ var crumbs := Pool.new()
 var litter := Pool.new()      ## what already lies in the hall before he gets there. More of it the further in
 var _littered := -1
 var _pile: Array = []
+var eased := 0      ## what was left out so far because the phone could not keep up. Never anything he has to react to
+const EASE := ["half the rubble", "small pieces", "shadows of the small ones"]
+func ease_off() -> void:
+	if eased >= EASE.size(): return
+	eased += 1
+	if eased == 1:
+		litter.halve()
+		crumbs.halve()
+	elif eased == 2: crumbs.visible = false
 var flash := Pool.new()
 var shots: MultiMeshInstance3D
 var halo: MultiMeshInstance3D
@@ -78,14 +87,20 @@ var _font: Font = preload("res://fonts/lilita-one.woff2")
 
 ## Many of one model in one or two draws: a full one close by, a light one far away.
 class Crowd:
+	const GHOSTS := 20
 	var model: Model
 	var near := MultiMeshInstance3D.new()
 	var far := MultiMeshInstance3D.new()
+	var ghost := MultiMeshInstance3D.new()      ## the few that stand between you and the keeper
+	var gb := PackedFloat32Array()
+	var gn := 0
+	static var hero_x := 0.0
 	var nb := PackedFloat32Array()
 	var fb := PackedFloat32Array()
 	var nn := 0
 	var fn := 0
 	var cap := 0
+	var tall := 1.0
 	var split := -14.0
 	static var full := 0.0        ## the same, when the hall is packed
 	static var closer := 0.0      ## light picture: the full model only very near
@@ -93,9 +108,13 @@ class Crowd:
 	func _init(name: String, count: int, tall: float) -> void:
 		model = Model.get_(name)
 		cap = count
+		self.tall = tall
 		_one(near, nb, "near", model.skin, tall)
 		_one(far, fb, "far", model.skin_far, tall)
-		nb.resize(cap * 20); fb.resize(cap * 20)
+		_one(ghost, gb, "near", model.skin, tall)
+		ghost.multimesh.instance_count = GHOSTS
+		ghost.material_override.shader = preload("res://view/crowd_ghost.gdshader")
+		nb.resize(cap * 20); fb.resize(cap * 20); gb.resize(GHOSTS * 20)
 
 	func _one(node: MultiMeshInstance3D, _b: PackedFloat32Array, which: String, skin: Texture2D, tall: float) -> void:
 		var mm := MultiMesh.new()
@@ -118,6 +137,14 @@ class Crowd:
 
 	## one monster: place, size, turn, pose
 	func add(px: float, py: float, pz: float, size: float, yaw: float, f0: float, f1: float, t: float, state: float, tint: Color) -> void:
+		if (pz > -0.3 or state > 7.5) and gn < GHOSTS and absf(px - hero_x) < 0.8 + 0.46 * tall * size:
+			var g := gn * 20
+			gn += 1
+			var gc := cos(yaw) * size
+			var gs := sin(yaw) * size
+			for q in [[0, gc], [1, 0.0], [2, gs], [3, px], [4, 0.0], [5, size], [6, 0.0], [7, py], [8, -gs], [9, 0.0], [10, gc], [11, pz], [12, tint.r], [13, tint.g], [14, tint.b], [15, tint.a], [16, f0], [17, f1], [18, state], [19, t]]: gb[g + q[0]] = q[1]
+			return
+		if state > 7.5: state -= 8.0
 		var is_far := pz < split + (maxf(closer, full) if split > -16.0 else closer)
 		var i := fn if is_far else nn
 		if i >= cap: return
@@ -148,8 +175,14 @@ class Crowd:
 		if fn > 0:
 			far.multimesh.buffer = fb
 			far.multimesh.visible_instance_count = fn
+		ghost.visible = gn > 0
+		if gn > 0:
+			ghost.material_override.set_shader_parameter("hero_x", hero_x)
+			ghost.multimesh.buffer = gb
+			ghost.multimesh.visible_instance_count = gn
 		nn = 0
 		fn = 0
+		gn = 0
 
 
 ## One big moving thing: the hero, the gun, the boss.
@@ -348,6 +381,7 @@ func _crowd(k: int) -> Crowd:
 			var c := Crowd.new(kd[3], Sim.MAX_M + 170 if kd[4] else 40, kd[2])
 			add_child(c.near)
 			add_child(c.far)
+			add_child(c.ghost)
 			crowds[kd[3]] = c
 			if not kd[4]: c.split = -18.0
 		kd[0] = crowds[kd[3]]
@@ -369,6 +403,7 @@ func _cast() -> void:
 		var c: Crowd = crowds[name]
 		c.near.queue_free()
 		c.far.queue_free()
+		c.ghost.queue_free()
 		crowds.erase(name)
 		Model.drop(name)
 		for kd in kinds:
@@ -734,7 +769,7 @@ func _draw_hall(dt: float) -> void:
 		var one: Array = _pile.pop_back()
 		one[2].y = scroll
 		one[3].z += sim.dist - one[4]
-		(litter if one[0].y > 0.38 else crumbs).add(one[0], one[1], one[2], one[3])      # the small ones have fewer sides
+		if eased < 2 or one[0].y > 0.38: (litter if one[0].y > 0.38 else crumbs).add(one[0], one[1], one[2], one[3])      # the small ones have fewer sides
 	if k0 != _k0 or absf(lamps_on - _halo_for) > 0.08: _halos(k0)
 
 
@@ -744,6 +779,7 @@ func _strew(k: int) -> void:
 	var own: int = BIT.get(DB.hall[sim.hall_id].small, 0)
 	var hot: bool = absf(k * Sim.PIECE - 0.5 * (Sim.RUSH[0] + Sim.RUSH[1])) < 50.0 or k * Sim.PIECE > Sim.STRETCH - 30.0      # where the crowds are, the floor has seen the most
 	var many := int((36.0 + 130.0 * smoothstep(0.10, 0.70, far_) + (150.0 if hot else 0.0)) * (1.0 + 0.08 * mini(sim.hall_no - 1, 5)))
+	if eased > 0: many /= 2
 	var heap := randf_range(-3.0, 3.0)
 	for i in many:
 		var side := randf()
@@ -809,6 +845,7 @@ func _halos(k0: int) -> void:
 			mm.set_instance_transform(j, Transform3D(Basis(Vector3(randf_range(0.05, 0.12), 1, 1.0), Vector3(0, 0.01, 0), Vector3(randf(), 0, 0.01)), Vector3(randf_range(-6, 6), randf() * 8.0, -randf() * 38.0)))
 
 
+const BLOW := 0.60      ## how far into its move an attack lands
 const DANCES := ["sway", "star", "sway", "pull", "sway", "bang", "sway", "stomp"]
 const NONE := Color(1, 1, 1, 0)
 const STRIDE := 0.86       ## floor covered in one walk cycle, for a body one unit tall
@@ -824,12 +861,14 @@ func _draw_crowd(dt: float) -> void:
 	var held := _held()
 	_heads()
 	_boxes(dt)
+	Crowd.hero_x = sim.x - _side * 0.5
 	Crowd.full = 7.0 * smoothstep(110.0, 220.0, float(sim.n))
 	for i in sim.n:
 		var pz := sim.mz[i]
 		var px := sim.mx[i]
-		_shadow(dark, px, pz, sim.mr[i] * (2.7 if i != sim.boss else 7.5))
-		dark += 1
+		if eased < 3 or kinds[sim.mk[i]][2] > 1.6 or i == sim.boss:
+			_shadow(dark, px, pz, sim.mr[i] * (2.7 if i != sim.boss else 7.5))
+			dark += 1
 		if i == sim.boss: continue
 		var leave := smoothstep(0.9, 1.9, pz) if kinds[sim.mk[i]][2] > 1.6 else smoothstep(0.9, 2.1, pz)      # what got past him sinks away, so nothing big covers the buttons
 		if kinds[sim.mk[i]][2] <= 1.6 and pz > -0.2: leave = maxf(leave, smoothstep(-0.2, 0.9, pz) * smoothstep(1.7, 1.1, absf(px - sim.x)))      # right beside him they go under at once, so they never cover him
@@ -853,8 +892,10 @@ func _draw_crowd(dt: float) -> void:
 		elif sim.mstun[i] > 0.0: id = "stun"
 		elif st == Sim.S_CHARGE and sim.mt[i] > 0.0:
 			id = "lunge"; q = 0.42 * (1.0 - sim.mt[i] / 0.55); one = true
-		elif st == Sim.S_WALK and pz > -3.9 and pz < 0.4 and absf(px - sim.x) < sim.mr[i] + 0.9:
-			id = "lunge"; q = clampf((pz + 3.9) / 3.4, 0.0, 1.0); one = true
+		elif st == Sim.S_WALK and pz > -sim.mr[i] - 3.1 and pz < 0.4 and absf(px - sim.x) < sim.mr[i] + 0.9:
+			# the blow lands in the picture in which it reaches him and he is hurt, not before
+			var gap := -sim.mr[i] - 0.45 - pz
+			id = "lunge"; q = BLOW * (1.0 - gap / 2.65) if gap > 0.0 else minf(1.0, BLOW - gap * 0.32); one = true
 		elif st == Sim.S_HIDE and clips.has("hide"): id = "hide"
 		elif clips.has("run") and (st == Sim.S_CHARGE or sim.mt[i] > 0.6 and DB.monsters[sim.mk[i]].get("act", "") == "dash"): id = "run"
 		elif st == Sim.S_WALK: into = smoothstep(0.0, 0.35, dn - 0.65 * sim.mseed[i])
@@ -896,7 +937,7 @@ func _draw_crowd(dt: float) -> void:
 				w[7] = -9.0 if w[4] == "walk" and id == move and w[1] > 0.9 else clock      # walking into the dance has its own blend
 				w[6] = w[5]
 				w[4] = id
-			w[0] = clock; w[1] = into; w[3] = big * (1.0 - leave); w[5] = now
+			w[0] = clock; w[1] = into; w[3] = big; w[5] = now
 			var over: float = clock - w[7]
 			if over < 0.20:
 				over /= 0.20 if id == move else 0.13
@@ -938,7 +979,7 @@ func _draw_crowd(dt: float) -> void:
 			if d[8] >= 0 and since < 1.0:
 				g0 = d[8]
 				gt = smoothstep(0.0, 1.0, since)
-			kd[0].add(d[0], 0.0, d[1] + scroll - d[4], d[7], d[5] * smoothstep(0.0, 0.35, d[3]), g0, g1, gt, maxf(0.0, 0.9 - d[3] * 4.0), kd[1])
+			kd[0].add(d[0], 0.0, d[1] + scroll - d[4], d[7], d[5] * smoothstep(0.0, 0.35, d[3]), g0, g1, gt, maxf(0.0, 0.9 - d[3] * 4.0) + (8.0 if d[1] + scroll - d[4] > -1.8 else 0.0), kd[1])
 		i -= 1
 	if _stood.size() > sim.n + 120:      # the ones that are gone
 		for k in _stood.keys():
@@ -1335,6 +1376,10 @@ func muzzle() -> Vector3:
 	return hero.muzzle()
 
 
+var _blow := -9.0      ## when its last blow landed
+var _swing := 0.0
+
+
 func _draw_boss(dt: float) -> void:
 	if sim.boss >= 0:
 		var i := sim.boss
@@ -1348,18 +1393,22 @@ func _draw_boss(dt: float) -> void:
 		_roar = maxf(0.0, _roar - dt)
 		boss._mix = minf(1.0, boss._mix + dt * 6.0)
 		_enter = maxf(0.0, _enter - dt)
+		var next := 99.0      # seconds to its next blow
+		for z in sim.zones:
+			if z.t > 0.0: next = minf(next, z.t + maxf(0.0, z.wait))
 		if _enter > 0.0 and sim.mt[i] <= 0.0: boss.pose("enter", 1.0 - _enter / 3.0, at)
 		elif sim.mstun[i] > 0.0 or _flinch > 0.35: boss.pose("stun", beat * 0.5, at)
 		elif sim.boss_def.id == "paymaster" and sim.door > 0.02: boss.pose("roar", lerpf(0.29, 0.58 + 0.10 * sin(beat * PI * 0.5), sim.door), at)      # the door stands open: now shots bite
 		elif _roar > 0.0: boss.pose("roar", 1.0 - _roar / 1.6, at)
-		elif sim.mt[i] > 0.0:
-			var q := clampf(sim.mt[i], 0.0, 1.4) / 1.4
-			# the ladle comes down exactly when the wax lands
+		elif sim.mt[i] > 0.0 or next < 1.2 or clock - _blow < 0.35:
+			# every blow has its own swing: the ladle comes down exactly when the wax lands, and goes up again for the next one
 			var land_ := 0.64 if sim.boss_move != "crowd" else 0.4
-			var left := sim.boss_wind
-			var f := land_ * (1.0 - clampf(left / 1.2, 0.0, 1.0)) if left > 0.0 else land_ + (1.0 - land_) * (1.0 - clampf(sim.mt[i] / 0.35, 0.0, 1.0))
-			boss.pose("roar" if sim.boss_move == "crowd" else ("pour" if sim.boss_move == "pour2" else "slam"), f, at)
-			if q < 0.0: pass
+			var since := clock - _blow
+			var f := land_ * (1.0 - clampf(minf(next, 9.0 if next < 99.0 else sim.boss_wind) / 1.2, 0.0, 1.0))
+			if since < 0.12 or since < 0.35 and next >= 1.2: f = land_ + (1.0 - land_) * since / 0.35
+			elif next >= 99.0 and sim.boss_wind <= 0.0: f = land_ + (1.0 - land_) * (1.0 - clampf(sim.mt[i] / 0.35, 0.0, 1.0))
+			_swing = maxf(f, _swing - dt * 5.0) if since < 0.6 else f
+			boss.pose("roar" if sim.boss_move == "crowd" else ("pour" if sim.boss_move == "pour2" else "slam"), _swing, at)
 		else:      # he stomps with the music and leans at you
 			at.origin.z += 0.7 * pow(absf(sin(beat * PI * 0.25)), 3.0)
 			at.origin.y -= 0.10 * (1.0 - absf(sin(beat * PI * 0.5)))
@@ -1943,6 +1992,7 @@ func _events() -> void:
 				heard.emit("block", 1.0)
 			"shield": scatter(Vector3(e[1], 1.0, e[2]), 10, 0.34, 5); heard.emit("shield", 1.0)
 			"slam":
+				_blow = clock
 				for q in 5: burst(Vector3(clampf(e[1], -3.0, 3.0) + randf_range(-0.5, 0.5), 0.8, 0.6 - q * 2.8), 2.1, 0, 0.42)
 				for q in 3: scatter(Vector3(clampf(e[1], -3.0, 3.0), 0.3, -1.0 - q * 3.0), 4, 0.26, 1)
 				light_up(Vector3(e[1], 1.6, -4.0), 6.0)

@@ -16,10 +16,14 @@ func _go() -> void:
 	for i in 8: await process_frame
 	main.set_process(false)
 	var bad := 0
-	print("%-10s %6s  %22s  %22s" % ["what", "shots", "from the barrel, cm", "off after 20 m, cm"] + "   gun turned, degrees")
-	print("%-10s %6s  %10s %11s  %10s %11s" % ["", "", "middle", "worst", "middle", "worst"])
-	for what in WHAT:
+	print("%-22s %6s  %22s  %22s" % ["what", "shots", "from the barrel, cm", "off after 20 m, cm"] + "   gun turned, degrees")
+	print("%-22s %6s  %10s %11s  %10s %11s" % ["", "", "middle", "worst", "middle", "worst"])
+	var runs: Array = WHAT.map(func(q): return [q, ""])
+	for k in DB.keeper: for q in ["", "drill", "heavy"]: runs.append([q, k])      # every keeper, with his own body and gun
+	for one in runs:
+		var what: String = one[0]
 		main.save.runs = 9
+		if one[1] != "": main.save.keeper = one[1]
 		main._start()
 		var g: Sim = main.sim
 		var v: HallView = main.view
@@ -53,15 +57,17 @@ func _go() -> void:
 				if not known.has(id):
 					if z < -1.0 - g.S.shot_v / 60.0: continue      # not a new one
 					known[id] = x
-					start.append(absf(x - v._barrel.x))
+					var by := x - v._barrel.x
+					if g.strands() > 1.5: by -= clampf(roundf(by / 0.2), -2.0, 2.0) * 0.2      # two lines side by side, 20 cm left and right of the barrel: made that way
+					start.append(absf(by))
 				elif z < -19.5 and known[id] < 90.0:
 					end.append(absf(x - known[id]))
 					known[id] = 99.0
 		start.sort(); end.sort()
-		if start.is_empty() or end.is_empty(): print("%-10s no straight shots" % what); continue
+		if start.is_empty() or end.is_empty(): print("%-22s no straight shots" % what); continue
 		var worst := maxf(start[-1], end[-1])
 		if turn > 2.0: worst = 9.0
 		if worst > MOST: bad += 1
-		print("%-10s %6d  %10.1f %11.1f  %10.1f %11.1f  %8.1f%s" % [what if what != "" else "plain gun", start.size(), start[start.size() / 2] * 100.0, start[-1] * 100.0, end[end.size() / 2] * 100.0, end[-1] * 100.0, turn, "   OFF" if worst > MOST else ""])
+		print("%-22s %6d  %10.1f %11.1f  %10.1f %11.1f  %8.1f%s" % [(what if what != "" else "plain gun") + ("" if one[1] == "" else ", " + one[1]), start.size(), start[start.size() / 2] * 100.0, start[-1] * 100.0, end[end.size() / 2] * 100.0, end[-1] * 100.0, turn, "   OFF" if worst > MOST else ""])
 	print("ALL STRAIGHT" if bad == 0 else "%d OFF" % bad)
 	quit(1 if bad else 0)
