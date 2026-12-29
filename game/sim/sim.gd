@@ -18,12 +18,12 @@ const PIECE := 8.0         ## the hall is laid in pieces this long
 const BOSS_K := 55         ## the piece where the boss waits
 const GOLD := 0.12
 static var RAMP := 38.0
-static var FILL := 0.14      ## share of empty places that hold one anyway, at the door
-static var FILL2 := 0.80     ## and what is added on the way to the boss
+static var FILL := 0.36      ## share of empty places that hold one anyway, at the door
+static var FILL2 := 0.58     ## and what is added on the way to the boss
 static var BOSS := 100.0
 static var BOSS2 := 58.0
 static var FIRST := 16.0
-static var HURT := 1.35
+static var HURT := 1.0
 const GX := 9
 const GZ := 64
 
@@ -387,8 +387,6 @@ func _spawn_row(z: float) -> void:
 	for i in 9:
 		var ch := r[i]
 		# empty places fill up as the hall goes on
-		# the door is kinder: the first rows are thinner
-		if ch == "c" and hall_no == 1 and t < 20.0 and rng.randf() < 0.42 - t * 0.021: ch = "."
 		if ch == "." and rng.randf() < FILL + (0.22 if "full" in vows else 0.0) + FILL2 * t / length + 0.05 * (hall_no - 1): ch = "c"
 		if ch == ".": continue
 		var id: String = LETTER.get(ch, "")
@@ -1449,7 +1447,7 @@ func _act(i: int, v: float, dt: float) -> float:
 func _touch(i: int) -> void:
 	var d: Dictionary = DB.monsters[mk[i]]
 	# what is left of it decides how hard it hits
-	var dmg: float = d.hurt * HURT * (0.45 + 0.55 * clampf(mhp[i] / mmax[i], 0.0, 1.0)) * (1.0 + 0.45 * (hall_no - 1))
+	var dmg: float = d.hurt * HURT * (0.45 + 0.55 * clampf(mhp[i] / mmax[i], 0.0, 1.0)) * (1.0 + 0.45 * (hall_no - 1)) * (lerpf(0.35, 1.0, clampf(t / 30.0, 0.0, 1.0)) if hall_no == 1 else 1.0)      # the door is kinder
 	ev("die", mx[i], mz[i], mr[i], mk[i])
 	ev("block", mx[i], mz[i], dmg)
 	if d.get("act", "") == "stun" and stat("no_stun") <= 0.0: stun = 0.7
