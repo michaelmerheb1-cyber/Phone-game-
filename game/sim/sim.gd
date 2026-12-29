@@ -18,7 +18,7 @@ const BPM := 120.0
 const PIECE := 8.0         ## the hall is laid in pieces this long
 const BOSS_K := 55         ## the piece where the boss waits
 const GOLD := 0.12
-static var RAMP := 30.0
+static var RAMP := 42.0
 static var BEND := 1.8          ## above 1: the hall starts gentle and turns hard later
 static var FILL := 0.30      ## share of empty places that hold one anyway, at the door
 static var FILL2 := 0.58     ## and what is added on the way to the boss
@@ -347,6 +347,7 @@ func start_hall(id: String) -> void:
 	_behind = []
 	_hard = 0
 	gust_n = 0
+	gust_off = [rng.randf_range(-5.0, 7.0), rng.randf_range(-8.0, 6.0)]
 	gust_t = 0.0
 	_lay_course()
 	_queue_wave()
@@ -615,7 +616,10 @@ func _take(g: Dictionary) -> void:
 		var e := evolution_with(o)
 		if not e.is_empty(): evolved[e.id] = true
 		add_rune(o)
-		if g.has("next") and o in GOOD[g.next]: match_t = 9.0
+		if g.has("next") and o in GOOD[g.next]:
+			match_t = 9.0
+			fits += 1
+			ev("fits", x, 0.0, 0.0, fits)
 		ev("rune", x, 0.0, 0.0, o)
 		if not e.is_empty():
 			count("evolve")
@@ -736,7 +740,7 @@ static var GLOW := 0.003      ## light from one small kill
 static var DIM := 0.024        ## light lost when a small one gets past
 static var LATE := 2.8         ## how much harder they hit at the end of a hall
 static var SWARM := 0.40       ## how many more come when the hall burns bright
-static var HARD := 1.8
+static var HARD := 2.6
 static var FIT := 2.2          ## how much harder the gun hits for a while after a rune that fits the next wave
 static var RUNNERS := 0.13     ## share of the crowd that runs, late in a hall
 static var BAND := 0.25        ## how far the crowd toughens up when the gun is ahead of the hall
@@ -903,13 +907,13 @@ func shot_damage() -> float:
 	if stat("full_dmg") > 0.0 and hp >= S.hp * 0.98: d *= 1.0 + stat("full_dmg")
 	d *= 0.75 + 0.5 * light
 	if match_t > 0.0: d *= FIT
+	d *= pow(GROW, fits)
 	if stat("wall") > 0.0:
 		d *= 1.0 + 0.9 * stat("wall") * maxf(stat("wall_mid"), clampf((absf(x) - 1.2) / 2.0, 0.0, 1.0))
 	return d
 
 
 func _gun(dt: float) -> void:
-	fired = 0
 	cool -= dt
 	var rate := fire_rate()
 	if rate <= 0.0:
@@ -1365,15 +1369,18 @@ func _timers(dt: float) -> void:
 
 ## Twice in every hall a cold wind blows the lamps out. A bell on time brings the light back at once.
 const GUSTS: Array[float] = [36.0, 71.0]
+static var GROW := 1.35        ## each rune that fitted keeps making the gun stronger for the rest of the run
+var fits := 0
 var match_t := 0.0         ## seconds left of the push a well chosen rune gives
 var gust_n := 0
+var gust_off := [0.0, 0.0]          ## never at the same second twice
 var gust_t := 0.0          ## seconds left to answer it
 var _gust_was := 0.0
 
 
 func _gusts(dt: float) -> void:
 	gust_t = maxf(0.0, gust_t - dt)
-	if gust_n < GUSTS.size() and t > GUSTS[gust_n] and phase == "walk":
+	if gust_n < GUSTS.size() and t > GUSTS[gust_n] + gust_off[gust_n] and phase == "walk":
 		gust_n += 1
 		gust_t = 5.0
 		_gust_was = maxf(light, 0.45)
@@ -1501,6 +1508,7 @@ func _shots(dt: float) -> void:
 							break
 					cx += 1
 				cz -= 1
+		if sn <= 0: return      # that one ended the fight and swept the shots away
 		if dead:
 			sn -= 1
 			sx[i] = sx[sn]; sz[i] = sz[sn]; svx[i] = svx[sn]; sd[i] = sd[sn]; sr[i] = sr[sn]; sp[i] = sp[sn]; sl[i] = sl[sn]; sk[i] = sk[sn]

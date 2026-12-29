@@ -81,6 +81,7 @@ const hordeAudio = window.hordeAudio = (() => {
 				setTimeout(() => { for (const k in music.cues) if (k !== cue && k !== 'hall') for (const n of files(k)) if (!files(cue).includes(n) && k !== soon) delete buf[n] }, 4000);
 			});
 		},
+		forget() { cue = '' },
 		soon(c) { soon = c; if (ctx) ready(c) },
 		layer(i, db) { want[i] = db; playing?.gains[i]?.gain.setTargetAtTime(lin(db), ctx.currentTime, .3) },
 		fresh() { want = {} },

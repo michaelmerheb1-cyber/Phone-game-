@@ -184,6 +184,7 @@ func _start() -> void:
 	bot_plays = false
 	save.runs = int(save.runs) + 1
 	view.home(null)
+	audio.restart()
 	_attach()
 	state = "play"
 	screens.close()
@@ -464,7 +465,10 @@ func _heard(what: String, amount: float) -> void:
 	match what:
 		"rune":
 			for e in sim.events:
-				if e[0] == "rune" and not sim.events.any(func(q): return q[0] == "evolve"): hud.tell(DB.rune[e[4]].name + (" x%d" % sim.runes[e[4]] if sim.runes[e[4]] > 1 else ""), [DB.rune[e[4]], HallView.rune_color(e[4])])
+				if e[0] == "rune" and not sim.events.any(func(q): return q[0] in ["evolve", "fits"]): hud.tell(DB.rune[e[4]].name + (" x%d" % sim.runes[e[4]] if sim.runes[e[4]] > 1 else ""), [DB.rune[e[4]], HallView.rune_color(e[4])])
+		"fits":
+			for e in sim.events:
+				if e[0] == "rune" and not sim.events.any(func(q): return q[0] == "evolve"): hud.tell("%s fits! Gun +35%%" % DB.rune[e[4]].name, [DB.rune[e[4]], HallView.rune_color(e[4])])
 		"gem":
 			for e in sim.events:
 				if e[0] == "gem": hud.tell(DB.gem[e[4]].name)

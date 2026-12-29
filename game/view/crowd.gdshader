@@ -59,7 +59,7 @@ void fragment() {
 	vec3 c = paint.rgb;
 	c = mix(c, v_tint.rgb * (0.3 + 1.5 * dot(c, vec3(0.5, 0.4, 0.1))), v_tint.a * (1.0 - own * 0.8));
 	c = mix(c, c * c * 1.7, deep);
-	c *= mix(vec3(0.74, 0.66, 0.70), vec3(1.0), max(max(own, hero), smoothstep(0.1, 0.4, calm)));      // coal, not clay
+	c *= mix(vec3(0.92, 0.84, 0.90), vec3(1.0), max(max(own, hero), smoothstep(0.1, 0.4, calm)));      // coal, not clay
 	vec3 n = normalize(v_n);
 	vec3 to = bent(v_w) - CAMERA_POSITION_WORLD;
 	float dist = length(to);
@@ -84,7 +84,7 @@ void fragment() {
 		o = mix(o, st, 0.12) + st * pow(1.0 - max(0.0, dot(n, -dir)), 1.8) * (0.55 + 0.25 * sin(clock * 14.0 + v_w.y * 6.0));
 	}
 	// a hit lights the edges, the body keeps its own paint
-	o += v_hit * (1.0 - hero) * (o * 0.35 + pow(1.0 - max(0.0, dot(n, -dir)), 1.6) * vec3(1.0, 0.72, 0.42) * 0.9);
+	o += v_hit * (1.0 - hero) * mix(1.0, 0.4, smoothstep(0.2, 0.6, calm)) * (o * 0.35 + pow(1.0 - max(0.0, dot(n, -dir)), 1.6) * vec3(1.0, 0.72, 0.42) * 0.9);
 	o = mix(o, mix(vec3(1.0, 0.80, 0.50), vec3(1.0, 0.25, 0.12), hero), v_hit * mix(0.07, 0.40, hero));
 	if (worn > 0.01) {
 		// thick jagged cracks between plates of wax

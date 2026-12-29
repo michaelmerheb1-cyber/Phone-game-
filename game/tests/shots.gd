@@ -44,6 +44,7 @@ func _go() -> void:
 			if g.phase in ["spare", "keep", "shop", "door"] : break
 			if g.hp < g.S.hp * 0.4: g.hp = g.S.hp
 			g.step(1.0 / 60.0)
+			if a.has("log") and g.events.any(func(e): return e[0] in ["gust", "relight"]): print("GUST ", g.t)
 			if g.phase == "dead": g.revive()
 			steps += 1
 			t += 1.0 / 60.0

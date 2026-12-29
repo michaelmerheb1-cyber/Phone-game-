@@ -537,11 +537,14 @@ func _lights(dt: float) -> void:
 	var muzzle := bent(Vector3(sim.x + 0.55, 1.5, -1.6))
 	_lamp[0] = Vector4(muzzle.x, muzzle.y, muzzle.z, _kick * 2.4)
 	for i in [1, 2]: _lamp[i].w = maxf(0.0, _lamp[i].w - dt * (_lamp[i].w * 5.0 + 1.0))
+	if sim.boss >= 0 and _lamp[2].w < 1.5:      # its furnace lights the floor between them
+		var fire := bent(Vector3(sim.mx[sim.boss], 2.6, sim.mz[sim.boss] + 3.4))
+		_lamp[2] = Vector4(fire.x, fire.y, fire.z, 1.5 + 0.25 * sin(clock * 9.0) * sin(clock * 5.3))
 	var g := RenderingServer
 	g.global_shader_parameter_set("lamp_a", _lamp[0])
 	g.global_shader_parameter_set("lamp_b", _lamp[1])
 	g.global_shader_parameter_set("lamp_c", _lamp[2])
-	g.global_shader_parameter_set("hero_at", Vector4(sim.x, 0.0, 0.0, 0.46 + 0.3 * party + 0.05 * sin(clock * 7.0)))
+	g.global_shader_parameter_set("hero_at", Vector4(sim.x, 0.0, 0.0, (0.62 if sim.boss < 0 else 1.15) + 0.3 * party + 0.05 * sin(clock * 7.0)))
 
 
 func light_up(at: Vector3, power: float) -> void:
@@ -648,8 +651,9 @@ func _draw_crowd(dt: float) -> void:
 	var move: String = DANCES[posmod(bar, 8)]
 	if sim.flare_on > 0.0: move = "star" if posmod(bar, 2) == 0 else "sway"
 	var other: String = DANCES[posmod(bar + 1, 8)] if sim.flare_on <= 0.0 else ("sway" if move == "star" else "star")
-	# every fourth bar the whole hall does one big move together, arms up
-	var all_ := posmod(int(floorf(beat)), 16) < 4 and dn > 0.3
+	# two bars of every four the whole hall jumps together, arms up
+	var all_ := posmod(int(floorf(beat)), 16) < 8 and dn > 0.3
+	var held := _held()
 	var hopping := pow(absf(sin(beat * PI)), 0.8) * (0.35 + 0.65 * dn)
 	for i in sim.n:
 		var pz := sim.mz[i]
@@ -691,6 +695,7 @@ func _draw_crowd(dt: float) -> void:
 			var b := beat * (2.0 if st == Sim.S_CHARGE else 1.0)
 			if sim.mseed[i] > 0.5 and not big: b += 2.0 if id in ["sway", "star"] else 1.0
 			if st == Sim.S_WALK: hop = 0.30 * hopping if not big else 0.62 * pow(absf(sin(beat * PI)), 0.8)
+			if big: b = held
 			var f: float = fposmod(b / cl[3], 1.0) * cl[1]
 			f0 = int(f)
 			f1 = (f0 + 1) % int(cl[1])
@@ -698,7 +703,7 @@ func _draw_crowd(dt: float) -> void:
 		var status := 2.0 if sim.mrott[i] > 0.0 else (1.0 if sim.mburnt[i] > 0.0 else 0.0)
 		c.add(px, hop, pz, (0.94 + 0.12 * sim.mseed[i]) * (0.8 if kd[2] > 3.0 else 1.0) * (1.0 - leave), (sim.mseed[i] - 0.5) * 0.12, cl[0] + f0, cl[0] + f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
 		# only the big ones wear their health
-		if kd[2] >= 1.7 and hn < 14 and pz > -20.0 and pz < -1.5 and sim.mhp[i] > 0.0 and (st == Sim.S_SHIELD or sim.mhp[i] < sim.mmax[i] * 0.995):
+		if kd[2] >= 1.7 and hn < 5 and pz > -14.0 and pz < -1.5 and sim.mhp[i] > 0.0 and (st == Sim.S_SHIELD or sim.mhp[i] < sim.mmax[i] * 0.995):
 			var h := hn * 16
 			hn += 1
 			_hbuf[h] = 0.46
@@ -748,7 +753,7 @@ func _fans(move: String, _dn: float) -> void:
 			_fan_at[p] = l
 	var c: Crowd = crowds.cinderling
 	var cl: Array = c.model.clip["star" if party > 0.5 else ("sway" if move == "walk" else move)]
-	var f: float = fposmod(beat / cl[3], 1.0) * cl[1]
+	var f: float = fposmod((_held() if move == "star" else beat) / cl[3], 1.0) * cl[1]
 	var a := int(f)
 	var b := (a + 1) % int(cl[1])
 	var k0 := int(floorf(sim.dist / Sim.PIECE)) - 1
@@ -770,6 +775,12 @@ func _fans(move: String, _dn: float) -> void:
 			var r := 7.6 + 1.05 * (e / 21)
 			var x := sin(w) * r
 			c.add(x, 0.05 + 0.22 * beat_hop() + 0.35 * (e / 21), az - 19.0 - cos(w) * r, 1.0, -w * 0.9, cl[0] + a, cl[0] + b, f - a, 0.0, Color(0.42, 0.30, 0.42, 0.35))
+
+
+## The star jump, one a beat: arms fly up at once, stay up most of the beat, and drop just before the next.
+func _held() -> float:
+	var q := fposmod(beat, 1.0)
+	return posmod(int(floorf(beat)), 2) + 0.56 * smoothstep(0.0, 0.2, q) + 0.44 * smoothstep(0.82, 1.0, q)
 
 
 func beat_hop() -> float:
@@ -844,8 +855,10 @@ func _draw_shots() -> void:
 		_sbuf[b + 14] = style
 		_sbuf[b + 15] = -0.9 - sim.sz[i]
 	shots.visible = m > 0
-	_thick = lerpf(_thick, smoothstep(50.0, 260.0, m), 0.1)      # many shots: each one thinner and dimmer, so the crowd behind stays in sight
-	shots.material_override.set_shader_parameter("dim", lerpf(1.0, 0.30, _thick) * (0.38 if _show > 0.0 else 1.0))
+	var area := 0.0
+	for i in range(0, m, 4): area += 4.0 * (0.34 + sim.sr[i] * 1.35) * (1.5 + sim.sr[i] * 1.4)
+	_thick = lerpf(_thick, smoothstep(50.0, 260.0, area), 0.1)      # many shots: each one thinner and dimmer, so the crowd behind stays in sight
+	shots.material_override.set_shader_parameter("dim", lerpf(1.0, 0.18, _thick) * (0.38 if _show > 0.0 else 1.0))
 	if m > 0:
 		shots.multimesh.buffer = _sbuf
 		shots.multimesh.visible_instance_count = m
@@ -962,17 +975,43 @@ func _draw_boss(dt: float) -> void:
 			for q in 5: bits.add(Vector3(clock, randf_range(0.16, 0.30), 3), Vector3(randf_range(-5.0, 5.0), randf_range(5.0, 10.0), randf_range(1.0, 9.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), p)      # it was full of gold
 			scatter(p, 5, 0.55, 1 + randi() % 2)
 			light_up(p, 3.0)
+		if _boss_t >= 2.4 and _boss_t - dt < 2.4:      # the last of him bursts: wax, gold and the whole crowd jumping
+			_show = 2.5
+			shake = 1.0
+			var p := Vector3(_boss_x, 2.0, -14.0)
+			for q in 6: burst(p + Vector3(randf_range(-2.0, 2.0), randf_range(-1.0, 2.5), 0.0), 3.6, q % 2, 0.5)
+			ring(Vector3(_boss_x, 0.2, -14.0), 16.0, 1, 1.0)
+			scatter(p, 26, 0.7, 1)
+			for q in 40: bits.add(Vector3(clock, randf_range(0.18, 0.34), 3), Vector3(randf_range(-7.0, 7.0), randf_range(7.0, 14.0), randf_range(2.0, 13.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), p)
+			light_up(p, 10.0)
+			heard.emit("boom", 1.0)
+			heard.emit("hey", 1.0)
 		if _boss_t > 3.4: boss.visible = false
 
 
 const BIG := 1.25         ## the boss fills the end of the hall
 var _boss_x := 0.0
 var _toll := 0
+var _moth := Sprite3D.new()
 var _worn := 0.0
 var _flinch := 0.0
 
 
 func _draw_things(_dt: float) -> void:
+	_moth.visible = sim.stat("moth") > 0.0 and sim.phase != "dead"
+	if _moth.visible:      # it circles his head and flaps
+		if _moth.texture == null:
+			var r: Dictionary = DB.rune["moth"]
+			_moth.texture = load("res://textures/%s.png" % r.sheet)
+			var cw := _moth.texture.get_width() / 4.0
+			var ch := _moth.texture.get_height() / 3.0
+			_moth.region_enabled = true
+			_moth.region_rect = Rect2(int(r.cell) % 4 * cw, int(r.cell) / 4 * ch, cw, ch)
+			_moth.pixel_size = 0.95 / cw
+			_moth.shaded = false
+			add_child(_moth)
+		_moth.position = Vector3(sim.x + sin(clock * 2.1) * 1.15, 2.5 + sin(clock * 5.0) * 0.18, -0.3 + cos(clock * 2.1) * 0.6)
+		_moth.scale = Vector3(0.45 + 0.55 * absf(sin(clock * 17.0)), 1.0, 1.0)
 	var first := true
 	for g in sim.gates:
 		var speaks: bool = first
@@ -1283,7 +1322,7 @@ func _events() -> void:
 			"mark", "strike":
 				burst(Vector3(e[1], 1.0, e[2]), 1.0, 6, 0.28)
 				if e[0] == "strike": flash.add(Vector3(clock, 0.3, 4), Vector3(0.6, 0, 0), Vector3(6, scroll, 0.3), Vector3(e[1], 0, e[2]))
-			"moth": flash.add(Vector3(clock, 0.2, 2), Vector3(0.35, e[1], e[2]), Vector3(1, scroll, randf()), Vector3(sim.x, 1.6, 0))
+			"moth": flash.add(Vector3(clock, 0.2, 2), Vector3(0.35, e[1], e[2]), Vector3(1, scroll, randf()), _moth.position)
 			"bell":
 				_ring_t = 0.0
 				var good: bool = e[4] == "perfect"
@@ -1396,10 +1435,14 @@ func _events() -> void:
 				burst(Vector3(sim.x + 0.4, 1.4, -0.6), 2.2, 1, 0.4)
 				heard.emit("rune", 1.0)
 			"hall": enter_hall()
+			"fits":
+				for q in 3: burst(Vector3(sim.x + 0.7, 1.3, -0.8 - q * 0.5), 1.3, 0, 0.35)
+				heard.emit("fits", e[4])
 			"gem", "seal", "ember", "gold", "dice", "buy", "rush", "windup", "boon", "gate", "choice", "steal", "dead", "miss", "shop", "surge_end": heard.emit(e[0], float(e[3]) if e[0] == "gold" else 1.0)
 	if died > 0: heard.emit("die", float(died))
-	if sim.fired > 0:
+	if sim.fired > 0 and sim.phase in ["walk", "rush", "boss"]:
 		_kick = 1.0
 		var m := muzzle()
 		flash.add(Vector3(clock, 0.07, 0), Vector3(0.40 * gun_size + 0.10 * randf(), 0, 0), Vector3(0 if randf() < 0.5 else 1, scroll, randf()), m)
 		heard.emit("shot", float(sim.fired))
+	sim.fired = 0

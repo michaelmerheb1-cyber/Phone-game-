@@ -11,7 +11,7 @@ var on := true:
 		on = v
 		if _js: _js.mute(not v)
 		AudioServer.set_bus_mute(0, not v)
-const ALSO := {"rage": "boss", "break": "die_big", "snuff": "flame", "spite": "flame", "gust": "windup", "toll": "bell_weak", "relight": "flare", "double": "seal"}
+const ALSO := {"rage": "boss", "break": "die_big", "snuff": "flame", "spite": "flame", "gust": "windup", "toll": "bell_weak", "relight": "flare", "double": "seal", "fits": "seal"}
 var _def: Dictionary
 var _music: Dictionary
 var _players := {}
@@ -19,6 +19,7 @@ var _last := {}
 var _cue := ""
 var _songs := {}
 var _want := {}
+var _from := 0.0
 var _t := 0.0
 var _started := false
 var _note := 0
@@ -51,6 +52,7 @@ func begin() -> void:
 func cue(c: String) -> void:
 	if c == _cue or not _started: return
 	_cue = c
+	_from = ceilf(beat / 4.0) * 4.0      # parts are counted from the bar it comes in on
 	_want.clear()
 	if _js:
 		_js.fresh()
@@ -72,7 +74,13 @@ func cue(c: String) -> void:
 			add_child(p)
 			made.append(p)
 		_songs[c] = made
-	for p in _songs[c]: p.play(_music.pre + fposmod(beat, 4.0) * 60.0 / bpm)
+	for p in _songs[c]: p.play(_music.pre + fposmod(beat - _from, 4.0) * 60.0 / bpm)
+
+
+## A new run starts its music from the first part.
+func restart() -> void:
+	_cue = ""
+	if _js: _js.forget()
 
 
 ## Gets the next piece ready, so it can start on time.
@@ -89,7 +97,7 @@ func play(k: String, amount := 1.0) -> void:
 	if not _def.has(k): return
 	var pitch := 1.0
 	if k == "lamp": pitch = [1.0, 1.125, 1.333, 1.5, 1.778, 2.0][int(amount) % 6]
-	if k in ["bell_perfect", "bell"] and _js: _js.duck()
+	if k in ["bell_perfect", "bell", "snort", "windup"] and _js: _js.duck()
 	_one(k, minf(5.0, log(maxf(1.0, amount)) * 2.0) if k != "lamp" else 0.0, pitch)
 
 
@@ -137,8 +145,8 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 		var had: bool = _want.get(i, -60.0) > -59.0
 		var want: float = l.db if level >= l.from - (0.08 if had else 0.0) else -60.0
 		if l.has("plays"):      # which of the eight 16 s parts it is heard in
-			if l.plays[int(floorf((beat + 0.35) / 32.0)) % 8] == "0": want = -60.0
-		elif l.has("turn") and int(floorf((beat + 0.35) / _music.beats)) % 2 != int(l.turn): want = -60.0
+			if l.plays[int(maxf(0.0, floorf((beat - _from + 0.35) / 32.0))) % 8] == "0": want = -60.0
+		elif l.has("turn") and int(maxf(0.0, floorf((beat - _from + 0.35) / _music.beats))) % 2 != int(l.turn): want = -60.0
 		if quiet: want = l.db - 12.0 if i <= 1 else -60.0
 		if _js:
 			if _want.get(i) != want:

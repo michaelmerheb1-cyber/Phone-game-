@@ -5,7 +5,7 @@ func _init() -> void:
 	for s in OS.get_cmdline_user_args():
 		var q := s.split("=")
 		a[q[0]] = float(q[1])
-	Sim.RAMP = a.get("ramp", Sim.RAMP); Sim.FILL = a.get("fill", Sim.FILL); Sim.BOSS = a.get("boss", Sim.BOSS); Sim.BOSS2 = a.get("boss2", Sim.BOSS2); Sim.FILL2 = a.get("fill2", Sim.FILL2); Sim.FIRST = a.get("first", Sim.FIRST); Sim.HURT = a.get("hurt", Sim.HURT); Sim.GLOW = a.get("glow", Sim.GLOW); Sim.DIM = a.get("dim", Sim.DIM); Sim.LATE = a.get("late", Sim.LATE); Sim.FIT = a.get("fit", Sim.FIT); Sim.HARD = a.get("hard", Sim.HARD); Bot.RANDOM = a.get("random", 0.0) > 0.0; Sim.BAND = a.get("band", Sim.BAND); Sim.REACH = a.get("reach", Sim.REACH); Sim.BEND = a.get("bend", Sim.BEND); Sim.RUNNERS = a.get("runners", Sim.RUNNERS); Sim.SWARM = a.get("swarm", Sim.SWARM); Sim.SOFT = a.get("soft", Sim.SOFT)
+	Sim.RAMP = a.get("ramp", Sim.RAMP); Sim.FILL = a.get("fill", Sim.FILL); Sim.BOSS = a.get("boss", Sim.BOSS); Sim.BOSS2 = a.get("boss2", Sim.BOSS2); Sim.FILL2 = a.get("fill2", Sim.FILL2); Sim.FIRST = a.get("first", Sim.FIRST); Sim.HURT = a.get("hurt", Sim.HURT); Sim.GLOW = a.get("glow", Sim.GLOW); Sim.DIM = a.get("dim", Sim.DIM); Sim.LATE = a.get("late", Sim.LATE); Sim.FIT = a.get("fit", Sim.FIT); Sim.HARD = a.get("hard", Sim.HARD); Sim.GROW = a.get("grow", Sim.GROW); Bot.RANDOM = a.get("random", 0.0) > 0.0; Sim.BAND = a.get("band", Sim.BAND); Sim.REACH = a.get("reach", Sim.REACH); Sim.BEND = a.get("bend", Sim.BEND); Sim.RUNNERS = a.get("runners", Sim.RUNNERS); Sim.SWARM = a.get("swarm", Sim.SWARM); Sim.SOFT = a.get("soft", Sim.SOFT)
 	var fell := {}
 	var secs := 0.0
 	var by := {}

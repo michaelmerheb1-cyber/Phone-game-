@@ -196,12 +196,13 @@ func _draw() -> void:
 			if not e.is_empty(): under = "Becomes %s" % e.name
 			elif g.has("next"):
 				var what: String = {"big": "big ones", "swarm": "a swarm", "doors": "shield doors"}[g.next]
-				under = ("Next: %s. This fits" if coach and o in Sim.GOOD[g.next] else "Next: %s") % what
+				under = ("Next: %s. Fits: gun +35%%" if coach and o in Sim.GOOD[g.next] else "Next: %s") % what
 				if coach and o in Sim.GOOD[g.next]: ucol = Color("#b9ff9a")
 			elif heavy >= 18.0:
 				under = "Heavy: gun %d%% slower" % int(roundf(100.0 - 100.0 * (100.0 + sim.S.weight_now * 0.62) / (100.0 + (sim.S.weight_now + heavy) * 0.62)))
 				ucol = Color("#ff9d8a")
 		elif g.kind == "gem" and sim.bell > 0.6 and g.z > -30.0: under = "Ring on the beat here: twice"
+		if g.kind == "rune" and under.begins_with("Becomes") and DB.rune[o].mods.get("weight", 0.0) >= 18.0: info.text += ", slower gun"
 		var r := Rect2(12, foot - 158.0, w - 126.0, 88.0)
 		draw_style_box(Kit.box(Color(info.color.darkened(0.62), 0.94 * show), Color(info.color.lightened(0.25), show), 13, 2, 0), r)
 		var half := r.size.x * 0.5

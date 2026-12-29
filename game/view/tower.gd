@@ -138,7 +138,7 @@ func draw(dt: float, beat: float, cam: Camera3D, fov: float) -> void:
 		if m.visible: h.append([m, end, 1.0])
 	_draw_halos(h)
 	# the camera steps back as the tower grows
-	_high = lerpf(_high, height() + (10.0 if done else 8.0), minf(1.0, dt * 1.5) if dt < 0.5 else 1.0)
+	_high = lerpf(_high, height() + (12.0 if done else 10.0), minf(1.0, dt * 1.5) if dt < 0.5 else 1.0)
 	var d := clampf((_high - 2.6) / 0.40, 17.0, 108.0)
 	var pitch := maxf(0.0, atan((_high - 2.6) / d) - 0.42)
 	var shake := maxf(0.0, 0.35 - absf(_new - 0.62)) * 0.5
