@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, blend_add, depth_draw_never;
+render_mode unshaded, cull_disabled, shadows_disabled, blend_premul_alpha, depth_draw_never;
 // A shot, always drawn facing you along its path. MODEL_MATRIX: x axis = width, length, sideways speed.
 // INSTANCE_CUSTOM: x = giant, y = surge, z = which gun, w = how far it has flown
 #include "common.gdshaderinc"
@@ -33,5 +33,10 @@ void fragment() {
 	vec3 col = c_.z < 0.5 ? vec3(1.0, 0.52, 0.12) : (c_.z < 1.5 ? vec3(1.0, 0.66, 0.16) : (c_.z < 2.5 ? vec3(1.0, 0.36, 0.20) : (c_.z < 3.5 ? vec3(1.0, 0.44, 0.08) : vec3(1.0, 0.80, 0.42))));
 	col = mix(col, vec3(0.55, 0.5, 1.0), c_.y);
 	if (c_.x > 0.5) col = vec3(1.0, 0.72, 0.25);
-	ALBEDO = col * glow * (0.20 + 0.60 * dim) + mix(vec3(1.0, 0.96, 0.84), col, 0.12) * core * (0.50 + 0.55 * dim);
+	// Each bolt covers what is behind it, so a hundred of them stay a hundred bolts and never melt into one white blob.
+	float heart = 1.0 - smoothstep(0.30, 0.78, d / (0.45 + 0.55 * tail));
+	vec3 bolt = mix(col * 1.02, vec3(1.0, 0.95, 0.80), heart);
+	float a = core * (0.62 + 0.38 * dim);
+	ALBEDO = bolt * a + col * glow * (1.0 - core) * (0.10 + 0.55 * dim);
+	ALPHA = a;
 }

@@ -7,7 +7,7 @@ func _init() -> void:
 		a[q[0]] = float(q[1])
 	var tune := {}
 	for k in a:
-		if k.to_upper() in ["RAMP", "TOUGHEN", "BOSS", "BOSS2", "FIRST", "HURT", "MEAN", "FULL", "MOST", "BASE_RATE", "BASE_DMG", "REACH", "RUNNERS", "GLOW", "DIM"]: tune[k.to_upper()] = float(a[k])
+		if k.to_upper() in ["RAMP", "TOUGHEN", "BOSS", "BOSS2", "FIRST", "HURT", "MEAN", "FULL", "MOST", "BASE_RATE", "BASE_DMG", "REACH", "RUNNERS", "GLOW", "DIM", "STAMPEDE", "STAND"]: tune[k.to_upper()] = float(a[k])
 	Bot.RANDOM = a.get("random", 0.0) > 0.0
 	if tune.has("RAMP"): Sim.RAMP = tune.RAMP
 	if tune.has("TOUGHEN"): Sim.TOUGHEN = tune.TOUGHEN
@@ -20,6 +20,8 @@ func _init() -> void:
 	if tune.has("MOST"): Sim.MOST = tune.MOST
 	if tune.has("BASE_RATE"): Sim.BASE_RATE = tune.BASE_RATE
 	if tune.has("BASE_DMG"): Sim.BASE_DMG = tune.BASE_DMG
+	if tune.has("STAMPEDE"): Sim.STAMPEDE = tune.STAMPEDE
+	if tune.has("STAND"): Sim.STAND = tune.STAND
 	var fell := {}
 	var secs := 0.0
 	var by := {}

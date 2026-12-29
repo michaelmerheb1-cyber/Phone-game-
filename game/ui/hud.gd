@@ -231,6 +231,20 @@ func _draw() -> void:
 var floats: Array = []
 
 
+## What a hit cost. Hits that come close together add up in one number, so a crowd does not leave a ladder of them.
+var _ow := 0.0
+func ouch(amount: float) -> void:
+	for q in floats:
+		if q[0].begins_with("-") and q[2] > 0.7:
+			_ow += amount
+			q[0] = "-%d" % int(_ow)
+			q[2] = 1.5
+			q[3] = mini(42, 27 + int(_ow / 12.0))
+			return
+	_ow = amount
+	rise("-%d" % int(amount), Color("#ff5a48"), mini(42, 27 + int(amount / 12.0)))
+
+
 func rise(t: String, c: Color, sz := 24) -> void:
 	if floats.size() > 5: floats.pop_front()
 	for q in floats:      # the ones before it make room

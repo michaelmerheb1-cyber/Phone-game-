@@ -54,7 +54,7 @@ func _go() -> void:
 			steps += 1
 			t += 1.0 / 60.0
 			main.audio.tick(1.0 / 60.0, 0, true)
-			if m - t < 1.5 or steps % 30 == 0 or g.events.any(func(e): return e[0] in ["boss", "won"]): main.view.draw(1.0 / 60.0, main.audio.beat)
+			if m - t < float(a.get("tail", "1.5")) or steps % 30 == 0 or g.events.any(func(e): return e[0] in ["boss", "won"]): main.view.draw(1.0 / 60.0, main.audio.beat)
 			else: main.view.clock += 1.0 / 60.0; pass
 			main.hud.beat = main.audio.beat; main.hud.hero_px = main.view.cam.unproject_position(Vector3(g.x, 2.7, 0)); main.hud.tick(1.0 / 60.0)
 			g.events.clear()

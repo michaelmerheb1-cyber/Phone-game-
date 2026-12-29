@@ -242,6 +242,7 @@ func _process(dt: float) -> void:
 		if sim.phase == "walk" and sim.dist > 220.0: audio.soon("rush")
 		if sim.dist > Sim.STRETCH: audio.soon("boss")
 	audio.tick(dt, _loud(), state in ["pause", "menu"])
+	view.titled = hud.note_t > 0.2
 	view.draw(dt if running or state == "title" else 0.0, audio.beat)
 	hud.beat = audio.beat
 	if state == "play" and int(floorf(audio.beat)) != _stomp_b:      # the crowd's feet, once they really dance
@@ -524,7 +525,7 @@ func _heard(what: String, amount: float) -> void:
 			for e in sim.events:
 				if e[0] == "gift": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.25), 25)
 		"pain":
-			hud.rise("-%d" % int(amount), Color("#ff5a48"), 27)
+			hud.ouch(amount)
 		"gem":
 			for e in sim.events:
 				if e[0] == "gem": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.25), 28)

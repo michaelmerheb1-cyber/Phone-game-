@@ -13,6 +13,7 @@ var kinds: Array = []              ## monster number -> [Crowd, tint, height]
 var health: MultiMeshInstance3D
 var shade: MultiMeshInstance3D
 var pops := Pool.new()
+var titled := false      # a big title is up: nothing else is written there
 var bits := Pool.new()
 var flash := Pool.new()
 var shots: MultiMeshInstance3D
@@ -215,7 +216,7 @@ func _ready() -> void:
 	boss.mat.set_shader_parameter("thin", 0.22)
 	boss.visible = false
 	add_child(boss)
-	bits.setup(_rock(), preload("res://view/bits.gdshader"), 1100)
+	bits.setup(_rock(), preload("res://view/bits.gdshader"), 1800)
 	add_child(bits)
 	flash.setup(_quad(), preload("res://view/flash.gdshader"), 180)
 	flash.sorting_offset = 4.0
@@ -231,7 +232,7 @@ func _quad() -> QuadMesh:
 ## A lump of coal: twenty sides, a bit uneven.
 func _rock() -> ArrayMesh:
 	var s := SphereMesh.new()
-	s.radius = 0.5; s.height = 0.8; s.radial_segments = 6; s.rings = 2
+	s.radius = 0.5; s.height = 0.8; s.radial_segments = 5; s.rings = 1
 	var a := s.get_mesh_arrays()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -787,9 +788,12 @@ const SIGNS := {"g_health": 0, "g_armor": 1, "g_damage": 2, "g_rate": 3, "g_bell
 
 func _boxes(dt: float) -> void:
 	var need := []
+	var shut := -99.0      # nothing is written above a banner he has not walked through yet
+	for g in sim.gates:
+		if not g.used and g.z > -46.0: shut = maxf(shut, g.z)
 	for i in sim.n:
 		var d: Dictionary = DB.monsters[sim.mk[i]]
-		if d.has("gift") and sim.mhp[i] > 0.0 and sim.mz[i] < 0.6 and sim.mz[i] > -46.0: need.append([Vector3(sim.mx[i], d.tall * _size(i) + 1.30, sim.mz[i]), d.gift, 1.0])
+		if d.has("gift") and sim.mhp[i] > 0.0 and sim.mz[i] < 0.6 and sim.mz[i] > -46.0 and sim.mz[i] > (shut if shut > -24.0 or shut < -90.0 else -24.0): need.append([Vector3(sim.mx[i], d.tall * _size(i) * 0.50, sim.mz[i] + 0.5), d.gift, 1.0])
 	need.sort_custom(func(a, b): return a[0].z > b[0].z)
 	var q := _gifts.size() - 1
 	while q >= 0:
@@ -817,18 +821,23 @@ func _boxes(dt: float) -> void:
 		_box.append(s)
 	for i in _box.size():
 		var s: Sprite3D = _box[i]
-		s.visible = i < need.size() and sim.phase != "dead" and (i < 1 or need[i][2] < 1.0 or i == 1 and (need[0][0].z - need[1][0].z > 15.0 or absf(need[0][0].x - need[1][0].x) > 2.2))      # the next two are enough to choose between
+		s.visible = i < need.size() and not titled and sim.phase != "dead" and (i < 1 or need[i][2] < 1.0 or i == 1 and (need[0][0].z - need[1][0].z > 15.0 or absf(need[0][0].x - need[1][0].x) > 2.2))      # the next two are enough to choose between
 		if not s.visible: continue
 		var at: Vector3 = need[i][0]
-		var far := 0.62 + 0.040 * maxf(0.0, -at.z + 1.0)      # far ones stay big enough to read
-		s.position = at + Vector3(0, 0.06 * sin(clock * 4.0 + i) + 0.9 * maxf(0.0, far - 0.8), 0)
+		var far := 0.50 + 0.036 * maxf(0.0, -at.z + 1.0)      # far ones stay big enough to read
+		s.position = at + Vector3(0, 0.04 * sin(clock * 4.0 + i) , 0)
 		s.scale = Vector3.ONE * far * float(need[i][2])
 		s.frame = SIGNS[need[i][1]]
 		var t: Label3D = s.get_child(0)
 		var g: Dictionary = DB.gem[need[i][1]]
 		t.text = g.name
 		t.modulate = Color(g.color).lightened(0.45)
-		t.position = Vector3(0, 0.78, 0)
+		t.position = Vector3(0, -0.74, 0)      # he holds the box in front of him, what is in it stands under it
+		var px := cam.unproject_position(s.position).x      # near a wall the words slide in, so they are never cut off
+		var wide := cam.unproject_position(s.position + Vector3(1, 0, 0)).x - px
+		var screen := get_viewport().get_visible_rect().size.x
+		var room := maxf(1.0, wide) * 1.05 * s.scale.x
+		t.position.x = (clampf(px, room + 56.0 * screen / 390.0, maxf(room + 57.0, screen - room)) - px) / maxf(1.0, wide) / s.scale.x
 		t.visible = need[i][2] >= 1.0 and at.z > -40.0 and (i == 0 or at.z > -20.0)
 
 
@@ -1324,15 +1333,17 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		var many: Array = []      # [words, size, height]
 		if g.kind == "gem":
 			var but: String = info.text
-			many = [[info.sign[0], 200 if info.sign[0].length() < 4 else 168, 2.0], [info.sign[1], 104, 0.98 if but != "" else 0.78]]
-			if but != "": many.append([but, 66, 0.38])      # one small line
+			many = [[info.sign[0], 200 if info.sign[0].length() < 4 else 168, 2.0], [info.sign[1], 104, 1.06 if but != "" else 0.78]]
+			if but != "": many.append([but, 84 if but.length() < 14 else 74, 0.42])      # the catch, on a line of its own, in yellow
 		elif g.kind == "surge" and not o.has("do"): many = [[info.title, 230, 1.95], ["gun power", 88, 0.95], ["for %s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), 66, 0.38]]
 		elif g.kind == "surge": many = [[info.get("sign", info.title), 120, 1.6]]
 		else: many = [[info.title, 88 if info.title.length() < 11 else 74, 0.62]]
 		for q in many:
 			var t := _word(q[0], q[1], px, q[2])
 			t.set_meta("side", side)
-			if q[1] == 66: t.autowrap_mode = TextServer.AUTOWRAP_OFF
+			if many.size() == 3 and q == many[2]:
+				t.autowrap_mode = TextServer.AUTOWRAP_OFF
+				if g.kind == "gem": t.modulate = Color("#ffd84a")
 			root.add_child(t)
 			words.append(t)
 	root.set_meta("cloth", cloths)
@@ -1406,7 +1417,7 @@ func scatter(at: Vector3, count: int, size: float, color: int) -> void:
 		size *= 0.6
 		count = (count + 1) / 2
 	for i in count:
-		bits.add(Vector3(clock, size * randf_range(0.6, 1.4), color if randf() < 0.72 else 1),
+		bits.add(Vector3(clock, size * randf_range(0.6, 1.4), color if randf() < 0.62 else (8 if randf() < 0.6 else 1)),
 			Vector3(randf_range(-3.4, 3.4), randf_range(2.0, 6.5), randf_range(-6.0, 1.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), at)
 
 
@@ -1433,7 +1444,7 @@ func _events() -> void:
 				var small: bool = tall < 1.6
 				if _dead.size() < 46: _dead.append([e[1], e[2], e[4], 0.0, scroll, randf_range(-0.6, 0.6), 0.42 if small else 0.75])
 				var many := (5 if died < 5 else (2 if died < 16 else 0)) if small else 12
-				scatter(at, many, 0.19 + tall * 0.055, BIT.get(d.id, 0))
+				scatter(at, many * 2, 0.24 + tall * 0.065, BIT.get(d.id, 0))
 				if died < 5: burst(at, 0.55 + tall * 0.32, 0 if small else 1, 0.2)
 				if not small:
 					light_up(at, 1.6)

@@ -26,8 +26,10 @@ const GOLD := 0.12
 static var RAMP := 0.9          ## how much tougher the crowd gets from the door to the boss
 static var BEND := 1.4
 static var BOSS := 60.0
-static var BOSS2 := 20.0
+static var BOSS2 := 16.0
 static var FIRST := 1.0
+static var STAMPEDE := 45.0     ## how many more come in the last stretch
+static var STAND := 1.25         ## how much they take there
 static var FULL := 1.0          ## how many come
 static var HURT := 1.0
 static var TOUGHEN := 0.008   ## how fast the crowd catches up with a gun that nothing can touch
@@ -239,7 +241,7 @@ func calc() -> void:
 	var g := func(k: String) -> float: return m.get(k, 0.0)
 	var rich := floorf(gold / 500.0)
 	var weight := maxf(0.0, g.call("weight"))
-	var slow := 100.0 / (100.0 + weight * 0.62)
+	var slow := 100.0 / (100.0 + weight * 0.36)
 	var armor: float = g.call("armor") + g.call("rich_armor") * rich
 	var trade: float = armor * minf(1.0, g.call("trade_skin"))
 	armor -= trade
@@ -249,7 +251,7 @@ func calc() -> void:
 	S.hp = maxf(60.0, roundf((1000.0 + g.call("hp") + seals_ever * (10.0 + g.call("seal_hp"))) * maxf(0.2, 1.0 + g.call("hp_mul"))))
 	S.regen_now = (3.0 + g.call("regen") + g.call("rich_regen") * rich) * (1.0 + g.call("regen_mul"))
 	S.damage = (BASE_DMG + g.call("dmg") + g.call("rich_dmg") * rich + weight * g.call("weight_dmg") + trade) * (1.0 + g.call("dmg_mul"))
-	S.firerate = BASE_RATE * (1.0 + g.call("rate") + g.call("rich_rate") * rich) * (1.0 + g.call("rate_mul")) * slow
+	S.firerate = BASE_RATE * (1.0 + oil() + g.call("rate") + g.call("rich_rate") * rich) * (1.0 + g.call("rate_mul")) * slow
 	S.steer = 13.0 * (1.0 + g.call("move")) * (1.0 if g.call("strong_back") > 0.0 else slow)
 	S.body = 0.55 * (1.0 + 0.8 * g.call("size"))
 	S.shot_r = 0.16 * (1.0 + g.call("radius"))
@@ -393,9 +395,9 @@ func to_boss() -> float:
 func wanted(m: float) -> float:
 	var v := 3.0 + 2.5 * smoothstep(20.0, 110.0, m) + 9.0 * smoothstep(170.0, 310.0, m) + 34.0 * smoothstep(395.0, 600.0, m)
 	v = v * (1.0 + 0.30 * (mini(hall_no, 7) - 1)) + 4.0 * (mini(hall_no, 7) - 1)
-	if m > RUSH[0] - 2.0 and m < RUSH[1] - 8.0: v += 80.0 + 12.0 * mini(hall_no, 6)
-	elif m >= RUSH[1] - 8.0 and m < RUSH[1] + 40.0: v *= 0.45      # everyone breathes
-	elif m > STRETCH - 2.0: v += 44.0 + 10.0 * mini(hall_no, 6) + 40.0 * smoothstep(STRETCH, length * WALK, m)
+	if m > RUSH[0] - 2.0 and m < RUSH[1]: v += 80.0 + 12.0 * mini(hall_no, 6)
+	elif m >= RUSH[1] and m < RUSH[1] + 40.0: v *= 0.45      # everyone breathes
+	elif m > STRETCH - 2.0: v += 44.0 + STAMPEDE + 10.0 * mini(hall_no, 6) + 40.0 * smoothstep(STRETCH, length * WALK, m)
 	return v * FULL * (1.3 if "full" in vows else 1.0)
 
 
@@ -548,8 +550,9 @@ func _spawn_row(z: float) -> void:
 		for q in 1 + int(hall_no > 1) + int(_laid > 400.0): rows.push_front("ccccccccc")
 	if rows.is_empty(): _queue_wave()
 	var tough := 1.0
-	if _laid > RUSH[0] - 4.0 and _laid < RUSH[1] - 8.0: tough = 0.35      # many, but they fall like grass
-	elif _laid > STRETCH: tough = 0.6 * clampf(sqrt(power() / (crowd_hp() * 3.0)), 1.0, 4.0)      # a strong gun meets a strong crowd here
+	if _laid > RUSH[0] - 4.0 and _laid < RUSH[1]: tough = 0.35      # many, but they fall like grass
+	elif _laid > STRETCH: tough = STAND * clampf(sqrt(power() / (crowd_hp() * 3.0)), 1.0, 5.0)      # a strong gun meets a strong crowd here
+	elif _laid > RUSH[1] + 40.0: tough = clampf(sqrt(power() / (crowd_hp() * 7.0)), 1.0, 2.2)      # they come closer, however strong the gun is
 	var r: String = rows.pop_front()
 	var c := crowding(_laid)
 	if not _carry.is_empty() and _laid >= _carry[0][0]:
@@ -756,6 +759,7 @@ func side() -> int:
 
 
 func _take(g: Dictionary) -> void:
+	banners += 1
 	var o = g.l if side() == 0 else g.r
 	if g.kind == "surge":
 		match o.get("do", ""):
@@ -1086,6 +1090,12 @@ func _shot(px: float, vx: float, d: float, r: float, p: int, k: int) -> void:
 	sn += 1
 
 
+## Every banner he walks through oils the gun a little, so a run always ends faster than it began. Most of it in the first hall.
+var banners := 0
+func oil() -> float:
+	return 0.05 * mini(banners, 12) + 0.02 * maxi(0, banners - 12)
+
+
 func fire_rate() -> float:
 	var r: float = S.firerate
 	if flare_on > 0.0: r *= 1.6 + stat("flare_rate")
@@ -1302,7 +1312,7 @@ func _mate(dt: float) -> void:
 
 ## Damage a second if everything landed.
 func power() -> float:
-	return S.damage * S.firerate * (1.0 + 0.35 * (FAN[mini(10, int(stat("side")))] - 1)) * (1.0 + 0.8 * stat("burst")) * (1.0 + 0.6 * stat("fourth"))
+	return S.damage * S.firerate * strands() * (1.0 + 0.35 * (FAN[mini(10, int(stat("side")))] - 1)) * (1.0 + 0.8 * stat("burst")) * (1.0 + 0.6 * stat("fourth"))
 
 
 ## A marked place on the floor. It hits when the mark is full. stay: how long it goes on hurting after that.
