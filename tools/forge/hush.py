@@ -1,0 +1,61 @@
+"""The hush, small one of the Belfry: a hooded imp the shape of a little bell, its mouth bound shut, one finger always raised."""
+import numpy as np, math
+from shapes import *
+from sdf import Clay, clay, lighten
+from bake import Part
+from paint import smooth, mix, ramp, noise
+from crowdkit import *
+SCALE = 1.24 / 640; FAR = 380; TEX = 512; F = -math.pi / 2
+HC = np.array([0, 4, 408.])
+def hood():
+    c = Clay(20).ball(HC, (146, 136, 124)).cap((0, 20, 450), (0, 44, 520), 100, 62, k=26); c.line([(0, 40, 510), (-6, 74, 572), (-14, 122, 616), (-20, 170, 606), (-16, 190, 574)], [66, 40, 25, 16, 9], k=18)
+    c.ball((0, -120, 402), (98, 92, 84), k=14, cut=True); return clay(c, 480, 3.0, 1)
+face = bodyform([(318, -30, 30, -52, 20), (346, -78, 78, -84, 40), (396, -98, 98, -98, 50), (446, -88, 88, -88, 44), (490, -34, 34, -50, 20)], seg=9, lo_rows=4, n=2.0, hseg=200)
+EY = {s: np.array([s * 46, -101, 412.]) for s in (1, -1)}; ED = {s: unit(np.array([s * .22, -1, .10])) for s in (1, -1)}
+def eye(s): return turned([(31, -8), (28, 5), (0, 10)], [0, 5, 0], EY[s], ED[s], (0, 0, 1), seg=11, squash=(1, 1.18), arc=0)
+lipp = [(math.cos(a) * 102, -78 - 22 * abs(math.sin(a)) ** 2 - 6 * math.cos(a) ** 2 * 0, 404 + math.sin(a) * 92) for a in np.linspace(0, math.tau, 24, endpoint=False)]
+lip = sweep(lipp, [(-13, -12), (13, -12), (13, 12), (-13, 12)], 9, lambda p: unit((p - [0, -80, 404]) * [1, .2, 1]), closed=True, lo=13, arc=0)
+SR = [(272, -84, 84, -84, 72), (290, -108, 108, -112, 92), (322, -122, 122, -134, 104), (350, -116, 116, -130, 98), (364, -96, 96, -108, 84)]
+scarf = bodyform(SR, seg=13, lo_rows=4, n=2.0, hseg=420); scarf = (outward(scarf[0]), outward(scarf[1]))
+knot = clay(Clay(9).ball((98, 62, 316), (34, 34, 30)).line([(104, 72, 306), (126, 96, 262), (122, 104, 206)], [18, 24, 19], k=8).line([(110, 60, 312), (156, 72, 288), (168, 82, 244)], [16, 21, 16], k=8), 84, 2.6, 1)
+NF = 8
+def V_(a): return .5 + .5 * np.cos(np.asarray(a) * NF - F * NF)
+hem = lambda a: 6 * np.cos(np.asarray(a) * NF - F * NF) * 0
+CR = [(60, 146, 134, 0), (76, 143, 131, 0), (150, 113, 104, 2), (230, 91, 84, 2), (306, 72, 68, 2)]
+def cloak_(hi):
+    from scipy.interpolate import PchipInterpolator; q = np.array(CR, float); f = [PchipInterpolator(q[:, 0], q[:, i]) for i in (1, 2, 3)]; z = np.linspace(60, 306, 150) if hi else np.array([60, 140, 225, 306.]); n = 480 if hi else 24; a = np.linspace(-math.pi, math.pi, n, endpoint=False) + F
+    k = 1 + (.13 * V_(a)[None] - .07) * smooth(300, 110, z)[:, None]; P = np.stack([f[0](z)[:, None] * np.cos(a) * k, f[1](z)[:, None] * np.sin(a) * k + f[2](z)[:, None], np.repeat(z[:, None], n, 1)], -1); return outward(skin(P, cap=(True, False)))
+cloak = pair(cloak_)
+def trim():
+    a = np.linspace(-math.pi, math.pi, 48, endpoint=False) + F; k = 1 + .13 * V_(a) - .07; p = np.stack([146 * np.cos(a) * k, 134 * np.sin(a) * k, 0 * a + 56], 1); return sweep(p, [(-9, -15), (13, -15), (13, 15), (-3, 15)], 5, (0, 0, 1), closed=True, lo=16, arc=0)
+def arm():
+    c = Clay(10).line([(70, 0, 270), (118, -8, 224), (158, -34, 178)], [26, 27, 31], k=8); return clay(c, 66, 2.6, 1)
+def hand(point):
+    c = Clay(7).cap((150, -34, 188), (166, -46, 156), 19, 25)
+    if point: c.line([(160, -40, 160), (178, -60, 126), (188, -74, 88)], [15, 13.5, 11], k=5); c.ball((176, -40, 134), (21, 23, 19), k=6); c.line([(152, -58, 160), (142, -78, 146)], [12, 9], k=5)
+    else: c.ball((174, -52, 134), (27, 28, 28), k=8); c.line([(154, -62, 156), (142, -82, 138)], [12, 9.5], k=5)
+    return clay(c, 76, 2.2, 1)
+def leg(): c = Clay(10).cap((54, 6, 74), (56, 2, 34), 26, 30); c.ball((58, -26, 24), (42, 58, 30), k=12); c.box((58, -10, -40), (90, 100, 40), 0, k=2, cut=True); return clay(c, 66, 2.6, 1)
+A, G, HL, HR = arm(), leg(), hand(False), mirrored(hand(True))
+def hoodw(V): k = smooth(540, 610, V[:, 2] + .3 * V[:, 1]); return [("head", 1 - k), ("tip", k)]
+BL = bend_weights((.72, -.1, -.69), (118, -8, 224), 16, "arm_l", "fore_l"); BR = bend_weights((-.72, -.1, -.69), (-118, -8, 224), 16, "arm_r", "fore_r")
+parts = [Part("hood", hood(), "cloth", hoodw, 1.0, reach=16), Part("face", face, "dark", "head", .6), Part("lip", lip, "cloth", "head", 1.0), Part("eye_l", eye(1), "glow", "head", 1.2, noao=True), Part("eye_r", eye(-1), "glow", "head", 1.2, noao=True), Part("scarf", scarf, "linen", "head", 1.1), Part("knot", knot, "linen", "knot", .9),
+         Part("cloak", cloak, "cloth", "body", .95, sheet=50), Part("trim", trim(), "bronze", "body", 1.0), Part("arm_l", A, "cloth", BL, .8), Part("arm_r", mirrored(A), "cloth", BR, .8), Part("hand_l", HL, "linen", "fore_l", 1.0), Part("hand_r", HR, "linen", "fore_r", 1.1), Part("leg_l", G, "bronze", "leg_l", .7), Part("leg_r", mirrored(G), "bronze", "leg_r", .7)]
+def cloth(t):
+    c, *r = heavy(t, [(12, 11, 16), (34, 33, 42), (66, 64, 76), (120, 116, 128)], (178, 168, 178), (6, 5, 9), k=.80); up = smooth(.45, .95, t.n[:, 2]) * smooth(.45, .85, t.ao); return (mix(c, np.array([150., 138, 186]), up * .34), *r)
+def linen(t):
+    """Grave linen: strips wound round, frayed dark gaps between them."""
+    v = .12 + .66 * sun(t.n) ** 1.1 + .22 * (noise(t.p, 26, t.seed, 2) - .5); v = v * (.32 + .68 * smooth(.1, .9, t.ao)); c = ramp(v, (0, (62, 50, 46)), (.3, (134, 116, 100)), (.6, (200, 184, 158)), (.95, (244, 234, 208))).astype(float); return c, None, 0 * v, 0 * v, 0 * v
+def scarfp(t):
+    c, *r = linen(t); a = np.arctan2(t.p[:, 1], t.p[:, 0]); q = (t.p[:, 2] + 10 * np.sin(a * 2 + .6) + 5 * np.sin(a * 5)) / 27; k = np.abs((q % 1) - .5); c = mix(c, np.array([48., 36, 36]), smooth(.41, .48, k) * .85); c = mix(c, np.array([252., 244, 220]), smooth(.40, .36, k) * smooth(.30, .35, k) * .35 * sun(t.n))
+    x, z = t.p[:, 0], t.p[:, 2]; f = t.p[:, 1] < -60      # sewn shut where the mouth would be
+    m = smooth(4.5, 2.5, np.abs(z - 324 + 8 * (x / 50) ** 2)) * (np.abs(x) < 56); st = smooth(4.2, 2.4, np.abs((x + 5) % 22 - 11)) * smooth(17, 14, np.abs(z - 324 + 8 * (x / 50) ** 2)) * (np.abs(x) < 56); return (mix(c, np.array([34., 18, 28]), np.maximum(m, st) * f * .92), *r)
+def handp(t): c, *r = linen(t); q = ((np.abs(t.p[:, 0]) * .6 - t.p[:, 2]) / 19) % 1; return (mix(c, np.array([70., 54, 50]), smooth(.42, .48, np.abs(q - .5)) * .7), *r)
+def facep(t): d = np.minimum(*[np.linalg.norm(t.p - EY[s], axis=1) for s in (1, -1)]); c = np.tile(np.array([5., 4, 10]), (len(d), 1)); c = mix(c, np.array([64., 92, 140]), smooth(70, 30, d) * .7); return c, None, 0 * d, 0 * d, 0 * d
+def eyep(t): s = 1 if t.p[:, 0].mean() > 0 else -1; d = np.linalg.norm((t.p - EY[s]) * [1, .3, .85], axis=1) / 30; return ramp(d, (0, (255, 255, 250)), (.5, (232, 244, 255)), (.82, (170, 208, 255)), (1.05, (90, 130, 220))).astype(float), None, 0 * d, 1 + 0 * d, 0 * d
+def lipp_(t): c, *r = cloth(t); L = (.4 + .7 * sun(t.n))[:, None]; return (mix(c, np.array([176., 166, 172]) * L, .55), *r)
+def cloakp(t):
+    c, *r = cloth(t); a = np.arctan2(t.p[:, 1], t.p[:, 0]); lo = smooth(300, 130, t.p[:, 2]); v = V_(a); c = c * (1 - .50 * smooth(.35, .0, v) * lo)[:, None]; L = (.4 + .7 * sun(t.n))[:, None]; c = mix(c, np.array([164., 154, 162]) * L, smooth(.80, .98, v) * lo * .45); return (c, *r)
+BRZ = lambda t: iron(t, [(48, 20, 8), (124, 62, 24), (190, 108, 48), (246, 172, 92)], (255, 214, 140), (24, 9, 3), plate=40, gloss=.9, rust=.2)
+PAINT = {"hood": cloth, "face": facep, "lip": lipp_, "eye_l": eyep, "eye_r": eyep, "scarf": scarfp, "knot": handp, "cloak": cloakp, "trim": BRZ, "arm_l": cloth, "arm_r": cloth, "hand_l": handp, "hand_r": handp, "leg_l": BRZ, "leg_r": BRZ}
+BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 110)), ("head", 1, (0, 4, 300)), ("tip", 2, (-4, 66, 556)), ("knot", 2, (98, 62, 316)), ("arm_l", 1, (70, 0, 270)), ("fore_l", 5, (118, -8, 224)), ("arm_r", 1, (-70, 0, 270)), ("fore_r", 7, (-118, -8, 224)), ("leg_l", 0, (56, 4, 100)), ("leg_r", 0, (-56, 4, 100))]
