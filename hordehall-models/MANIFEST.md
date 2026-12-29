@@ -437,3 +437,16 @@ Known: hands and hems of the singer and the warden dip a little under the floor 
 - New walks for lancer (parade march), censer (procession, wide lamp), ramhorn, cinderling, powderback and briar; attacks with a held wind-up, a fast hit and a settle. Planted feet in play: cinderling 8 to 15 percent (was 15 to 29), censer 6 to 11 (was 16 to 23), ramhorn 5, lancer 6 to 11, briar 4.
 
 **Older versions:** raiser, sprout and thin are added to `crowd_closer/`. Picture: `pictures/batch19.png`.
+
+## Batch 20: the lowest scores of the fifth review
+
+**Take again:** in `crowd/`: doorman, censer, ramhorn, raiser, lancer, sprout, singer, ringer, crankman, hush, plater, mender, smith, warden, silence, gardeners (`.bin` and pictures). No code change; clip names, lengths and hit times are the same.
+
+- **Hall 1:** door bearer with a door up to his chin and a red shirt; wax monk with a wider, brighter lamp and violet robe; stone ram walks with chest and snout up (its `run_stride` was wrong, 0.24, now 1.27); miner's staff no longer goes through him.
+- **Hall 2:** drowned singer with a big teal face, dark hair and a glowing mouth; the healer's face shows above the heart.
+- **Hall 3:** orange sprout; the shield carrier steps under a tapered shield.
+- **Hall 4:** ice lancer with a red cloak; the smith holds his hammer with both hands.
+- **Hall 5:** teal gear. **Hall 6:** bell carrier in navy with a 40 percent bigger bell in front; hush with a wide cyan scarf.
+- **Bosses:** the warden breaks into chunks of ice when he dies (17,612 / 4,790 triangles, 24 bones). The Silence leans and dips as it walks, cloth trails. The gardener's shears snap shut at the hit, the second pair a moment later.
+
+Seen in stills in a test copy of the game, not yet scored by a fresh reviewer. Picture: `pictures/batch20.png`.

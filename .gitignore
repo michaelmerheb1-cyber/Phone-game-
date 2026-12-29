@@ -3,3 +3,5 @@ game/android/
 build/
 __pycache__/
 *.blend1
+*.zip
+*.tpz

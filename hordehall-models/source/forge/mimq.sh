@@ -1,0 +1,3 @@
+cd ~/w/forge; ./mon.sh mimic; (SZ=780x1688 CROP=0,380,780,1200 K=0.9 COL=1 ./dh.sh mim hall=treasury no=5 kinds=penny,mimic,penny moves=1 beats=0.3 hot=0 first=-6 >/dev/null & ./cview.sh mimic 34-coin-mimic.png 1000 60 1.8 ${X:-300 775 1290} </dev/null; wait); cd ../tmp; ../v/bin/python -c "
+from PIL import Image
+a=Image.open('dh_mim.png').convert('RGB'); b=Image.open('v_mimic.png').convert('RGB').crop((0,700,1800,1400)).resize((1300,505)); W=Image.new('RGB',(1300+0,738+505)); W.paste(a,(0,0)); W.paste(a.crop((180,150,480,480)).resize((598,658),3),(702,0)); W.paste(b,(0,738)); W.save('mimq.png')"

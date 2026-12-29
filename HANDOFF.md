@@ -43,7 +43,7 @@ He has not seen most of what was built since his last notes. His last score was 
 
 ## 2. Set it up
 
-Tested on Linux with Python 3.13 and Node 22. Mac should work the same but was not tried.
+Followed word for word on a fresh Linux copy with Python 3.13 and Node 22: it worked. Mac was not tried. You need about 3 GB of free space, because the export templates are 1.4 GB.
 
 ```bash
 git clone --depth 1 --branch overhaul https://github.com/michaelmerheb1-cyber/Phone-game-.git hordehall
@@ -63,7 +63,7 @@ python3 -m pip install pillow numpy brotli
 sudo apt-get install -y xvfb          # pictures without a screen
 ```
 
-Don't commit the two downloads. The full history is large, so use `--depth 1` unless you need it.
+You can delete the two downloads afterwards. The full history is large, so use `--depth 1` unless you need it.
 
 ## 3. Run, test, build
 
@@ -82,7 +82,7 @@ node tests/web_boot.mjs 700 195,745    # starts that build without a browser and
 python3 -m http.server 8000 -d build/web/page      # then open http://<this computer's address>:8000 on a phone on the same Wi-Fi
 ```
 
-**The play page** Michael uses is private and sits in his Claude account. Only Claude can update it (it needs `index.html` and `game.bin` from `build/web/page`, at most 33.5 MB a file). You can give him your build another way, like the Wi-Fi line above. Opening the build from such a plain server was not tried.
+**The play page** Michael uses is private and sits in his Claude account. Only Claude can update it (it needs `index.html` and `game.bin` from `build/web/page`, at most 33.5 MB a file). You can give him your build another way, like the Wi-Fi line above. The server hands out the files, but nobody has opened the build from it in a browser yet.
 
 In the game, the pause screen has a **speed test** and a "Picture: light" switch.
 
@@ -98,7 +98,7 @@ In the game, the pause screen has a **speed test** and a "Picture: light" switch
 | `game/ui/`, `game/main.gd` | bars, cards and screens; input, saving, automatic step-down when a phone is slow |
 | `game/tests/`, `tests/`, `tools/play/` | tests. Each file says in its first lines what it measures |
 | `tools/sculpt/`, `tools/music/` | made the halls, and the music and sounds |
-| `hordehall-models/` | all monsters, bosses and heroes: `MANIFEST.md`, `MODELS-HANDOFF.md`, `source/`. `crowd_closer/` has versions closer to the art sheets |
+| `hordehall-models/` | all monsters, bosses and heroes. Start with `MODELS-HANDOFF.md`: how to rebuild one, file format, scores, faults. `source/` has the scripts that make them, `MANIFEST.md` every batch. `crowd_closer/` has versions closer to the art sheets |
 | branch `art-sheets` | the 41 painted sheets everything is based on |
 | `docs/` | design, build plan, art list. Where they differ from this file, this file is right |
 
@@ -128,19 +128,21 @@ Traps: rules and drawing are separate, so `sim.gd` must never read the view. Man
 - **Heard.** The music and sounds were made and measured by code. Nobody has listened.
 - **A native iPhone or Android build.** None was ever made.
 
-Our own scores, set by the builder beside footage of the reference game, probably too kind: crowd 8, hits 8, shots 8, camera 8, looks 7.5. The reference: 9, 8, 9, 8.
+Our own scores, set by the builder beside footage of the reference game, probably too kind: crowd 8, hits 8, shots 8, camera 8, looks 7.5. The reference: 9, 8, 9, 8 for the first four.
+
+A stricter review of only the models, also our own, gave **looks 5.0 to 7.0 and movement 4.6 to 6.6**. Trust these more than the 8s. The table is in `hordehall-models/MODELS-HANDOFF.md`. The 16 lowest were reworked right after (Batch 20) and are in the game. Nobody has scored them since.
 
 ## 6. Known faults, worst first
 
-1. **Speed on a phone is unknown and at risk.** Fullest rush seen: 335,009 triangles and 154 draws, while the plan said 180,000 and 80. `tools/play/triangles.sh 8 5`
+1. **Speed on a phone is unknown and at risk.** Fullest rush seen: 335,009 triangles and 154 draws, both before the last models went in (326,225 and 145 after), while the plan said 180,000 and 80. `tools/play/triangles.sh 8 5`
 2. **Quitting in the middle of a run loses it.** Only what lasts between runs is saved (`_store` in `main.gd`). On a phone, people get interrupted.
 3. **Five picks promise something that does nothing:** items Clean Blood, Lucky Seal, Broken Seal; the special gems of Debt and Twin Shadow. `python3 tools/check_data.py`
 4. **Luck decides too much.** Good players still die in hall 1 now and then, nearly always after second 190, and strong rune pairs carry some games while others stall. `tools/play/balance.sh 1 6 8`
 5. **Late fights are crowded with numbers and light.** Numbers overlap monsters and each other. `tools/play/stills.sh /tmp/a.jpg hall=belfry no=6 seed=8 runes=heavy:6,crank:6 plan=180,188,196`
-6. **Some feet still slide,** worst: penny 39 % of the ground, rime 31, doorman 30, lancer 27, ramhorn 26. `python3 tools/slidecheck.py`. The models side measures it another way and gets lower numbers for some. Nobody has settled which is right.
+6. **Some feet still slide,** worst: penny 39 % of the ground, rime 31, doorman 30, lancer 27, ramhorn 22. `python3 tools/slidecheck.py`. The models side measures it another way and gets lower numbers for some. Nobody has settled which is right.
 7. **Side Barrels changed today** from an angled fan to straight lanes. Only the computer player has tried the new balance.
 8. **The halls share much of their build.** Fewer things stand between the pillars than on the art sheets, and the arches are hard to see.
-9. **`game.bin` is 31.8 MB,** close to the page's 33.5 MB limit. A store app doesn't have that limit.
+9. **`game.bin` is 32.0 MB,** close to the page's 33.5 MB limit. A store app doesn't have that limit.
 10. **The first hall has the most polish.** Halls 4 to 6 were looked at less.
 
 ## 7. Audit list
