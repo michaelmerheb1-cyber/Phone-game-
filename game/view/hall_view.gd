@@ -1039,7 +1039,7 @@ func _draw_things(_dt: float) -> void:
 		for s in 2:
 			var m: ShaderMaterial = n.get_meta("cloth")[s]
 			var mine := left == (s == 0)
-			n.get_meta("rods")[s].visible = g.z < -10.5
+			n.get_meta("rods")[s].visible = g.z < -13.5
 			if g.used:
 				var q: float = n.get_meta("gone", 0.96) + _dt * (3.4 if (g.get("took", 0) == s) else 2.6)
 				if g.get("took", 0) == s: n.set_meta("gone", q)

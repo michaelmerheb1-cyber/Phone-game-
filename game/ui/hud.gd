@@ -76,10 +76,10 @@ func tick(dt: float) -> void:
 
 ## The first two runs explain themselves, one line at a time.
 func _teach() -> void:
+	if sim != null and lesson == 2 and note_t > 0.0 and note_small.begins_with("Tap when") and sim.bell < 0.95: note_t = 0.0      # it has been rung
 	if sim == null or lesson >= 9 or note_t > 0.0: return
 	if lesson == 0 and sim.t > 0.2: lesson = 1; say("", "Drag to walk under the banner you want", 3.4)
 	elif lesson == 1 and sim.bell >= 1.0 and sim.t > 5.0: lesson = 2; say("", "Tap when the ring closes on the bell", 5.0)
-	elif lesson == 2 and note_t > 0.0 and sim.bell < 0.95: note_t = 0.0
 	elif lesson == 2 and sim.t > 16.0 and sim.light < 0.45 and sim.flare_on <= 0.0: lesson = 3; say("", "In the dark they run. Kills relight the lamps", 3.0)
 	elif lesson == 3 and sim.light < 0.15: lesson = 9; say("", "Monsters that slip past put out the lamps", 3.5)
 
