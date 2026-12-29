@@ -20,7 +20,7 @@ var state := "title"            ## title, play, pause, menu, test
 var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "music_level": 100, "effects_level": 80, "vibration": true, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0, "marks": {}, "found": [], "ranks": {}, "light": false, "known": {}}
 var tower := Tower.new()
 var gain := 0                  ## embers the last run brought home
-var _down := {}                ## where and when each finger landed
+var _down := {}                ## tap candidates, keyed by touch index
 var left_over := 0.0
 var drag := -1
 var bot_plays := false
@@ -219,6 +219,9 @@ func _attach() -> void:
 
 func _buttons() -> void:
 	var on := state == "play"
+	if not on:
+		_down.clear()
+		drag = -1
 	hud.visible = on or state in ["test"]
 	bell_b.visible = on
 	pause_b.visible = on
@@ -255,6 +258,8 @@ func _process(dt: float) -> void:
 	audio.tick(dt, _loud(), state == "pause" or (state == "menu" and sim.phase == "dead"))
 	view.titled = hud.note_t > 0.2
 	view.draw(dt if running or state == "title" else 0.0, audio.beat)
+	# The bell rim and its moving ring must describe the same rendered beat.
+	sim.beat_now = audio.beat
 	hud.beat = audio.beat
 	if state == "play" and int(floorf(audio.beat)) != _stomp_b:      # the crowd's feet, once they really dance
 		_stomp_b = int(floorf(audio.beat))
@@ -502,10 +507,10 @@ func _on_bell() -> void:
 	if state == "play": _ring()
 
 
-func _ring() -> void:
-	if sim.bell < 1.0: return
+func _ring(pressed_beat := -1.0) -> void:
+	if sim.bell < 1.0 or sim.phase in ["won", "dead"]: return
 	sim.beat_now = audio.beat
-	sim.ring()
+	sim.ring(false, pressed_beat)
 	if save.vibration and OS.has_feature("mobile"): Input.vibrate_handheld(35 if sim.rung == "perfect" else 18)
 	hud.rang(sim.rung, sim.toll)
 
@@ -530,8 +535,6 @@ func _on_exile() -> void:
 func _on_pause() -> void:
 	if state != "play": return
 	_from = "pause"
-	_down.clear()
-	drag = -1
 	_checkpoint()
 	state = "pause"
 	screens.pause(save.auto, save.sound, save.light)
@@ -548,14 +551,25 @@ func _notification(what: int) -> void:
 func _input(e: InputEvent) -> void:
 	if state != "play": return
 	if e is InputEventScreenTouch:
-		if e.pressed: _down[e.index] = [e.position, Time.get_ticks_msec(), false]
-		elif _down.has(e.index):       # a short tap anywhere rings the bell too
-			var d: Array = _down[e.index]
-			if Time.get_ticks_msec() - d[1] < 190 and e.position.distance_to(d[0]) < 14.0 and e.position.y > 170.0 and not bell_b.get_global_rect().has_point(e.position) and not _on_button(e.position): _ring()
+		var field: bool = e.position.y > 170.0 and not bell_b.get_global_rect().has_point(e.position) and not _on_button(e.position)
+		if e.pressed and not e.canceled:
 			_down.erase(e.index)
-		if e.pressed and drag < 0 and e.position.y > 170.0 and not bell_b.get_global_rect().has_point(e.position) and not _on_button(e.position): drag = e.index
-		elif not e.pressed and e.index == drag: drag = -1
-	elif e is InputEventScreenDrag and e.index == drag:
+			if field:
+				if drag < 0: drag = e.index
+				if sim.bell >= 1.0:
+					_down[e.index] = {"at": e.position, "ms": Time.get_ticks_msec(), "beat": audio.beat}
+		else:
+			if e.index == drag: drag = -1
+			var tap: Dictionary = _down.get(e.index, {})
+			_down.erase(e.index)
+			# Wait for release to distinguish a tap from steering, but grade
+			# the beat the player touched, just like the dedicated bell button.
+			if field and not e.canceled and tap and Time.get_ticks_msec() - tap.ms < 190 and e.position.distance_to(tap.at) < 14.0:
+				_ring(tap.beat)
+	elif e is InputEventScreenDrag:
+		if _down.has(e.index) and e.position.distance_to(_down[e.index].at) >= 14.0:
+			_down.erase(e.index)
+		if e.index != drag: return
 		var w: float = minf(get_viewport().get_visible_rect().size.x, 460.0)
 		sim.tx = clampf(sim.tx + e.relative.x * Sim.HALF * 2.0 / (w * 0.62), Sim.LEFT, Sim.HALF)
 	elif e is InputEventKey:

@@ -15,6 +15,8 @@ func run() -> void:
 	for i in 8: await process_frame
 	m.set_process(false)
 	m._start()
+	bell_input(m)
+	m._start()
 	for i in 600: m.sim.step(1.0 / 60)
 	m._on_exile()
 	m._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
@@ -68,3 +70,50 @@ func run() -> void:
 	await create_timer(0.6).timeout
 	print("PASS reopen, focus, interrupted writes, revive, single payout and six visible bosses")
 	quit()
+
+
+func touch(m: Node, index: int, pressed: bool, canceled := false) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = index
+	e.position = Vector2(150, 400)
+	e.pressed = pressed
+	e.canceled = canceled
+	m._input(e)
+
+
+func bell_input(m: Node) -> void:
+	for fps in [120, 60, 30, 20]:
+		for i in fps:
+			m._process(1.0 / fps)
+			assert(m.hud.beat == m.sim.beat_now)
+	m.sim.bell = 1.0
+	touch(m, 1, true)
+	for dx in [50, -50]:
+		var move := InputEventScreenDrag.new()
+		move.index = 1
+		move.relative = Vector2(dx, 0)
+		move.position = Vector2(200 if dx > 0 else 150, 400)
+		m._input(move)
+	touch(m, 1, false)
+	assert(m.sim.bell == 1.0 and m.drag == -1)
+	touch(m, 1, true)
+	touch(m, 1, false, true)
+	assert(m.sim.bell == 1.0 and m._down.is_empty())
+	# A second finger taps on the beat while the first keeps steering.
+	touch(m, 1, true)
+	m.audio.beat = 10.0
+	touch(m, 2, true)
+	m.audio.beat = 10.34
+	touch(m, 2, false)
+	assert(m.sim.rung == "perfect" and m.sim.bell == 0.0 and m.drag == 1)
+	assert(m.sim.beat_now == m.audio.beat)
+	touch(m, 1, false, true)
+	m.sim.bell = 1.0
+	touch(m, 1, true)
+	m.audio.beat = 11.0
+	touch(m, 1, false)
+	assert(m.sim.rung == "weak")
+	m.sim.bell = 1.0
+	touch(m, 1, true)
+	m._on_pause()
+	assert(m._down.is_empty() and m.drag == -1)

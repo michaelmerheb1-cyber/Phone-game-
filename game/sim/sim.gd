@@ -1140,16 +1140,16 @@ func _strike_tough(dmg: float, reach: float, execute := false) -> void:
 # ------------------------------------------------------------------ bell
 
 ## How far the music is from the nearest beat, in beats: 0 is right on it.
-func off_beat() -> float:
-	var b := beat_now if beat_now >= 0.0 else time * BPM / 60.0
+func off_beat(at := -1.0) -> float:
+	var b := at if at >= 0.0 else (beat_now if beat_now >= 0.0 else time * BPM / 60.0)
 	return absf(b - roundf(b))
 
 
 ## Ring it right on the beat and it hits far harder, throws the crowd back and leaves it dazed.
-func ring(by_itself := false) -> void:
+func ring(by_itself := false, pressed_beat := -1.0) -> void:
 	if bell < 1.0 or phase in ["won", "dead"]: return
 	bell = 0.0
-	var off := off_beat()
+	var off := off_beat(pressed_beat)
 	rung = "good" if by_itself else "weak" if off > 0.30 else ("perfect" if off <= 0.17 else "good")
 	toll = toll + 1 if rung == "perfect" else (toll if rung == "good" else 0)
 	tally.toll = maxi(tally.get("toll", 0), toll)
