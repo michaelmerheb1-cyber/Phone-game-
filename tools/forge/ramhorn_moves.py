@@ -1,4 +1,5 @@
 from crowdmoves import *
+import gait18 as g8
 FT = {"leg_l": "hoof_l", "leg_r": "hoof_r", "back_l": "heel_l", "back_r": "heel_r"}
 class Ram(Four):
     """Hooves have a joint of their own and stay flat on the floor; the head carries a ton of iron, so everything starts from the horn."""
@@ -21,7 +22,14 @@ class Ram(Four):
         for b, (be, ho) in (("leg_l", l), ("leg_r", r)): z = dict(p); s.ride(z, b, be, ho, .90); a[b] = {b: z[b], FT[b]: z[FT[b]]}
         s._blend(p, a, ease(o))
     def walk(s, t, run=False):
-        if not run: p = Four.walk(s, t); p["head"] = R(4) @ p["head"]; return p
+        if not run:      # a bull's walk: each front leg takes the weight with a drop of that shoulder, the low head swings away late, the hindquarters roll the other way
+            D = s.D / s.H; duty = .66; ph = {"back_l": 0, "leg_l": .24, "back_r": .5, "leg_r": .74}; sh, pt = {}, {}
+            for b, o in ph.items():
+                u = (t + o) % 1; fr = b.startswith("leg")
+                if u < duty: k = u / duty; sh[b] = (0, -D * duty * (.5 - k), 0); pt[b] = -5 * (1 - ease(k / .12)) + 17 * ease((k - .74) / .26)
+                else: k = (u - duty) / (1 - duty); sh[b] = (0, -D * duty * (-.5 + (k * .30 + .70 * ease5(k))), (.105 if fr else .070) * math.sin(math.pi * k ** .75) ** 1.1); pt[b] = 17 * (1 - ease(k / .35)) + (24 if fr else 10) * math.sin(math.pi * np.clip(k / .8, 0, 1)) - 5 * ease((k - .7) / .3)
+            a = TAU * (t + .24); w = S(a + .1); p = s.b0(z=-.014 - .013 * C(2 * a - 1.3), x=.026 * w, lean=2.0 + 2.6 * C(2 * a - 1.3), roll=6 * w, yaw=6 * C(a - .2), sq=.025 * C(2 * a - 1.3))
+            p["head"] = R(9 + 5 * C(2 * a - 2.4), -4 * w - 5 * S(a - .9), -5 * C(a - .2) - 7 * C(a - 1.1)); p["tail"] = R(6 * C(2 * a - 2), 0, 26 * S(a - 1.2)); s.set(p, sh, pt); return p
         # the charge: a heavy gallop, head down, horn first
         D = s.D / s.H * 2.2; duty = .25; ph = {"back_l": 0, "back_r": .10, "leg_l": .46, "leg_r": .56}; sh, pt = {}, {}
         for b, o in ph.items():
@@ -50,9 +58,9 @@ class Ram(Four):
         s.set(p, {"back_l": (.01, 0, 0), "back_r": (-.01, 0, 0)}); s.rear(p, min(1, o * 1.5), (-16, 26), (-22, 32)); return p
     def lunge(s, t):
         """The charge: sinks back on its haunches, horn aimed at the floor, one hoof tearing at it; then everything goes forward at once and the horn comes up through you."""
-        c = key(t, (0, 0.), (.30, 1.), (.44, 1.08), (.58, 0.)); f = key(t, (.42, 0.), (.64, 1.), (1, .86)); hook = key(t, (.54, 0.), (.70, 1.), (1, .55)); paw = math.sin(TAU * np.clip(t / .42, 0, 1) * 2 - 1.2) * (1 if .05 < t < .42 else 0) * ease(t / .1) * (1 - ease((t - .34) / .08)); sk = c * math.sin(t * 95) * .4
+        c = key(t, (0, 0.), (.28, .94), (.50, 1.16), (.59, 0.)); f = g8.strike(t, .50, .61) * key(t, (.72, 1.), (1, .86)); hook = key(t, (.56, 0.), (.68, 1.12), (.78, .92), (1, .55)); paw = math.sin(TAU * np.clip(t / .42, 0, 1) * 2 - 1.2) * (1 if .05 < t < .42 else 0) * ease(t / .1) * (1 - ease((t - .34) / .08)); sk = c * math.sin(t * 95) * .4
         p = s.b0(z=-.045 * c - .01 * f, y=.17 * c - .30 * f, lean=8 * c - 10 * f * (1 - hook) - 13 * hook, roll=sk, yaw=-4 * c, sq=.09 * c - .03 * f); p["head"] = R((21 * c + 16 * f * (1 - hook) - 26 * hook) * s.hr, 0, -6 * c * (1 - f)); p["tail"] = R(-52 * c - 20 * f, 0, 10 * sk)
-        s.set(p, {"leg_l": (.02 * c, .06 * c - .34 * f, .06 * math.sin(math.pi * np.clip((t - .42) / .22, 0, 1))), "leg_r": (-.02 * c, (.05 + .08 * paw) * c - .28 * f, max(0, -paw) * .05 * c + .04 * math.sin(math.pi * np.clip((t - .44) / .22, 0, 1))), "back_l": (.02 * c, .03 * c - .04 * f, 0), "back_r": (-.02 * c, .02 * c - .12 * f, 0)}, {"leg_r": 16 * max(0, -paw) * c, "back_l": 14 * f, "back_r": 18 * f}); return p
+        s.set(p, {"leg_l": (.02 * c, .06 * c - .34 * f, .06 * math.sin(math.pi * np.clip((t - .49) / .13, 0, 1))), "leg_r": (-.02 * c, (.05 + .08 * paw) * c - .28 * f, max(0, -paw) * .05 * c + .04 * math.sin(math.pi * np.clip((t - .50) / .13, 0, 1))), "back_l": (.02 * c, .03 * c - .04 * f, 0), "back_r": (-.02 * c, .02 * c - .12 * f, 0)}, {"leg_r": 16 * max(0, -paw) * c, "back_l": 14 * f, "back_r": 18 * f}); return p
     def die(s, t):
         """The front legs go first: it ploughs down on its horn, rolls onto its side, settles, and the fire in its eyes goes out."""
         kn = key(t, (0, 0.), (.06, .12), (.26, 1.)); k = key(t, (.22, 0.), (.60, 1.), e=lambda u: u ** 1.7 if u > 0 else 0); b = math.sin(math.pi * np.clip((t - .60) / .16, 0, 1)); b2 = math.sin(math.pi * np.clip((t - .76) / .12, 0, 1)); H = s.H; dn = kn * (1 - k); an = 76 * k - 8 * b - 3 * b2; wob = S(t * 60) * (1 - t) * 1.2

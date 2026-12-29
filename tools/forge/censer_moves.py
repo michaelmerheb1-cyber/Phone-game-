@@ -1,23 +1,21 @@
 from crowdmoves import *
+import gait18 as g8
 H = 857; FY = np.array([-160, -130, 552.])
 class Monk(Two):
     def walk(s, t):
-        """A procession: slow even steps, one hand up in blessing, the lamp swinging front to back a beat behind them."""
-        D = s.D / s.H; duty = .56; a = TAU * t
-        def step(u):      # the sole stays flat while it carries him
-            u %= 1
-            if u < duty: k = u / duty; return D * duty * (.5 - k), 0.0, 12 * ease((k - .90) / .10)
-            k = (u - duty) / (1 - duty); return D * duty * (-.5 + (k * .35 + .65 * ease5(k))), .042 * math.sin(math.pi * k ** .8), 12 + 14 * S(math.pi * min(1, k / .5)) - 12 * ease(k / .5) - 9 * S(math.pi * np.clip((k - .4) / .6, 0, 1))
-        p = {}; (fl, hl, pl), (fr, hr, pr) = step(t), step(t + .5); l, r, pt = (0, -fl, hl), (0, -fr, hr), (pl, pr); p["root"] = (np.eye(3), np.array([.012 * S(a + .15), 0, -.016 - .008 * C(2 * a - .5)]) * s.H); p["body"] = (R(6 + 2.2 * C(2 * a - .5), 4.5 * S(a + .15), 7 * C(a)), np.zeros(3), (1, 1, 1)); p["head"] = R(-3 + 4 * C(2 * a - 1.4), -4 * S(a - .4), -7 * C(a))
-        q = C(a - .9); s.raw(p, "r", (.62, .72 + .26 * q, -.30 - .10 * abs(q)), (.50, .82 + .22 * q, .08 + .20 * q)); w = C(2 * a - 1.2); s.arm(p, "l", (.80, .55, -.12), (.12, .42 + .10 * w, 1.05))
-        sl, s.slide = s.slide, 1.; s.feet(p, l, r, pt); s.slide = sl; s._x(p, "walk", t); s.lamp(p, -30 * C(a - 1.75), 5 * S(a - .6)); p["tassel"] = R(14 * C(2 * a - 1.6), 8 * S(a - .5)); return p
+        """A procession: long even steps with a pause on each, bowed over, one hand up in blessing, the lamp swinging wide a beat behind."""
+        a = TAU * t
+        p, f = g8.gait(s, t, duty=.60, lift=.058, heel=-7, toe=20, bend=.8, low=.026, dip=.010, shift=.022, hip=(3, 6), sho=(6, 10), lean=9, nod=3, sq=.012, keep=.8)
+        q = C(a - 1.0); s.raw(p, "r", (.74, .66 + .32 * q, -.28 - .10 * abs(q)), (.66, .78 + .28 * q, .10 + .22 * q)); w = C(2 * a - 1.9); s.arm(p, "l", (.80, .55, -.10 + .05 * w), (.12 + .10 * S(a - .8), .42 + .10 * w, 1.05))
+        sl, s.slide = s.slide, 1.; s.feet(p, *f); s.slide = sl; s._x(p, "walk", t); s.lamp(p, -38 * C(a - 1.95), 24 * S(a - 1.3)); p["tassel"] = R(16 * C(2 * a - 2.2), 13 * S(a - 1.1)); return p
     def lunge(s, t):
-        """Draws the lamp out to his side as far as the arm goes, turns after it, then swings it round across you in one wide arc."""
-        c = key(t, (0, 0.), (.34, 1.), (.50, 1.06), (.62, 0.)); f = key(t, (.48, 0.), (.68, 1.)); e = key(t, (.80, 0.), (1, 1.)); m = math.sin(math.pi * f); over = math.sin(math.pi * np.clip((t - .67) / .18, 0, 1)); g = f * (1 - .45 * e)
-        p = s.base(z=-.030 * c - .045 * g, x=-.045 * c + .035 * g, y=.05 * c - .15 * f, lean=-9 * c + 21 * g, roll=-13 * c + 9 * g + 3 * over, yaw=-14 * c + 38 * g + 7 * over); p["head"] = R(-6 * c - 14 * g, 10 * c, 28 * c - 26 * g)
-        out, fo = np.array((1.25, .10, .22)), np.array((1.25, .05, .30)); u0, f0 = np.array((.62, .75, -.30)), np.array((.50, .85, .08)); u = u0 * (1 - c) * (1 - f) + out * c * (1 - f) + m * np.array((.35, 1.0, .05)) + g * np.array((-.70, .85, .05)) + (f - g) * u0; v = f0 * (1 - c) * (1 - f) + fo * c * (1 - f) + m * np.array((.40, 1.1, .10)) + g * np.array((-.95, .70, .15)) + (f - g) * f0
-        s.raw(p, "r", tuple(u), tuple(v)); s.arm(p, "l", slerp3(slerp3((.62, .50, -.42), (.85, .55, .20), c), (1.0, -.55, -.10), g), slerp3(slerp3((.10, .62, .95), (.55, .80, .75), c), (.95, -.60, .35), g))
-        s.feet(p, (.03 + .02 * c, -.12 * f + .02 * c, .05 * math.sin(math.pi * np.clip((t - .46) / .2, 0, 1))), (-.03 - .02 * c, .06 * f + .02 * c, 0), (-6 * f, 22 * g)); s.lamp(p, -52 * m, 62 * min(1, c) * (1 - f) + 18 * m - 50 * g * (1 - e) + 8 * over)
+        """Walks in with the lamp drawn out behind his side, turns after it and hangs, then whips it round across you in one wide arc and is pulled along by it."""
+        c = key(t, (0, 0.), (.30, .92), (.50, 1.12), (.60, 0.)); f = g8.strike(t, .49, .62); e = key(t, (.80, 0.), (1, 1.)); m = math.sin(math.pi * f); over = math.sin(math.pi * np.clip((t - .62) / .22, 0, 1)); g = f * (1 - .45 * e); c1 = min(1, c)
+        l, r, pt, cyc = g8.under(s, t, 2.53, stride=.50, duty=.60, lift=.042, heel=-6, toe=18); a = TAU * cyc; go = 1 - ease((t - .44) / .1)
+        p = s.base(z=-.020 * c - .050 * g - .012 * over - .008 * go * C(2 * a - 1.15), x=-.045 * c + .035 * g + .012 * go * S(a), y=.03 * c - .11 * f, lean=-8 * c + 22 * g + 4 * over, roll=-13 * c + 10 * g + 5 * over, yaw=-24 * c + 44 * g + 12 * over); p["head"] = R(-6 * c - 14 * g, 10 * c, 32 * c - 28 * g - 6 * over)
+        out, fo = np.array((1.25, -.10, .22)), np.array((1.25, -.20, .30)); u0, f0 = np.array((.62, .75, -.30)), np.array((.50, .85, .08)); u = u0 * (1 - c1) * (1 - f) + out * c1 * (1 - f) + m * np.array((.35, 1.0, .05)) + g * np.array((-.75, .85, .05)) + (f - g) * u0; v = f0 * (1 - c1) * (1 - f) + fo * c1 * (1 - f) + m * np.array((.40, 1.1, .10)) + g * np.array((-1.0, .65, .15)) + (f - g) * f0
+        s.raw(p, "r", tuple(u), tuple(v)); s.arm(p, "l", slerp3(slerp3((.62, .50, -.42), (.85, .55, .20), c1), (1.0, -.55, -.10), g), slerp3(slerp3((.10, .62, .95), (.55, .80, .75), c1), (.95, -.60, .35), g))
+        sl, s.slide = s.slide, 1.; s.feet(p, l, r, pt); s.slide = sl; s.lamp(p, -56 * m + 10 * c * S(t * 30) * (t < .49), 60 * c1 * (1 - f) + 18 * m - 56 * g * (1 - e) - 16 * over + 14 * math.sin(math.pi * np.clip((t - .84) / .16, 0, 1)))
         return s._x(p, "lunge", t)
     def lamp(s, p, pitch, roll=0):      # the lamp hangs at this angle in the world
         G, T, _, _ = s.rig.solve(p); p["lamp"] = G[s.i["fore_r"]].T @ (R(z=0) @ R(pitch, roll))

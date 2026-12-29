@@ -32,8 +32,8 @@ class Shade(Two):
     def lunge(s, t):
         """Draws itself up tall and wide with both claws high, hangs, then falls on him."""
         c = key(t, (0, 0.), (.42, 1.), (.54, 1.06), (.64, 0.)); f = key(t, (.52, 0.), (.66, 1.12), (.74, .94), (.82, 1.), (1, .45)); j = c * math.sin(t * 70) * .7
-        p = s.base(z=.10 * c - .05 * f, y=.09 * c - .27 * f, lean=-22 * c + 52 * f, roll=j, sq=-.12 * c); p["head"] = (R(-10 * c - 30 * f), np.zeros(3), (1 + .10 * f, 1 + .14 * f, 1 + .08 * c)); p["tail1"] = R(24 * c - 34 * f); p["tail2"] = R(30 * c - 26 * f, 12 * c); p["crest"] = R(-20 * c + 34 * f)
-        for sd in "lr": s.arm(p, sd, slerp3(slerp3((.85, .25, -.45), (.95, -.25, .75), c), (.45, 1, -.05), f), slerp3(slerp3((.35, .55, -.75), (.55, .15, 1), c), (.0, 1, -.50), f))
+        p = s.base(z=.10 * c - .05 * f, y=.09 * c - .27 * f, lean=-22 * c + 52 * f, roll=j, sq=-.12 * c); p["head"] = (R(-10 * c - 42 * f), np.zeros(3), (1 + .10 * f, 1 + .14 * f, 1 + .08 * c)); p["tail1"] = R(24 * c - 34 * f); p["tail2"] = R(30 * c - 26 * f, 12 * c); p["crest"] = R(-20 * c + 34 * f)
+        for sd in "lr": s.arm(p, sd, slerp3(slerp3((.85, .25, -.45), (.95, -.25, .75), c), (.85, 1, .18), f), slerp3(slerp3((.35, .55, -.75), (.55, .15, 1), c), (.18, 1, -.05), f))
         return p
     def die(s, t):
         """Spins, is drained into the floor from below, and the mask drops where it stood."""

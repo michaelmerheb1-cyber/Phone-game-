@@ -97,9 +97,21 @@ rng = np.random.default_rng(8); HC = []
 for i, (x, z, y) in enumerate([(-86, 300, -52), (-52, 318, -48), (-18, 330, -44), (18, 338, -44), (52, 324, -48), (86, 304, -52), (-68, 286, -68), (-34, 300, -66), (2, 312, -64), (38, 304, -66), (70, 288, -68), (-48, 270, -78), (-14, 278, -80), (22, 280, -80), (52, 270, -78), (4, 256, -84), (-8, 358, -40), (30, 356, -38)]):
     HC.append((np.array([x, y, z]) + rng.uniform(-4, 4, 3), unit(np.array([rng.uniform(-.6, .6), -1, rng.uniform(.1, 1.3)]))))
 heap = clay(Clay(14).line([(-84, -26, 280), (-40, -26, 304), (0, -26, 318), (42, -26, 306), (84, -26, 280)], [26, 28, 30, 28, 26]).line([(-60, -40, 262), (0, -44, 258), (60, -40, 262)], [24, 26, 24]), 180, 3, 1); hoard = group([coin(c, d, 25, 10, 9, 2.5) for c, d in HC]); hback = turned([(0, 0), (113, 0), (113, 3), (0, 3)], 0, (0, -26, DZ), DD, (0, 0, 1), seg=20, arc=0)
+# ---- what comes out of him in the end: made far in front of him, kept tiny inside him until then
+FAR_Y = -700.
+def disc(c, d, r, h, seg=8): return pair(lambda hi: turned([(0, -h * .5), (r, -h * .5), (r, h * .5), (0, h * .5)], 0 if not hi else [0, 2, 2, 0], c, d, (0, 1, 0), seg=seg if not hi else 40, arc=0)[0 if hi else 1])
+def dome(x, y): return float(np.interp(math.hypot(x / 200, (y + 205) / 146), [0, .18, .44, .72, 1], [116, 108, 72, 30, 0]))
+PILE = moved(turned([(1.0, 0), (.72, 30), (.44, 72), (.18, 108), (0, 116)], [0, 4, 4, 4, 0], (0, 0, 0), (0, 0, 1), (0, 1, 0), seg=18, arc=1), np.diag([200., 146, 1]), (0, -205 + FAR_Y, 0))
+rng = np.random.default_rng(12); PC = []
+for a, q in [(-1.5, .30), (-.6, .45), (.5, .5), (1.6, .35), (2.6, .55), (3.6, .5), (4.5, .72), (5.4, .75), (.0, .8)]:
+    x, y = 176 * q * math.cos(a), -205 + 134 * q * math.sin(a); PC.append(disc((x, y + FAR_Y, dome(x, y) + 4), unit(np.array([x / 176 * .7 + rng.uniform(-.3, .3), (y + 205) / 134 * .7 + rng.uniform(-.3, .3), 1])), 29, 10))
+LOOSE = [[(-120, -330, 0), (-60, -395, 30), (-175, -390, 60), (-105, -440, 100)], [(110, -345, 10), (170, -410, 40), (60, -430, 80), (215, -330, 120)], [(0, -372, 15), (30, -480, 70), (-30, -520, 20), (-235, -440, 44)]]
+def loose(l): return group([disc((x, y + FAR_Y, 7 + (18 if a > 90 else 0)), unit(np.array([math.cos(a) * (.1 if a <= 90 else .9), math.sin(a) * .1, 1])), 30, 10) for x, y, a in l])
+LOOSE = [loose(l) for l in LOOSE]; dark = turned([(114, 3), (0, 3.2)], 0, (0, 60, DZ), DD, (0, 0, 1), seg=20, arc=0)
 fc, fs = chain("l"); fcr, fsr = chain("r")
 parts = [Part("body", body, "iron", "body", 1), Part("flank", flank, "iron", "body", .9), Part("caps", caps, "bronze", "body", 1), Part("bolts", bolts, "stud", "body", .8), Part("door", door, "bronze", "door", 1.15), Part("drv", drv, "stud", "door", .9), Part("hub", hub, "bronze", "dial", 1.1), Part("clamps", clamps, "bronze", "dial", 1.05), Part("hinge", hinge, "bronze", "body", .8),
-         Part("heap", heap, "glow", "body", .8, noao=True), Part("hoard", hoard, "glow", "body", .8, noao=True), Part("hback", hback, "glow", "body", .5, noao=True)]
+         Part("heap", heap, "glow", "hoard", .8, noao=True), Part("hoard", hoard, "glow", "hoard", .8, noao=True), Part("hback", hback, "glow", "body", .5, noao=True), Part("dark", dark, "dark", "lid", .3, noao=True),
+         Part("pile", PILE, "gold", "pile", .55, noao=True), Part("pcoins", group(PC), "gold", "pile", .6, noao=True), *[Part(f"loose{i}", q, "gold", f"sp{i}", .6, noao=True) for i, q in enumerate(LOOSE)]]
 for sd, m, a, b in (("l", lambda q: q, fc, fs), ("r", mirrored, fcr, fsr)):
     parts += [Part("socket_" + sd, m(socket), "bronze", "body", .95), Part("srv_" + sd, m(srv), "stud", "body", .7), *[Part(f"coin{k}_" + sd, m(coins[k]), "gold", a(k), 1.0) for k in range(len(CO))], Part("spine_" + sd, m(spine), "dark", b, .4), Part("fing_" + sd, m(fing), "gold", "fing_" + sd, 1.0), Part("knuck_" + sd, m(knuck), "gold", "hand_" + sd, .7),
               Part("leg_" + sd, m(leg), "iron", "leg_" + sd, .9), Part("band_" + sd, m(band), "bronze", "leg_" + sd, .9), Part("brv_" + sd, m(brv), "stud", "leg_" + sd, .7), Part("sole_" + sd, m(sole), "bronze", "leg_" + sd, .95), Part("toe_" + sd, m(toe), "bronze", "leg_" + sd, 1)]
@@ -112,8 +124,8 @@ def metal(t, tones, edge, dark, gloss=.8, big_=.20, vein=.35, vsize=52, hi=.30, 
     c = mix(c, np.asarray(dark, float), smooth(chip, chip + .06, noise(t.p, 11, t.seed + 12, 1)) * smooth(.25, .6, f) * smooth(-.92, -.7, n[:, 2]) * .7); s = shine(n, 16) * ao * gloss; c = c + s[:, None] * np.array([92, 66, 40.]); sd = t.seed; gl = np.clip((.42 + .30 * e + .25 * (big - .5)) * min(1, .35 + gloss * .6) * smooth(.15, .55, t.ao), 0, 1)
     return c, (lambda p: dent * (6 * noise(p, 36, sd + 21, 1) + 1.6 * noise(p, 15, sd + 22, 1))), gl, 0 * v, 1 + 0 * v
 PL = lambda t: metal(t, [(9, 12, 20), (21, 27, 41), (36, 45, 64), (78, 94, 122)], (140, 158, 186), (5, 7, 13), gloss=.30, vein=.22, vsize=70, dent=.35, pct=97)
-CU = lambda t: hammer(metal(t, [(30, 15, 8), (66, 38, 19), (108, 66, 33), (172, 116, 66)], (232, 178, 112), (18, 8, 4), gloss=.8, vein=.15, pct=93, chip=.90), t)
-RD = lambda t: hammer(metal(t, [(38, 11, 8), (88, 32, 20), (138, 60, 36), (212, 116, 76)], (255, 186, 132), (26, 5, 4), gloss=.9, vein=.15, pct=93, chip=.90), t)
+CU = lambda t: hammer(metal(t, [(62, 32, 8), (132, 80, 20), (196, 132, 42), (246, 194, 92)], (255, 228, 150), (34, 15, 4), gloss=.8, vein=.15, pct=93, chip=.90), t)
+RD = lambda t: hammer(metal(t, [(58, 6, 10), (138, 18, 22), (204, 40, 34), (250, 104, 70)], (255, 200, 140), (34, 3, 6), gloss=.9, vein=.15, pct=93, chip=.90), t)
 def hammer(r, t, size=17):
     """Small flat dents, each with one lighter side."""
     d1, d2, idn = cells(t.p, size, 31, .9, .25); big = smooth(.35, .65, noise(t.p, 46, 33, 2)); c = r[0] * (1 + (.26 * (idn - .5) + .10 * smooth(.10, .0, d2)) * (.4 + .6 * big))[:, None]; return (c, *r[1:])
@@ -163,12 +175,18 @@ def hot(t):
     v = (.12 + .34 * dep + .34 * face + .20 * sun(t.n)) * (.45 + .55 * sh); c = ramp(v, (0, (96, 34, 2)), (.28, (190, 88, 6)), (.52, (244, 156, 18)), (.80, (255, 214, 72)), (1, (255, 246, 168))).astype(float); c = mix(c, np.array([150., 66, 4]), smooth(1.8, .6, np.abs(r - 17.5)) * face * .7); c = mix(c, np.array([255., 244, 160]), smooth(2.4, .8, np.abs(r - 23.5)) * face * .6); return c, None, 0 * v, .34 + .22 * v, 0 * v
 def heapp(t): v = smooth(250, 330, t.p[:, 2]); return ramp(v, (0, (150, 62, 4)), (1, (232, 132, 16))).astype(float), None, 0 * v, .55 + 0 * v, 0 * v
 def backp(t): r = np.hypot(t.p[:, 0], t.p[:, 2] - 330) / 130; z = 0 * r; return ramp(r, (0, (255, 214, 84)), (.45, (250, 150, 22)), (1, (130, 48, 6))).astype(float), None, z, z + .80, z
+def spilt(t):
+    """Gold that lies in the dark of the arena: bright by itself, a little."""
+    c, h, g, e, m = AU(t); return c * 1.05, h, g, .34 + 0 * e, m
+def pilep(t):
+    q = t.p.copy(); d1, d2, idn = cells(q * [1, 1, .7], 21, 5, .95, .2); v = np.clip(.36 + .60 * (idn - .4) + .34 * sun(t.n) + .26 * smooth(.34, .10, d1) - .45 * smooth(.12, .02, d2), 0, 1) * (.5 + .5 * smooth(0, 60, q[:, 2])); c = ramp(v, (0, (92, 40, 4)), (.35, (196, 116, 20)), (.65, (246, 190, 62)), (1, (255, 240, 160))).astype(float); return c, None, .5 + 0 * v, .30 + 0 * v, 1 + 0 * v
 def HO(t):
     t.ao = np.maximum(t.ao, .55); t.near = np.maximum(t.near, .6); return tuple(x * .62 if i == 0 else x for i, x in enumerate(AU(t)))
-PAINT = {"body": bodyp, "flank": PL, "caps": CU, "bolts": ST, "door": doorp, "drv": ST, "hub": hubp, "clamps": CU, "hinge": CU, "heap": heapp, "hoard": hot, "hback": backp}
+PAINT = {"body": bodyp, "flank": PL, "caps": CU, "bolts": ST, "door": doorp, "drv": ST, "hub": hubp, "clamps": CU, "hinge": CU, "heap": heapp, "hoard": hot, "hback": backp, "dark": lambda t: (np.tile(np.array([14., 8, 12]), (len(t.p), 1)), None, 0 * t.ao, 0 * t.ao, 0 * t.ao), "pile": pilep, "pcoins": spilt, "loose0": spilt, "loose1": spilt, "loose2": spilt}
 for s in "lr": PAINT.update({"socket_" + s: CU, "srv_" + s: ST, **{f"coin{k}_" + s: (lambda t, k=k: coinp(t, k)) for k in range(len(CO))}, "spine_" + s: HO, "fing_" + s: AU, "knuck_" + s: HO, "leg_" + s: legp, "band_" + s: CU, "brv_" + s: ST, "sole_" + s: CU, "toe_" + s: lambda t: hammer(capp(t), t)})
 m_ = lambda p: (-p[0], p[1], p[2])
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 172)), ("door", 1, (-152, DY, DZ)), ("dial", 2, (0, DY, DZ))]
 for g, sd in ((1, "l"), (-1, "r")):
     k = len(BONES); pt = lambda p: tuple(np.asarray(p) * [g, 1, 1]); BONES += [("arm_" + sd, 1, pt(BP[0])), ("ar2_" + sd, k, pt(BP[1])), ("ar3_" + sd, k + 1, pt(BP[2])), ("hand_" + sd, k + 2, pt(BP[3])), ("fing_" + sd, k + 3, (g * 238, -56, 200))]
 BONES += [("leg_l", 0, (95, -4, 160)), ("leg_r", 0, (-95, -4, 160))]
+BONES += [("hoard", 1, (0, -60, 262)), ("lid", 1, (0, 60, DZ)), ("pile", 1, (0, -205 + FAR_Y, 0)), ("sp0", 1, (-115, -390 + FAR_Y, 0)), ("sp1", 1, (140, -380 + FAR_Y, 0)), ("sp2", 1, (-40, -450 + FAR_Y, 0))]

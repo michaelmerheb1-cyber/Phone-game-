@@ -1,8 +1,15 @@
 from crowdmoves import *
+import gait18 as g8
 from scipy.spatial.transform import Rotation as Ro
 H = 784; D2 = math.pi / 180; ANG = [90, 171, 9, 234, 306]
 class Briar(Two):
     """The flower opens and shuts: o > 0 wide open, o < 0 shut like a bud. Every petal a little after the last."""
+    def walk(s, t):
+        """Sneaks up on you: bent low, knees high, toes first, both vines curled before it like claws; the pot tilts and the big head bobs a beat late."""
+        a = TAU * t; p, f = g8.gait(s, t, duty=.58, lift=.085, heel=12, toe=18, bend=.7, low=.030, dip=.017, shift=.024, hip=(4, 8), sho=(8, 13), lean=13, nod=3, sq=.030, keep=.55)
+        p["head"] = R(-15 + 7 * C(2 * a - 2.5), 9 * S(a - 1.1), -8 * C(a - .7))
+        for sd, g in (("l", -1), ("r", 1)): q = g * C(a - .45); s.arm(p, sd, (.95, .25 + .45 * q, .10 + .30 * q), (.05 + .15 * q, .75, .55 + .55 * g * C(a - 1.2)))
+        s.feet(p, *f, (8, -8)); return s._x(p, "walk", t)
     def sway(s, t):
         """The flower opens wide on the beat and folds between; its head tips further over than the pot, and the two vines snake overhead one bend after the other."""
         b = t * 4; a = math.pi * b; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); dip = snap(b, .30)
@@ -16,7 +23,7 @@ class Briar(Two):
             d = B.XF * math.cos(a * D2) + B.ZF * math.sin(a * D2); k = (- (6 + 1.1 * nod) if i > 2 else 0) + (o if each is None else each[i]) + flut * S(TAU * t + i * 1.9); p[f"pet{i}"] = Ro.from_rotvec(np.cross(d, B.NF) * -k * D2).as_matrix()
     def _x(s, p, n, t):
         b = t * {"sway": 4, "pull": 2, "star": 4, "bang": 2, "stomp": 4}.get(n, 1)
-        if n == "walk": s.petals(p, 2 + 3 * C(2 * TAU * t), 3, t)
+        if n == "walk": s.petals(p, 1 + 6 * C(2 * TAU * t - 3.2), 4, t)
         elif n == "sway": s.petals(p, 28 * snap(b, .20) - 25, 2, t)
         elif n in ("pull", "bang", "stomp"): s.petals(p, 16 * snap(b, .25) - 14, 2, t)
         elif n == "star": o = math.sin(math.pi * (b % 1)) ** .8; s.petals(p, -30 * (1 - o) + 6 * o)
@@ -24,11 +31,13 @@ class Briar(Two):
         elif n == "stun": s.petals(p, -16, 7, t)
         return p
     def lunge(s, t):
-        """Shuts tight and rears back on its heels, then the whole flower snaps out, wide open, with both vines whipping round."""
-        c = key(t, (0, 0.), (.40, 1.), (.50, 1.05), (.62, 0.)); f = key(t, (.48, 0.), (.64, 1.), (.80, .92), (1, .80)); w = math.sin(math.pi * np.clip((t - .5) / .2, 0, 1))
-        p = s.base(z=-.085 * c - .02 * f, y=.075 * c - .20 * f, lean=-21 * c + 33 * f, sq=.10 * c - .07 * f); p["head"] = R(-20 * c - 10 * f - 8 * w)
-        for sd, g in (("l", 1), ("r", -1)): s.arm(p, sd, slerp3(slerp3((.85, .1, -.55), (.80, -.75, .45), c), (.30, 1.0, .30), f), slerp3(slerp3((.4, .4, -.8), (.55, -.5, .85), c), (-.15, 1.0, -.10), f))
-        s.petals(p, -66 * c + 6 * f); s.feet(p, (.015, -.15 * f + .02 * c, .05 * math.sin(math.pi * np.clip((t - .46) / .2, 0, 1))), (-.015, .08 * f + .02 * c, 0), (-8 * f, 26 * f)); return p
+        """Creeps in shutting tight like a bud, rears back and trembles, then the whole flower snaps out wide open and both vines whip round after it."""
+        c = key(t, (0, 0.), (.32, .92), (.51, 1.12), (.60, 0.)); f0 = g8.strike(t, .51, .61); f = f0 * key(t, (.82, 1.), (1, .80)); w = math.sin(math.pi * np.clip((t - .605) / .16, 0, 1)); v = g8.strike(t, .53, .64) * key(t, (.82, 1.), (1, .80)); c1 = min(1, c); tr = S(t * 110) * ease((t - .34) / .08) * (t < .51)
+        l, r, pt, cyc = g8.under(s, t, 1.99, stride=.52, duty=.58, lift=.075, pull=.17, heel=10, toe=16); a = TAU * cyc; go = 1 - ease((t - .44) / .1)
+        p = s.base(z=-.055 * c - .025 * f - .015 * w - .012 * go * C(2 * a - 1.15), y=.055 * c - .12 * f * (1 - .7 * ease((t - .8) / .2)), lean=-21 * c + 34 * f + 6 * w, roll=5 * go * S(a) + 1.2 * tr, yaw=8 * go * C(a), sq=.09 * c - .06 * f + .06 * w); p["head"] = R(-20 * c - 10 * f - 11 * w, 2 * tr, 0)
+        fa = g8.strike(t, .50, .64) * key(t, (.82, 1.), (1, .80)); cu = key(t, (0, 0.), (.32, .92), (.50, 1.))
+        for sd, g in (("l", 1), ("r", -1)): s.arm(p, sd, g8.arc3(slerp3((.85, .1, -.55), (.80, -.75, .45), cu), (1.0, .35, .40), (.28, 1.0, .30 - .2 * w), fa), g8.arc3(slerp3((.4, .4, -.8), (.55, -.5, .85), cu), (.90, .60, .50), (-.25, 1.0, -.10 - .3 * w), fa))
+        s.petals(p, -66 * c1 + 8 * f + 8 * w, 3 * f, t * 3); s.feet(p, l, r, pt, (6, -6)); return p
     def die(s, t):
         """The pot drops off its legs, tips over on its side, the flower flops down and its petals come loose one by one."""
         H = s.H; hit = key(t, (0, 0.), (.08, 1.), (.24, 0.)); dn = key(t, (.10, 0.), (.30, 1.), e=lambda u: u ** 2 if u > 0 else 0); tip = key(t, (.30, 0.), (.56, 1.), e=lambda u: u ** 1.7 if u > 0 else 0); b1 = math.sin(math.pi * np.clip((t - .30) / .12, 0, 1)) * (1 - tip); b2 = math.sin(math.pi * np.clip((t - .56) / .14, 0, 1)); roll = 84 * tip - 6 * b2; a = math.radians(roll)

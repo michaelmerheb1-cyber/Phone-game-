@@ -1,12 +1,23 @@
 from crowdmoves import *
+import gait18 as g8
 KEG = ("keg0", "keg1", "keg2")
 class Ogre(Two):
+    def walk(s, t):
+        """All belly: it rolls from one foot to the other, arms dragging behind, and the kegs on its back knock about after it."""
+        a = TAU * t; p, f = g8.gait(s, t, duty=.56, lift=.080, heel=-9, toe=14, bend=.85, low=.030, dip=.013, shift=.044, hip=(5, 7), sho=(11, 11), lean=7, nod=2.4, sq=.030, keep=.75)
+        for sd, g in (("l", -1), ("r", 1)): q = g * C(a - .55); s.arm(p, sd, (.62 + .10 * abs(q), .22 + .55 * q, -.80), (.34 - .10 * q, .50 + .45 * q, -.80 + .28 * max(0, q)))
+        p["skirt"] = R(3 * C(2 * a - 2), -7 * S(a - .8), 5 * C(a - .6)); w = S(a - 1.0); z = C(2 * a - 2.2)
+        for n, x, y in (("keg0", 3, 8), ("keg1", 5, 6), ("keg2", 5, 6)): p[n] = (R(x * z * (1 if n != "keg2" else -1), -y * w, 0), np.array([0, 0, 5 * C(2 * a - (2.0 if n == "keg0" else 2.6))]))
+        s.feet(p, *f, (6, -6)); return s._x(p, "walk", t)
     def lunge(s, t):
-        """Heaves both fists over its head and hangs there, then drops its whole weight on them."""
-        c = key(t, (0, 0.), (.40, 1.), (.54, 1.08), (.66, 0.)); f = key(t, (.54, 0.), (.68, 1.), (.88, 1.), (1, .8)); hit = math.sin(math.pi * np.clip((t - .67) / .16, 0, 1))
-        p = s.base(z=.015 * c - .085 * f - .02 * hit, y=.055 * c - .13 * f, lean=-17 * c + 40 * f, sq=-.05 * c + .07 * f + .04 * hit); p["head"] = R(12 * c - 30 * f)
-        for sd in "lr": s.arm(p, sd, slerp3(slerp3((.85, .2, -.6), (.62, .05, .95), c), (.42, .95, -.30), f), slerp3(slerp3((.4, .45, -.75), (.15, -.30, 1.0), c), (.05, .80, -.80), f))
-        q = math.sin(math.pi * np.clip((t - .50) / .18, 0, 1)); s.feet(p, (.03, -.10 * f, .035 * q), (-.03, .05 * f, 0), (-4 * f, 16 * f), (8, -8)); return s._x(p, "lunge", t)
+        """Wades in heaving both fists over its head, leans back under them and hangs, then drops its whole weight; the belly and the kegs land after it."""
+        c = key(t, (0, 0.), (.34, .92), (.51, 1.12), (.60, 0.)); f0 = g8.strike(t, .51, .61); f = f0 * key(t, (.86, 1.), (1, .78)); hit = math.sin(math.pi * np.clip((t - .605) / .16, 0, 1)); late = math.sin(math.pi * np.clip((t - .64) / .18, 0, 1)); c1 = min(1, c)
+        l, r, pt, cyc = g8.under(s, t, 3.48, stride=.52, duty=.60, lift=.045, heel=-8, toe=14); a = TAU * cyc; go = 1 - ease((t - .44) / .1)
+        p = s.base(z=.012 * c - .078 * f - .030 * hit - .010 * go * C(2 * a - 1.15), x=.030 * go * S(a), y=.050 * c - .11 * f, lean=-18 * c + 42 * f + 5 * hit, roll=7 * go * S(a), yaw=6 * go * C(a), sq=-.05 * c + .06 * f + .07 * hit); p["head"] = R(10 * c - 32 * f + 10 * late, 0, 0)
+        fa = g8.strike(t, .49, .615) * key(t, (.86, 1.), (1, .78)); cu = key(t, (0, 0.), (.34, .92), (.49, 1.))
+        for sd in "lr": s.arm(p, sd, g8.arc3(slerp3((.85, .2, -.6), (.62, .02, .95), cu), (.50, .75, .75), (.42, .95, -.34 - .08 * hit), fa), g8.arc3(slerp3((.4, .45, -.75), (.15, -.38, 1.0), cu), (.05, .80, .80), (.05, .80, -.86), fa))
+        for n, g in (("keg0", 0), ("keg1", 1), ("keg2", -1)): p[n] = (R(-9 * late + 5 * c, 7 * g * late, 0), np.array([0, 0, 16 * f0 * (1 - f0) * 4 + 9 * late]))
+        p["skirt"] = R(-10 * late + 6 * c); s.feet(p, l, r, pt, (8, -8)); return s._x(p, "lunge", t)
     def fallen(s, t):
         """The body without the kegs: swells, is thrown off its feet by the blast, sits down hard, looks about, then goes over on its back."""
         H = s.H; w = key(t, (0, 0.), (.20, 1.), (.25, 0.)); sit = key(t, (.23, 0.), (.40, 1.), e=lambda u: u ** 1.5 if u > 0 else 0); b1 = math.sin(math.pi * np.clip((t - .40) / .10, 0, 1)); tip = key(t, (.58, 0.), (.80, 1.), e=lambda u: u ** 2 if u > 0 else 0); b2 = math.sin(math.pi * np.clip((t - .80) / .12, 0, 1)); j = w * math.sin(t * 190); sway = math.sin(math.pi * np.clip((t - .42) / .20, 0, 1))

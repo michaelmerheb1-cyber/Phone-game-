@@ -11,7 +11,7 @@ def clips(rig):
         elif n == "star": q = b % 1; o = math.sin(math.pi * q) ** .8; x, y, z, rx, ry, rz = 0, -.02, .08 * o - .03 * (1 - o), -10 * o, 8 * o * (1 if int(b) % 2 else -1), 0
         elif n == "bang": q = (t * 2) % 1; d = snap(q, .22); x, y, z, rx, ry, rz = 0, -.02, .04 * (1 - d), -8 + 16 * d, 0, 0
         elif n == "stomp": q = b % 1; g = 1 if int(b) % 2 else -1; u = math.sin(math.pi * q); x, y, z, rx, ry, rz = 0, 0, .03 * u, 0, 12 * g * u, 10 * g * u
-        elif n == "lunge": c = key(t, (0, 0.), (.40, 1.), (.54, 1.08), (.66, 0.)); f = key(t, (.54, 0.), (.68, 1.), (.88, 1.), (1, .8)); x, y, z, rx, ry, rz = -.02 * c, .045 * c - .15 * f, .15 * c - .02 * f, -18 * c + 4 * f, 0, 14 * c
+        elif n == "lunge": c = key(t, (0, 0.), (.40, 1.), (.54, 1.08), (.66, 0.)); f = key(t, (.54, 0.), (.68, 1.), (.88, 1.), (1, .8)); x, y, z, rx, ry, rz = -.02 * c, .045 * c - .27 * f, .15 * c + .13 * f, -18 * c - 15 * f, 0, 14 * c
         elif n == "die": return
         elif n == "rise": x, y, z, rx, ry, rz = 0, 0, .10 * (1 - ease(t)), 0, 0, 0
         else: x, y, z, rx, ry, rz = 0, 0, -.01, 3, 5 * S(TAU * t), 4 * C(TAU * t)
@@ -25,7 +25,7 @@ def clips(rig):
         def lunge(s, t):
             """Plants a foot, swings the door up and back over one shoulder, then rams the whole door into him."""
             c = key(t, (0, 0.), (.40, 1.), (.54, 1.08), (.66, 0.)); f = key(t, (.54, 0.), (.68, 1.), (.88, 1.), (1, .8)); hit = math.sin(math.pi * np.clip((t - .67) / .14, 0, 1))
-            p = s.base(z=-.055 * c - .035 * f, y=.075 * c - .20 * f + .02 * hit, lean=-19 * c + 27 * f, roll=5 * c, yaw=-16 * c + 7 * f, sq=.08 * c - .03 * f + .04 * hit); p["head"] = R(8 * c - 16 * f, 0, 12 * c); q = math.sin(math.pi * np.clip((t - .50) / .18, 0, 1))
+            p = s.base(z=-.055 * c - .035 * f, y=.075 * c - .20 * f + .02 * hit, lean=-19 * c + 15 * f, roll=5 * c, yaw=-16 * c + 7 * f, sq=.08 * c - .03 * f + .04 * hit); p["head"] = R(8 * c - 10 * f, 0, 12 * c); q = math.sin(math.pi * np.clip((t - .50) / .18, 0, 1))
             s.feet(p, (.01, -.15 * f - .02 * c, .06 * q), (-.02, .11 * f + .05 * c, 0), (-6 * f - 8 * c, 30 * f)); return s._x(p, "lunge", t)
         def die(s, t):
             """Loses the door, falls over backwards under it, and it comes down flat on top of him."""

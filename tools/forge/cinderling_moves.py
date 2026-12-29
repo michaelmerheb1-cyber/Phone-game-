@@ -1,12 +1,11 @@
 from crowdmoves import *
+import gait18 as g8
 class Imp(Two):
     def walk(s, t):
-        """A determined little march, straight at you: head first, elbows pumping, shoulders against the hips."""
-        p = Two.walk(s, t); a = TAU * t; p["root"] = (np.eye(3), np.array([.014 * S(a + .15), 0, -.018 - .010 * C(2 * a - .5)]) * s.H); p["body"] = (R(11 + 2 * C(2 * a - .3), 4 * S(a + .15), 15 * C(a)), np.zeros(3), (1 + .012 * C(2 * a - .5), 1 + .012 * C(2 * a - .5), 1 - .024 * C(2 * a - .5)))
-        p["head"] = R(-9 + 5 * C(2 * a - 1.1), -5 * S(a - .2), -13 * C(a)); fl, fr = s.last
-        for sd, g in (("l", -1), ("r", 1)): q = g * C(a - .12); s.arm(p, sd, (.72, .10 + .85 * q, -.42 - .10 * abs(q)), (.30, .80 + .45 * q, .28 + .62 * q))
-        Two.feet(s, p, fl[0], fl[1], fr); return p
-    def feet(s, p, l, r, pit=(0, 0), yaw=(0, 0)): s.last = ((l, r), pit); Two.feet(s, p, l, r, pit, yaw)      # remembered, so the march can lean the body and still land on them
+        """Eager little stomps: head first, knees up, both fists pumping, its flame blown back a beat behind."""
+        a = TAU * t; p, f = g8.gait(s, t, duty=.50, lift=.082, heel=-10, toe=26, bend=.75, low=.020, dip=.015, shift=.018, hip=(4, 9), sho=(6, 17), lean=12, nod=3.5, sq=.045)
+        for sd, g in (("l", -1), ("r", 1)): q = g * C(a - .30); s.arm(p, sd, (.72, .10 + .95 * q, -.40 - .12 * abs(q)), (.26, .80 + .45 * q, .34 + .80 * q))
+        p["flame"] = R(-13 + 7 * C(2 * a - 2.6), -9 * S(a - .9), 0); p["tip"] = R(-16 + 10 * C(2 * a - 3.4), -14 * S(a - 1.5), 0); s.feet(p, *f, (5, -5)); return p
     def sway(s, t):
         """Four beats. The hips kick out one way while the head and both fists snap over the other way; the higher fist stabs on the beat."""
         b = t * 4; a = math.pi * b; side = math.tanh(2.4 * C(a)) / math.tanh(2.4); dip = snap(b, .26); late = math.tanh(2.0 * C(a - .55)) / math.tanh(2.0)
@@ -15,11 +14,13 @@ class Imp(Two):
         p["flame"] = R(8 * dip, -20 * late, 0); p["tip"] = R(14 * dip, -30 * (2 * late - side), 0)
         tl, tr = max(0, -C(a)), max(0, C(a)); Two.feet(s, p, (.016, -.01, .055 * tl ** 2), (-.016, -.01, .055 * tr ** 2), (22 * tl, 22 * tr), (14, -14)); return s._x(p, "sway", t)
     def lunge(s, t):
-        """Bends right back with both fists behind its head, holds it, then slams them down past him; hangs over them and shakes itself off."""
-        c = key(t, (0, 0.), (.30, 1.), (.48, 1.10), (.60, 0.)); f = key(t, (.48, 0.), (.63, 1.), e=lambda u: ease(max(0., min(1., u))) if 0 < u < 1 else float(u >= 1)); over = math.sin(math.pi * np.clip((t - .62) / .16, 0, 1)); up = key(t, (.76, 0.), (1, 1.)); f1 = f * (1 - .42 * up); sh = math.sin((t - .80) / .20 * TAU * 1.5) * math.sin(math.pi * np.clip((t - .80) / .20, 0, 1)) if t > .8 else 0; j = math.sin(math.pi * np.clip((t - .47) / .19, 0, 1)); tr = .5 * math.sin(t * 90) * np.clip((t - .32) / .06, 0, 1) * (t < .49)
-        p = s.base(z=-.085 * c - .035 * f1 - .02 * over + .035 * j, y=.085 * c - .23 * f + .03 * up, lean=-25 * c + 50 * f1 + 7 * over, yaw=tr + 9 * sh, roll=5 * sh, sq=.13 * c - .12 * j + .10 * over); p["head"] = R(-9 * c - 30 * f1 + 9 * over, 0, -16 * sh)
-        for sd in "lr": s.arm(p, sd, slerp3(slerp3((.72, .10, -.45), (.62, -.30, .80), c), (.34, 1., -.22 + .15 * up), f), slerp3(slerp3((.30, .80, .25), (.10, -.42, 1.), c), (.04, .85, -.62 + .55 * up), f))
-        Two.feet(s, p, (.015, -.20 * f + .02 * c, .075 * j), (-.015, .07 * f + .03 * c, 0), (-10 * c - 6 * f, 10 * c + 34 * f1)); g0 = s.grow; s.grow = 1 + .62 * min(1, max(c, f1)); s.reach_(p); s.grow = g0; return p
+        """Runs in with both fists drawn back behind its head, bends further, hangs there, then slams them down past itself, sinks in and shakes it off."""
+        c = key(t, (0, 0.), (.26, .92), (.50, 1.12), (.58, 0.)); f = g8.strike(t); hang = ease((t - .30) / .1) * (t < .505); over = math.sin(math.pi * np.clip((t - .605) / .17, 0, 1)); up = key(t, (.78, 0.), (1, 1.)); f1 = f * (1 - .45 * up); sh = math.sin((t - .80) / .20 * TAU * 1.5) * math.sin(math.pi * np.clip((t - .80) / .20, 0, 1)) if t > .8 else 0; tr = .7 * math.sin(t * 90) * hang
+        l, r, pt, cyc = g8.under(s, t, 1.24, stride=.76, duty=.50, lift=.075, pull=.17); a = TAU * cyc; go = 1 - ease((t - .44) / .1)
+        p = s.base(z=-.050 * c - .055 * f1 - .030 * over - .012 * go * C(2 * a - 1.15), y=.060 * c - .13 * f * (1 - .75 * up), lean=-23 * c + 52 * f1 + 8 * over, yaw=tr + 9 * sh + 7 * go * C(a), roll=5 * sh + 4 * go * S(a), sq=.11 * c + .13 * over); p["head"] = R(-4 * c - 32 * f1 + 12 * over, 0, -16 * sh - 6 * go * C(a))
+        fa = g8.strike(t, .49, .615); cu = key(t, (0, 0.), (.26, .92), (.49, 1.))
+        for sd in "lr": s.arm(p, sd, g8.arc3(slerp3((.72, .10, -.45), (.62, -.30, .80), cu), (.40, .55, .95), (.34, 1., -.26 - .12 * over + .20 * up), fa), g8.arc3(slerp3((.30, .80, .25), (.10, -.50, 1.), cu), (.05, .75, 1.0), (.04, .85, -.66 - .10 * over + .60 * up), fa))
+        s.feet(p, l, r, pt, (4, -4)); g0 = s.grow; s.grow = 1 + .62 * min(1, max(c, f1)); s.reach_(p); s.grow = g0; return p
     def put(s, p, n, W, at, k):
         """Bone n leaves the body: k = 0 where it hangs, 1 turned W with its joint at a place in the world."""
         i = s.i[n]; q = s.rig.par[i]; G, T, _, _ = s.rig.solve({b: v for b, v in p.items() if b != n}); o = p.get(n, np.eye(3)); o = o if isinstance(o, tuple) else (o, np.zeros(3)); W0 = G[q] @ o[0]; P0 = T[q] + G[q] @ (s.at[i] - s.at[q] + o[1]); W1 = mix_(W0, W, k); P1 = P0 * (1 - k) + np.asarray(at, float) * k; p[n] = (G[q].T @ W1, G[q].T @ (P1 - T[q]) - (s.at[i] - s.at[q]), *o[2:])

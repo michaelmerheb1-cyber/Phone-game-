@@ -11,16 +11,27 @@ class Big(Boss):
     def hunch(s, p, lean=0, roll=0, yaw=0, z=0, y=0, head=None):
         b = p["body"]; p["body"] = (R(lean, roll, yaw) @ b[0], b[1], *b[2:]); r = p["root"]; p["root"] = (r[0], r[1] + np.array([0, y, z]) * s.H, *r[2:])
         if head is not None: p["head"] = R(*head)
+    def sag(s, p, q):
+        """The whole of him sinks into his boots and spreads, head and arms go down with it."""
+        b = p["body"]; k = b[2] if len(b) > 2 else (1, 1, 1); p["body"] = (b[0], b[1], (k[0] * (1 + q * .7), k[1] * (1 + q * .7), k[2] * (1 - q))); z0 = s.at[1][2]
+        for n in ("head", "arm_l", "arm_r", "skirt"):
+            v = p.get(n, np.eye(3)); v = v if isinstance(v, tuple) else (v, np.zeros(3)); d = s.at[s.i[n]] - s.at[1]; p[n] = (v[0], v[1] + d * np.array([q * .7, q * .7, -q]), *v[2:])
     def tool(s, p, n, t):
+        s.tool_(p, n, t)
+        if n == "walk": a = TAU * t; s.sag(p, .050 * C(2 * a - 1.0) + .012 * C(4 * a - 1.6))
+        elif n == "idle": s.sag(p, -.020 * S(TAU * t * 2))
+        elif n == "slam": h = max(0, t - .64); s.sag(p, .075 * math.sin(math.pi * np.clip(t / .20, 0, 1)) - .055 * key(t, (.16, 0.), (.40, 1.), (.55, 1.), (.62, 0.)) + (.13 * math.exp(-h * 9) * C(h * 34) if t >= .64 else 0) + .03 * key(t, (.80, 0.), (.88, 1.), (1, 0.)))
+        elif n == "die": h = max(0, t - .74); s.sag(p, .07 * math.exp(-h * 14) * C(h * 40) if t > .74 else 0)
+    def tool_(s, p, n, t):
         b = t * 4; cut = lambda q, w=.16: 26 * (1 - snap(q, w)) + 3          # shut on the beat, open between
         if n == "idle":
             a = TAU * t; s.hunch(p, 9 + 1.5 * S(a)); p["head"] = R(-9 - 2 * S(a), 2 * S(a), 7 * S(a + 1.2))
             for sd, h in (("l", 1), ("r", -1)): k = S(a + h * .5); s.arm(p, sd, (.62, .30 + .05 * k, -.72), (.30, .62 + .06 * k, -.62 + .05 * k))
             s.shears(p, 15 + 12 * S(a * 2), 15 - 12 * S(a * 2 + .6))
         elif n == "walk":
-            a = TAU * t; s.hunch(p, 6); p['head'] = R(-9) @ p['head']
-            for sd, h in (("l", 1), ("r", -1)): k = -h * C(a - .15); s.arm(p, sd, (.62, .20 + .42 * k, -.78), (.26, .50 + .42 * k, -.74 + .18 * max(0, k)))
-            s.shears(p, 5 + 24 * max(0, -C(a - .5)), 5 + 24 * max(0, C(a - .5)))
+            a = TAU * t; s.hunch(p, 7 + 3.0 * C(2 * a - .7), 5.0 * S(a + .05), 5 * C(a - .2)); p['head'] = R(-10 - 3.4 * C(2 * a - 1.5), -5.0 * S(a - .2), -5 * C(a - .2)) @ p['head']      # from boot to boot, the head nods after each
+            for sd, h in (("l", 1), ("r", -1)): k = -h * C(a - .40); k2 = -h * C(a - .95); o = .10 * C(2 * a - 1.4); s.arm(p, sd, (.62 + o, .18 + .50 * k, -.78), (.26 + o, .46 + .62 * k2, -.74 + .24 * max(0, k2)))      # the shears are heavy: they come after the shoulders
+            s.shears(p, 5 + 30 * max(0, -C(a - .9)), 5 + 30 * max(0, C(a - .9)))
         elif n == "dance":
             q = b % 1; k = math.tanh(2 * C(math.pi * b)) / .964; s.hunch(p, 5)
             for sd, h in (("l", 1), ("r", -1)): o = .5 + .5 * k * h; s.arm(p, sd, slerp3((.85, .35, -.45), (.80, .40, .42), o), slerp3((.20, .90, -.30), (.05, .42, .92), o))
@@ -30,10 +41,10 @@ class Big(Boss):
             for sd, h in (("l", 1), ("r", -1)): k = side * h; s.arm(p, sd, (.85 + .15 * k, .22, .62), (.40 + .40 * k, .30, .95))
             s.shears(p, cut(b * 2 % 1 + int(b * 2), .24), cut(b * 2 % 1, .24))
         elif n == "slam":
-            c = key(t, (0, 0.), (.38, 1.), (.52, 1.06), (.62, 0.)); f = key(t, (.52, 0.), (.64, 1.), (.80, 1.), (1, .08)); s.hunch(p, 9 * f - 5 * c, z=.03 * c); j = 5 * f * S(t * 90) * (1 - ease((t - .64) / .12))
+            c = key(t, (0, 0.), (.38, 1.), (.52, 1.06), (.62, 0.)); f = key(t, (.52, 0.), (.64, 1.), (.80, 1.), (1, .08)); dip = math.sin(math.pi * np.clip(t / .22, 0, 1)); h_ = max(0, t - .64); reb = math.exp(-h_ * 11) * math.sin(h_ * 40) if t > .64 else 0; yank = key(t, (.79, 0.), (.87, 1.), (1, 0.)); s.hunch(p, 13 * f - 8 * c + 9 * dip - 5 * reb - 7 * yank, 3 * reb, z=.012 * c); j = 5 * f * S(t * 90) * (1 - ease((t - .64) / .12))
             k = min(1, c); fo = slerp3((.30, .62, -.62), (-.18, .95, .40), k / .4) if k < .4 else slerp3((-.18, .95, .40), (.02, -.05, 1.0), (k - .4) / .6)      # the elbows bend first, then the arms go up
-            for sd, h in (("l", 1), ("r", -1)): s.arm(p, sd, slerp3(slerp3((.62, .30, -.72), (.72, .15, .85), k ** 1.7), (.34, 1.0, -.16), f), slerp3(fo, (.02, .66, -.95), f))
-            p["head"] = R(-8 + 4 * c - 20 * f + j, 0, 0); a = 6 + 30 * c - 3 * f; s.shears(p, a, a)
+            for sd, h in (("l", 1), ("r", -1)): s.arm(p, sd, slerp3(slerp3((.62, .30, -.72), (.72, .15, .85), k ** 1.7), (.34, 1.0, -.16 + .30 * reb), f), slerp3(fo, (.02, .66 + .10 * reb, -.95), f))
+            p["head"] = R(-8 + 4 * c - 20 * f + j, 0, 0); a = 6 + 34 * c - 3 * f + 9 * abs(reb) + 16 * yank; s.shears(p, a, a)
         elif n == "pour":
             c = key(t, (0, 0.), (.42, 1.), (.53, 1.05), (.62, 0.)); f = key(t, (.52, 0.), (.70, 1.), (.84, 1.), (1, .08)); s.hunch(p, 6 + 6 * f, 0, -6 * c + 8 * f)
             s.arm(p, "r", slerp3(slerp3((.62, .30, -.72), (1, -.45, .12), min(1, c)), (.12, 1, -.10), f), slerp3(slerp3((.30, .62, -.62), (.95, -.75, .25), min(1, c)), (-.42, 1, -.05), f))

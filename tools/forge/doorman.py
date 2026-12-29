@@ -1,4 +1,4 @@
-"""The wax door bearer, after sheet 08: a melted brute who looks over the top of the door it carries. (The version closest to the sheet, peering through a slot, is in closer/.)"""
+"""The wax door bearer, after sheet 08: a melted brute who looks over the top of the door it carries. He carries a red front door with gold on it, and his face is twice what it was. (The version closest to the sheet, peering through a slot, is in closer/.)"""
 import numpy as np, math
 from shapes import *
 from sdf import Clay, clay, lighten
@@ -29,8 +29,8 @@ bolts = group([rivet((x, Fy, z), (0, -1, 0), 17, 13, seg=6) for z in (470, 172) 
 plate = turned([(0, 9), (40, 8), (47, -4)], [0, 5, 0], (70, DY - DH - 4, 330), (0, -1, 0), (0, 0, 1), seg=12, arc=0)
 ring_ = sweep([(70 + 46 * math.sin(a), DY - DH - 22 - 8 * (1 - math.cos(a)), 290 + 46 * math.cos(a)) for a in np.linspace(0, math.tau, 12, endpoint=False)], [(-9, -9), (9, -9), (9, 9), (-9, 9)], 6, (0, -1, 0), closed=True, lo=10, arc=0)
 fb = group([rivet((70, DY - DH - 10, 336), (0, -1, 0), 18, 20, seg=7)]); frame_ = group([plate, ring_])
-EY = [(-45, SZ + 2), (45, SZ + 2)]
-eyes = group([turned([(33, -14), (30, 6), (0, 15)], [0, 5, 0], (x, -96, z), (x * .0035, -1, .10), (0, 0, 1), seg=12, arc=0) for x, z in EY])
+EY = [(-46, SZ + 4), (46, SZ + 4)]
+eyes = group([turned([(39, -14), (35, 6), (0, 16)], [0, 5, 0], (x, -97, z), (x * .0035, -1, .10), (0, 0, 1), seg=12, arc=0) for x, z in EY])
 hand = group([sweep([(s * (HW + 7), DY + 30, 300), (s * (HW + 7), DY + 30, 440)], [(-7, -30), (7, -30), (7, 30), (-7, 30)], 6, (0, 1, 0), lo=2, arc=0) for s in (1, -1)])
 def dwax(s):
     """Melt that lies over the top of the door and runs down both faces."""
@@ -93,8 +93,8 @@ def coatp(t):
 def wood(t, axis=2):
     """Broad clean boards: a calm warm face, long soft grain, bright worn edges."""
     q = np.ones(3); q[axis] = .045; w = noise(t.p * q, 17, t.seed, 2); l = noise(t.p * q, 8, t.seed + 1, 1); big = noise(t.p * [1, 1, .5], 80, t.seed + 2, 2); f = np.clip(rel(t.fine, 95), -1, 1); v = .10 + .58 * sun(t.n) ** 1.2 + .20 * (w - .5) + .16 * (big - .5); v = v * (.25 + .75 * smooth(.10, .95, t.ao))
-    c = ramp(v, (0, (70, 20, 8)), (.30, (158, 56, 20)), (.56, (222, 96, 36)), (.95, (255, 156, 78))).astype(float); c = mix(c, np.array([74., 28, 10]), smooth(.70, .82, l) * .38); c = mix(c, np.array([232., 130, 64]), smooth(.62, .70, l) * smooth(.78, .70, l) * .22)
-    c = mix(c, np.array([34., 11, 5]), np.clip(smooth(.2, .9, -f) * .55 + smooth(.42, .12, t.near) * .5, 0, 1)); e = smooth(.20, .7, f + .16 * (noise(t.p, 26, t.seed + 7, 1) - .5)) * smooth(.25, .6, t.ao); return mix(c, np.array([250., 150, 76]), e * .62)
+    c = ramp(v, (0, (62, 6, 10)), (.30, (150, 20, 22)), (.56, (222, 44, 36)), (.95, (255, 116, 84))).astype(float); c = mix(c, np.array([92., 10, 12]), smooth(.70, .82, l) * .22); c = mix(c, np.array([244., 84, 62]), smooth(.62, .70, l) * smooth(.78, .70, l) * .22)
+    c = mix(c, np.array([34., 11, 5]), np.clip(smooth(.2, .9, -f) * .55 + smooth(.42, .12, t.near) * .5, 0, 1)); e = smooth(.20, .7, f + .16 * (noise(t.p, 26, t.seed + 7, 1) - .5)) * smooth(.25, .6, t.ao); return mix(c, np.array([255., 140, 104]), e * .55)
 def doorp(t):
     c = wood(t); z0 = 0 * t.ao; s = np.min([np.abs(t.p[:, 0] - q - 2 * np.sin(t.p[:, 2] / 70 + q)) for q in SEAM], 0); side = np.abs(t.n[:, 1]) > .3; j = np.searchsorted(SEAM, t.p[:, 0]); c = c * np.array([.80, 1.08, .92, 1.10, .82])[j][:, None]      # every board its own shade
     c = mix(c, np.array([255., 160, 86]), smooth(4.5, 7, s) * smooth(13, 8, s) * side * .5); c = mix(c, np.array([26., 8, 4]), smooth(5.4, 3.2, s) * side * .95)
@@ -102,11 +102,21 @@ def doorp(t):
 def rimp(t):
     c = wood(t, 0); a = np.arctan2(t.p[:, 2] - ZA, t.p[:, 0]); d = np.min([np.abs(a - q) for q in (.62, 1.57, 2.5)], 0) * 170; c = mix(c, np.array([30., 10, 4]), smooth(3.4, 1.8, d) * .8); z0 = 0 * t.ao; return c, None, z0, z0, z0
 def eyep(t):      # tired, round and warm, with a heavy lid that hangs lower on one side
-    k = t.p[:, 0] > 0; u = np.where(k, t.p[:, 0] - EY[1][0], EY[0][0] - t.p[:, 0]); z = t.p[:, 2] - EY[0][1]; d = np.hypot(u, z) / 31; c = ramp(d, (0, (40, 14, 4)), (.24, (60, 20, 4)), (.34, (255, 196, 40)), (.75, (255, 236, 130)), (1.05, (240, 150, 20))).astype(float); lid = smooth(-1.5, 1.5, z - (np.where(k, 5, 13) - .16 * u)); return mix(c, np.array([176., 112, 56]), lid), None, 0 * d, .76 * (1 - lid) * smooth(.26, .36, d), 0 * d
+    k = t.p[:, 0] > 0; u = np.where(k, t.p[:, 0] - EY[1][0], EY[0][0] - t.p[:, 0]); z = t.p[:, 2] - EY[0][1]; d = np.hypot(u, z) / 36; c = ramp(d, (0, (24, 10, 6)), (.36, (30, 12, 6)), (.42, (255, 190, 40)), (.62, (255, 214, 80)), (.70, (255, 250, 226)), (1.05, (250, 234, 200))).astype(float); lid = smooth(-1.5, 1.5, z - (np.where(k, 5, 13) - .16 * u)); return mix(c, np.array([176., 112, 56]), lid), None, 0 * d, .76 * (1 - lid) * smooth(.38, .46, d), 0 * d
 def headp(t):
     c, *r = pale(t); f = smooth(-.2, -.5, t.n[:, 1]); x, z = t.p[:, 0], t.p[:, 2] - SZ; d = np.min([np.hypot(x - ex, z - 2) for ex, _ in EY], 0); c = mix(c, np.array([150., 84, 40]), smooth(46, 33, d) * f * .7)
     m = np.abs(z + 48 - 10 * (x / 60) ** 2 - 3 * np.sin(x / 9)) - 5 * np.sqrt(np.clip(1 - (x / 62) ** 2, 0, 1)); return (mix(c, np.array([70., 26, 10]), smooth(2, -1, m) * (np.abs(x) < 62) * f), *r)
 strap_ = lambda t: heavy(t, [(44, 20, 12), (88, 44, 28), (124, 66, 44), (166, 98, 66)], (214, 124, 74), (20, 9, 5))
 def patchp(t): c, *r = strap_(t); a = np.arctan2(t.p[:, 2] - 200, t.p[:, 1] + 44); d = np.hypot(t.p[:, 2] - 200, t.p[:, 1] + 44); k = smooth(.12, .05, np.abs((a * 8 / math.tau) % 1 - .5) / 1.6) * (d > 28); return (mix(c, np.array([214., 130, 60]), k * .8), *r)
-PAINT = {"door": doorp, "rim": rimp, "bands": ir, "bolts": bol, "frame": ir, "fb": bol, "eyes": eyep, "hand": ir, "dwax_r": yel, "head": headp, "cap": yel, "coat": coatp, "hemring": strap_, "belt": strap_, "collar": strap_, "bb": bol, "patch": patchp, **{n + s: f for s in "lr" for n, f in (("arm_", pale), ("sleeve_", lambda t: heavy(t, COATB, (186, 104, 62), (18, 8, 5))), ("cuff_", strap_), ("leg_", pale))}}
+GOLD = lambda t: iron(t, [(96, 48, 8), (190, 118, 22), (250, 190, 56), (255, 236, 140)], (255, 250, 200), (52, 22, 4), rust=.0)
+PAINT = {"door": doorp, "rim": GOLD, "bands": GOLD, "bolts": bol, "frame": GOLD, "fb": bol, "eyes": eyep, "hand": GOLD, "dwax_r": yel, "head": headp, "cap": yel, "coat": coatp, "hemring": strap_, "belt": strap_, "collar": strap_, "bb": bol, "patch": patchp, **{n + s: f for s in "lr" for n, f in (("arm_", pale), ("sleeve_", lambda t: heavy(t, COATB, (186, 104, 62), (18, 8, 5))), ("cuff_", strap_), ("leg_", pale))}}
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 14, 230)), ("head", 1, (0, 4, 552)), ("arm_l", 1, (140, 18, 486)), ("arm_r", 1, (-140, 18, 486)), ("leg_l", 0, (92, 22, 150)), ("leg_r", 0, (-92, 22, 150)), ("door", 1, (0, DY, 360))]
+
+from l4kit import Xf
+XD = Xf((1, 1, .86), (0, DY, 92)); XH = Xf(1.36, (0, 10, 560), (0, -10, 0))
+for p in parts:
+    if p.name in ("door", "rim", "bands", "bolts", "frame", "fb", "hand", "dwax_r"): p.hi, p.lo = XD.geo((p.hi, p.lo)); PAINT[p.name] = XD.paint(PAINT[p.name])
+    if p.name in ("head", "cap", "eyes"): p.hi, p.lo = XH.geo((p.hi, p.lo)); PAINT[p.name] = XH.paint(PAINT[p.name])
+
+from l4kit import without
+def farfix(m): return without(m, parts, ("fb", "patch", "bb", "bolts", "hand", "hemring", "collar", "frame"))

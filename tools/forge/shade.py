@@ -62,7 +62,7 @@ def low(V):
     z = V[:, 2]; a = smooth(420, 300, z); b = smooth(210, 120, z); h = smooth(560, 650, z); top = smooth(860, 925, z); return [("body", (1 - a) * (1 - h)), ("tail1", a * (1 - b)), ("tail2", a * b), ("head", h * (1 - top)), ("crest", top)]
 parts = [Part("smoke", smoke(), "smoke", low, 1.0, reach=30), Part("mask", mask, "bronze", "mask", 1.5), Part("arm_l", A, "smoke", bend_weights((.62, -.40, -.67), (116, -8, 522), 22, "arm_l", "fore_l"), 1.0), Part("arm_r", mirrored(A), "smoke", bend_weights((-.62, -.40, -.67), (-116, -8, 522), 22, "arm_r", "fore_r"), 1.0)]
 P_ = np.array(PUFF + LOOSE)
-TON = [(12, 8, 24), (40, 30, 64), (90, 76, 128), (178, 164, 216)]
+TON = [(8, 5, 14), (24, 16, 38), (52, 38, 74), (112, 90, 138)]
 def smk(t, puffs=True):
     """Smoke: every puff light on top and dark where it rolls under the next, slow swirls in it, a cinder light in the seams near the hollow."""
     s_ = sun(t.n); ao = smooth(.10, .85, t.ao); f = t.p * [1, 1, 1.5]; q = noise(f, 95, 5, 2); sw = noise(t.p + 46 * np.stack([q, q, 0 * q], 1), 60, 9, 2); n = len(t.p)
@@ -70,19 +70,19 @@ def smk(t, puffs=True):
         d = np.stack([(np.linalg.norm(t.p - p[:3], axis=1) - p[3]) for p in P_], 1); o = np.sort(d, 1); i = d.argmin(1); seam = smooth(26, 2, o[:, 1] - o[:, 0]); up = np.clip((t.p[:, 2] - P_[i, 2]) / P_[i, 3], -1, 1)
     else: seam = np.zeros(n); up = t.n[:, 2]
     v = (.10 + .42 * s_ ** 1.15 + .24 * up + .30 * (sw - .5)) * (.35 + .65 * ao); c = ramp(v, *zip((0, .22, .50, .86), TON)).astype(float); c = mix(c, np.array([26., 18, 44]), seam * .60)
-    c = mix(c, np.array([206., 196, 238]), np.clip(smooth(.30, .95, up) * smooth(.25, .8, s_) * .72 + smooth(.60, .95, np.abs(t.n[:, 0])) * smooth(-.4, .5, up) * .30, 0, 1) * ao); under = smooth(-.1, -.75, t.n[:, 2]) * smooth(560, 640, t.p[:, 2]); c = mix(c, np.array([16., 10, 30]), under * .5)
+    c = mix(c, np.array([150., 128, 178]), np.clip(smooth(.30, .95, up) * smooth(.25, .8, s_) * .72 + smooth(.60, .95, np.abs(t.n[:, 0])) * smooth(-.4, .5, up) * .30, 0, 1) * ao); under = smooth(-.1, -.75, t.n[:, 2]) * smooth(560, 640, t.p[:, 2]); c = mix(c, np.array([16., 10, 30]), under * .5)
     g = .08 * smooth(.3, 1, up) * ao
     if puffs:
-        lo = smooth(230, 30, t.p[:, 2]); c = mix(c, np.array([150., 142, 172]), lo * .55); e = np.linalg.norm((t.p - EC) * [1, .8, 1], axis=1); hot = smooth(80, 50, e) * smooth(0, -40, t.p[:, 1]); near = seam * smooth(150, 60, e) * .8
-        c = mix(c, np.array([255., 96, 20]), near * .80); c = mix(c, ramp(e, (0, (255, 226, 130)), (46, (255, 178, 60)), (64, (246, 98, 20)), (80, (150, 40, 16))).astype(float), hot); g = np.maximum(np.maximum(g, .74 * hot), .52 * near)
+        lo = smooth(230, 30, t.p[:, 2]); c = mix(c, np.array([74., 58, 96]), lo * .55); e = np.linalg.norm((t.p - EC) * [1, .8, 1], axis=1); hot = smooth(80, 50, e) * smooth(0, -40, t.p[:, 1]); near = np.clip(seam * smooth(330, 90, e) * 1.1, 0, 1)
+        c = mix(c, np.array([255., 96, 20]), near * .80); c = mix(c, ramp(e, (0, (255, 226, 130)), (46, (255, 178, 60)), (64, (246, 98, 20)), (80, (150, 40, 16))).astype(float), hot); g = np.maximum(np.maximum(g, .74 * hot), .72 * near)
     return c, None, 0 * v, g, 0 * v
 def armp(t):
-    c, a, r, g, m = smk(t, False); claw = smooth(330, 190, t.p[:, 2]); c = mix(c, np.array([214., 206, 236]) * (.45 + .6 * sun(t.n))[:, None], claw * .55 * smooth(.2, .7, t.ao)); return c, a, r, np.maximum(g, .10 * claw), m
+    c, a, r, g, m = smk(t, False); claw = smooth(372, 200, t.p[:, 2] + 26 * (noise(t.p, 30, 3, 2) - .5)); c = mix(c, ramp(claw, (0, (60, 30, 50)), (.35, (196, 50, 16)), (.7, (255, 130, 24)), (1, (255, 214, 96))).astype(float), smooth(.05, .4, claw)); return c, a, r, np.maximum(g, .76 * smooth(.15, .7, claw)), m
 def eyes_(x, h):
     """How far outside the two slanted eye holes, in units: negative inside."""
     ax = np.abs(x) - 53; z = h - 730; c_, s_ = math.cos(.42), math.sin(.42); u = ax * c_ + z * s_; v = -ax * s_ + z * c_; half = np.where(v > 0, 13.0, 25.0) * np.clip(1 - (u / 47) ** 2, 0, 1) ** .7; return np.maximum(np.abs(v) - half, np.abs(u) - 47)
 def maskp(t):
-    c, *z = iron(t, [(56, 20, 6), (150, 74, 24), (212, 120, 46), (255, 182, 88)], (222, 136, 62), (30, 10, 3), plate=30, gloss=1.0, rust=.24, dent=.6); x, h = t.p[:, 0], t.p[:, 2]; L = (.5 + .6 * sun(t.n))[:, None]; d = np.full(len(x), 1e9)
+    c, *z = iron(t, [(84, 30, 6), (196, 98, 22), (250, 156, 44), (255, 214, 110)], (222, 136, 62), (30, 10, 3), plate=30, gloss=1.0, rust=.24, dent=.6); x, h = t.p[:, 0], t.p[:, 2]; L = (.5 + .6 * sun(t.n))[:, None]; d = np.full(len(x), 1e9)
     d1, d2, idn = __import__("paint").cells(t.p, 26, t.seed, .9, .2); c = c * (.90 + .24 * idn)[:, None]      # hammered facets
     for P in PC: q = np.stack([P[:, 0], 0 * P[:, 0], P[:, 1]], 1); q = np.concatenate([q, q[:1]]); d = np.minimum(d, line_dist(np.stack([x, 0 * x, h], 1), q)[0])
     fr = t.n[:, 1] < -.35; c = mix(c, np.array([246., 184, 106]) * L, smooth(2.8, 1.0, d) * fr * (.55 + .45 * smooth(.35, .6, noise(t.p, 18, 5, 1)))); c = mix(c, np.array([70., 26, 8]), smooth(3, 5, d) * smooth(10, 6.5, d) * fr * .40)
@@ -90,3 +90,8 @@ def maskp(t):
     c = mix(c, np.array([10., 7, 14]), smooth(11, 7, e) * fr); lit_ = smooth(1.5, -2.5, e) * fr; c = mix(c, np.array([206., 230, 255]), lit_); c = mix(c, np.array([250., 253, 255]), smooth(-4, -9, e) * fr); g = g * (1 - smooth(9, 4, e)) + .77 * lit_; return c, z[0], z[1], g, z[3]
 PAINT = {"smoke": smk, "mask": maskp, "arm_l": armp, "arm_r": armp}
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 6, 440)), ("head", 1, (0, 20, 600)), ("crest", 2, (20, 90, 900)), ("mask", 2, (0, -120, 716)), ("tail1", 1, (0, 4, 360)), ("tail2", 5, (0, 0, 170)), ("arm_l", 1, (74, 12, 596)), ("fore_l", 7, (116, -8, 522)), ("arm_r", 1, (-74, 12, 596)), ("fore_r", 9, (-116, -8, 522))]
+
+from l4kit import Xf
+XM = Xf((1.42, 1.2, 1.40), (0, -130, 716), (0, -26, 14))      # the mask is the face: it covers the whole head
+for p in parts:
+    if p.name == "mask": p.hi, p.lo = XM.geo((p.hi, p.lo)); PAINT["mask"] = XM.paint(PAINT["mask"])

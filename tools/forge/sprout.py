@@ -18,8 +18,8 @@ def wrapf(V):      # the edges of the petals run up round the bud in a slow spir
 def carve(V, N): f, z = wrapf(V); k = smooth(300, 360, z) * smooth(640, 590, z); return (np.where(f < .10, f / .10, 1 - (f - .10) / .90) - .5) * 15 * k
 bud[0].push(carve)
 EY = {}
-for g in (1, -1): a = F + g * .43; EY[g] = bud[0].at(np.array([352.]), np.array([a]))[0]
-def eye(g): p = EY[g]; d = unit(np.array([p[0], p[1], 6.])); return turned([(33, -10), (31, 3), (0, 10)], [0, 6, 0], p, d, (-g * .38, 0, 1), seg=9, squash=(.86, 1.25), arc=0)
+for g in (1, -1): a = F + g * .44; EY[g] = bud[0].at(np.array([396.]), np.array([a]))[0]
+def eye(g): p = EY[g]; d = unit(np.array([p[0], p[1], 6.])); return turned([(42, -12), (39, 4), (0, 13)], [0, 6, 0], p, d, (-g * .20, 0, 1), seg=10, squash=(.94, 1.12), arc=0)
 eyes = group([eye(1), eye(-1)])
 # green sepals hold the bud from below like a ragged collar
 def sepal(a, top, w, fl):
@@ -27,7 +27,7 @@ def sepal(a, top, w, fl):
     def fn(u, v):
         q = 2 * u - 1; k = np.sin(math.pi * np.clip(v, 0, 1) ** .62) ** .8 + .30 * (1 - v) + .03; z = 256 + (top - 256) * v; r = np.interp(z, zr, rr) + 9 + fl * v ** 2.6 + 7 * q * q * v; an = a + q * k * w / np.maximum(r, 60); return np.stack([r * np.cos(an), r * np.sin(an), z - 10 * v ** 3 * fl / 40], -1)
     return shell(fn, 4, 4, 8, (60, 80))
-SEP = [sepal(F + math.tau * i / 5, [318, 392, 420, 420, 392][i], [44, 62, 66, 66, 62][i], [22, 46, 40, 40, 46][i]) for i in range(5)]
+SEP = [sepal(F + math.tau * i / 5, [284, 372, 420, 420, 372][i], [44, 58, 66, 66, 58][i], [22, 46, 40, 40, 46][i]) for i in range(5)]
 sepals = group(SEP)
 stem = limb([(0, 6, 176), (0, 2, 220), (0, 0, 274)], [34, 32, 40], lo=3, seg=7)
 def ball():      # the clod of root it stands on
@@ -41,8 +41,8 @@ def leg():
 from briar import lifted
 LEG = leg()
 stalk = limb([(60, 0, 196), (108, -4, 206), (150, -8, 188)], [17, 14, 12], lo=3, seg=6)
-LB, LT = np.array([140, -8, 192.]), np.array([292, -34, 150.])
-leaf = leafshape(LB, LT, (.25, .62, .78), 72, 24, 4, 5, 8, (70, 100))
+LB, LT = np.array([140, -8, 192.]), np.array([318, -40, 150.])
+leaf = leafshape(LB, LT, (.25, .62, .78), 92, 26, 4, 5, 8, (70, 100))
 arm = group([stalk, leaf])
 TB = group([thorn((0, 78, 250), (0, 1, .5), 30, 13), thorn((-40, 60, 226), (-.8, .8, .4), 26, 12), thorn((44, 58, 222), (.8, .8, .3), 24, 12), thorn((30, -70, 218), (.3, -1, .2), 24, 11), thorn((-22, -78, 150), (-.2, -1, .1), 20, 11)])
 def aw(V): k = smooth(116, 150, np.abs(V[:, 0])); return [("arm_l", 1 - k), ("fore_l", k)]
@@ -50,12 +50,14 @@ def ar(V): return [(n[:-1] + "r", w) for n, w in aw(V)]
 def bw(V): k = smooth(470, 560, V[:, 2]); return [("head", 1 - k), ("tip", k)]
 parts = [Part("bud", bud, "bud", bw, 1.3), Part("eyes", eyes, "eye", "head", 1.2, noao=True), Part("sepals", sepals, "leaf", "head", .9, sheet=40), Part("stem", stem, "vine", "body", .5), Part("ball", ball(), "root", "body", .8), Part("leg_l", LEG, "root", "leg_l", .8), Part("leg_r", mirrored(LEG), "root", "leg_r", .8),
          Part("arm_l", arm, "leaf", aw, 1, sheet=40), Part("arm_r", mirrored(arm), "leaf", ar, 1, sheet=40), Part("tb", TB, "thorn", "body", .5)]
-LG = [(16, 40, 10), (46, 94, 20), (92, 146, 40), (160, 204, 88)]
+LG = [(30, 62, 8), (86, 150, 20), (160, 214, 44), (226, 248, 120)]
 def budp(t):
-    f, z = wrapf(t.p); st = noise(np.stack([f * 60, 0 * f, z * .16], 1), 7, t.seed, 2) - .5; h = np.clip((z - 270) / 360, 0, 1); lt = .10 + .56 * sun(t.n) ** 1.1 + .26 * st + .12 * h; lt = lt * (.45 + .55 * smooth(.1, .9, t.ao)); c = ramp(lt, (0, (44, 8, 46)), (.28, (116, 28, 108)), (.52, (182, 60, 160)), (.78, (232, 116, 200)), (1, (250, 180, 226))).astype(float)
-    k = smooth(290, 340, z) * smooth(645, 620, z); c = mix(c, np.array([255., 176, 136]) * (.62 + .45 * sun(t.n))[:, None], smooth(.055, .10, f) * smooth(.24, .17, f) * k * .9); c = mix(c, np.array([40., 6, 34]), (smooth(.93, 1, f) + smooth(.05, .0, f)) * k * .8); c = mix(c, np.array([255., 196, 150]), smooth(560, 640, z) * .55)
-    d = np.min([np.linalg.norm((t.p - e) * [1, .5, .74], axis=1) for e in EY.values()], 0); c = mix(c, np.array([24., 4, 26]), smooth(66, 44, d) * .92); c = mix(c, np.array([255., 120, 20]), smooth(44, 30, d) * .6); c = mix(c, c * .5, smooth(330, 280, z) * .5); return c, None, 0 * lt, 0 * lt, 0 * lt
-def eyep(t): d = np.min([np.linalg.norm((t.p - e) * [1, .4, .78], axis=1) for e in EY.values()], 0) / 31; return ramp(d, (0, (255, 250, 170)), (.5, (255, 224, 70)), (.85, (255, 170, 16)), (1.05, (240, 104, 4))).astype(float), None, 0 * d, 1 + 0 * d, 0 * d
+    f, z = wrapf(t.p); st = noise(np.stack([f * 60, 0 * f, z * .16], 1), 7, t.seed, 2) - .5; h = np.clip((z - 270) / 360, 0, 1); lt = .10 + .56 * sun(t.n) ** 1.1 + .26 * st + .12 * h; lt = lt * (.45 + .55 * smooth(.1, .9, t.ao)); c = ramp(lt, (0, (120, 14, 92)), (.24, (226, 40, 150)), (.48, (255, 84, 178)), (.74, (255, 138, 206)), (1, (255, 214, 238))).astype(float)
+    k = smooth(290, 340, z) * smooth(645, 620, z); c = mix(c, np.array([255., 176, 136]) * (.62 + .45 * sun(t.n))[:, None], smooth(.055, .10, f) * smooth(.24, .17, f) * k * .9); c = mix(c, np.array([40., 6, 34]), (smooth(.93, 1, f) + smooth(.05, .0, f)) * k * .8); c = mix(c, np.array([255., 196, 150]), smooth(560, 640, z) * .75)
+    d = np.min([np.linalg.norm((t.p - e) * [1, .5, .74], axis=1) for e in EY.values()], 0); c = mix(c, np.array([96., 4, 66]), smooth(54, 45, d) * .9)
+    x, y = t.p[:, 0], t.p[:, 2] - 322 - 26 * (t.p[:, 0] / 70) ** 2; fr = t.p[:, 1] < -40; w = np.sqrt(np.clip(1 - (x / 74) ** 2, 0, 1)); m = smooth(2, -2, np.maximum(y - 3 * w, -y - 25 * w)) * fr * (np.abs(x) < 74); c = mix(c, np.array([48., 2, 26]), m); fg = np.max([smooth(1.5, -1.5, np.maximum(y - 2 * w, -(y + 20) + np.abs(x - q) * 1.55)) for q in (-40, -14, 14, 40)], 0) * m; c = mix(c, np.array([255., 250, 226]), fg); c = mix(c, c * .5, smooth(330, 280, z) * .5); return c, None, 0 * lt, 0 * lt, 0 * lt
+def eyep(t):      # big yellow eyes squeezed by a sly lid
+    d = np.min([np.linalg.norm((t.p - e) * [1, .3, .88], axis=1) for e in EY.values()], 0) / 40; c = ramp(d, (0, (255, 252, 180)), (.6, (255, 236, 90)), (.9, (255, 190, 30)), (1.05, (240, 120, 8))).astype(float); q = np.min([np.hypot((t.p[:, 0] - e[0] * .80), (t.p[:, 2] - e[2] + 5)) for e in EY.values()], 0); pu = smooth(13, 11, q); c = mix(c, np.array([40., 4, 26]), pu); li = smooth(-1.5, 1.5, t.p[:, 2] - 396 - 12 - .30 * np.abs(t.p[:, 0]) + 12); c = mix(c, np.array([150., 20, 104]), li); return c, None, 0 * d, .78 * (1 - pu) * (1 - li), 0 * d
 def leafp(t): c, *r = vine(t, LG); f = np.clip(rel(t.fine, 93), 0, 1); c = mix(c, np.array([214., 232, 130]), f * .6 * smooth(.3, .7, t.ao)); return (c, *r)
 def armp(t):
     c, *r = leafp(t); x = t.p * [1 if t.p[:, 0].mean() > 0 else -1, 1, 1]; ax = unit(LT - LB); q = x - LB; l = q @ ax; s = np.linalg.norm(q - l[:, None] * ax, axis=1) * np.sign(q @ np.cross([0, 0, 1.], ax)); on = smooth(4, 16, l); c = mix(c, np.array([206., 224, 120]), smooth(5.5, 2.5, np.abs(s)) * on * .75); w = np.abs(((l + np.abs(s) * -.7) / 25) % 1 - .5); c = mix(c, c * .58, smooth(.40, .5, w) * on * .6); return (c, *r)

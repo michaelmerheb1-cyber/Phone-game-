@@ -90,3 +90,9 @@ for sd, g in (("l", 1), ("r", -1)):
     parts += [Part("boot_" + sd, m(boot), "boot", ankle(sd), .7), Part("hose_" + sd, m(leg), "hose", "shin_" + sd, .6), Part("cuff_" + sd, m(cuffb), "boot", "shin_" + sd, .6), Part("sleeve_" + sd, m(AR), "robe", elbow(sd), .9), Part("hand_" + sd, m(FO), "glove", elbow(sd), .9)]
 PIV = np.array([0, -196, 752.])      # the bell swings about the line between the two ends of the yoke
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 400)), ("head", 1, (0, -86, 770)), ("arm_l", 1, tuple(SH)), ("arm_r", 1, tuple(SH * [-1, 1, 1])), ("fore_l", 3, tuple(ELB)), ("fore_r", 4, tuple(ELB * [-1, 1, 1])), ("leg_l", 0, (LX - 6, 8, 400)), ("leg_r", 0, (6 - LX, 8, 400)), ("shin_l", 7, (LX - 3, -2, 236)), ("shin_r", 8, (3 - LX, -2, 236)), ("foot_l", 9, (LX, 8, 66)), ("foot_r", 10, (-LX, 8, 66)), ("skirt", 1, (0, 0, 420)), ("thing", 0, tuple(YC)), ("spin", 14, tuple(PIV)), ("clap", 15, tuple(BT + [0, 0, -80])), ("tip", 2, (0, 60, 920))]
+
+
+def farfix(m):
+    """Far down the hall the bell is so simple that its lining came out through it: the lining moves in a little."""
+    i = [k for k, p in enumerate(parts) if p.name == "thing"][0]; s = m["pid"] == i; V = m["V"].copy(); v = V[s]; c = v.mean(0); r = v - c; r[:, 2] = 0; inn = (m["N"][s] * r).sum(1) < 0
+    v[inn] -= r[inn] * .22; V[s] = v; m["V"] = V; return m

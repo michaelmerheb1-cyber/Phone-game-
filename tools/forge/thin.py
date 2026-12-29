@@ -135,47 +135,52 @@ for sd in "lr":
 CU = lambda t: iron(t, [(64, 26, 11), (142, 70, 30), (210, 116, 54), (255, 172, 96)], (255, 192, 118), (34, 13, 6), plate=40, gloss=.85, rust=.18)
 GD = lambda t: iron(t, [(70, 30, 8), (142, 74, 22), (206, 120, 44), (252, 176, 86)], (255, 212, 128), (40, 16, 5), plate=60, gloss=1.1, rust=.08, dent=.5)
 def green(t):
-    c, h, gl, e, m = iron(t, [(46, 46, 18), (84, 84, 37), (118, 116, 56), (162, 154, 88)], (206, 150, 80), (12, 14, 5), plate=44, gloss=.6, rust=.22); cu = CU(t)[0]
-    k = smooth(.71, .79, noise(t.p, 26, t.seed + 5, 3) + .08 * smooth(.1, .5, rel(t.fine, 95))); from paint import cells
+    c, h, gl, e, m = iron(t, [(96, 8, 34), (182, 18, 56), (240, 44, 82), (255, 128, 136)], (255, 196, 170), (24, 3, 9), plate=44, gloss=.72, rust=.08); cu = CU(t)[0]
+    k = smooth(.80, .86, noise(t.p, 26, t.seed + 5, 3) + .08 * smooth(.1, .5, rel(t.fine, 95))); from paint import cells
     d1, d2, idn = cells(t.p + 5 * (noise(t.p, 14, t.seed + 9, 2)[:, None] - .5), 40, t.seed + 3, .95, .2); ln = smooth(.030, .010, d2) * smooth(.50, .62, noise(t.p, 40, t.seed + 4, 2)); c = mix(c, cu * .85, np.maximum(k * .75, ln * .9)); c = mix(c, c * .5, 0 * k); return c, h, gl, e, m
 def canp(t):
     c, *r = green(t); a = np.arctan2(t.p[:, 1], t.p[:, 0])
     for sg in (0, 1):      # a deep crack down each side
         a0 = -.42 if sg == 0 else math.pi + .42; q = np.stack([(a - a0 + math.pi) % math.tau - math.pi, t.p[:, 2]], 1); q[:, 0] *= 66; q = np.c_[q, 0 * a]; d, s = line_dist(q, np.array([(-2, 878, 0), (3, 868, 0), (-3, 858, 0), (3, 846, 0), (0, 836, 0)], float)); w = 2.2 * np.sin(np.clip(s, .05, .95) * math.pi) + .6; c = mix(c, CU(t)[0], smooth(w + 4, w + 1.5, d) * .8); c = mix(c, np.array([26., 11, 5]), smooth(w + .8, w - .8, d))
-    return (c, *r)
+    # two slanted eyes burn through the tin, one on each side of the spout: this is a face, not a can
+    h, gl, e, m = r; e = np.zeros(len(a)) + (e if e is not None else 0); gl = np.zeros(len(a)) + gl
+    for sg in (-1, 1):
+        u = ((a + math.pi / 2 - sg * .66 + math.pi) % math.tau - math.pi) * 66 * sg; v = t.p[:, 2] - 884; x = u * C_(.42) + v * S_(.42); y = -u * S_(.42) + v * C_(.42); d = np.hypot(x / 25, (y + 3) / 18.5); cut = smooth(7.5, 5.0, y); k = smooth(1.04, .94, d) * cut; rim = smooth(1.42, 1.28, d) * smooth(12.5, 9.5, y); c = mix(c, np.array([24., 4, 10]), rim); c = mix(c, mix(np.array([255., 176, 40]), np.array([255., 246, 170]), smooth(.95, .35, d)), k); e = np.maximum(e, .85 * k); gl = gl * (1 - .6 * rim)
+    return c, h, gl, e, m
+C_, S_ = math.cos, math.sin
 def rosep(t):
     c, h, gl, e, m = CU(t); d = t.p - RC; X, Y = d[:, 0], d @ np.cross([1., 0, 0], RD); up = (d @ RD) > 2
     for i in range(7): x0, y0 = (0, 0) if i == 6 else (21.5 * math.cos(i * math.pi / 3 + math.pi / 6), 21.5 * math.sin(i * math.pi / 3 + math.pi / 6)); q = np.hypot(X - x0, Y - y0); k = up * 1.; c = mix(c, np.array([255., 196, 122]), smooth(8.2, 7.2, q) * k * .6); c = mix(c, np.array([26., 10, 5]), smooth(6.6, 5.6, q) * k); gl = gl * (1 - smooth(8, 6, q) * k)
     return c, h, gl, e, m
-CT = [(30, 14, 7), (66, 36, 21), (102, 60, 37), (150, 94, 58)]
-COAT = lambda t: heavy(t, CT, (150, 92, 58), (13, 6, 4), fuzz=.12)
+CT = [(32, 13, 62), (72, 32, 130), (122, 64, 202), (184, 128, 252)]
+COAT = lambda t: heavy(t, CT, (170, 120, 230), (9, 4, 16), fuzz=.12)
 def veined(base, col, k=.4, size=26):      # pale creases as on the sheet
     from paint import cells
     def f(t): c, *r = base(t); d1, d2, idn = cells(t.p + 8 * (noise(t.p, 18, t.seed + 9, 2)[:, None] - .5), size, t.seed + 3, .95, .2); ln = smooth(.05, .012, d2) * smooth(.48, .62, noise(t.p, size * 1.4, t.seed + 4, 2)); return (mix(c, np.asarray(col, float) * (.55 + .6 * sun(t.n))[:, None], ln * k), *r)
     return f
-CUFF = veined(lambda t: iron(t, [(48, 22, 10), (106, 55, 25), (164, 92, 43), (224, 138, 70)], (250, 164, 86), (22, 9, 4), plate=50, gloss=.22, rust=.14, dent=.35), (226, 146, 90), .45)
-GLOVE = veined(lambda t: heavy(t, [(34, 16, 8), (78, 42, 24), (118, 68, 42), (168, 104, 66)], (176, 106, 66), (15, 7, 3), k=1.12), (180, 108, 66), .35, 34)
+CUFF = veined(lambda t: iron(t, [(92, 58, 10), (176, 120, 20), (236, 176, 44), (255, 220, 104)], (255, 232, 150), (44, 26, 5), plate=50, gloss=.22, rust=.14, dent=.35), (226, 146, 90), .45)
+GLOVE = veined(lambda t: heavy(t, [(70, 6, 26), (140, 16, 46), (200, 36, 70), (244, 96, 112)], (255, 150, 150), (24, 3, 9), k=1.12), (250, 130, 140), .35, 34)
 BOOT0 = veined(lambda t: heavy(t, [(28, 12, 5), (70, 35, 16), (122, 67, 32), (212, 130, 66)], (240, 156, 82), (15, 6, 2), fuzz=.05), (236, 150, 80), .5, 34)
 def BOOT(t):      # a polished toe
     c, h, gl, e, m = BOOT0(t); f = np.clip(t.n[:, 2] * .80 - t.n[:, 1] * .55, 0, 1) ** 3 * smooth(.35, .8, t.ao) * smooth(150, 20, t.p[:, 2]); return mix(c, np.array([246., 162, 88]), f * .75), h, .3 + .3 * f, e, m
 def rootp(t):
     big = noise(t.p, 70, t.seed, 2); s = noise(t.p * [1, 1, .15], 6.5, t.seed + 3, 3); o = unit(t.p * [1, 1, 0]); lit_ = unit(o + np.array([-.28, 0, .42])); f = np.clip((t.n * lit_).sum(1), -1, 1); v = .10 + .74 * smooth(-.15, 1.0, f) ** 1.25 + .14 * (big - .5) + .42 * (s - .5) * smooth(-.1, .6, f); v = v * (.34 + .66 * smooth(.08, .80, t.ao)) * (.62 + .38 * smooth(.10, .60, t.near))
-    c = ramp(v, (0, (38, 14, 4)), (.26, (110, 54, 16)), (.52, (172, 92, 30)), (.80, (224, 136, 56)), (1, (250, 178, 92))).astype(float); g = smooth(.77, .84, noise(t.p, 34, t.seed + 8, 2)) * .4; c = mix(c, np.array([150., 136, 24]) * (.4 + .8 * v)[:, None], g); return c, None, .16 + 0 * v, 0 * v, 0 * v
+    c = ramp(v, (0, (52, 32, 22)), (.26, (134, 98, 62)), (.52, (200, 162, 108)), (.80, (240, 212, 156)), (1, (255, 238, 196))).astype(float); g = smooth(.77, .84, noise(t.p, 34, t.seed + 8, 2)) * .4; c = mix(c, np.array([150., 136, 24]) * (.4 + .8 * v)[:, None], g); return c, None, .16 + 0 * v, 0 * v, 0 * v
 def mossp0(t):
     n = t.n; v = .10 + .62 * sun(n) ** 1.1 + .20 * np.clip(rel(t.broad), -1, 1) + .10 * (noise(t.p, 30, t.seed, 2) - .5); v = v * (.30 + .70 * smooth(.12, .95, t.ao)); c = ramp(v, (0, (46, 44, 2)), (.32, (112, 102, 5)), (.60, (176, 160, 12)), (.95, (236, 214, 58))).astype(float); c = mix(c, np.array([52., 50, 2]), smooth(.5, .15, t.near) * .6); return c, None, .12 + 0 * v, 0 * v, 0 * v
-CLOTH0 = lambda t: heavy(t, [(74, 38, 18), (148, 88, 50), (204, 134, 82), (246, 182, 122)], (255, 198, 140), (38, 17, 8), fuzz=.14)
+CLOTH0 = lambda t: heavy(t, [(92, 58, 10), (176, 120, 20), (236, 176, 44), (255, 220, 104)], (255, 232, 150), (44, 26, 5), fuzz=.14)
 def CLOTH(t):      # every fold gets a light back and a dark throat
     c, *r = CLOTH0(t); a = np.arctan2(t.p[:, 1], t.p[:, 0]); z = t.p[:, 2]; q = z + 46 * V_(a) + 7 * np.sin(a * 2 + 1); k = np.abs(np.sin((q - 742) * math.pi / 33)); return (mix(c * (.56 + .54 * smooth(.0, .7, k))[:, None], np.array([250., 190, 130]), smooth(.85, .98, k) * .18 * sun(t.n)), *r)
 DK = lambda t: heavy(t, [(8, 4, 3), (18, 10, 7), (30, 18, 12), (44, 28, 20)])
 def coatl(t):
-    c, *r = COAT(t); z = t.p[:, 2]; c = mix(c, np.array([176., 104, 62]) * (.6 + .5 * sun(t.n))[:, None], smooth(276, 271, z) * .5); return (c, *r)
+    c, *r = COAT(t); z = t.p[:, 2]; c = mix(c, np.array([170., 116, 224]) * (.6 + .5 * sun(t.n))[:, None], smooth(276, 271, z) * .5); return (c, *r)
 def lidp(t):
     c, h, gl, e, m = CU(t); g = green(t)[0]; r_ = np.hypot(t.p[:, 0], t.p[:, 1]); return mix(c, g, smooth(24, 28, r_)), h, gl, e, m
 def handlep(t): c, *r = green(t); q = t.p - np.array([0, 60, 880.]); k = np.maximum(smooth(.25, .6, rel(t.fine, 95)), smooth(.58, .66, noise(t.p, 22, 3, 2))); return (mix(c, CU(t)[0], k * .85), *r)
 def mossp(t): c, *r = mossp0(t); return (c * np.array([.74, 1.02, .9]), *r)
-PAINT = {"lid": lidp, "rimT": CU, "rimB": CU, "can": canp, "spout": green, "collar": green, "rose": rosep, "handle": handlep, "neck": DK, "under": DK, "scarf": CLOTH, "coatU": COAT, "coatL": coatl, "flap": veined(COAT, (170, 100, 60), .5), "btn": GD, "bk": GD, "belt": veined(lambda t: heavy(t, [(34, 16, 9), (72, 38, 22), (106, 62, 38), (150, 92, 58)], (190, 120, 74), (12, 6, 4)), (180, 110, 66), .4), "mossC": mossp, "mossB": mossp}
+PAINT = {"lid": lidp, "rimT": CU, "rimB": CU, "can": canp, "spout": green, "collar": green, "rose": rosep, "handle": handlep, "neck": DK, "under": DK, "scarf": CLOTH, "coatU": COAT, "coatL": coatl, "flap": veined(COAT, (156, 104, 214), .5), "btn": GD, "bk": GD, "belt": veined(lambda t: heavy(t, [(34, 16, 9), (72, 38, 22), (106, 62, 38), (150, 92, 58)], (190, 120, 74), (12, 6, 4)), (180, 110, 66), .4), "mossC": mossp, "mossB": mossp}
 for q in GR: PAINT["roots_" + q] = rootp; PAINT["mossr_" + q] = mossp
-for s in "lr": PAINT.update({"arm_" + s: veined(COAT, (150, 88, 54), .35), "cuff_" + s: CUFF, "cbtn_" + s: GD, "hand_" + s: GLOVE, "shr_" + s: rootp, "armr_" + s: rootp, "mossS_" + s: mossp, "leg_" + s: COAT, "lcuff_" + s: CUFF, "boot_" + s: BOOT, "sole_" + s: BOOT})
+for s in "lr": PAINT.update({"arm_" + s: veined(COAT, (150, 98, 206), .35), "cuff_" + s: CUFF, "cbtn_" + s: GD, "hand_" + s: GLOVE, "shr_" + s: rootp, "armr_" + s: rootp, "mossS_" + s: mossp, "leg_" + s: COAT, "lcuff_" + s: CUFF, "boot_" + s: BOOT, "sole_" + s: BOOT})
 MB = {"fl": (56, -50), "fr": (-56, -50), "bl": (56, 50), "br": (-56, 50)}
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 420)), ("chest", 1, (0, 0, 620)), ("head", 2, (0, 0, 792)), ("arm_l", 2, tuple(SH)), ("fore_l", 4, tuple(EL)), ("arm_r", 2, (-SH[0], SH[1], SH[2])), ("fore_r", 6, (-EL[0], EL[1], EL[2])), ("leg_l", 0, (LX, 2, 400)), ("shin_l", 8, (LX, 2, 235)), ("foot_l", 9, (LX, 4, 88)), ("leg_r", 0, (-LX, 2, 400)), ("shin_r", 11, (-LX, 2, 235)), ("foot_r", 12, (-LX, 4, 88)), ("skirt", 1, (0, 0, 480))]
 for q in MB: BONES += [("m_" + q, 1, (*MB[q], 530)), ("t_" + q, len(BONES), (MB[q][0] * 1.4, MB[q][1] * 1.3, 320))]

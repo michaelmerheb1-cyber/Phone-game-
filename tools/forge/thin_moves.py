@@ -21,10 +21,15 @@ class Thin(Boss):
         p["skirt"] = (R(-(fwd + bk) * .5 * .5 - e[0] * .55, -e[1] * .5), np.zeros(3), (1, w, 1)) if n not in ("die", "fall") else R(-(fwd + bk) * .12)
         for sd in "lr": p["m_f" + sd] = R(-max(0, an[sd]) * .50 - e[0] * .5, -e[1] * .45); p["m_b" + sd] = R(-min(0, an[sd]) * .55 - e[0] * .3, -e[1] * .45)
         return p
+    def idle(s, t):
+        """Never still: bends like a reed in wind, one long arm after the other feels its way through the air."""
+        a = TAU * t; p = s.base(z=-.012 + .010 * C(2 * a - .4), x=.030 * S(a), lean=5 + 5 * S(2 * a - .6), roll=11 * S(a), yaw=12 * S(a - .9)); p["head"] = R(-4 + 7 * S(2 * a - 1.8), -15 * S(a - .7), 8 * S(a + 1.0))
+        for sd, g in (("l", 1), ("r", -1)): k = S(a * 1 + g * .9); k2 = S(a - .8 + g * .9); s.arm(p, sd, (.92, .25 + .20 * k2, -.12 + .46 * k * g), (.55 + .20 * k2 * g, .42 + .25 * k, -.15 + .85 * k2 * g))
+        s.feet(p, (.02, -.012, .012 * max(0, -S(a))), (-.02, .012, .012 * max(0, S(a))), (0, 0), (12, -12)); return s._x(p, "idle", t)
     def mend(s, t):
         """Four beats: turned to its brother on the left, arms spread like a scarecrow, it nods the can and pours."""
-        a = TAU * t; b = t * 4; d = .5 - .5 * C(TAU * b / 2); w = S(a); p = s.base(z=-.012 + .006 * C(2 * a), x=.020 + .012 * w, lean=9 + 4 * d, roll=9 + 4 * w, yaw=24 + 4 * w); p["head"] = R(24 + 16 * d, 5 * S(2 * a), 14 + 9 * w)
-        s.arm(p, "l", (.92, .35, .05 + .16 * d), (.80, .45, .45 - .25 * d)); s.arm(p, "r", (.90, -.10, .30 - .12 * w), (.75, .20, .72 + .15 * w)); s.feet(p, (.035, -.03, 0), (-.035, .03, 0), (0, 0), (22, 4)); return s._x(p, "mend", t)
+        a = TAU * t; b = t * 4; d = .5 - .5 * C(TAU * b / 2); w = S(a); p = s.base(z=-.012 + .006 * C(2 * a), x=.020 + .026 * w, lean=8 + 10 * d, roll=9 + 9 * w, yaw=22 + 9 * S(a - .8)); p["head"] = R(18 + 22 * d, 9 * S(2 * a), 12 + 14 * S(a - .6))
+        s.arm(p, "l", (.92, .35, -.05 + .42 * d), (.70, .45, .75 - .80 * d)); s.arm(p, "r", (.90, -.05, .22 - .34 * w), (.65, .30, .45 - .75 * S(a - .7))); s.feet(p, (.035, -.03, 0), (-.035, .03, 0), (0, 0), (22, 4)); return s._x(p, "mend", t)
 def clips(rig):
     sp = []
     for q in ("fl", "fr", "bl", "br"):

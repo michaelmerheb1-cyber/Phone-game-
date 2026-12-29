@@ -45,4 +45,4 @@ def clips(rig):
             if k > 0:      # he lets go
                 s.arm(p, "r", slerp3((.7, .8, -.1), (.75, .55, -.5), ease((t - .5) / .3)), slerp3((.1, 1, .1), (.3, .85, -.4), ease((t - .5) / .3))); W = R(0, -86 * fl + 3 * b, -10 * fl) @ R(-5); base_ = np.array([SX + 6, SY + 20, 26 * fl]); at = base_ + W @ np.array([0, 0, 370 + 60 * fl]); r0 = p["root"]; p["staff"] = (r0[0].T @ W, r0[0].T @ (at - rig.at[0] - r0[1]) - (rig.at[rig.i["staff"]] - rig.at[0]))
             return p
-    m = Old(rig, H, stride=.50, foot=(92, 0, 0), hand=(.40, -.18, -.9), springs=sp, lift=.035, lean=9, heavy=.4, swing=.6, hold={}, extra=x, aw=.4); m.grow = 1.3; m.thick = .16; c, x_ = m.all(1.4 / 2.6 * H); c["lunge"] = (rig.bake(20, m.lunge, False, sp, fps=24), 2); c["die"] = (rig.bake(28, m.die, False, sp[:1], fps=24), 2); return c, x_
+    m = Old(rig, H, stride=.50, foot=(92, 0, 0), hand=(.40, -.18, -.9), springs=sp, lift=.035, lean=9, heavy=.4, swing=.6, hold={}, extra=x, aw=.4); m.grow = 1.10; m.thick = .16; c, x_ = m.all(1.4 / 2.6 * H); c["lunge"] = (rig.bake(20, m.lunge, False, sp, fps=24), 2); c["die"] = (rig.bake(28, m.die, False, sp[:1], fps=24), 2); return c, x_

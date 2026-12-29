@@ -103,7 +103,7 @@ def main(name, size=1024, again=False, moves_only=False):
         pickle.dump(dict(V=M["V"], N=M["N"], T=M["T"], uv=M["uv"], pid=M["pid"], tan=M["tan"], sgn=M["sgn"], bones=mod.BONES, wi=make.weights(mod.parts, mod.BONES, M["V"], M["pid"]), scale=mod.SCALE), open(mf, "wb"))
     m = pickle.load(open(mf, "rb"))
     if not getattr(mod, "GLOSS", 0):
-        import farmesh; m["far"], fa = farmesh.build(m, Image.open(f"{make.OUT}/{name}_big.png"), min(mod.FAR, 850)); fa.save(f"{make.OUT}/{name}_far.png")
+        import farmesh; m["far"], fa = farmesh.build(mod.farfix(dict(m)) if hasattr(mod, "farfix") else m, Image.open(f"{make.OUT}/{name}_big.png"), min(mod.FAR, 850)); fa.save(f"{make.OUT}/{name}_far.png")
     mv = importlib.import_module(name + "_moves"); rig = Rig(mod.BONES); rig.dense = 2.5; rig.dense_loop = getattr(mod, 'DENSE', 1); clips, extra = mv.clips(rig)
     r = write(f"{make.OUT}/{name}.bin", name, m, rig, clips, mod.FAR, extra); import restride; restride.main([name]) if hasattr(restride, "main") else 0; print(name, "tris near %d far %d, frames %d, bones %d" % r, round(time.time() - t0), "s")
 

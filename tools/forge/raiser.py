@@ -1,4 +1,4 @@
-"""The old candle miner who wakes the dead, sheet 09, second pass. Front center 262, side center 800, feet row 900."""
+"""The old candle miner who wakes the dead, sheet 09, fourth pass: a mustard coat, a big sad face, a white beard. Front center 262, side center 800, feet row 900."""
 import numpy as np, math
 from shapes import *
 from sdf import Clay, clay, lighten
@@ -33,7 +33,7 @@ def head():
         c.ball((s * 27, -174, 534), (17, 11, 11), k=6, cut=True); c.cap((s * 34, -160, 512), (s * 40, -152, 496), 17, 13, k=8)
         c.line([(s * 10, -172, 545), (s * 28, -172, 543), (s * 46, -154, 528)], [5, 7, 5], k=4); c.line([(s * 13, -171, 524), (s * 28, -172, 518), (s * 43, -156, 520)], [4.5, 6, 4], k=4); c.line([(s * 18, -178, 514), (s * 34, -172, 500), (s * 40, -160, 484)], [3, 4.5, 3], k=3, cut=True)
     return clay(c, 370, 1.7, 1)
-eyes = group([turned([(16, 0), (12, 9), (0, 13)], [0, 6, 0], (s * 27, -163, 534), (s * .12, -1, -.1), seg=8, arc=0) for s in (1, -1)])
+eyes = group([turned([(23, -4), (18, 9), (0, 15)], [0, 6, 0], (s * 29, -165, 536), (s * .22, -1, .12), seg=10, arc=0) for s in (1, -1)])
 def locks(L, k=4.0, n=3):
     c = Clay(k)
     for (x0, y0, z0), (x1, y1, z1), r, w in L:
@@ -68,7 +68,7 @@ def hand_r():
     c.line([(SX + 6, SY + 26, 446), (SX + 22, SY + 12, 462)], [12, 10], k=5); return clay(c, 150, 2, 1)
 st_ = lambda pr, r, seg=7: turned(pr, r, (SX, SY, 0), seg=seg, arc=0)
 staff = group([st_([(0, 0), (38, 0), (38, 16), (24, 26), (26, 42), (18, 56), (20, 70), (20, 80), (12.5, 83), (12.5, 660), (21, 664), (21, 682), (15, 688), (23, 712), (21, 734), (15, 744), (22, 750), (22, 764), (16, 768), (42, 790), (48, 804), (40, 807), (0, 800)], [0, 3, 3, 4, 5, 3, 3, 2, 1, 1, 3, 3, 2, 8, 6, 3, 3, 3, 3, 8, 3, 1, 0], 7), limb([(SX + 20, SY, 752), (SX + 54, SY, 768), (SX + 64, SY, 798), (SX + 54, SY, 814), (SX + 44, SY, 806)], [9, 9, 8, 6, 4], lo=5, seg=4)])
-GF = (SX, SY, 800); FH = 178; green = group([flame(GF, FH, 44, seg=8), flame((SX + 20, SY - 6, 800), FH * .52, 22, seg=6, lean=-.3)])
+GF = (SX, SY, 800); FH = 196; green = group([flame(GF, FH, 58, seg=8), flame((SX + 20, SY - 6, 800), FH * .52, 22, seg=6, lean=-.3)])
 belt = hoop(form, 299, 335, 16, 16); bk = sweep([(-20, -140, 290), (24, -140, 290), (24, -140, 342), (-20, -140, 342)], [(-6, -5), (6, -5), (6, 5), (-6, 5)], 3, (0, -1, 0), closed=True, smooth_=False, arc=0)
 tog = group([block((62, 12, 20), 4, (14, -126, 386)), rivet((-10, -132, 386), (0, -1, 0), 8, 6, seg=6), rivet((38, -132, 386), (0, -1, 0), 8, 6, seg=6), rivet((30, -121, 351), (0, -1, 0), 11, 8, seg=7)])
 Pq, Pn = on(form, 278, -.98, 22); T = np.cross(Pn, [0, 0, 1]); T /= np.linalg.norm(T); PR = np.stack([T, -Pn, np.cross(T, -Pn)], 1); pouch = group([block((82, 40, 92), 12, Pq, PR), block((90, 46, 52), 14, Pq + np.array([0, 0, 24]) + Pn * 3, PR)]); pbtn = rivet(Pq + Pn * 26 + np.array([0, 0, 2]), Pn, 8, 6, seg=6)
@@ -95,17 +95,17 @@ def cands(V):
     k = smooth(150, 330, V[:, 2]); return [("body", k), ("hem_l", (1 - k) * (V[:, 0] > 0)), ("hem_r", (1 - k) * (V[:, 0] <= 0))]
 for p in parts:
     if p.bone == "cape": p.bone = cands
-OL = [(15, 13, 6), (46, 41, 16), (80, 74, 29), (124, 114, 52)]
+OL = [(128, 60, 6), (232, 142, 10), (255, 200, 34), (255, 240, 130)]
 def olive(t):
-    c, *r = heavy(t, OL, (160, 142, 70), (9, 8, 4)); m = smooth(.50, .66, noise(t.p, 9, t.seed + 71, 3)) * np.maximum(smooth(190, 112, t.p[:, 2]), smooth(.35, .8, t.n[:, 2]) * .75) * smooth(.42, .60, noise(t.p, 60, t.seed + 72, 2) + .35 * smooth(170, 110, t.p[:, 2])); return (mix(c, np.array([112., 128, 34]) * (.55 + .6 * sun(t.n))[:, None], m * .75), *r)
+    c, *r = heavy(t, OL, (255, 236, 150), (60, 24, 6), fuzz=.05); return (c, *r); m = smooth(.50, .66, noise(t.p, 9, t.seed + 71, 3)) * np.maximum(smooth(190, 112, t.p[:, 2]), smooth(.35, .8, t.n[:, 2]) * .75) * smooth(.42, .60, noise(t.p, 60, t.seed + 72, 2) + .35 * smooth(170, 110, t.p[:, 2])); return (mix(c, np.array([112., 128, 34]) * (.55 + .6 * sun(t.n))[:, None], m * .75), *r)
 def rimmed(fn, hz):      # a worn pale lip along the hem, a dark seam above it
     def f(t):
-        c, *r = fn(t); a = np.arctan2(t.p[:, 1] - 10, t.p[:, 0]); d = t.p[:, 2] - hz(a) + 3 * (noise(t.p, 14, 7, 1) - .5); L = (.45 + .75 * sun(t.n))[:, None]; c = mix(c, c * .45, smooth(5, 2, np.abs(d - 15)) * .7); c = mix(c, np.array([196., 170, 88]) * L, smooth(10, 6, d) * .75); return (c, *r)
+        c, *r = fn(t); a = np.arctan2(t.p[:, 1] - 10, t.p[:, 0]); d = t.p[:, 2] - hz(a) + 3 * (noise(t.p, 14, 7, 1) - .5); L = (.45 + .75 * sun(t.n))[:, None]; c = mix(c, c * .45, smooth(5, 2, np.abs(d - 15)) * .7); c = mix(c, np.array([255., 240, 196]) * L, smooth(12, 8, d) * .85); return (c, *r)
     return f
 def coatp(t):
     c, *r = olive(t)
-    for z, a, R0 in ((160, -.95, 34), (165, 1.75, 38)):
-        q, n = on(form, z, a); d = t.p - q; u = np.cross(n, [0, 0, 1.]); x, y = d @ u, d @ np.cross(u, n); e = np.hypot(x, y) / (R0 * (1 + .12 * np.cos(4 * np.arctan2(y, x)))); near = np.abs(d @ n) < 22; k = smooth(1.03, .97, e) * near; c = mix(c, np.array([112., 66, 40]) * (.5 + .7 * sun(t.n))[:, None], k); s = near * smooth(.035, .012, np.abs((np.arctan2(y, x) * 14 / math.tau) % 1 - .5) / 4) * (np.abs(e - 1) < .16); c = mix(c, np.array([190., 138, 72]), s * .85); c = mix(c, c * .5, near * smooth(.05, .0, np.abs(e - 1.02)) * .7 * (1 - s))
+    for z, a, R0 in ((175, -.80, 36), (165, 1.75, 38)):
+        q, n = on(form, z, a); d = t.p - q; u = np.cross(n, [0, 0, 1.]); x, y = d @ u, d @ np.cross(u, n); e = np.hypot(x, y) / (R0 * (1 + .12 * np.cos(4 * np.arctan2(y, x)))); near = np.abs(d @ n) < 22; k = smooth(1.03, .97, e) * near; c = mix(c, np.array([196., 84, 30]) * (.5 + .7 * sun(t.n))[:, None], k); s = near * smooth(.035, .012, np.abs((np.arctan2(y, x) * 14 / math.tau) % 1 - .5) / 4) * (np.abs(e - 1) < .16); c = mix(c, np.array([190., 138, 72]), s * .85); c = mix(c, c * .5, near * smooth(.05, .0, np.abs(e - 1.02)) * .7 * (1 - s))
     return (c, *r)
 SK = [(110, 44, 24), (188, 98, 60), (236, 150, 100), (255, 202, 148)]
 def ln(p, a, b, w):      # a wrinkle from a to b on both sides of the face
@@ -117,7 +117,7 @@ def skinp(t):
     c = mix(c, np.array([224., 104, 76]), smooth(26, 8, np.linalg.norm(p - [0, -204, 514], axis=1)) * .50); ck = np.linalg.norm((np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1) - [38, -160, 505]), axis=1); c = mix(c, np.array([220., 112, 84]), smooth(22, 6, ck) * .35)
     return (mix(c, np.array([150., 78, 62]), smooth(15, 6, np.linalg.norm((np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1) - [28, -172, 522]) * [.55, .5, 1.2], axis=1)) * .45), *r)
 def eyep(t):
-    p = t.p; x = np.abs(p[:, 0]) - 26; z = p[:, 2] - 531; c = np.tile(np.array([226., 206, 176]), (len(p), 1)); c = mix(c, np.array([70., 44, 28]), smooth(8.5, 7, np.hypot(x, z))); c = mix(c, np.array([16., 9, 7]), smooth(5, 4, np.hypot(x, z))); c = mix(c, np.array([255., 250, 235]), smooth(2, 1, np.hypot(x + 2, z - 2.4))); c = mix(c, np.array([70., 30, 20]), smooth(5, 9, z)); return c, None, 0 * x, 0 * x, 0 * x
+    p = t.p; x = np.abs(p[:, 0]) - 27; z = p[:, 2] - 533; c = np.tile(np.array([255., 250, 236]), (len(p), 1)); d = np.hypot(x, z); c = mix(c, np.array([64., 120, 176]), smooth(12.5, 11, d)); c = mix(c, np.array([14., 9, 12]), smooth(8, 6.8, d)); c = mix(c, np.array([255., 255, 250]), smooth(3.6, 2.4, np.hypot(x + 3, z - 4))); lid = smooth(-1, 1, z - 9 + .42 * x); c = mix(c, np.array([206., 118, 78]), lid); return c, None, 0 * x, .34 * smooth(12, 14, d) * (1 - lid), 0 * x
 def hair(t):
     ao = t.ao.copy(); c, *r = heavy(t, [(136, 126, 116), (212, 204, 190), (246, 240, 226), (255, 254, 244)], (255, 255, 250), (104, 98, 96)); s = noise(t.p * [1, 1, .10], 5, t.seed + 3, 2); s2 = noise(t.p * [1, 1, .07], 10, t.seed + 4, 1); f = np.clip(rel(t.broad, 95), -1, 1); c = c * (.86 + .14 * smooth(.30, .55, s) + .14 * f)[:, None]; return (mix(c, np.array([138., 132, 128]), np.maximum(smooth(.40, .10, ao) * .6, smooth(.25, .9, -f) * .5)), *r)
 BS = lambda t: iron(t, [(56, 26, 8), (122, 68, 22), (182, 112, 40), (240, 170, 80)], (255, 210, 116), (28, 12, 4), rust=.12, plate=80, gloss=.9); STP = lambda t: heavy(t, [(38, 20, 10), (78, 44, 24), (114, 68, 40), (154, 98, 62)], (196, 128, 74), (18, 9, 5))
@@ -125,7 +125,7 @@ def staffp(t): c, *r = BS(t); k = smooth(740, 790, t.p[:, 2]) * smooth(.0, .6, t
 def lampp(t): c, *r = BS(t); d = np.linalg.norm(np.cross(t.p - LC, LD), axis=1); k = smooth(27, 24, d) * (((t.p - LC) @ LD) > 0); g = ramp(d / 27, (0, (236, 182, 92)), (.6, (190, 130, 56)), (1, (110, 66, 24))).astype(float) * (.7 + .5 * sun(t.n))[:, None]; return (mix(c, g, k), *r)
 def lanp(t): c, *r = BS(t); a = np.arctan2(t.p[:, 1] - Lq[1], t.p[:, 0] - Lq[0]); z = t.p[:, 2] - Lq[2]; row = np.round((z + 6) / 15); u = ((a * 8 / math.tau + .5 * (row % 2)) % 1 - .5) * math.tau * 27 / 8; h = smooth(6, 4.6, np.hypot(u, z + 6 - row * 15)) * (np.abs(row) < 2) * (np.abs(z) < 26); return (mix(c, np.array([20., 9, 3]), h * .9), *r)
 PAINT = {"coat": rimmed(coatp, lambda a: 104 - 7 * np.sin(a * 3 + 1) - 4 * np.cos(a * NF - F * NF)), "cape": rimmed(olive, lambda a: 372 - (9 * np.sin(a * 7 + 1) + 16 * smooth(.2, 1, -np.sin(a)) - 14)), **{k: olive for k in ("hood", "sleeve_l", "sleeve_r")}, "under": lambda t: heavy(t, [(14, 9, 6), (30, 20, 13), (48, 34, 22), (70, 50, 34)]), "trs_l": STP, "trs_r": STP, "head": skinp, "hand_l": handp, "hand_r": handp, "eyes": eyep, "lapels": olive, "neck": lambda t: heavy(t, [(14, 9, 6), (30, 20, 13), (48, 34, 22), (70, 50, 34)]), "beard": hair, "brow": hair, "hat": STP, "hatband": lambda t: heavy(t, [(50, 26, 12), (100, 56, 28), (142, 86, 46), (186, 124, 72)]), "brim": STP, "lampd": lampp, "ear": BS, "cuff_l": lambda t: heavy(t, [(74, 54, 20), (136, 106, 46), (186, 152, 76), (228, 198, 116)]), "staff": staffp, "bk": BS, "pbtn": BS, "lantern": lanp, "cups": BS, "tog": BS, "belt": STP, "pouch": lambda t: heavy(t, [(50, 22, 12), (98, 50, 28), (136, 76, 46), (176, 108, 70)], (210, 130, 80)),
-         "green": flame_paint(GF, FH, ((246, 255, 190), (196, 255, 80), (120, 236, 30), (60, 170, 16))), "coil": lambda t: heavy(t, [(74, 48, 20), (132, 92, 44), (180, 134, 74), (222, 178, 112)], (240, 200, 140), (36, 20, 8)), "sticks": lambda t: wax(t, [(120, 78, 40), (192, 150, 94), (232, 200, 144), (252, 232, 188)], (206, 140, 64), (96, 60, 30)), "boot_l": STP, "boot_r": STP}; PAINT["cuff_r"] = PAINT["cuff_l"]
+         "green": flame_paint(GF, FH, ((226, 255, 176), (120, 255, 70), (40, 226, 50), (10, 150, 40))), "coil": lambda t: heavy(t, [(74, 48, 20), (132, 92, 44), (180, 134, 74), (222, 178, 112)], (240, 200, 140), (36, 20, 8)), "sticks": lambda t: wax(t, [(120, 78, 40), (192, 150, 94), (232, 200, 144), (252, 232, 188)], (206, 140, 64), (96, 60, 30)), "boot_l": STP, "boot_r": STP}; PAINT["cuff_r"] = PAINT["cuff_l"]
 PAINT["cflames"], PAINT["hflames"] = many_flames(FL), many_flames(HFL); PAINT["hcup"], PAINT["hstick"] = PAINT["cups"], PAINT["sticks"]
 SOL = lambda t: heavy(t, [(26, 12, 6), (56, 30, 15), (84, 48, 26), (124, 78, 46)], (176, 112, 66), (14, 7, 4)); PAINT["sole_l"] = PAINT["sole_r"] = SOL
 BTP = lambda t: heavy(t, [(40, 20, 10), (86, 47, 25), (126, 74, 42), (174, 110, 68)], (214, 140, 84), (18, 9, 5)); PAINT["boot_l"] = PAINT["boot_r"] = BTP
@@ -138,8 +138,21 @@ def lit(fn, kg=1.0, kw=1.0):
         for (x, y, z, h), R in WARM: d = np.array([x, y, z + h * .4]) - t.p; L = np.linalg.norm(d, axis=1) + 1e-6; w = np.clip(((t.n * d).sum(1) / L + .35) / 1.35, 0, 1) * smooth(R * 1.25, R * .25, L) * kw; c = c + w[:, None] * np.array([150., 82, 16])
         return (np.clip(c, 0, 255), *r)
     return f
-for k_ in ("coat", "cape", "hood", "lapels", "sleeve_r", "sleeve_l", "cuff_r", "hand_r", "head", "beard", "brow", "hat", "hatband", "brim"): PAINT[k_] = lit(PAINT[k_], {"beard": .8, "brow": .6, "head": .45, "hat": .35, "hatband": .35, "brim": .35}.get(k_, .85))
+KG = .42
+for k_ in ("coat", "cape", "hood", "lapels", "sleeve_r", "sleeve_l", "cuff_r", "hand_r", "head", "beard", "brow", "hat", "hatband", "brim"): PAINT[k_] = lit(PAINT[k_], {"beard": .8, "brow": .6, "head": .45, "hat": .35, "hatband": .35, "brim": .35}.get(k_, .85) * KG, .55)
 _lp = PAINT["lampd"]
 def lamp_on(t): c, a, b, g, e = _lp(t); d = np.linalg.norm(np.cross(t.p - LC, LD), axis=1); k = smooth(27, 23, d) * (((t.p - LC) @ LD) > 0); return mix(c, ramp(d / 27, (0, (255, 246, 190)), (.55, (255, 208, 96)), (1, (236, 140, 34))).astype(float), k), a, b, np.maximum(g, .9 * k), e
 PAINT["lampd"] = lamp_on
 SM = PAINT["sticks"]; PAINT["sticks"] = PAINT["hstick"] = lambda t: (lambda c, *r: (mix(c, np.array([255., 214, 128]), smooth(.5, 1, t.n[:, 2]) * .6 + .15), *r))(*SM(t))
+
+# the helmet sits far back on a head half as big again: his face is what you see from above
+from l4kit import Xf, chain, rx
+HATS = ("hat", "hatband", "brim", "lampd", "ear", "hcup", "hstick", "hflames"); X1 = Xf(1.0, (0, -60, 578), (0, 6, 8), rx(-20)); X2 = Xf(1.46, (0, -70, 505), (0, -8, 14))
+BR_ = Xf((1, .78, 1), (0, -60, 568))
+for p in parts:
+    if p.name == "brim": p.hi, p.lo = BR_.geo((p.hi, p.lo)); PAINT["brim"] = BR_.paint(PAINT["brim"])
+    if p.name in HATS: p.hi, p.lo = X1.geo((p.hi, p.lo)); PAINT[p.name] = X1.paint(PAINT[p.name])
+    if p.name in HATS + ("head", "eyes", "beard", "brow"): p.hi, p.lo = X2.geo((p.hi, p.lo)); PAINT[p.name] = X2.paint(PAINT[p.name])
+
+from l4kit import without
+def farfix(m): return without(m, parts, ("tog", "bk", "pbtn", "pouch", "coil", "lantern", "ear", "cups", "hcup", "hatband", "trs_l", "trs_r", "sole_l", "sole_r", "under", "neck", "belt", "cuff_l", "lapels"))
