@@ -21,7 +21,11 @@ def build(m, big, tris, size=256, ss=3, small=.35):
     for (i, g, t, a), w in zip(rows, W):
         if a < 2e-4 * H * H: continue      # a stud or a buckle is less than a pixel out there
         goal = max(8, int(tris * w)); P = np.ascontiguousarray(V[g].astype("f4")); q = np.ascontiguousarray(t.astype("u4").ravel()); o = np.zeros_like(q)
-        if len(t) > goal: n = meshoptimizer.simplify(o, q, P, target_index_count=goal * 3, target_error=1.0); q = o[:n].copy()
+        full = q
+        for more in (1, 1.6, 2.4, 3.6, 5):      # a part that lost a side of itself gets more triangles
+            if len(t) <= goal * more: q = full; break
+            n = meshoptimizer.simplify(o, full, P, target_index_count=int(goal * more) * 3, target_error=1.0); q = o[:n].copy(); z = np.unique(q)
+            if len(z) and (np.ptp(P[z], axis=0) > .82 * np.ptp(P, axis=0) - .01 * H).all() and area(P, q.reshape(-1, 3)) > .5 * a: break
         q = q.reshape(-1, 3); u, inv = np.unique(q, return_inverse=True); parts.append(bk.Part("f%d" % i, (None, Mesh(V[g][u], inv.reshape(-1, 3))), "", "", 1.0)); src.append((i, g[u]))
     v, t, w, p = bk.unwrap(parts, size, margin=2.0); S = size * ss; X = np.full((S, S), -1, np.int32); B = np.zeros((S, S, 3), np.float32); bk._raster(X, B, w * S, t, .4)
     yy, xx = np.where(X >= 0); k = t[X[yy, xx]]; pos = (v[k] * B[yy, xx][..., None]).sum(1); fn = unit(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]))[X[yy, xx]]; pp = p[k[:, 0]]

@@ -13,9 +13,9 @@ class Penny(Two):
         for sd, g in (("l", 1), ("r", -1)): s.arm(p, sd, (.7, .1 + .2 * S(2 * a) * g, .8), (.25, .1 - .35 * S(2 * a) * g, 1))
         return p
     def lunge(s, t):
-        """Winds back like a wheel on a ramp, then slams its whole face down in front."""
-        c = key(t, (0, 0.), (.40, 1.), (.48, 1.), (.62, 0.)); f = key(t, (.46, 0.), (.68, 1.), (1, .92)); b = math.sin(math.pi * np.clip((t - .68) / .2, 0, 1)); p = s.base(z=-.05 * c - .02 * f + .02 * b, y=.10 * c - .22 * f, lean=-27 * c + 47 * f - 7 * b, yaw=16 * c - 5 * f)
-        for sd, g in (("l", 1), ("r", -1)): s.arm(p, sd, slerp3(slerp3((.8, .2, -.6), (.75, -.5, .8), c), (.6, .8, .5), f), slerp3(slerp3((.4, .5, -.6), (.3, -.5, 1), c), (.05, 1, .3), f))
+        """Winds back like a wheel on a ramp, then comes down the ramp at you, both fists first, glaring."""
+        c = key(t, (0, 0.), (.40, 1.), (.48, 1.), (.62, 0.)); f = key(t, (.46, 0.), (.68, 1.), (1, .92)); b = math.sin(math.pi * np.clip((t - .68) / .2, 0, 1)); p = s.base(z=-.05 * c - .02 * f + .02 * b, y=.12 * c - .27 * f, lean=-27 * c + 15 * f + 5 * b, yaw=24 * c - 12 * f, sq=.10 * c - .10 * f + .08 * b)
+        for sd, g in (("l", 1), ("r", -1)): s.arm(p, sd, slerp3(slerp3((.8, .2, -.6), (.75, -.5, .8), c), (.55, 1.0, .10 if g > 0 else -.15), f), slerp3(slerp3((.4, .5, -.6), (.3, -.5, 1), c), (-.05, 1, .05 if g > 0 else -.10), f))
         s.feet(p, (.02, -.16 * f + .02 * c, .06 * math.sin(math.pi * np.clip((t - .44) / .22, 0, 1))), (-.02, .06 * f + .03 * c, 0), (-6 * f, 26 * f)); return p
     def die(s, t):
         """A start, then boots and gloves are drawn in one after the other while it hops up on its edge: only a coin is left. It turns once and a half, wobbles lower and faster, and rings flat."""

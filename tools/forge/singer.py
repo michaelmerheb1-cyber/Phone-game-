@@ -84,7 +84,7 @@ def robe_w(V):
     k = smooth(520, 170, V[:, 2]) * .95; l = smooth(-70, 70, V[:, 0]); return [("body", 1 - k), ("hem_l", k * l), ("hem_r", k * (1 - l))]
 SL, HA, FO = sleeve(), hand(), foot(); BW = bend_weights((.43, 0, -.9), (112, 4, 516), 34, "arm_l", "fore_l"); BWR = bend_weights((-.43, 0, -.9), (-112, 4, 516), 34, "arm_r", "fore_r")
 parts = [Part("robe", robe, "robe", robe_w, 1.0, sheet=60), Part("inner", inner, "robe", robe_w, .5), Part("hdrips", hdrips, "wax", robe_w, .8), Part("mantle", mantle, "robe", "body", 1.15, sheet=60, reach=42), Part("mdrips", mdrips, "wax", "body", .8), Part("goo", neckgoo(), "wax", "body", 1.0), Part("shell_l", shell_(1), "shell", "body", 1.1), Part("shell_r", shell_(-1), "shell", "body", 1.1),
-         Part("head", big(head()), "wax", "head", 1.0), Part("mouth", big(mouth), "wax", "head", 1.1), Part("throat", big(throat), "dark", "head", .7, noao=True), Part("eye_l", big(eyeball(1)), "dark", "head", .8, noao=True), Part("eye_r", big(eyeball(-1)), "dark", "head", .8, noao=True), Part("cap", big(cap()), "wax", "head", 1.0, reach=20),
+         Part("head", big(head()), "wax", "head", 1.0), Part("mouth", big(mouth), "wax", "maw", 1.1), Part("throat", big(throat), "dark", "maw", .7, noao=True), Part("eye_l", big(eyeball(1)), "dark", "head", .8, noao=True), Part("eye_r", big(eyeball(-1)), "dark", "head", .8, noao=True), Part("cap", big(cap()), "wax", "head", 1.0, reach=20),
          Part("sleeve_l", SL, "robe", BW, 1, sheet=50), Part("sleeve_r", mirrored(SL), "robe", BWR, 1, sheet=50), Part("hand_l", HA, "wax", "fore_l", 1.05), Part("hand_r", mirrored(HA), "wax", "fore_r", 1.05), Part("foot_l", FO, "wax", "leg_l", .9), Part("foot_r", mirrored(FO), "wax", "leg_r", .9)]
 GRN = [(112, 108, 92), (180, 182, 154), (228, 228, 204), (255, 252, 236)]; YEL = [(140, 100, 34), (208, 172, 84), (240, 216, 138), (255, 242, 192)]
 green = lambda t: wax(t, GRN, (206, 190, 130), (66, 58, 64), soft=.24)
@@ -143,4 +143,4 @@ def rich(f):      # the hall's strong teal light washes color out, so it goes in
     def g(t): c, *r = f(t); l = c @ np.array([.35, .5, .15]); return (np.clip(l[:, None] + (c - l[:, None]) * 1.28, 0, 255), *r)
     return g
 PAINT = {k: rich(v) for k, v in PAINT.items()}
-BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 4, 330)), ("head", 1, (0, 6, 690)), ("arm_l", 1, (70, 4, 612)), ("fore_l", 3, (112, 4, 516)), ("arm_r", 1, (-70, 4, 612)), ("fore_r", 5, (-112, 4, 516)), ("leg_l", 0, (68, 20, 190)), ("leg_r", 0, (-68, 20, 190)), ("hem_l", 1, (40, 4, 470)), ("hem_r", 1, (-40, 4, 470))]
+BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 4, 330)), ("head", 1, (0, 6, 690)), ("arm_l", 1, (70, 4, 612)), ("fore_l", 3, (112, 4, 516)), ("arm_r", 1, (-70, 4, 612)), ("fore_r", 5, (-112, 4, 516)), ("leg_l", 0, (68, 20, 190)), ("leg_r", 0, (-68, 20, 190)), ("hem_l", 1, (40, 4, 470)), ("hem_r", 1, (-40, 4, 470)), ("maw", 2, tuple(KO + (MO + [0, 0, 30] - KO) * K_))]      # the mouth opens on its own

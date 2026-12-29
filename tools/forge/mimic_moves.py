@@ -43,7 +43,7 @@ class Chest(Two):
         return s.fin(p, "lunge", t, (.02, .03 * c - .28 * f, .07 * hop), (-.02, .05 * c - .20 * f, .09 * hop), (18 * hop, 24 * hop), (8, -8))
     def die(s, t):
         """The lid claps shut, it totters, its legs go, and it melts down into a loose heap with the chest askew on it."""
-        cl = key(t, (0, -.6), (.10, 1.1), (.18, .8), (.30, 1.), (.66, 1.), (.78, -.55), (.88, .15), (1, -.12)); w = S(t * 30) * (1 - ease((t - .16) / .26)); k = key(t, (.24, 0.), (.62, 1.), e=lambda u: u ** 1.7 if u > 0 else 0); b = math.sin(math.pi * np.clip((t - .62) / .16, 0, 1)); g = key(t, (0, 0.), (.08, 1.), (.24, .3), (.4, 0.)); H_ = s.H
+        cl = key(t, (0, -.6), (.10, 1.1), (.18, .8), (.30, 1.), (.62, 1.), (.72, .72), (.80, 1.), (.88, .92), (.94, 1.), (1, 1.)); w = S(t * 30) * (1 - ease((t - .16) / .26)); k = key(t, (.24, 0.), (.62, 1.), e=lambda u: u ** 1.7 if u > 0 else 0); b = math.sin(math.pi * np.clip((t - .62) / .16, 0, 1)); g = key(t, (0, 0.), (.08, 1.), (.24, .3), (.4, 0.)); H_ = s.H
         p = {"root": (np.eye(3), np.array([.03 * k, .05 * g, -.175 * k + .015 * b]) * H_), "body": (R(-12 * g + 5 * k, 5 * w + 4 * k, 6 * w), np.array([0, 0, 0.]), (1 + .20 * k + .05 * b, 1 + .20 * k + .05 * b, 1 - .40 * k - .05 * b)), "coat": (R(0, -3 * k), np.array([0, 0, -.115 * k]) * H_, (1 + .42 * k + .08 * b, 1 + .36 * k + .08 * b, 1 - .52 * k)),
              "top": (R(6 * k, 20 * k, 30 * k), np.array([.02, .05, -.27]) * H_ * k, (1 + .15 * k, 1 + .15 * k, 1 - .1 * k))}
         s.mouth(p, cl); L = p["lid"]; J = p["jaw"]; Q = R(12 * k, 13 * k, 9 * k); sh = np.array([-.03, -.06, -.185]) * H_ * k; p["lid"] = (Q @ L, sh); p["jaw"] = (Q @ J, sh)

@@ -30,11 +30,11 @@ def clips(rig):
             b = t * 4; a = math.pi * b; side = math.tanh(2.0 * C(a)) / math.tanh(2.0); dip = snap(b, .30); p = s.base(z=-.035 * dip, x=-.015 * side, lean=-3 + 4 * dip, roll=9 * side, yaw=6 * side, sq=.05 * dip); p["head"] = R(-9 + 9 * dip, 4 * side, 5 * side)
             s.arm(p, "l", (.55 - .25 * side, .25, 1), (-.10 + .55 * side, .15, 1)); tl, tr = max(0, -C(a)), max(0, C(a)); s.feet(p, (.012, 0, .035 * tl ** 2), (-.012, 0, .035 * tr ** 2), (12 * tl, 12 * tr), (10, -10)); return s._x(p, "sway", t)
         def lunge(s, t):
-            """Heaves the staff up over his shoulder, hangs there, brings the burning end down on him."""
+            """Heaves the staff up over his shoulder, hangs there, swings the burning end round and down across him."""
             c = key(t, (0, 0.), (.42, 1.), (.54, 1.06), (.65, 0.)); f = key(t, (.54, 0.), (.66, 1.), (.84, 1.), (1, .80)); j = f * math.sin(t * 70) * (1 - ease((t - .66) / .2)) * 1.2
-            p = s.base(z=.015 * c - .075 * f, y=.07 * c - .15 * f, lean=-19 * c + 38 * f + j, yaw=14 * c - 10 * f, sq=-.05 * c + .05 * f); p["head"] = R(4 * c - 26 * f, 0, -12 * c + 8 * f)
+            p = s.base(z=.015 * c - .075 * f, y=.07 * c - .15 * f, lean=-19 * c + 30 * f + j, yaw=22 * c - 20 * f, sq=-.05 * c + .05 * f); p["head"] = R(4 * c - 32 * f, 0, -12 * c + 10 * f)
             s.arm(p, "l", slerp3(slerp3((.8, .3, -.6), (.65, .75, .55), c), (.95, .15, -.10), f), slerp3(slerp3((.4, .6, -.5), (.1, .8, 1), c), (.75, .5, -.2), f)); s.feet(p, (.02, -.14 * f + .03 * c, .06 * math.sin(math.pi * np.clip((t - .48) / .2, 0, 1))), (-.02, .06 * f + .04 * c, 0), (-10 * c, 18 * f))
-            r = p["root"][1]; hand(p, hold + r * .8 + [-10 * c + 70 * f, 150 * c - 150 * f, 250 * c - 60 * f], R(-46 * c + 74 * f, 4 * c + 8 * f, 0)); return p
+            r = p["root"][1]; hand(p, hold + r * .8 + [-10 * c + 30 * f, 150 * c - 190 * f, 250 * c - 150 * f], R(-46 * c + 30 * f, 4 * c + 94 * f, 0)); return p
         def die(s, t):
             """His strength goes: sags on the staff, slides down it, sits, then tips over sideways and the staff clatters the other way."""
             g = key(t, (0, 0.), (.10, 1.), (.26, 0.)); sit = key(t, (.10, 0.), (.46, 1.), e=lambda u: u ** 1.4 if u > 0 else 0); tip = key(t, (.52, 0.), (.80, 1.), e=lambda u: u ** 2 if u > 0 else 0); b = math.sin(math.pi * np.clip((t - .80) / .14, 0, 1)); b1 = math.sin(math.pi * np.clip((t - .46) / .10, 0, 1))

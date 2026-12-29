@@ -4,6 +4,7 @@ render_mode unshaded, cull_back, shadows_disabled;
 // Moves a whole crowd in one draw. Poses were baked by tools/sculpt, one row of the picture per frame, three texels per bone.
 // UV2: x = bone + 64 * second bone, y = share of the first.  INSTANCE_CUSTOM: x = frame, y = next frame, z = hit flash + 2 * status, w = blend
 #include "common.gdshaderinc"
+uniform vec3 crack_ = vec3(1.0, 0.50, 0.10);
 uniform sampler2D bones : filter_nearest, repeat_disable;
 uniform sampler2D skin : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D detail : hint_default_black, filter_linear_mipmap, repeat_disable;
@@ -129,7 +130,7 @@ void fragment() {
 		float line = d2 - d1;
 		o *= 1.0 - 0.75 * smoothstep(0.10 + 0.30 * worn, 0.0, line) * worn;      // burnt lips
 		float crack = smoothstep(0.03 + 0.17 * worn, 0.01, line) * smoothstep(0.0, 0.3, worn) * mix(0.0, 1.0, body);
-		o = mix(o, vec3(1.0, 0.50, 0.10) * (1.1 + 0.4 * beat_pulse()), crack);
+		o = mix(o, crack_ * (1.1 + 0.4 * beat_pulse()), crack);
 	}
 	float f = haze_amount(dist) * thin;
 	ALBEDO = mix(o, haze, f * (1.0 - own * 0.7));

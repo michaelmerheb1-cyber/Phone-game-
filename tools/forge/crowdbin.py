@@ -50,6 +50,24 @@ def poses(rig, clips, scale):
     return np.array(rows, "<f4"), meta
 
 
+def off_floor(M, meta, A, names, H, keep=.012):
+    """No hand, hem or key under the floor: a joint that takes its part below it is held up by as much, softly before and after."""
+    from scipy.ndimage import maximum_filter1d, gaussian_filter1d
+    co = np.round(A[:, 8]).astype(int); b0, b1, w = co % 64, co // 64, A[:, 9]; P = np.c_[A[:, :3], np.ones(len(A))]; said = []
+    parts = [(k, np.where(((b0 == k) & (w > .5)) | ((b1 == k) & (w <= .5)))[0]) for k in range(len(names))]
+    for c, at, F, loop, _ in meta:
+        if c in ("rise", "enter") or F < 6: continue
+        for turn in range(3):
+            up = np.zeros((F, len(names)), "f4")
+            for k, ix in parts:
+                if len(ix): ix = ix[::max(1, len(ix) // 400)]; y = (np.einsum("fnj,nj->fn", M[at:at + F][:, b0[ix], 1], P[ix]) * w[ix] + np.einsum("fnj,nj->fn", M[at:at + F][:, b1[ix], 1], P[ix]) * (1 - w[ix])); up[:, k] = np.maximum(0, -y.min(1) - keep * H)
+            if up.max() < .004 * H: break
+            if turn == 0 and up.max() > .03 * H: k = int(up.max(0).argmax()); said.append(f"{c}:{names[k]} {up.max() / H * 100:.0f}%")
+            md = "wrap" if loop else "nearest"; M[at:at + F, :, 1, 3] += gaussian_filter1d(maximum_filter1d(up, 5, axis=0, mode=md), 1.4, axis=0, mode=md)
+    if said: print("  held above the floor", *said)
+    return M
+
+
 def far_mesh(V, N, uv, T, tris, W):
     """Fewer triangles on the same picture."""
     P = np.ascontiguousarray(V.astype("f4")); t = np.ascontiguousarray(T.astype("u4").ravel()); o = np.zeros_like(t); at = np.ascontiguousarray(np.c_[N * 1.0, uv * 1.5].astype("f4"))
@@ -64,7 +82,7 @@ def write(path, name, m, rig, clips, far, extra):
     A = np.c_[m["V"] @ C.T * s, m["N"] @ C.T, m["uv"][:, 0], 1 - m["uv"][:, 1], b0 + 64 * b1, sh].astype("<f4"); T = m["T"]
     if "far" in m: g = m["far"]; q = g["src"]; Af = np.c_[g["V"] @ C.T * s, g["N"] @ C.T, g["uv"][:, 0], 1 - g["uv"][:, 1], (b0 + 64 * b1)[q], sh[q]].astype("<f4"); tf = g["T"]
     else: u, tf = far_mesh(m["V"], m["N"], m["uv"], T, far, None); Af = A[u]
-    M, meta = poses(rig, clips, s); top = float((m["V"][:, 2] * s).max())
+    M, meta = poses(rig, clips, s); top = float((m["V"][:, 2] * s).max()); M = off_floor(np.array(M), meta, A, rig.names, top)
     head = {"name": name, "bones": rig.names, "pivots": (rig.at @ C.T * s).tolist(), "clips": meta, "frames": len(M), "meshes": {}, "height": top, "deep": 0.0, "forge": 1, **extra}; blob = b""
     for k, v, t in (("near", A, T), ("far", Af, tf)):
         t = t[:, ::-1].astype("<i4"); head["meshes"][k] = [len(blob), len(v), len(blob) + v.nbytes, len(t) * 3]; blob += v.tobytes() + np.ascontiguousarray(t).tobytes()

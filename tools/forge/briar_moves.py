@@ -39,7 +39,7 @@ class Briar(Two):
         fl = key(t, (.10, 0.), (.32, 14.), (.46, -10.), (.62, 30.), (.72, 22.), (1, 26.)); p["head"] = R(fl, 20 * tip + 6 * b2, 0)
         for sd, g in (("l", 1), ("r", -1)): lp = tip if g > 0 else tip * .6; s.arm(p, sd, slerp3(slerp3((.85, .2, -.5), (.9, .35, .2), min(1, dn)), (.02, .85, .5) if g > 0 else (.55, .6, .5), tip), slerp3(slerp3((.4, .4, -.8), (.75, .45, -.2), min(1, dn)), (0, .7, .7) if g > 0 else (.1, .9, -.3), tip))
         for sd, g in (("l", 1), ("r", -1)):      # the legs give way sideways and stay under it
-            k = s.i["leg_" + sd]; L = R(0, -76 * g * dn, 24 * g * dn); at = np.array([g * (.107 + .15 * dn) * H, (-.03 - .10 * dn) * H, 140 * (1 - dn) + 48 * dn]); r = p["root"]; p["leg_" + sd] = (L, at - s.at[k] + s.at[0] - r[1] * 1)
+            k = s.i["leg_" + sd]; L = R(0, -76 * g * dn, 24 * g * dn); at = np.array([(g * (.107 + .03 * dn) + (.17 if g < 0 else .02) * tip) * H, (-.03 - .10 * dn) * H, 140 * (1 - dn) + 48 * dn]); r = p["root"]; p["leg_" + sd] = (L, at - s.at[k] + s.at[0] - r[1] * 1)
         G, T, _, _ = s.rig.solve(p); hd = s.i["head"]; import briar as B
         for i, a_ in enumerate(ANG):
             t0 = (.40, .50, .46, .60, .55)[i]; u = np.clip((t - t0) / .34, 0, 1); k = s.i[f"pet{i}"]; d = B.XF * math.cos(a_ * D2) + B.ZF * math.sin(a_ * D2); wilt = Ro.from_rotvec(np.cross(d, B.NF) * -D2 * (4 * dn + 6 * tip)).as_matrix(); P0 = T[hd] + G[hd] @ (s.at[k] - s.at[hd]); W0 = G[hd] @ wilt

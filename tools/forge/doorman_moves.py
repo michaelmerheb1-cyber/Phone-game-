@@ -37,7 +37,8 @@ def clips(rig):
             foot = np.array([0, DY, 92.]); ang = 6 * g - 88 * fl + 6 * th; W = R(ang, 0, 7 * math.sin(math.pi * min(1, t / .5)) * (1 - fl)); base = foot + np.array([.0, .10 * fl, -.100 * (1 - 0) * g * (1 - fl) + (.40 - 100 / HH) * fl + .012 * th]) * H; Dw = base + W @ (d0 - foot)
             Gb, Tb = G[ib], T[ib]; loc = Gb.T @ (Dw - Tb) - (d0 - s.at[ib]); p["door"] = (Gb.T @ W, loc)
             for sd, q in (("l", 1), ("r", -1)):
-                a = s.at[s.i["arm_" + sd]]; v0 = unit(hands[sd] - a); up = np.array([q * .75, -.55, .75]); lie = np.array([q * 1.0, .10 - .25 * tw, .45 + .30 * tw * q]); drop = ease((t - (.48 if q > 0 else .60)) / .14); flop = math.sin(math.pi * np.clip((t - (.62 if q > 0 else .74)) / .14, 0, 1)); lie = np.array([q * 1.0, -.55, .75]) * (1 - drop) + np.array([q * 1.0, .30 - .30 * flop, .02]) * drop; d = slerp3(slerp3(v0, up, g), lie, k); p["arm_" + sd] = align(v0, d)
+                a = s.at[s.i["arm_" + sd]]; v0 = unit(hands[sd] - a); up = np.array([q * .75, -.55, .75]); lie = np.array([q * 1.0, .10 - .25 * tw, .45 + .30 * tw * q]); drop = ease((t - (.48 if q > 0 else .60)) / .14); flop = math.sin(math.pi * np.clip((t - (.62 if q > 0 else .74)) / .14, 0, 1)); lie = np.array([q * 1.0, -.55, .75]) * (1 - drop) + np.array([q * .80, .42 - .38 * flop, -.62]) * drop      # the hands drop limp beside him
+                d = slerp3(slerp3(v0, up, g), lie, k); p["arm_" + sd] = align(v0, d)
             return p
     m = Door(rig, HH, stride=.60, foot=(92, 0, 0), hand=(.3, .9, -.3), lift=.075, lean=4, extra=grip, heavy=.35); m.arm = lambda *a, **k: None; m.armrest = lambda *a, **k: None; m.thick = .20
     c, x = m.all(1.8 / 1.8 * HH); c["die"] = (rig.bake(28, m.die, False, [], fps=24), 2); c["lunge"] = (rig.bake(20, m.lunge, False, [], fps=22), 2); x["deep"] = .28; return c, x

@@ -12,9 +12,9 @@ class Sprout(Two):
         if n == "walk": a = TAU * t; p["arm_l"] = p["arm_l"] @ R(0, -10 * S(2 * a), 0); p["arm_r"] = p["arm_r"] @ R(0, 10 * S(2 * a), 0)
         return p
     def lunge(s, t):
-        """Winds its leaves right round behind it, crouches, then headbutts with the point of the bud while both leaves clap shut."""
+        """Winds its leaves right round behind it, crouches, then its whole face comes at you, the point of the bud whipping over, while both leaves clap shut."""
         c = key(t, (0, 0.), (.42, 1.), (.52, 1.08), (.64, 0.)); f = key(t, (.50, 0.), (.66, 1.), (.82, .95), (1, .85)); q = np.clip((t - .48) / .20, 0, 1); hop = math.sin(math.pi * q)
-        p = s.base(z=-.095 * c + .045 * hop - .02 * f, y=.07 * c - .24 * f, lean=-24 * c + 42 * f, sq=.20 * c - .14 * hop + .06 * f); p["head"] = R(-24 * c + 30 * f); p["tip"] = R(-22 * c + 26 * f)
+        p = s.base(z=-.095 * c + .045 * hop - .02 * f, y=.07 * c - .24 * f, lean=-24 * c + 24 * f, sq=.20 * c - .14 * hop + .06 * f); p["head"] = (R(-24 * c - 20 * f), np.array([0, -.03 * f * s.H, 0]), (1 + .16 * f, 1 + .16 * f, 1 + .10 * f)); p["tip"] = R(-30 * c + 44 * f)
         for sd in "lr": s.arm(p, sd, slerp3(slerp3((.95, .1, -.2), (.70, -.85, .55), c), (.45, 1.0, .25), f), slerp3(slerp3((.95, .1, -.3), (.45, -.8, .9), c), (-.30, 1.0, .15), f))
         s.feet(p, (.01, -.17 * f + .03 * c, .10 * hop), (-.01, .05 * f + .03 * c, .05 * hop), (-10 * hop, 30 * f)); return p
     def die(s, t):
