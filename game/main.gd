@@ -189,6 +189,7 @@ func _start() -> void:
 	screens.close()
 	hud.say("", DB.hall[sim.hall_id].name + ". Every kill lights the hall", 2.6)
 	hud.lesson = 0 if save.runs <= 2 else 9
+	hud.coach = save.runs <= 5
 	_buttons()
 
 
@@ -246,7 +247,7 @@ func _process(dt: float) -> void:
 	hud.hero_px = view.cam.unproject_position(Vector3(sim.x, 2.7, 0.0))
 	sim.events.clear()
 	hud.tick(dt)
-	var g := sim.gates.filter(func(q): return not q.used and q.kind != "surge" and q.z > -44.0 and q.z < -3.0)
+	var g := sim.gates.filter(func(q): return not q.used and q.kind != "surge" and q.z > -36.0 and q.z < -3.0)
 	die_b.visible = state == "play" and sim.dice > 0 and not g.is_empty()
 	die_b.text = "Reroll (%d)" % sim.dice
 	if state == "play": _between()
@@ -255,7 +256,7 @@ func _process(dt: float) -> void:
 ## The music fills up as the hall lights up and the boss gets angry.
 func _loud() -> float:
 	if state == "title": return 1.0
-	if sim.boss >= 0: return 1.0 - sim.mhp[sim.boss] / maxf(1.0, sim.mmax[sim.boss]) * 0.85
+	if sim.boss >= 0: return maxf(0.32, 1.0 - sim.mhp[sim.boss] / maxf(1.0, sim.mmax[sim.boss]) * 0.85)
 	if sim.flare_on > 0.0: return 1.0 if sim.t > sim.length * 0.6 else 0.69      # the last voices are kept for the end
 	return clampf(sim.light * 0.70 + minf(1.0, sim.t / 45.0) * 0.22 + sim.t / sim.length * 0.18, 0.0, 1.0)
 

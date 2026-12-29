@@ -89,7 +89,7 @@ func play(k: String, amount := 1.0) -> void:
 	if not _def.has(k): return
 	var pitch := 1.0
 	if k == "lamp": pitch = [1.0, 1.125, 1.333, 1.5, 1.778, 2.0][int(amount) % 6]
-	if k == "bell_perfect" and _js: _js.duck()
+	if k in ["bell_perfect", "bell"] and _js: _js.duck()
 	_one(k, minf(5.0, log(maxf(1.0, amount)) * 2.0) if k != "lamp" else 0.0, pitch)
 
 
@@ -136,7 +136,9 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 		# a layer that plays stays until things get clearly quieter, so it never flickers
 		var had: bool = _want.get(i, -60.0) > -59.0
 		var want: float = l.db if level >= l.from - (0.08 if had else 0.0) else -60.0
-		if l.has("turn") and int(floorf((beat + 0.35) / _music.beats)) % 2 != int(l.turn): want = -60.0
+		if l.has("plays"):      # which of the eight 16 s parts it is heard in
+			if l.plays[int(floorf((beat + 0.35) / 32.0)) % 8] == "0": want = -60.0
+		elif l.has("turn") and int(floorf((beat + 0.35) / _music.beats)) % 2 != int(l.turn): want = -60.0
 		if quiet: want = l.db - 12.0 if i <= 1 else -60.0
 		if _js:
 			if _want.get(i) != want:

@@ -59,6 +59,7 @@ void fragment() {
 	vec3 c = paint.rgb;
 	c = mix(c, v_tint.rgb * (0.3 + 1.5 * dot(c, vec3(0.5, 0.4, 0.1))), v_tint.a * (1.0 - own * 0.8));
 	c = mix(c, c * c * 1.7, deep);
+	c *= mix(vec3(0.74, 0.66, 0.70), vec3(1.0), max(max(own, hero), smoothstep(0.1, 0.4, calm)));      // coal, not clay
 	vec3 n = normalize(v_n);
 	vec3 to = bent(v_w) - CAMERA_POSITION_WORLD;
 	float dist = length(to);

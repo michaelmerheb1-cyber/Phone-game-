@@ -477,7 +477,7 @@ func draw(dt: float, beats: float) -> void:
 	var was := scroll
 	scroll = 1000.0 + sim.dist
 	if absf(scroll - was) > 3.0: scroll = 1000.0 + sim.dist
-	lit = lerpf(lit, smoothstep(0.06, 1.0, sim.light), minf(1.0, dt * (2.5 if sim.gust_t <= 0.0 else 9.0)))      # a third of the light still looks like night
+	lit = lerpf(lit, smoothstep(0.06, 1.0, sim.light) if sim.flare_on <= 0.0 else 1.0, minf(1.0, dt * (2.5 if sim.gust_t <= 0.0 else 9.0)))      # a third of the light still looks like night
 	party = move_toward(party, 1.0 if sim.flare_on > 0.0 or sim.phase == "won" else 0.0, dt * 3.0)
 	_bend(dt)
 	var g := RenderingServer
@@ -939,7 +939,10 @@ func _draw_boss(dt: float) -> void:
 			var f := land_ * (1.0 - clampf(left / 1.2, 0.0, 1.0)) if left > 0.0 else land_ + (1.0 - land_) * (1.0 - clampf(sim.mt[i] / 0.35, 0.0, 1.0))
 			boss.pose("roar" if sim.boss_move == "crowd" else ("pour" if sim.boss_move == "pour2" else "slam"), f, at)
 			if q < 0.0: pass
-		else: boss.pose("dance", beat * 0.25, at)
+		else:      # he stomps with the music and leans at you
+			at.origin.z += 0.7 * pow(absf(sin(beat * PI * 0.25)), 3.0)
+			at.origin.y += 0.16 * absf(sin(beat * PI * 0.5))
+			boss.pose("dance", beat * 0.25, at)
 	elif sim.phase in ["walk", "rush"] and sim.length - sim.t < 3.2:
 		# three tolls and a growing shadow, then it drops out of the dark
 		var left := sim.length - sim.t
@@ -948,12 +951,12 @@ func _draw_boss(dt: float) -> void:
 			shake = minf(1.0, shake + 0.4)
 			heard.emit("toll", 1.0)
 			ring(Vector3(0, 0.2, -16.0), 6.0 + 3.0 * (3 - _toll), 3, 0.8)
-		boss.visible = left < 0.55
-		if boss.visible: boss.pose("roar", 0.2, Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(0, left * 40.0, -20.0)))
+		boss.visible = left < 0.9
+		if boss.visible: boss.pose("roar", 0.2, Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(0, left * 28.0, -20.0)))
 	elif _boss_t >= 0.0:
 		_boss_t += dt
-		boss.pose("die", _boss_t / 1.5, Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(_boss_x, -maxf(0.0, _boss_t - 1.5) * 6.0, -15.0)))
-		if int(_boss_t * 12.0) != int((_boss_t - dt) * 12.0) and _boss_t < 1.8:
+		boss.pose("die", minf(1.0, _boss_t / 2.4), Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(_boss_x, -maxf(0.0, _boss_t - 2.4) * 5.0, -15.0)))
+		if int(_boss_t * 12.0) != int((_boss_t - dt) * 12.0) and _boss_t < 2.7:
 			var p := Vector3(_boss_x + randf_range(-1.8, 1.8), randf_range(0.6, 5.0), -13.8)
 			burst(p, 2.6, randi() % 2)
 			for q in 5: bits.add(Vector3(clock, randf_range(0.16, 0.30), 3), Vector3(randf_range(-5.0, 5.0), randf_range(5.0, 10.0), randf_range(1.0, 9.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), p)      # it was full of gold
@@ -988,7 +991,7 @@ func _draw_things(_dt: float) -> void:
 		n.position = Vector3(0, up, g.z)
 		for t in n.get_meta("words"):
 			t.position = Vector3(t.get_meta("x") + at.x, t.get_meta("y") + at.y - up, 0.3)
-			var seen_ := smoothstep(-54.0, -48.0, g.z) if t.font_size > 78 else smoothstep(-36.0, -30.0, g.z) if t.font_size > 60 else smoothstep(-25.0, -21.0, g.z)      # only once it can be read
+			var seen_ := smoothstep(-54.0, -48.0, g.z) if t.font_size > 100 else smoothstep(-36.0, -30.0, g.z) if t.font_size > 60 else smoothstep(-25.0, -21.0, g.z)      # only once it can be read
 			seen_ *= 1.0 - smoothstep(-15.0, -12.8, g.z)
 			if not speaks and t.font_size < 120: seen_ = 0.0      # the one after it keeps quiet until this one is passed
 			t.modulate.a = seen_
@@ -1178,7 +1181,7 @@ func _plain() -> ShaderMaterial:
 
 
 static func gate_info(kind: String, o) -> Dictionary:      # title: the banner and the card, text: one short line, sign: big on the cloth
-	if kind == "surge" and o.has("do"): return {"sign": "All lamps" if o.do == "blaze" else "5 bells", "title": "Light all lamps" if o.do == "blaze" else "Five bells", "text": "the hall burns for %d seconds" % int(o.s) if o.do == "blaze" else "five free bells, one each beat", "color": Color("#d07a18") if o.do == "blaze" else Color("#1f8f8a")}
+	if kind == "surge" and o.has("do"): return {"sign": "Lamps" if o.do == "blaze" else "5 bells", "title": "Light all lamps" if o.do == "blaze" else "Five bells", "text": "the hall burns for %d seconds" % int(o.s) if o.do == "blaze" else "five free bells, one each beat", "color": Color("#d07a18") if o.do == "blaze" else Color("#1f8f8a")}
 	if kind == "surge": return {"title": "x%d" % int(o.m), "text": "gun power for %s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), "color": Color("#5a3fd0")}
 	if kind == "gem": return {"sign": DB.gem[o].sign, "title": DB.gem[o].name, "text": DB.gem[o].get("but", ""), "color": Color(DB.gem[o].color).lerp(Color("#3a2030"), 0.25)}
 	var r: Dictionary = DB.rune[o]

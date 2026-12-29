@@ -255,7 +255,7 @@ func keepers(save: Dictionary, own: Array) -> void:
 		var rank := int(save.ranks.get(k.id, 0))
 		var p := _row(k.name, k.text, "Chosen" if save.keeper == k.id else "", -1.0, save.keeper == k.id, "res://textures/keeper-%s.jpg" % k.id)
 		var all_ := ["Learn: " + k.learn, "Then: start with %s" % DB.gem[k.gift].name, "Then: start with %s" % DB.rune[k.rune].name]
-		if rank < 2: p.get_child(0).add_child(Kit.label("Later: %s" % " and ".join(all_.slice(rank + 1).map(func(q): return q.trim_prefix("Then: "))), 15, Color(Kit.SOFT, 0.75), false, false))
+		if rank < 2: p.get_child(0).add_child(Kit.label("Later: starts with %s" % " and ".join(all_.slice(rank + 1).map(func(q): return q.trim_prefix("Then: start with "))), 16, Color("#f0cfa8"), false, false))
 		var next: String = ["Learn: " + k.learn, "Learn: start with %s" % DB.gem[k.gift].name, "Learn: start with %s" % DB.rune[k.rune].name, "Knows everything"][rank]
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
@@ -369,7 +369,7 @@ func _build() -> Control:
 		var names: Array = []
 		for id in sim.items: names.append(DB.item[id].name + (" x%d" % sim.items[id] if sim.items[id] > 1 else ""))
 		v.add_child(Kit.label("Items: " + ", ".join(names), 15, Kit.SOFT))
-	v.add_child(Kit.label("Damage %s    Shots a second %s    Weight slows the gun %d%%" % [DB.short(sim.S.damage), str(snappedf(sim.S.firerate, 0.1)), int(100.0 - 10000.0 / (100.0 + sim.S.weight_now * 0.62))], 15, Kit.SOFT))
+	v.add_child(Kit.label("Damage %s   %s shots a second%s" % [DB.short(sim.S.damage), str(snappedf(sim.S.firerate, 0.1)), "" if sim.S.weight_now < 3.0 else "   %d%% heavy" % int(100.0 - 10000.0 / (100.0 + sim.S.weight_now * 0.62))], 16, Kit.SOFT))
 	return v
 
 
@@ -467,7 +467,7 @@ func door() -> void:
 func dead(new_best: bool, gain: int, fresh: Array, save: Dictionary) -> void:
 	var c := _sheet("dead", 0.92)
 	c.add_child(Kit.label("The light went out", 38, Kit.INK, true))
-	c.add_child(Kit.label("Hall %d, %s. %s kills.%s" % [sim.hall_no, "%d%% of the way" % int(minf(1.0, sim.t / sim.length) * 100) if sim.boss < 0 else "%s had %d%% left" % [sim.boss_def.name, ceili(sim.mhp[sim.boss] / sim.mmax[sim.boss] * 100.0)], DB.short(sim.kills), " Your best yet!" if new_best else ""], 19, Kit.SOFT))
+	c.add_child(Kit.label("Hall %d, %s. %s kills.%s" % [sim.hall_no, "%d%% of the way" % int(minf(1.0, sim.t / sim.length) * 100) if sim.boss < 0 else "%s had %d%% left" % [sim.boss_def.name, ceili(sim.mhp[sim.boss] / sim.mmax[sim.boss] * 100.0)], DB.short(sim.kills), " New best!" if new_best else ""], 19, Kit.SOFT))
 	c.add_child(Kit.label("+%d embers for the tower" % gain, 28, Kit.GOLD, true))
 	if int(save.floors) < DB.tower.size():       # what the next floor brings, and how close it is
 		var f: Dictionary = DB.tower[int(save.floors)]
@@ -477,7 +477,8 @@ func dead(new_best: bool, gain: int, fresh: Array, save: Dictionary) -> void:
 	var more := _build()      # what the run was made of waits behind a tap
 	more.visible = false
 	var peek := Kit.button("What I carried", func(): more.visible = not more.visible, false, 18)
-	peek.custom_minimum_size.y = 46
+	peek.custom_minimum_size.y = 40
+	peek.flat = true
 	c.add_child(peek)
 	c.add_child(more)
 	if not sim.revived:

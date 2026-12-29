@@ -20,6 +20,7 @@ const PLATE := preload("res://textures/15-plate.png")
 var fps_text := ""
 var beat := 0.0
 var hero_px := Vector2.ZERO
+var coach := true          ## the first runs also say which rune fits what comes next
 var lesson := 9            ## which hint comes next, 9 = none
 var _ring_word := ""
 var _ring_t := 0.0
@@ -99,7 +100,8 @@ func _bar(r: Rect2, q: float, c: Color, back := Color("#1d0d0bdd")) -> void:
 	draw_style_box(Kit.box(back, Kit.BRONZE, int(r.size.y * 0.5), 2, 0), r)
 	var i := r.grow(-3)
 	i.size.x *= clampf(q, 0.0, 1.0)
-	if i.size.x > i.size.y: draw_style_box(Kit.box(c, Color.TRANSPARENT, int(i.size.y * 0.5), 0, 0), i)
+	if q > 0.0: i.size.x = maxf(i.size.x, i.size.y)      # the last drop still shows
+	if q > 0.0: draw_style_box(Kit.box(c, Color.TRANSPARENT, int(i.size.y * 0.5), 0, 0), i)
 
 
 func _draw() -> void:
@@ -174,7 +176,7 @@ func _draw() -> void:
 	else:
 		var f := fposmod(beat, 1.0)
 		draw_arc(b, 43, 0, TAU, 48, Color("#fff6c8") if on_beat else Color("#d89a3a"), 7 if on_beat else 4, true)
-		draw_arc(b, 43.0 + 44.0 * (1.0 - f), 0, TAU, 48, Color(1.0, 0.89, 0.48, 0.25 + 0.75 * f), 4, true)
+		draw_arc(b, 43.0 + 30.0 * (1.0 - f), 0, TAU, 48, Color(1.0, 0.89, 0.48, 0.25 + 0.75 * f), 4, true)
 	var k := 1.0 + (0.14 * exp(-5.0 * fposmod(beat, 1.0)) if sim.bell >= 1.0 else 0.0)
 	_bell(b + Vector2(0, 2), 21.0 * k, Color("#3a160c"))
 	_bell(b, 20.0 * k, Color("#ffe39a") if sim.bell >= 1.0 else Color("#a88058"))
@@ -194,8 +196,8 @@ func _draw() -> void:
 			if not e.is_empty(): under = "Becomes %s" % e.name
 			elif g.has("next"):
 				var what: String = {"big": "big ones", "swarm": "a swarm", "doors": "shield doors"}[g.next]
-				under = ("Next: %s. This fits" if o in Sim.GOOD[g.next] else "Next: %s") % what
-				if o in Sim.GOOD[g.next]: ucol = Color("#b9ff9a")
+				under = ("Next: %s. This fits" if coach and o in Sim.GOOD[g.next] else "Next: %s") % what
+				if coach and o in Sim.GOOD[g.next]: ucol = Color("#b9ff9a")
 			elif heavy >= 18.0:
 				under = "Heavy: gun %d%% slower" % int(roundf(100.0 - 100.0 * (100.0 + sim.S.weight_now * 0.62) / (100.0 + (sim.S.weight_now + heavy) * 0.62)))
 				ucol = Color("#ff9d8a")

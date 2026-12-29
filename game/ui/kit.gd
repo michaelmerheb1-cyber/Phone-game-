@@ -3,7 +3,7 @@ class_name Kit
 const TITLE: Font = preload("res://fonts/lilita-one.woff2")
 const TEXT: Font = preload("res://fonts/baloo-2-bold.woff2")
 const INK := Color("#fff0d8")
-const SOFT := Color("#d9b48c")
+const SOFT := Color("#e8caa6")
 const GOLD := Color("#ffc53d")
 const BRONZE := Color("#b0743a")
 const DARK := Color("#1d0d0b")

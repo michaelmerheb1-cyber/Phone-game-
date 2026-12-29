@@ -1247,7 +1247,7 @@ func step(dt: float) -> void:
 	if phase == "won":
 		won_t += dt
 		_hero(dt)
-		if won_t > 2.4: phase = "spare" if hall_id != "belfry" else "keep"
+		if won_t > 3.3: phase = "spare" if hall_id != "belfry" else "keep"
 		return
 	t += dt
 	if phase != "boss": dist += WALK * dt
