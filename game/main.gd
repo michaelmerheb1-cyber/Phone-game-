@@ -14,6 +14,8 @@ var layer := CanvasLayer.new()
 var bell_b := Button.new()
 var die_b := Button.new()
 var pause_b := Button.new()
+var exile_b := Button.new()
+var _exiled_in := 0           ## the hall after which he was last asked
 var state := "title"            ## title, play, pause, menu, test
 var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0, "marks": {}, "found": [], "ranks": {}, "light": false}
 var tower := Tower.new()
@@ -42,7 +44,7 @@ func _ready() -> void:
 		audio.play("hey"))
 	add_child(layer)
 	layer.add_child(hud)
-	for b in [[bell_b, _on_bell], [die_b, _on_die], [pause_b, _on_pause]]:
+	for b in [[bell_b, _on_bell], [die_b, _on_die], [pause_b, _on_pause], [exile_b, _on_exile]]:
 		var q: Button = b[0]
 		q.flat = true
 		q.focus_mode = Control.FOCUS_NONE
@@ -53,6 +55,12 @@ func _ready() -> void:
 	pause_b.add_theme_font_override("font", Kit.TITLE)
 	pause_b.add_theme_font_size_override("font_size", 22)
 	for st in ["normal", "hover", "pressed"]: pause_b.add_theme_stylebox_override(st, Kit.box(Color("#1d0d0bcc"), Kit.BRONZE, 12, 2, 2))
+	exile_b.flat = false
+	exile_b.visible = false
+	exile_b.add_theme_font_override("font", Kit.TITLE)
+	exile_b.add_theme_font_size_override("font_size", 19)
+	for st in ["normal", "hover", "pressed", "disabled"]: exile_b.add_theme_stylebox_override(st, Kit.box(Color("#5a1a16"), Color("#ff8a70"), 14, 2, 2))
+	for st in ["font_color", "font_hover_color", "font_pressed_color"]: exile_b.add_theme_color_override(st, Color("#ffe6d8"))
 	die_b.flat = false
 	die_b.visible = false
 	die_b.add_theme_font_override("font", Kit.TITLE)
@@ -132,6 +140,8 @@ func _fit() -> void:
 	bell_b.size = Vector2(100, 100)
 	die_b.position = Vector2(12, s.y - 66 - low)
 	die_b.size = Vector2(118, 46)
+	exile_b.position = Vector2(138, s.y - 66 - low)
+	exile_b.size = Vector2(118, 46)
 	pause_b.position = Vector2(s.x - 56, top)
 	pause_b.size = Vector2(48, 48)
 
@@ -181,6 +191,7 @@ func _start() -> void:
 	if rank >= 2: sim.add_gem(DB.keeper[save.keeper].gift)
 	if rank >= 3: sim.add_rune(DB.keeper[save.keeper].rune)
 	sim.auto_bell = save.auto
+	_exiled_in = 0
 	bot_plays = false
 	save.runs = int(save.runs) + 1
 	view.home(null)
@@ -228,7 +239,7 @@ func _process(dt: float) -> void:
 			if state == "test": _test_step()
 	if state in ["play", "pause", "test"]:
 		audio.cue({"rush": "rush", "boss": "boss", "won": "boss"}.get(sim.phase, "hall" if sim.hall_id == "crypt" else "hall_" + sim.hall_id))
-		if sim.phase == "walk" and sim.dist > 180.0: audio.soon("rush")
+		if sim.phase == "walk" and sim.dist > 220.0: audio.soon("rush")
 		if sim.dist > Sim.STRETCH: audio.soon("boss")
 	audio.tick(dt, _loud(), state in ["pause", "menu"])
 	view.draw(dt if running or state == "title" else 0.0, audio.beat)
@@ -251,6 +262,8 @@ func _process(dt: float) -> void:
 	var g := sim.gates.filter(func(q): return not q.used and q.kind != "surge" and q.z > -36.0 and q.z < -3.0)
 	die_b.visible = state == "play" and sim.dice > 0 and not g.is_empty()
 	die_b.text = "Reroll (%d)" % sim.dice
+	exile_b.visible = state == "play" and sim.exiles > 0 and g.any(func(q): return q.kind == "rune")
+	exile_b.text = "Exile (%d)" % sim.exiles
 	if state == "play": _between()
 
 
@@ -268,7 +281,12 @@ func _between() -> void:
 	match sim.phase:
 		"spare": screens.spare()
 		"keep": screens.keep()
-		"shop": screens.shop()
+		"shop":
+			if _exiled_in != sim.hall_no and sim.exiles > 0:
+				_exiled_in = sim.hall_no
+				_from = "shop"
+				screens.runes("shop")
+			else: screens.shop()
 		"door": screens.door()
 		"dead":
 			var best := sim.hall_no > int(save.best)
@@ -359,6 +377,21 @@ func _picked(what: String, id: String) -> void:
 		"resume":
 			state = "play"
 			screens.close()
+		"runes": screens.runes(id)
+		"runes_done":
+			if id == "shop": screens.shop()
+			elif id == "play":
+				state = "play"
+				screens.close()
+			else: screens.pause(save.auto, save.sound, save.light)
+		"favor":
+			sim.favor(id)
+			screens.runes(_runes_from())
+		"exile":
+			var on_banner := sim.gates.any(func(q): return q.kind == "rune" and not q.used and id in [q.l, q.r])
+			if sim.exile(id):
+				audio.play("break", 1.0)
+				screens.runes(_runes_from(), "%s is gone%s" % [DB.rune[id].name, ". The banner shows another one now" if on_banner else " for this run"])
 		"auto":
 			save.auto = not save.auto
 			sim.auto_bell = save.auto
@@ -429,7 +462,21 @@ func _on_die() -> void:
 	if state == "play": sim.reroll()
 
 
+var _from := "pause"
+func _runes_from() -> String:
+	return _from
+
+
+## The hall stands still while he decides.
+func _on_exile() -> void:
+	if state != "play": return
+	_on_pause()
+	_from = "play"
+	screens.runes("play")
+
+
 func _on_pause() -> void:
+	_from = "pause"
 	if state != "play": return
 	state = "pause"
 	screens.pause(save.auto, save.sound, save.light)
@@ -447,17 +494,21 @@ func _input(e: InputEvent) -> void:
 		if e.pressed: _down[e.index] = [e.position, Time.get_ticks_msec(), false]
 		elif _down.has(e.index):       # a short tap anywhere rings the bell too
 			var d: Array = _down[e.index]
-			if Time.get_ticks_msec() - d[1] < 190 and e.position.distance_to(d[0]) < 14.0 and e.position.y > 170.0 and not bell_b.get_global_rect().has_point(e.position) and not (die_b.visible and die_b.get_global_rect().has_point(e.position)): _ring()
+			if Time.get_ticks_msec() - d[1] < 190 and e.position.distance_to(d[0]) < 14.0 and e.position.y > 170.0 and not bell_b.get_global_rect().has_point(e.position) and not _on_button(e.position): _ring()
 			_down.erase(e.index)
-		if e.pressed and drag < 0 and e.position.y > 170.0 and not bell_b.get_global_rect().has_point(e.position) and not (die_b.visible and die_b.get_global_rect().has_point(e.position)): drag = e.index
+		if e.pressed and drag < 0 and e.position.y > 170.0 and not bell_b.get_global_rect().has_point(e.position) and not _on_button(e.position): drag = e.index
 		elif not e.pressed and e.index == drag: drag = -1
 	elif e is InputEventScreenDrag and e.index == drag:
 		var w: float = minf(get_viewport().get_visible_rect().size.x, 460.0)
-		sim.tx = clampf(sim.tx + e.relative.x * Sim.HALF * 2.0 / (w * 0.62), -Sim.HALF, Sim.HALF)
+		sim.tx = clampf(sim.tx + e.relative.x * Sim.HALF * 2.0 / (w * 0.62), Sim.LEFT, Sim.HALF)
 	elif e is InputEventKey:
 		if e.pressed and not e.echo and e.keycode == KEY_SPACE: _ring()
-		elif e.keycode in [KEY_LEFT, KEY_A]: sim.tx = -Sim.HALF if e.pressed else sim.x
+		elif e.keycode in [KEY_LEFT, KEY_A]: sim.tx = Sim.LEFT if e.pressed else sim.x
 		elif e.keycode in [KEY_RIGHT, KEY_D]: sim.tx = Sim.HALF if e.pressed else sim.x
+
+
+func _on_button(p: Vector2) -> bool:
+	return die_b.visible and die_b.get_global_rect().has_point(p) or exile_b.visible and exile_b.get_global_rect().has_point(p)
 
 
 func _heard(what: String, amount: float) -> void:
@@ -466,13 +517,17 @@ func _heard(what: String, amount: float) -> void:
 	match what:
 		"rune":
 			for e in sim.events:
-				if e[0] == "rune" and not sim.events.any(func(q): return q[0] in ["evolve", "fits"]): hud.tell(DB.rune[e[4]].name + (" x%d" % sim.runes[e[4]] if sim.runes[e[4]] > 1 else ""), [DB.rune[e[4]], HallView.rune_color(e[4])])
-		"fits":
+				if e[0] == "rune" and not sim.events.any(func(q): return q[0] in ["evolve"]): hud.tell(DB.rune[e[4]].name + (" x%d" % sim.runes[e[4]] if sim.runes[e[4]] > 1 else ""), [DB.rune[e[4]], HallView.rune_color(e[4])])
+		"gift":
+			audio.play("seal")
+			audio.play("gem")
 			for e in sim.events:
-				if e[0] == "rune" and not sim.events.any(func(q): return q[0] == "evolve"): hud.tell("%s fits! Gun +%d%%" % [DB.rune[e[4]].name, roundi(Sim.GROW * 100.0 - 100.0)], [DB.rune[e[4]], HallView.rune_color(e[4])])
+				if e[0] == "gift": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.25), 25)
+		"pain":
+			hud.rise("-%d" % int(amount), Color("#ff5a48"), 27)
 		"gem":
 			for e in sim.events:
-				if e[0] == "gem": hud.tell(DB.gem[e[4]].name)
+				if e[0] == "gem": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.25), 28)
 		"boon":
 			for e in sim.events:
 				if e[0] == "boon": hud.tell(e[4])
@@ -497,8 +552,8 @@ func _heard(what: String, amount: float) -> void:
 		"flare": hud.shout("Ablaze!")
 		"rush":
 			if sim.dist < Sim.STRETCH: hud.say("Rush!", "Gold is doubled")
-		"captain": hud.say(sim.captain().name, "It blocks the way")
-		"captain_down": hud.say("Down it goes!", "+1 reroll, a seal and three gems", 2.2)
+		"captain": hud.say(sim.captain().name, "", 1.5)
+		"captain_down": hud.say("Down it goes!", "+1 reroll, a seal, three gems", 1.6)
 		"stretch":
 			hud.omen_t = 1.9
 			hud.say("%d m to the boss" % int(roundf(sim.to_boss() / 10.0) * 10.0), "They throw everything at you")

@@ -57,7 +57,7 @@ void fragment() {
 	vec4 paint = texture(skin, UV);
 	float own = 1.0 - paint.a;
 	vec3 c = paint.rgb;
-	c = mix(c, v_tint.rgb * (0.3 + 1.5 * dot(c, vec3(0.5, 0.4, 0.1))), v_tint.a * (1.0 - own * 0.8));
+	c = mix(c, v_tint.rgb * (0.14 + 2.1 * dot(c, vec3(0.5, 0.4, 0.1))), v_tint.a * (1.0 - own * 0.8));
 	c = mix(c, c * c * 1.7, deep);
 	c *= mix(vec3(0.92, 0.84, 0.90), vec3(1.0), max(max(own, hero), smoothstep(0.1, 0.4, calm)));      // coal, not clay
 	vec3 n = normalize(v_n);

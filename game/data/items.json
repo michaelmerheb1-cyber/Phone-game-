@@ -25,7 +25,7 @@
   {"id": "ember", "name": "Last Ember", "shop": "coal", "text": "+50% damage under half health", "mods": {"low_dmg": 0.5}, "price": 650, "sheet": "39-item-icons-2", "cell": 11},
   {"id": "purse", "name": "Fat Purse", "shop": "money", "text": "+40% gold", "mods": {"gold": 0.4}, "price": 500, "sheet": "40-item-icons-3", "cell": 0},
   {"id": "rich_armor", "name": "Rich Armor", "shop": "money", "text": "+8 armor per 500 gold", "mods": {"rich_armor": 8}, "price": 700, "sheet": "40-item-icons-3", "cell": 1},
-  {"id": "rich_rounds", "name": "Rich Rounds", "shop": "money", "text": "+3 damage per 500 gold", "mods": {"rich_dmg": 3}, "price": 700, "sheet": "40-item-icons-3", "cell": 2},
+  {"id": "rich_rounds", "name": "Rich Rounds", "shop": "money", "text": "+2 damage per 500 gold", "mods": {"rich_dmg": 2}, "price": 700, "sheet": "40-item-icons-3", "cell": 2},
   {"id": "rich_crank", "name": "Rich Crank", "shop": "money", "text": "+5% fire rate per 500 gold", "mods": {"rich_rate": 0.05}, "price": 700, "sheet": "40-item-icons-3", "cell": 3},
   {"id": "rich_blood", "name": "Rich Blood", "shop": "money", "text": "+4 healing per 500 gold", "mods": {"rich_regen": 4}, "price": 700, "sheet": "40-item-icons-3", "cell": 4},
   {"id": "loan", "name": "Loan", "shop": "money", "text": "800 gold now, 15% less later", "mods": {"gold": -0.15, "gold_now": 800}, "price": 0, "sheet": "40-item-icons-3", "cell": 5},

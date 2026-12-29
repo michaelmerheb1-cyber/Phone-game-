@@ -10,24 +10,28 @@ const MAX_M := 380         ## most monsters at once
 const MAX_S := 380         ## most shots at once
 const ROW := 1.15           ## space between rows of a wave
 const COL := 0.8
-const WALK := 4.2          ## how fast the hall moves past
-static var REACH := -13.5       ## shots burn out here, so there is always a wall of them still coming
-const BASE_RATE := 7.0
+const WALK := 3.6          ## how fast the hall moves past
+static var REACH := -28.0       ## shots burn out here
+static var BASE_RATE := 4.0       ## shots a second with nothing picked up: slow, one at a time
+static var BASE_DMG := 10.0
+const BODY := -0.32        ## his body stands left of the line he shoots along: the gun is on his right
+const LEFT := -2.8         ## furthest left the line of fire goes
 static var SHOT_SPEED := 33.0
 const BPM := 120.0
 const PIECE := 8.0         ## the hall is laid in pieces this long
-const BOSS_K := 75         ## the piece where the boss waits: 600 m from the door
-const RUSH := [272.0, 326.0]      ## meters: the music kicks in for the first time, and lets go again
-const STRETCH := 484.0     ## from here to the boss it does not let go any more
+const BOSS_K := 90         ## the piece where the boss waits: 720 m from the door
+const RUSH := [312.0, 372.0]      ## meters: the music kicks in for the first time, and lets go again
+const STRETCH := 612.0     ## from here to the boss it does not let go any more
 const GOLD := 0.12
-static var RAMP := 62.0
-static var BEND := 1.8          ## above 1: the hall starts gentle and turns hard later
-static var BOSS := 100.0
-static var BOSS2 := 40.0
-static var FIRST := 16.0
+static var RAMP := 0.9          ## how much tougher the crowd gets from the door to the boss
+static var BEND := 1.4
+static var BOSS := 60.0
+static var BOSS2 := 20.0
+static var FIRST := 1.0
+static var FULL := 1.0          ## how many come
 static var HURT := 1.0
-static var TOUGHEN := 0.015   ## how fast the crowd catches up with a gun that nothing can touch
-static var STEEP := 4.0       ## how much tougher the crowd is in every next hall
+static var TOUGHEN := 0.008   ## how fast the crowd catches up with a gun that nothing can touch
+const BASE_HP: Array[float] = [70.0, 170.0, 380.0, 800.0, 1700.0, 3400.0]      ## health of a small one in each hall. It is also what it costs to block it
 static var MEAN := 0.8        ## how much harder it hits in every next hall
 const GX := 9
 const GZ := 64
@@ -243,8 +247,8 @@ func calc() -> void:
 	S.weight_now = weight
 	S.armor_now = armor
 	S.hp = maxf(60.0, roundf((1000.0 + g.call("hp") + seals_ever * (10.0 + g.call("seal_hp"))) * maxf(0.2, 1.0 + g.call("hp_mul"))))
-	S.regen_now = (2.0 + g.call("regen") + g.call("rich_regen") * rich) * (1.0 + g.call("regen_mul"))
-	S.damage = (15.0 + g.call("dmg") + g.call("rich_dmg") * rich + weight * g.call("weight_dmg") + trade) * (1.0 + g.call("dmg_mul"))
+	S.regen_now = (3.0 + g.call("regen") + g.call("rich_regen") * rich) * (1.0 + g.call("regen_mul"))
+	S.damage = (BASE_DMG + g.call("dmg") + g.call("rich_dmg") * rich + weight * g.call("weight_dmg") + trade) * (1.0 + g.call("dmg_mul"))
 	S.firerate = BASE_RATE * (1.0 + g.call("rate") + g.call("rich_rate") * rich) * (1.0 + g.call("rate_mul")) * slow
 	S.steer = 13.0 * (1.0 + g.call("move")) * (1.0 if g.call("strong_back") > 0.0 else slow)
 	S.body = 0.55 * (1.0 + 0.8 * g.call("size"))
@@ -310,18 +314,15 @@ func _recalc_keep() -> void:
 
 
 var grit := 1.0            ## rises while nothing touches him, sinks when he is in trouble: every hall stays a fight
-var _band := 1.0
-var _band_t := -1.0
 
 
-## Health of one Cinderling right now. Doubles every hall and grows inside a hall.
+## Health of one small monster right now, in round numbers, because it is also what it costs to stand in its way.
 func crowd_hp() -> float:
-	var h := FIRST * pow(STEEP, mini(hall_no, 6) - 1)
+	var h: float = BASE_HP[clampi(hall_no, 1, 6) - 1] * FIRST
 	if hall_no > 6: h *= pow(3.0, hall_no - 6)
-	if t != _band_t:
-		_band_t = t
-		_band = pow(clampf(power() / (150.0 * (1.0 + 5.0 * minf(1.0, t / length)) * pow(STEEP, hall_no - 1)), 0.7, 12.0), BAND)
-	return h * _band * grit * (1.0 + RAMP * pow(minf(1.0, t / length), BEND)) * (SOFT + (1.0 - SOFT) * smoothstep(8.0, 60.0, t + (hall_no - 1) * 60.0))
+	h *= grit * (1.0 + RAMP * pow(minf(1.0, t / length), BEND))
+	var step := 5.0 if h < 200.0 else (10.0 if h < 1000.0 else 50.0)
+	return roundf(h / step) * step
 
 
 # ------------------------------------------------------------------ hall
@@ -349,10 +350,7 @@ func start_hall(id: String) -> void:
 	stun = 0.0
 	_die(1 + int(stat("dice")))
 	hp = minf(S.hp, hp + S.hp * 0.35)
-	_behind = []
-	_hard = 0
 	gust_n = 0
-	fits = 0
 	gust_off = [rng.randf_range(-5.0, 7.0), rng.randf_range(-8.0, 6.0)]
 	gust_t = 0.0
 	_lay_course()
@@ -363,23 +361,21 @@ func start_hall(id: String) -> void:
 	cap_i = -1
 	_laid = 0.0
 	_wide.fill(-9)
-	if hall_no == 1:      # the very first ones can be counted on one hand
-		for w in ["....c....", "", "", "", "", "..c...c..", "", "", "", "", "", ".c..c....", "", "", "", "", "", "...c.c.c.", "", "", "", ""]: rows.append(w if w != "" else ".........")
+	_lay_carriers()
 	row_t = 0.0
-	for i in 30:
-		_spawn_row(-19.0 - i * ROW)
+	for i in 27:
+		_spawn_row(-20.0 - i * ROW)
 	ev("hall")
 
 
-const GATES := [[5, "rune"], [12, "gem"], [19, "rune"], [26, "gem"], [33, "surge"], [41, "rune"], [48, "gem"], [54, "rune"], [60, "surge"], [67, "rune"]]
-
+const GATES := [[5, "gem"], [11, "rune"], [17, "gem"], [23, "rune"], [29, "gem"], [35, "surge"], [50, "rune"], [56, "gem"], [62, "rune"], [68, "gem"], [74, "rune"], [82, "surge"]]
 
 ## One straight walk. Two kinds of stretches take turns, and banners hang across them.
 func _lay_course() -> void:
 	course.resize(BOSS_K + 14)
 	for k in course.size():
 		var p := "nave"
-		if (k >= 8 and k <= 13) or (k >= 24 and k <= 33) or (k >= 46 and k <= 57): p = "alt"
+		if (k >= 8 and k <= 13) or (k >= 26 and k <= 37) or (k >= 54 and k <= 68): p = "alt"
 		course[k] = p
 	plan = []
 	for g in GATES: plan.append([maxf(0.0, (g[0] * PIECE + 4.0 - 58.0) / WALK), g[1], g[0] * PIECE + 4.0])
@@ -393,13 +389,55 @@ func to_boss() -> float:
 	return maxf(0.0, length * WALK - dist)
 
 
-## How full the hall is at this many meters from the door, 0 to 1. It starts nearly empty and builds.
+## How many should be in sight at this many meters from the door. A handful first: he can look at each one.
+func wanted(m: float) -> float:
+	var v := 3.0 + 2.5 * smoothstep(20.0, 110.0, m) + 6.0 * smoothstep(170.0, 310.0, m) + 16.0 * smoothstep(380.0, 610.0, m)
+	v = v * (1.0 + 0.30 * (mini(hall_no, 7) - 1)) + 4.0 * (mini(hall_no, 7) - 1)
+	if m > RUSH[0] - 2.0 and m < RUSH[1] - 8.0: v += 80.0 + 12.0 * mini(hall_no, 6)
+	elif m >= RUSH[1] - 8.0 and m < RUSH[1] + 40.0: v *= 0.45      # everyone breathes
+	elif m > STRETCH - 2.0: v += 44.0 + 10.0 * mini(hall_no, 6) + 40.0 * smoothstep(STRETCH, length * WALK, m)
+	return v * FULL * (1.3 if "full" in vows else 1.0)
+
+
+## The same as a share, 0 to 1.
 func crowding(m: float) -> float:
-	var v := 0.02 + 0.40 * smoothstep(20.0, 470.0, m) + 0.07 * (mini(hall_no, 7) - 1) * smoothstep(0.0, 120.0, m)
-	if m > RUSH[0] - 4.0 and m < RUSH[1] - 10.0: v += 0.24 + 0.03 * mini(hall_no, 6)
-	elif m >= RUSH[1] - 10.0 and m < RUSH[1] + 40.0: v -= 0.16      # everyone breathes
-	elif m > STRETCH - 4.0: v += 0.30 + 0.16 * smoothstep(STRETCH, length * WALK, m)
-	return clampf(v + (0.12 if "full" in vows else 0.0), 0.0, 1.0)
+	return clampf(wanted(m) / 90.0, 0.0, 1.0)
+
+
+## Is this row going to reach him while he reads a banner? Then nobody comes in it.
+func _reading(z: float) -> bool:
+	var there := dist - z * WALK / (WALK + 1.3)
+	for g in GATES:
+		var at: float = g[0] * PIECE + 4.0
+		var before := 15.0 if at < STRETCH else 6.0
+		if there > at - before and there < at + 2.0: return true
+	return false
+
+
+# ---- the ones who carry something. What they carry hangs over their heads, so he can choose whom to shoot
+const CARRY := ["mender", "plater", "smith", "crankman", "ringer"]
+var _carry: Array = []     ## [meters, who]
+var _bag: Array = []
+
+
+## Every run deals them in another order. A Mender is always among the first two.
+func _lay_carriers() -> void:
+	_carry = []
+	var m := 26.0 if hall_no == 1 else 34.0
+	while m < length * WALK - 30.0:
+		if _bag.is_empty():
+			_bag = CARRY.duplicate()
+			if hall_no > 1 or m > 200.0: _bag.append_array(["mender", "plater"])
+			for i in range(_bag.size() - 1, 0, -1):
+				var j := rng.randi() % (i + 1)
+				var q = _bag[i]
+				_bag[i] = _bag[j]
+				_bag[j] = q
+			if m < 60.0 and hall_no == 1 and _bag.find("mender") > 1:
+				_bag.erase("mender")
+				_bag.insert(rng.randi() % 2, "mender")
+		_carry.append([m, _bag.pop_front()])
+		m += rng.randf_range(22.0, 40.0) * (0.8 if m > RUSH[1] else 1.0)
 
 
 func piece_at(z: float) -> String:
@@ -407,39 +445,66 @@ func piece_at(z: float) -> String:
 	return course[k] if k >= 0 and k < course.size() else "nave"
 
 
+## Lays the next group and the open floor behind it. Each group has a shape and keeps to its lanes.
 func _queue_wave() -> void:
-	var c := crowding(_laid)
-	var want := clampi(int(c * 4.6 + rng.randf_range(-0.6, 0.5)), 0, 3)
-	var pick: Array = DB.waves.filter(func(w): return int(w.tier) == want)
-	var w: Dictionary = pick[rng.randi() % pick.size()]
-	var flip := rng.randf() < 0.5
-	var tight := _laid > RUSH[0] - 4.0 and _laid < RUSH[1] - 10.0 or _laid > STRETCH
-	# every group has a shape: columns, one side, a wedge, two wings, a checkered block. What fills it up later keeps to it
-	var kind: String = ["columns", "columns", "side", "wedge", "wings", "checks", "middle"][rng.randi() % 7]
-	var on := []
-	if kind == "columns":
-		var lanes := [0, 1, 2, 3, 4, 5, 6, 7, 8]
-		for q in 3 + int(c > 0.5): on.append(lanes.pop_at(rng.randi() % lanes.size()))
-	elif kind == "side": on = [0, 1, 2, 3] if flip else [5, 6, 7, 8]
-	elif kind == "wings": on = [0, 1, 7, 8]
-	elif kind == "middle": on = [3, 4, 5]
-	var tall: int = w.rows.size()
-	if tall < 5 and c > 0.3:      # a longer group, so its shape can be read
-		tall += 1 + rng.randi() % 3
-	for q in tall:
-		var r: String = w.rows[q] if q < w.rows.size() else "........."
-		if flip: r = r.reverse()
-		var out := ""
-		for i in 9:
-			var ch := r[i]
-			if ch == ".":
-				var mine: bool = i in on if not on.is_empty() else (absi(i - 4) <= q if kind == "wedge" else (i + q) % 2 == 0)
-				ch = "+" if mine else ","
-				if mine and q == 0 and hall_no > 1 and c > 0.3 and rng.randf() < 0.10 + 0.04 * hall_no: ch = "d" if rng.randf() < 0.6 else "p"      # someone bigger leads this column
-			out += ch
-		rows.append(out)
-	# open floor between two groups: a lot at the door, a breath at the end
-	for i in int(maxf(1.0 if tight else 2.0, lerpf(8.0, 1.0, sqrt(c)) + rng.randf_range(-1.0, 1.0))): rows.append("_________")
+	var v := wanted(_laid)
+	var each := maxf(0.02, v / 40.0)      # how many to a row, on average
+	var out: Array = []
+	var a := rng.randi() % 9
+	if v < 7.5:
+		match rng.randi() % 6:
+			0: out = [[a]]
+			1: out = [[a], [a]]
+			2: out = [[a], [], [a]]
+			3: out = [[clampi(a, 1, 7) - 1, clampi(a, 1, 7) + 1]]
+			4: out = [[a], [(a + 4) % 9]]
+			5: out = [[2, 4, 6]] if v > 5.0 else [[a]]
+	else:
+		var deep := 2 + rng.randi() % (2 if v < 16.0 else 3) + int(v / 16.0)
+		var many := clampi(2 + int(v / 15.0) + rng.randi() % 2, 2, 7)
+		var lanes: Array = []
+		var kind: String = ["columns", "columns", "side", "wedge", "wings", "checks", "middle", "full"][rng.randi() % (7 if v < 40.0 else 8)]
+		match kind:
+			"columns":
+				var all := [0, 1, 2, 3, 4, 5, 6, 7, 8]
+				for q in many: lanes.append(all.pop_at(rng.randi() % all.size()))
+			"side": lanes = range(0, many) if a < 5 else range(9 - many, 9)
+			"wings": lanes = [0, 1, 7, 8] if many > 3 else [0, 8]
+			"middle": lanes = range(4 - many / 2, 5 + many / 2)
+			"full": lanes = range(0, 9)
+		for q in deep:
+			if kind == "wedge": out.append(range(maxi(0, 4 - q), mini(9, 5 + q)).filter(func(l): return absi(l - 4) == q or v > 26.0))
+			elif kind == "checks": out.append([1, 3, 5, 7] if q % 2 else [0, 2, 4, 6, 8])
+			else: out.append(lanes)
+	var total := 0
+	var text: Array = []
+	for row in out:
+		var s_ := "........."
+		for l in row:
+			if l >= 0 and l < 9:
+				s_[l] = "c"
+				total += 1
+		text.append(s_)
+	# someone bigger leads the group. The further in, the more kinds
+	var big: Array = []
+	var m := _laid + (120.0 if hall_no > 1 else 0.0)
+	if m > 120.0: big.append("r")
+	if m > 215.0: big.append("d")
+	if m > 300.0: big.append("b")
+	if m > 430.0: big.append("z")
+	if hall_no > 1: big.append_array(["s", "s"])
+	if not big.is_empty() and v > 5.0 and rng.randf() < 0.22 + 0.10 * mini(hall_no, 5) + 0.15 * smoothstep(300.0, 600.0, _laid):
+		var ch: String = big[rng.randi() % big.size()]
+		var at := 1 + rng.randi() % 7
+		var s_ := "........."
+		s_[at] = ch
+		if ch == "d": s_ = ["...ddd...", "dd.....dd", ".dd......", "......dd."][rng.randi() % 4]
+		text.push_front(s_)
+		if ch == "b": text.insert(1, ".........")
+		total += 2
+	elif v > 7.0 and rng.randf() < 0.07: text.append("....h....")
+	rows.append_array(text)
+	for i in clampi(roundi(total / each * rng.randf_range(0.75, 1.25)) - text.size(), 1, 12): rows.append(".........")
 
 
 const LETTER := {"c": "cinderling", "g": "gilt", "l": "lead", "p": "censer", "r": "ramhorn", "b": "powderback", "d": "doorman", "z": "raiser"}
@@ -447,8 +512,6 @@ const LETTER := {"c": "cinderling", "g": "gilt", "l": "lead", "p": "censer", "r"
 
 var _odd := false
 var met := {}                ## small kinds he has seen in this run
-var _behind: Array = []      ## when the wave behind the last gate sets out, and which
-var _hard := 0              ## how many of its rows are still to come
 var _big := ""
 var _big_t := -9.0
 
@@ -461,32 +524,25 @@ var _wide := PackedInt32Array([-9, -9, -9, -9, -9, -9, -9, -9, -9, -9, -9])     
 func _spawn_row(z: float) -> void:
 	_odd = not _odd
 	_row_no += 1
-	_laid = dist - z
-	if not _behind.is_empty() and t >= _behind[0] and phase == "walk":
-		_hard = WAVE[_behind[1]].size()
-		var first: Array = WAVE[_behind[1]].duplicate()
-		first.append_array(rows)
-		rows = first
-		_behind = []
+	_laid = dist - z * WALK / (WALK + 1.3)      # where he will be when this row reaches him
+	if _reading(z): return
 	if rows.is_empty(): _queue_wave()
-	var tough := HARD if _hard > 0 else 1.0      # it is stronger than the rest: the rune that fits makes up for it
-	_hard = maxi(0, _hard - 1)
-	if _laid > RUSH[0] - 4.0 and _laid < RUSH[1] - 10.0: tough *= 0.4      # many, but they fall like grass
+	var tough := 1.0
+	if _laid > RUSH[0] - 4.0 and _laid < RUSH[1] - 8.0: tough = 0.35      # many, but they fall like grass
+	elif _laid > STRETCH: tough = 0.6 * clampf(sqrt(power() / (crowd_hp() * 3.0)), 1.0, 4.0)      # a strong gun meets a strong crowd here
 	var r: String = rows.pop_front()
 	var c := crowding(_laid)
-	var extra := maxf(0.0, c - 0.22) * 1.05 + (SWARM * light * smoothstep(0.25, 0.7, c))
-	if _hard > 0: extra = maxf(extra, 0.25)
-	if cap != 0: extra *= 0.45
-	if _laid > RUSH[0] - 4.0 and _laid < RUSH[1] - 10.0: extra = maxf(extra, 0.78)
+	if not _carry.is_empty() and _laid >= _carry[0][0]:
+		var lane := 1 + rng.randi() % 7
+		var who: String = _carry.pop_front()[1]
+		if spawn(DB.kind[who], (lane - 4) * COL, z) >= 0:
+			for q in [lane - 1, lane, lane + 1]: _wide[q + 1] = _row_no + 2
 	for i in 9:      # a big one walks alone in its lanes
 		if r[i] in "rb" or (r[i] == "s"):
 			for q in [i - 1, i, i + 1]: _wide[q + 1] = _row_no + (2 if r[i] == "b" else 1)
 	for i in 9:
 		var ch := r[i]
-		# empty places fill up as the hall goes on
-		if ch == "+" and rng.randf() < extra * 2.1: ch = "c"
-		elif ch in ",." and rng.randf() < extra * 0.22: ch = "c"
-		if ch in ".,+_": continue
+		if ch == ".": continue
 		if ch in "cghlpdz" and _wide[i + 1] >= _row_no: continue
 		var id: String = LETTER.get(ch, "")
 		if ch == "s":
@@ -497,7 +553,7 @@ func _spawn_row(z: float) -> void:
 		elif ch == "c":
 			if rng.randf() < 0.012 * (1.0 + 2.0 * stat("gilts")): id = "gilt"
 			elif rng.randf() < 0.004 * (1.0 + 2.0 * stat("leads")): id = "lead"
-			elif _laid > 60.0:
+			elif _laid > 60.0 and hall_no > 1:
 				var own: String = DB.hall[hall_id].small      # every hall has a small one of its own, and the ones you met before come back
 				if own != "" and rng.randf() < 0.30 + 0.12 * smoothstep(100.0, 400.0, _laid): id = own
 				elif visited.size() > 2 and rng.randf() < 0.14:
@@ -513,7 +569,7 @@ func _spawn_row(z: float) -> void:
 				_big_t = t
 		var j := spawn(DB.kind[id], (i - 4) * COL, z + rng.randf_range(-0.12, 0.12), tough)
 		# deeper in, some can not wait: they break out of the row and run
-		if j >= 0 and id == "cinderling" and rng.randf() < RUNNERS * smoothstep(0.35, 0.7, c): mv[j] += rng.randf_range(2.0, 4.0)
+		if j >= 0 and id == "cinderling" and rng.randf() < RUNNERS * smoothstep(0.3, 0.7, c): mv[j] += rng.randf_range(2.0, 4.0)
 
 
 func spawn(k: int, px: float, pz: float, hp_mul := 1.0) -> int:
@@ -522,9 +578,9 @@ func spawn(k: int, px: float, pz: float, hp_mul := 1.0) -> int:
 	var i := n
 	n += 1
 	mx[i] = px; mz[i] = pz
-	mhp[i] = maxf(1.0, roundf(crowd_hp() * d.hp * hp_mul))
+	mhp[i] = maxf(5.0, roundf(crowd_hp() * d.hp * hp_mul / 5.0) * 5.0)
 	mmax[i] = mhp[i]
-	mr[i] = d.radius; mv[i] = d.speed
+	mr[i] = d.radius; mv[i] = d.speed * 0.8
 	mk[i] = k; ms[i] = S_WALK; mt[i] = 0.0; mhit[i] = -1.0; mstun[i] = 0.0; mage[i] = 9.0
 	mseed[i] = rng.randf() * 0.49 + (0.5 if _odd else 0.0)      # the upper half dances the other way round
 	mburn[i] = 0.0; mburnt[i] = 0.0; mrot[i] = 0.0; mrott[i] = 0.0; mmarks[i] = 0
@@ -560,12 +616,6 @@ func _remove(i: int) -> void:
 
 func _gate(kind: String, at: float) -> void:
 	var g := {"kind": kind, "at": at, "z": dist - at, "used": false}
-	if kind == "rune" and rune_gates > 0:      # what comes right behind this gate, so the choice has a reason
-		g.next = ["big", "swarm", "doors"][rng.randi() % 3]
-		_behind = [t + 6.6, g.next]
-	elif kind == "surge":
-		g.next = ["big", "swarm"][rng.randi() % 2]
-		_behind = [t + 6.6, g.next]
 	_fill_gate(g)
 	gates.append(g)
 	ev("gate")
@@ -574,10 +624,7 @@ func _gate(kind: String, at: float) -> void:
 func _fill_gate(g: Dictionary) -> void:
 	if g.kind == "surge":
 		# long and gentle against short and huge, or something the bell and the lamps do
-		var o: Array = [{"m": 5.0, "s": 10.0}, {"m": 10.0, "s": 5.5}, {"m": 20.0, "s": 3.0}, {"m": 50.0, "s": 1.4}]
-		var b: Array = [{"m": 0.0, "s": 9.0, "do": "blaze"}, {"m": 0.0, "s": 5.0, "do": "toll"}]
-		var pair := [o[rng.randi() % 2], o[2 + rng.randi() % 2]]      # one long, one short: the wave behind decides which is right
-		if rng.randf() < 0.4: pair[1 if g.get("next", "swarm") == "swarm" else 0] = b[rng.randi() % 2]
+		var pair := [{"m": 5.0, "s": 9.0}, {"m": 10.0, "s": 5.0}] if g.at < STRETCH else [{"m": 20.0, "s": 5.0}, {"m": 50.0, "s": 2.4}]
 		if rng.randf() < 0.5: pair.reverse()
 		g.l = pair[0]
 		g.r = pair[1]
@@ -586,7 +633,7 @@ func _fill_gate(g: Dictionary) -> void:
 	if g.kind == "gem":
 		# one side is safe, the other gives more and takes something
 		g.l = ["damage", "rate", "healing", "armor", "charge"][rng.randi() % 5]
-		g.r = ["wild_damage", "wild_rate", "wild_bell", "wild_health"][rng.randi() % 4]
+		g.r = ["wild_damage", "wild_rate", "wild_bell", "wild_health"][rng.randi() % 4] if hall_no > 1 or g.at > 200.0 else ["damage", "rate", "healing", "armor", "charge"].filter(func(q): return q != g.l)[rng.randi() % 4]
 		if rng.randf() < 0.5:
 			var q = g.l
 			g.l = g.r
@@ -606,28 +653,10 @@ func _fill_gate(g: Dictionary) -> void:
 	g.r = g.l
 	while g.r == g.l:
 		g.r = pool[rng.randi() % pool.size()]
-	if g.has("next"):      # one side always fits what comes, the other never does
-		var fits: Array = pool.filter(func(q): return q in GOOD[g.next] and q != g.l)
-		if not (g.l in GOOD[g.next]):
-			if not fits.is_empty(): g.r = fits[rng.randi() % fits.size()]
-		elif g.r in GOOD[g.next]:
-			var not_: Array = pool.filter(func(q): return not (q in GOOD[g.next]) and q != g.l)
-			if not not_.is_empty(): g.r = not_[rng.randi() % not_.size()]
 	if rng.randf() < 0.5:
 		var q = g.l
 		g.l = g.r
 		g.r = q
-
-
-## The wave behind a gate, and what helps against it.
-const WAVE := {
-	"big": ["..r...r..", ".........", "...b.....", ".c.c.c.c.", "r.......r", ".........", ".....b..."],
-	"swarm": ["ccccccccc", "ccccccccc", "ccccccccc", "ccccccccc", "ccccccccc", "ccccccccc", "ccccccccc", "ccccccccc"],
-	"doors": ["ddd...ddd", "ccccccccc", "...ddd...", "ccccccccc", "dd.....dd", "ccccccccc"]}
-const GOOD := {
-	"big": ["heavy", "bore", "fourth", "drill", "ahead", "marks", "burn", "cannon", "echo", "rot"],
-	"swarm": ["side", "arc", "triple", "crank", "shadow", "wild", "doors", "halo", "drill"],
-	"doors": ["light", "loaded", "fever", "shoulder", "toll", "big", "moth"]}
 
 
 ## Runes you can see leaving the gun. Every second gate has one.
@@ -639,9 +668,50 @@ var shown_evolve := false
 ## Runes join as their hall is reached.
 func rune_pool() -> Array:
 	var out: Array = []
-	for r in DB.runes:
-		if r.hall in visited or r.id in more_runes: out.append(r.id)
+	if deck.is_empty() or _dealt != visited.size() + more_runes.size(): _deal()
+	for id in deck:
+		if not (id in exiled): out.append(id)
+	if favorite in out: out.append_array([favorite, favorite])
 	return out
+
+
+# ---- which runes this run can offer. Every run deals another hand
+var deck: Array = []
+var _dealt := -1
+var exiled: Array = []     ## these never show up again in this run
+var exiles := 2            ## how many he may still throw out
+var favorite := ""         ## this one shows up three times as often
+
+
+func _deal() -> void:
+	var first := deck.is_empty()
+	_dealt = visited.size() + more_runes.size()
+	var all: Array = DB.runes.filter(func(q): return q.hall == "crypt").map(func(q): return q.id)
+	if first:
+		while all.size() > 10: all.remove_at(rng.randi() % all.size())
+		if not all.any(func(q): return q in SEEN): all.append(SEEN[rng.randi() % SEEN.size()])
+		deck = all
+	for q in DB.runes:
+		if q.hall != "crypt" and (q.hall in visited or q.id in more_runes) and not (q.id in deck): deck.append(q.id)
+
+
+func exile(id: String) -> bool:
+	if exiles <= 0 or id in exiled or not (id in deck) or deck.size() - exiled.size() <= 4: return false
+	exiles -= 1
+	exiled.append(id)
+	if favorite == id: favorite = ""
+	for g in gates:      # it leaves the banners he can already see, too
+		if g.kind == "rune" and not g.used:
+			for side in ["l", "r"]:
+				if g[side] == id:
+					var pool: Array = rune_pool().filter(func(q): return q != g.l and q != g.r)
+					g[side] = pool[rng.randi() % pool.size()]
+	ev("exile", 0.0, 0.0, 0.0, id)
+	return true
+
+
+func favor(id: String) -> void:
+	favorite = "" if favorite == id or id in exiled else id
 
 
 func reroll() -> bool:
@@ -655,19 +725,13 @@ func reroll() -> bool:
 	return false
 
 
-## Is this the side that suits the wave behind the gate? Long surges are for a swarm, short huge ones for the big ones.
-static func suits(g: Dictionary, o) -> bool:
-	if not g.has("next"): return false
-	if g.kind == "surge": return o.m > 0.0 and (o.s > 4.0) == (g.next == "swarm")
-	return o in GOOD[g.next]
+## Which banner his body is walking under.
+func side() -> int:
+	return 0 if x + BODY < 0.0 else 1
 
 
 func _take(g: Dictionary) -> void:
-	var o = g.l if x < 0.0 else g.r
-	if g.kind != "rune" and suits(g, o):
-		match_t = 9.0
-		fits += 1
-		ev("fits", x, 0.0, 0.0, fits)
+	var o = g.l if side() == 0 else g.r
 	if g.kind == "surge":
 		match o.get("do", ""):
 			"blaze":
@@ -683,25 +747,12 @@ func _take(g: Dictionary) -> void:
 				ev("surge", o.m)
 	elif g.kind == "gem":
 		add_gem(o)
-		if time - last_perfect < 1.8:      # rung on the beat right under it: take it twice
-			add_gem(o)
-			count("double")
-			ev("double")
-		match o:      # the safe side also helps right now
-			"damage": surge = 5.0; surge_t = 3.0; ev("surge", 5.0)
-			"rate": fire_t = maxf(fire_t, 6.0)
-			"healing": heal(S.hp * 0.35)
-			"armor": safe = maxf(safe, 3.0)
-			"charge": tolls = 3
+		if o == "healing": heal(S.hp * 0.25)
 		ev("gem", x, 0.0, 0.0, o)
 	else:
 		var e := evolution_with(o)
 		if not e.is_empty(): evolved[e.id] = true
 		add_rune(o)
-		if suits(g, o):
-			match_t = 9.0
-			fits += 1
-			ev("fits", x, 0.0, 0.0, fits)
 		ev("rune", x, 0.0, 0.0, o)
 		if not e.is_empty():
 			count("evolve")
@@ -718,7 +769,7 @@ func _die(k: int) -> void:
 
 
 func _splash(d: float) -> float:
-	d *= 1.0 + 0.10 * maxf(0.0, fight - 28.0)      # the longer it stands, the more it cracks: no fight drags on
+	d *= 1.0 + 0.22 * maxf(0.0, fight - 26.0)      # the longer it stands, the more it cracks: no fight drags on
 	if d > _boss_room: d = _boss_room + (d - _boss_room) * 0.004
 	_boss_room = maxf(0.0, _boss_room - d)
 	return d
@@ -795,6 +846,7 @@ func _killed(i: int, kind: int) -> void:
 		light = maxf(light, 0.7)
 		count("captain")
 		ev("captain_down", px, pz)
+	if d.has("gift"): _gift(d.gift, px, pz)
 	match d.get("drop", ""):
 		"gem":
 			drops.append({"kind": "gem", "id": DB.gems[int(mseed[i] * 4.999)].id, "x": px, "z": pz})
@@ -828,6 +880,14 @@ func _killed(i: int, kind: int) -> void:
 		"speed": speed_t = 6.0; ev("boon", px, pz, 0.0, "Quick feet")
 
 
+## What a carrier had is his at once, whether it was shot or run over.
+func _gift(id: String, px: float, pz: float) -> void:
+	add_gem(id)
+	if id == "g_health": heal(S.hp * 0.15)
+	count("gifts")
+	ev("gift", px, pz, 0.0, id)
+
+
 var gilts := 0
 
 
@@ -851,14 +911,10 @@ func _blast(px: float, pz: float, r: float, dmg: float, skip: int) -> void:
 
 
 static var GLOW := 0.003      ## light from one small kill
-static var DIM := 0.024        ## light lost when a small one gets past
+static var MOST := 0.35        ## no single block costs more than this share of all his health
+static var DIM := 0.010        ## light lost when a small one gets past
 static var LATE := 2.8         ## how much harder they hit at the end of a hall
-static var SWARM := 0.40       ## how many more come when the hall burns bright
-static var HARD := 2.6
-static var FIT := 2.2          ## how much harder the gun hits for a while after a rune that fits the next wave
 static var RUNNERS := 0.13     ## share of the crowd that runs, late in a hall
-static var BAND := 0.25        ## how far the crowd toughens up when the gun is ahead of the hall
-static var SOFT := 0.32        ## how weak the crowd is at the door of the first hall
 
 
 ## Kills relight the hall. When all of it burns, the crowd goes wild and so does the gun.
@@ -894,7 +950,7 @@ func hurt(raw: float, why := "") -> void:
 	if safe > 0.0 or phase == "won": return
 	raw *= 1.0 - stat("tough")
 	var a := armor()
-	var d := maxf(raw * 0.25, raw - a)
+	var d := maxf(raw * 0.1, raw - a)
 	if stat("debt") > 0.0: debt += minf(raw, a) * 0.4 * stat("debt") * 4.0
 	hp -= d
 	clean = 0.0
@@ -1019,9 +1075,7 @@ func shot_damage() -> float:
 	var d: float = S.damage
 	if hp < S.hp * 0.5: d *= 1.0 + stat("low_dmg")
 	if stat("full_dmg") > 0.0 and hp >= S.hp * 0.98: d *= 1.0 + stat("full_dmg")
-	d *= 0.75 + 0.5 * light
-	if match_t > 0.0: d *= FIT
-	d *= pow(GROW, fits)
+	d *= 1.0 + 0.35 * smoothstep(0.3, 1.0, light)
 	if stat("wall") > 0.0:
 		d *= 1.0 + 0.9 * stat("wall") * maxf(stat("wall_mid"), clampf((absf(x) - 1.2) / 2.0, 0.0, 1.0))
 	return d
@@ -1058,11 +1112,9 @@ func _gun(dt: float) -> void:
 		i -= 1
 
 
-## The stream grows with every second rune: one line of shots, then two, up to five side by side. Same power, more to see.
+## One straight line of shots. Only an evolved gun, or a surge, lays more lines beside it.
 func strands() -> int:
-	var all := 0
-	for r in runes.values(): all += r
-	return clampi(1 + (all + 1) / 2 + evolved.size(), 1, 5)
+	return mini(3, 1 + evolved.size())
 
 
 const FAN: Array[int] = [1, 3, 4, 5, 7, 9, 9, 10, 11, 12, 13]          ## shots in one volley by how many side barrels
@@ -1088,17 +1140,17 @@ func _volley(pack: float, fans: int, pairs: int) -> void:
 	var many := surge if surge_t > 0.0 else 1.0
 	for f in fans:
 		var a := (f - (fans - 1) * 0.5)
-		_shot(x + a * 0.21, a * (3.4 if surge_t > 0.0 else 0.25) + rng.randf_range(-sc, sc), d * many / fans, r, p, k)
+		_shot(x + a * (0.24 if surge_t <= 0.0 else 0.32), rng.randf_range(-sc, sc), d * many / fans, r, p, k)
 		if sn > 0: sz[sn - 1] = -0.9 + absf(a) * 0.42 + (f % 2) * 0.12      # they fly like a flock, not in a flat line
 	var m: int = FAN[pairs]
 	var w: float = FAN_W[pairs] * (0.6 if stat("side_tight") > 0.0 else 1.0) / 20.0 * S.shot_v
 	for q in m:
 		var a := q / maxf(1.0, m - 1.0) * 2.0 - 1.0
 		if m % 2 == 1 and q == m / 2: continue
-		_shot(x + a * 0.3, a * w + rng.randf_range(-sc, sc), d * 0.5 * sqrt(many), r * 0.85, p, k)
+		_shot(x, a * w + rng.randf_range(-sc, sc), d * 0.5 * sqrt(many), r * 0.85, p, k)
 	if stat("shadow") > 0.0:
 		for f in fans:
-			_shot(-x + (f - (fans - 1) * 0.5) * 0.21, (f - (fans - 1) * 0.5) * (3.4 if surge_t > 0.0 else 0.25) + rng.randf_range(-sc, sc), d * 0.33 * stat("shadow") * many / fans, r, p, k)
+			_shot(-x + (f - (fans - 1) * 0.5) * 0.21, rng.randf_range(-sc, sc), d * 0.33 * stat("shadow") * many / fans, r, p, k)
 	if stat("doors") > 0.0:
 		for q in 6:
 			for e in 1 + int(stat("doors_extra")):
@@ -1157,15 +1209,19 @@ func captain() -> Dictionary:
 
 
 func _send_captain() -> void:
-	var i := spawn(DB.kind[captain().kind], 0.0, -46.0)
+	# it drops out of the dark right in front of him and flattens whoever stands there
+	for j in n:
+		if absf(mx[j]) < 2.6 and mz[j] > -15.5 and mz[j] < -8.5: mhp[j] = 0.0
+	var i := spawn(DB.kind[captain().kind], 0.0, -12.0)
 	if i < 0: return
+	mage[i] = 0.0
 	cap = mid[i]
 	mr[i] = 1.15
-	mhp[i] = roundf(crowd_hp() * 26.0 + power() * 7.0)
+	mhp[i] = roundf(crowd_hp() * 14.0 + power() * 8.0)
 	mmax[i] = mhp[i]
 	ms[i] = S_WALK
 	mshield[i] = 0.0
-	cap_t = 2.2
+	cap_t = 3.4
 	_cap_room = mmax[i] / 8.0
 	cap_left = 24.0
 	ev("captain")
@@ -1185,6 +1241,7 @@ func _lead_captain(dt: float) -> void:
 	cap_left -= dt
 	if cap_left <= 0.0 or dist > STRETCH - 14.0: return
 	cap_t -= dt
+	if mage[cap_i] < 0.9: cap_wind = 0.0
 	if cap_t > 0.0 or mstun[cap_i] > 0.0: return
 	cap_t = 2.5
 	cap_wind = 1.0
@@ -1254,7 +1311,7 @@ func _boss_think(dt: float) -> void:
 		boss_side += 1
 		for q in 9:
 			if absi(q - 4) < (2 if boss_side % 3 else 1) or rng.randf() > 0.55 + 0.05 * hall_no: continue      # it stands in the middle, they come past it on both sides
-			var i := spawn(0, (q - 4) * COL, -19.0 - rng.randf() * 0.3, 3.0)
+			var i := spawn(0, (q - 4) * COL, -19.0 - rng.randf() * 0.3, 0.8)
 			if i >= 0 and rng.randf() < 0.05: mk[i] = DB.kind["gilt"]
 		if rng.randf() < 0.22: spawn(DB.kind[["censer", "doorman", "ramhorn"][rng.randi() % 3]], (-1.0 if rng.randf() < 0.5 else 1.0) * COL * 3.0, -20.5)
 	boss_t -= dt
@@ -1349,6 +1406,7 @@ func _but_for(gap: float, half: float, warn: float) -> void:
 func _boss_down() -> void:
 	boss = -1
 	wins += 1
+	exiles += 1
 	if not vows.is_empty(): count("vowwin")
 	phase = "won"
 	t = length
@@ -1483,8 +1541,8 @@ func step(dt: float) -> void:
 	t += dt
 	if phase != "boss":
 		dist += WALK * dt
-		if hp < S.hp * 0.5: grit = maxf(0.6, grit * exp(-dt * 0.15))
-		elif clean > 1.5 and hp > S.hp * 0.75: grit *= exp(dt * TOUGHEN * (hall_no - 0.8))
+		if hp < S.hp * 0.5: grit = maxf(0.75, grit * exp(-dt * 0.15))
+		elif clean > 1.5 and hp > S.hp * 0.75: grit = minf(2.5, grit * exp(dt * TOUGHEN * hall_no * smoothstep(60.0, 300.0, dist)))
 	while not plan.is_empty() and t >= plan[0][0]:
 		var next: Array = plan.pop_front()
 		var what: String = next[1]
@@ -1512,7 +1570,7 @@ func step(dt: float) -> void:
 
 func _hero(dt: float) -> void:
 	var v: float = S.steer * (1.35 if speed_t > 0.0 else 1.0)
-	if stun <= 0.0: x = move_toward(x, clampf(tx, -HALF, HALF), v * dt)
+	if stun <= 0.0: x = move_toward(x, clampf(tx, LEFT, HALF), v * dt)
 
 
 func _timers(dt: float) -> void:
@@ -1529,7 +1587,7 @@ func _timers(dt: float) -> void:
 		flare_on = maxf(0.0, flare_on - dt)
 		light = 1.0 if flare_on > 0.0 else 0.6
 	else: light = maxf(0.0, light - dt * (0.012 if not ("dark" in vows) else 0.026))
-	if hall_no == 1 and t < 44.0 and not ("dark" in vows): light = maxf(light, 0.13 * (1.0 - smoothstep(30.0, 44.0, t)))      # nobody loses to the dark before knowing about it
+	if hall_no == 1 and dist < STRETCH and not ("dark" in vows): light = maxf(light, 0.13)      # nobody loses to the dark before knowing about it
 	if light <= 0.0 and phase != "won":       # in the dark, the dark bites
 		dark_t -= dt
 		if dark_t <= 0.0:
@@ -1537,7 +1595,6 @@ func _timers(dt: float) -> void:
 			hurt(S.hp * 0.03 / (1.0 - minf(0.9, stat("tough"))), "dark")
 			if phase == "dead": return
 	_gusts(dt)
-	match_t = maxf(0.0, match_t - dt)
 	fire_t = maxf(0.0, fire_t - dt)
 	speed_t = maxf(0.0, speed_t - dt)
 	if surge_t > 0.0:
@@ -1597,9 +1654,6 @@ func _timers(dt: float) -> void:
 
 ## Twice in every hall a cold wind blows the lamps out. A bell on time brings the light back at once.
 const GUSTS: Array[float] = [47.0, 97.0]
-static var GROW := 1.55       ## each rune that fitted keeps making the gun stronger for the rest of the run
-var fits := 0
-var match_t := 0.0         ## seconds left of the push a well chosen rune gives
 var gust_n := 0
 var gust_off := [0.0, 0.0]          ## never at the same second twice
 var gust_t := 0.0          ## seconds left to answer it
@@ -1608,7 +1662,7 @@ var _gust_was := 0.0
 
 func _gusts(dt: float) -> void:
 	gust_t = maxf(0.0, gust_t - dt)
-	if gust_n < (1 if hall_no == 1 else GUSTS.size()) and t > GUSTS[gust_n] + gust_off[gust_n] and phase == "walk":
+	if gust_n < (0 if hall_no == 1 else GUSTS.size()) and t > GUSTS[gust_n] + gust_off[gust_n] and phase == "walk":
 		gust_n += 1
 		gust_t = 5.0
 		_gust_was = maxf(light, 0.45)
@@ -1624,7 +1678,7 @@ func _rows(dt: float) -> void:
 	if t > length - 4.0: return
 	row_t -= dt
 	if row_t > 0.0: return
-	row_t += ROW / (WALK + 1.6)
+	row_t += ROW / (WALK + 1.3)
 	_spawn_row(FAR)
 
 
@@ -1755,8 +1809,8 @@ func _monsters(dt: float) -> void:
 		if mz[j] > -11.0 and mz[j] < 0.0 and j != boss: front += 1
 		elif mz[j] > lead and mz[j] < 0.0 and j != boss: lead = mz[j]
 	if front >= 9: lead = -5.5      # enough of them near already
-	press = move_toward(press, clampf((-lead - 5.5) * 1.2, 0.0, 11.0) * smoothstep(0.12, 0.45, crowding(dist)) if phase in ["walk", "rush"] else 0.0, dt * 16.0)
-	var gloom := 2.2 * (1.0 - smoothstep(0.08, 0.26, light)) * smoothstep(18.0, 32.0, t + (hall_no - 1) * 40.0)
+	press = move_toward(press, clampf((-lead - 7.0) * 0.6, 0.0, 6.0) * smoothstep(0.30, 0.65, crowding(dist)) if phase in ["walk", "rush"] else 0.0, dt * 16.0)
+	var gloom := 2.2 * (1.0 - smoothstep(0.08, 0.26, light)) * (0.0 if hall_no == 1 and dist < STRETCH else 1.0)
 	var body: float = S.body
 	var i := 0
 	while i < n:
@@ -1814,7 +1868,8 @@ func _monsters(dt: float) -> void:
 		if ms[i] == S_WALK: v += gloom       # in the dark they run
 		if mz[i] < -5.5: v += press * smoothstep(-5.5, -12.0, mz[i])      # nobody in front of them: they come running
 		if i == cap_i:      # it keeps its distance and walks before him, until it has had enough
-			v = 0.0 if cap_left > 0.0 and mz[i] > -8.4 and dist < STRETCH - 14.0 else (walk + (9.0 if mz[i] < -10.0 else 3.0))
+			if mage[i] < 1.5: v = walk      # it lands and shakes itself
+			else: v = 0.0 if cap_left > 0.0 and mz[i] > -8.4 and dist < STRETCH - 14.0 else (walk + (9.0 if mz[i] < -10.0 else 3.0))
 		elif kind > 2: v = _act(i, v, dt)
 		mage[i] += dt
 		if mage[i] < 0.6: v = walk
@@ -1828,7 +1883,7 @@ func _monsters(dt: float) -> void:
 		# everyone keeps to his own lane from the far end to the door. Whoever is slower ahead holds up the rest
 		if pz > -40.0 and mage[i] >= 0.6: pz = _queue(i, pz)
 		mz[i] = pz
-		if pz > -mr[i] - 0.45 and pz < 0.7 and absf(mx[i] - x) < mr[i] + body:
+		if pz > -mr[i] - 0.45 and pz < 0.7 and absf(mx[i] - x - BODY) < mr[i] + body:
 			_touch(i)
 			if phase == "dead": return
 			continue
@@ -1898,9 +1953,9 @@ func _touch(i: int) -> void:
 		cap_i = -1
 		mr[i] = 0.6
 	var d: Dictionary = DB.monsters[mk[i]]
-	# what is left of it decides how hard it hits
-	var dmg: float = d.hurt * HURT * (0.45 + 0.55 * clampf(mhp[i] / mmax[i], 0.0, 1.0)) * (1.0 + 0.45 * (hall_no - 1)) * (lerpf(0.22, 1.0, clampf(t / 48.0, 0.0, 1.0)) if hall_no == 1 else 1.0) * (1.0 + LATE * smoothstep(80.0, length, t))      # the door is kinder, the end is not
-	dmg += S.hp * 0.010 * (hall_no - 1) * d.hurt / 26.0
+	# whoever he blocks costs him exactly the health it has left, less his armor
+	var dmg := minf(mhp[i] + mshield[i] * 0.2, S.hp * MOST) * HURT
+	if d.has("gift"): _gift(d.gift, mx[i], -1.0)
 	ev("die", mx[i], mz[i], mr[i], mk[i])
 	ev("block", mx[i], mz[i], dmg)
 	if d.get("act", "") == "rime" and stat("no_stun") <= 0.0: stun = maxf(stun, 0.35)
@@ -1964,7 +2019,7 @@ func _things(dt: float) -> void:
 		g.z = dist - g.at
 		if not g.used and g.z > -0.3:
 			g.used = true
-			g.took = 0 if x < 0.0 else 1
+			g.took = side()
 			_take(g)
 		if g.z > 3.0: gates.remove_at(i)
 		i -= 1

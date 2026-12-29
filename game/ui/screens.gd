@@ -369,6 +369,7 @@ func pause(auto: bool, sound: bool, light := false) -> void:
 	c.add_child(Kit.label("Paused", 46, Kit.INK, true))
 	c.add_child(_build())
 	c.add_child(_b("Keep going", "resume"))
+	c.add_child(_b("Runes this run: %s left" % _many(sim.exiles, "exile"), "runes", "pause", false, 20))
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 10)
 	r.add_child(_b("Bell: %s" % ("by itself" if auto else "you tap"), "auto", "", false, 19))
@@ -380,6 +381,103 @@ func pause(auto: bool, sound: bool, light := false) -> void:
 	last.add_child(_b("Speed test", "test", "", false, 18))
 	c.add_child(last)
 	c.add_child(_b("End this run", "quit", "", false, 18))
+
+
+static func _many(k: int, what: String) -> String:
+	return "%d %s%s" % [k, what, "" if k == 1 else "s"]
+
+
+## Every rune this run was dealt. Throw one out and it never shows up again, star one and it comes up more often.
+func runes(back: String, news := "") -> void:
+	var keep_at := _scroll.scroll_vertical if _name == "runes" and is_instance_valid(_scroll) else 0
+	var c := _sheet("runes", 0.80)
+	_scroll.offset_bottom = -maxf(14.0, low) - 78.0
+	c.add_theme_constant_override("separation", 7)
+	c.add_child(Kit.label("Runes this run", 38, Kit.INK, true))
+	c.add_child(Kit.label(news if news != "" else "An exiled rune never shows up again this run. A star makes one show up more.", 17, Kit.GOLD if news != "" else Kit.SOFT))
+	c.add_child(Kit.label("You can exile %d more" % sim.exiles if sim.exiles > 0 else "No exiles left. Each boss gives one more", 20, Color("#ff9a80"), true))
+	var now := []
+	for g in sim.gates:
+		if g.kind == "rune" and not g.used: now.append_array([g.l, g.r])
+	var order: Array = sim.deck.duplicate()
+	order.sort_custom(func(a, b): return _rank(a, now) < _rank(b, now))
+	for id in order:
+		var out: bool = id in sim.exiled
+		var r: Dictionary = DB.rune[id]
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", Kit.box(Color(HallView.rune_color(id).darkened(0.55), 0.95) if not out else Color("#1a1016"), Color("#7a2a22") if out else (Kit.GOLD if sim.favorite == id else HallView.rune_color(id)), 12, 2, 7))
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 9)
+		p.add_child(h)
+		var pic: Control = Icon.make("rune", id, 50)
+		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(pic)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_theme_constant_override("separation", -4)
+		v.add_child(Kit.label(r.name, 18, Kit.INK, true, false))
+		var line: String = "Exiled. It won't show up again" if out else r.text
+		v.add_child(Kit.label(line, 15, Color("#ff8a78") if out else Kit.SOFT, false, false))
+		var tag := ""
+		if not out and id in now: tag = "On a banner now"
+		elif not out and sim.runes.has(id): tag = "You carry it"
+		if tag != "": v.add_child(Kit.label(tag, 14, Kit.GOLD, false, false))
+		h.add_child(v)
+		if out:
+			pic.modulate = Color(0.45, 0.4, 0.45)
+			var x := Cross.new()
+			x.set_anchors_preset(Control.PRESET_FULL_RECT)
+			x.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pic.add_child(x)
+		else:
+			var st := _b("", "favor", id, false, 24)
+			st.custom_minimum_size = Vector2(46, 46)
+			st.size_flags_horizontal = Control.SIZE_SHRINK_END
+			st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var star := Star.new()
+			star.on = sim.favorite == id
+			star.set_anchors_preset(Control.PRESET_FULL_RECT)
+			star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			st.add_child(star)
+			h.add_child(st)
+			var b := _b("Exile", "exile", id, false, 17)
+			b.custom_minimum_size = Vector2(72, 46)
+			b.size_flags_horizontal = Control.SIZE_SHRINK_END
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			b.disabled = sim.exiles <= 0 or sim.deck.size() - sim.exiled.size() <= 4
+			h.add_child(b)
+		c.add_child(p)
+	var b := _b({"play": "Back to the hall", "shop": "Go on"}.get(back, "Back"), "runes_done", back, true, 24)
+	b.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	var side := maxf(18.0, (size.x - 430.0) * 0.5)
+	b.offset_left = side; b.offset_right = -side
+	b.offset_bottom = -maxf(14.0, low); b.offset_top = b.offset_bottom - 62.0
+	add_child(b)
+	if keep_at > 0: _scroll.set_deferred("scroll_vertical", keep_at)
+
+
+func _rank(id: String, now: Array) -> int:
+	return 100 + DB.runes.find(DB.rune[id]) if id in sim.exiled else (0 if id in now else 10) + DB.runes.find(DB.rune[id])
+
+
+class Cross extends Control:
+	func _draw() -> void:
+		for q in [[Color("#1a0608"), 11.0], [Color("#ff3a2a"), 6.0]]:
+			draw_line(Vector2(7, 7), size - Vector2(7, 7), q[0], q[1], true)
+			draw_line(Vector2(size.x - 7, 7), Vector2(7, size.y - 7), q[0], q[1], true)
+
+
+class Star extends Control:
+	var on := false
+	func _draw() -> void:
+		var p := PackedVector2Array()
+		for i in 10:
+			var a := -PI * 0.5 + PI * i / 5.0
+			p.append(size * 0.5 + Vector2(cos(a), sin(a)) * (14.0 if i % 2 == 0 else 6.2))
+		if on: draw_colored_polygon(p, Color("#ffd24a"))
+		p.append(p[0])
+		draw_polyline(p, Color("#ffe9a8") if on else Color("#d8b48a"), 2.0, true)
 
 
 ## What the run is made of right now.

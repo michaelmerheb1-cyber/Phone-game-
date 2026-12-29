@@ -23,7 +23,7 @@ static func steer(g: Sim, skill := 1.0) -> void:
 	if danger:
 		var best_x := g.x
 		var best_v := -99.0
-		var p := -Sim.HALF
+		var p := Sim.LEFT
 		while p <= Sim.HALF:
 			var v := -absf(p - g.x) * 0.15
 			for z in g.zones:
@@ -38,12 +38,12 @@ static func steer(g: Sim, skill := 1.0) -> void:
 		if not gate.used and gate.z > -7.0:
 			var l := _worth(g, gate, gate.l)
 			var r := _worth(g, gate, gate.r)
-			g.tx = clampf(g.x, -Sim.HALF, -0.6) if l >= r else clampf(g.x, 0.6, Sim.HALF)
+			g.tx = clampf(g.x, Sim.LEFT, -0.4) if l >= r else clampf(g.x, 1.2, Sim.HALF)
 			return
 	# stand in front of what is worth shooting, and out of the way of what would hurt
 	var best := g.x
 	var score := -1e9
-	var p := -Sim.HALF
+	var p := Sim.LEFT
 	var arm := g.armor()
 	while p <= Sim.HALF:
 		var v := -absf(p - g.x) * 0.25
@@ -51,11 +51,11 @@ static func steer(g: Sim, skill := 1.0) -> void:
 			var z := g.mz[i]
 			if z < -24.0 or z > 0.6: continue
 			var dx := absf(g.mx[i] - p)
-			if dx < 0.45: v += (0.5 + (2.5 if g.mk[i] in [1, 2, 3] else 0.0) + (4.0 if i == g.boss else 0.0)) * (1.0 + z / 30.0)
-			if z > -7.0 and dx < g.mr[i] + 0.65:
+			if dx < 0.45: v += (0.5 + (3.0 if DB.monsters[g.mk[i]].has("gift") else 2.5 if g.mk[i] in [1, 2, 3] else 0.0) + (4.0 if i == g.boss else 0.0)) * (1.0 + z / 30.0)
+			if z > -7.0 and absf(g.mx[i] - p - Sim.BODY) < g.mr[i] + 0.65:
 				# what is left of it by the time it gets here, if I keep shooting it
 				var left: float = g.mhp[i] + g.mshield[i] - g.S.damage * g.S.firerate * maxf(0.0, -z) / 5.0
-				if left > 0.0: v -= maxf(0.0, left - arm) / g.S.hp * 60.0 * (1.0 + (z + 7.0) / 7.0)
+				if left > 0.0: v -= maxf(0.0, left - arm) / g.S.hp * 90.0 * (1.0 + (z + 7.0) / 7.0)
 		if v > score:
 			score = v
 			best = p
@@ -68,10 +68,9 @@ static var RANDOM := false
 
 static func _worth(g: Sim, gate: Dictionary, o) -> float:
 	if RANDOM: return float(hash([gate.at, str(o)]) % 1000)
-	if gate.kind == "surge" and Sim.suits(gate, o): return 200.0
 	if gate.kind == "surge": return o.m * o.s if o.m > 0.0 else 62.0
 	if gate.kind == "rune":
-		var fit: float = 6.0 if gate.has("next") and o in Sim.GOOD[gate.next] else 0.0
+		var fit := 0.0
 		if not g.evolution_with(o).is_empty(): return 14.0 + fit
 		return WORTH.get(o, 5) + g.runes.get(o, 0) + fit
 	if gate.kind == "gem": return {"damage": 5, "rate": 5, "armor": 3, "healing": 2, "charge": 1, "wild_damage": 6, "wild_rate": 5.5, "wild_health": 3, "wild_bell": 2}.get(o, 1)

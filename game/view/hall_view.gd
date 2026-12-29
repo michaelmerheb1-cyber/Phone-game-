@@ -512,7 +512,7 @@ func _mood(dt: float) -> void:
 	var want := a.lerp(Color(h.lights[mini(2, int(p) + 1)]), smoothstep(0.3, 0.7, p - int(p)))
 	var night := Color(h.night)
 	if sim.phase == "rush" or (sim.boss >= 0 and sim.boss_mad):
-		want = want.lerp(Color(h.hot), 0.72)
+		want = want.lerp(Color(h.hot), 0.50)
 		night = night.lerp(Color(h.hot).darkened(0.62), 0.6)
 	var k := minf(1.0, dt * 1.8) if _tone != Color.BLACK else 1.0
 	_tone = _tone.lerp(want, k)
@@ -647,13 +647,14 @@ const STRIDE := 0.86       ## floor covered in one walk cycle, for a body one un
 
 func _draw_crowd(dt: float) -> void:
 	var hn := 0
-	_shadow(0, sim.x, 0.1, 2.5)
+	_shadow(0, sim.x - _side, 0.1, 2.5)
 	var dark := 1
 	var dn := sim.dance()
 	# once the music kicks in, the whole hall does the same move and changes it every four bars
 	var move: String = DANCES[posmod(int(floorf(beat / 16.0)), 8)]
 	var held := _held()
 	_heads()
+	_boxes(dt)
 	for i in sim.n:
 		var pz := sim.mz[i]
 		var px := sim.mx[i]
@@ -673,6 +674,8 @@ func _draw_crowd(dt: float) -> void:
 		var tall: float = kd[2]
 		if i == sim.cap_i and sim.cap_wind > 0.0:      # it winds up and comes down with the mark
 			id = "lunge"; q = 1.0 - sim.cap_wind; one = true
+		elif i == sim.cap_i and sim.mage[i] < 1.3:
+			id = "stun" if sim.mage[i] < 0.62 else "lunge"; q = clampf(1.3 - sim.mage[i], 0.0, 0.68) * 1.2; one = true
 		elif sim.mage[i] < 0.6:
 			id = "rise"; q = sim.mage[i] / 0.6; one = true
 		elif sim.mstun[i] > 0.0: id = "stun"
@@ -707,7 +710,10 @@ func _draw_crowd(dt: float) -> void:
 				f1 = dl[0] + int(fposmod((held if move == "star" else beat) / dl[3], 1.0) * dl[1])
 				t = into
 		var status := 2.0 if sim.mrott[i] > 0.0 else (1.0 if sim.mburnt[i] > 0.0 else 0.0)
-		c.add(px, 0.0, pz, _size(i) * (1.0 - leave), 0.0, f0, f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
+		var up := 0.0
+		if i == sim.cap_i and sim.mage[i] < 0.62:      # it falls out of the dark
+			up = 15.0 * (1.0 - pow(sim.mage[i] / 0.62, 2.0))
+		c.add(px, up, pz, _size(i) * (1.0 - leave), 0.0, f0, f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
 		# doors wear a bar until they are broken open
 		if kd[2] >= 1.7 and hn < 5 and pz > -14.0 and pz < -1.5 and sim.mhp[i] > 0.0 and st == Sim.S_SHIELD and i != sim.cap_i:
 			var h := hn * 16
@@ -732,6 +738,17 @@ func _draw_crowd(dt: float) -> void:
 			kd[0].add(d[0], 0.0, d[1] + scroll - d[4], 1.0, d[5], cl[0] + int(f), cl[0] + mini(int(f) + 1, cl[1] - 1), f - int(f), maxf(0.0, 0.9 - d[3] * 4.0), kd[1])
 		i -= 1
 	for c in crowds.values(): c.done()
+	if _land > 0.0:
+		_land -= dt
+		if _land <= 0.0 and sim.cap_i >= 0:
+			var at := Vector3(sim.mx[sim.cap_i], 0.2, sim.mz[sim.cap_i])
+			shake = 1.0
+			ring(at, 9.0, 0, 0.7)
+			ring(at, 5.0, 1, 0.5)
+			scatter(at + Vector3(0, 0.4, 0), 26, 0.5, 4)
+			for q in 4: burst(at + Vector3(randf_range(-1.6, 1.6), 0.3, 0.6), 2.4, q % 2, 0.4)
+			light_up(at + Vector3(0, 2, 0), 7.0)
+			heard.emit("slam", 1.0)
 	shade.multimesh.buffer = _shbuf
 	shade.multimesh.visible_instance_count = dark
 	health.visible = hn > 0
@@ -749,10 +766,62 @@ func _held() -> float:
 func _size(i: int) -> float:
 	if i == sim.cap_i: return 2.1
 	var own: float = DB.monsters[sim.mk[i]].radius
-	return (0.95 + 0.10 * sim.mseed[i]) * (0.8 if kinds[sim.mk[i]][2] > 3.0 else 1.0) * (0.7 if sim.mr[i] < own * 0.8 else 1.0)
+	return (1.12 if kinds[sim.mk[i]][2] < 1.6 else 1.0) * (0.95 + 0.10 * sim.mseed[i]) * (0.8 if kinds[sim.mk[i]][2] > 3.0 else 1.0) * (0.7 if sim.mr[i] < own * 0.8 else 1.0)
 
 
 ## Every one at the head of its lane, and every big one, wears what is left of its health over its head.
+## What a carrier has hangs over its head in its own color: a box with a sign, and what it gives in words.
+var _box: Array = []
+var _gifts: Array = []     ## on their way to him: [from, what, seconds]
+const SIGNS := {"g_health": 0, "g_armor": 1, "g_damage": 2, "g_rate": 3, "g_bell": 4}
+
+
+func _boxes(dt: float) -> void:
+	var need := []
+	for i in sim.n:
+		var d: Dictionary = DB.monsters[sim.mk[i]]
+		if d.has("gift") and sim.mhp[i] > 0.0 and sim.mz[i] < 0.6 and sim.mz[i] > -46.0: need.append([Vector3(sim.mx[i], d.tall * _size(i) + 1.30, sim.mz[i]), d.gift, 1.0])
+	var q := _gifts.size() - 1
+	while q >= 0:
+		var g: Array = _gifts[q]
+		g[2] += dt * 2.2
+		if g[2] >= 1.0: _gifts.remove_at(q)
+		else: need.append([(g[0] as Vector3).lerp(Vector3(sim.x + Sim.BODY, 1.4, 0.0), g[2] * g[2]) + Vector3(0, 1.6 * sin(g[2] * PI), 0), g[1], 1.0 - 0.5 * g[2]])
+		q -= 1
+	while _box.size() < mini(8, need.size()):
+		var s := Sprite3D.new()
+		s.texture = preload("res://textures/carry.png")
+		s.hframes = 5
+		s.pixel_size = 0.0072
+		s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		s.shaded = false
+		s.no_depth_test = true
+		s.render_priority = 5
+		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var t := _word("", 60, 0.0, 0.0)
+		t.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		t.no_depth_test = true
+		t.autowrap_mode = TextServer.AUTOWRAP_OFF
+		s.add_child(t)
+		add_child(s)
+		_box.append(s)
+	for i in _box.size():
+		var s: Sprite3D = _box[i]
+		s.visible = i < need.size() and sim.phase != "dead"
+		if not s.visible: continue
+		var at: Vector3 = need[i][0]
+		var far := 0.62 + 0.040 * maxf(0.0, -at.z + 1.0)      # far ones stay big enough to read
+		s.position = at + Vector3(0, 0.06 * sin(clock * 4.0 + i) + 0.9 * maxf(0.0, far - 0.8), 0)
+		s.scale = Vector3.ONE * far * float(need[i][2])
+		s.frame = SIGNS[need[i][1]]
+		var t: Label3D = s.get_child(0)
+		var g: Dictionary = DB.gem[need[i][1]]
+		t.text = g.name
+		t.modulate = Color(g.color).lightened(0.45)
+		t.position = Vector3(0, 0.78, 0)
+		t.visible = need[i][2] >= 1.0 and at.z > -34.0
+
+
 var tags: MultiMeshInstance3D
 var _tbuf := PackedFloat32Array()
 const TAGS := 40
@@ -779,21 +848,24 @@ func _heads() -> void:
 	var first := PackedInt32Array([-1, -1, -1, -1, -1, -1, -1, -1, -1])
 	var pick := []
 	for i in sim.n:
-		if i == sim.boss or i == sim.cap_i or sim.mz[i] > -1.6 or sim.mz[i] < (-34.0 if sim.n < 45 else -17.0) or sim.mhp[i] <= 0.0 or sim.mage[i] < 0.6: continue
+		if i == sim.boss or i == sim.cap_i or sim.ms[i] == Sim.S_SHIELD or sim.mz[i] > -1.6 or sim.mz[i] < (-34.0 if sim.n < 45 else -17.0) or sim.mhp[i] <= 0.0 or sim.mage[i] < 0.6: continue
 		if kinds[sim.mk[i]][2] > 1.6: pick.append(i)
 		else:
 			var l := clampi(roundi(sim.mx[i] / Sim.COL) + 4, 0, 8)
 			if first[l] < 0 or sim.mz[i] > sim.mz[first[l]]: first[l] = i
 	pick.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
-	pick = pick.slice(0, 3)
-	var near_ := []
-	for i in first:
-		if i >= 0 and sim.mz[i] > -20.0: near_.append(i)
-	near_.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
-	pick.append_array(near_.slice(0, 5 - mini(3, pick.size())))
+	if sim.n < 16:      # few enough to choose from: every one of them shows what it still has
+		pick = range(sim.n).filter(func(q): return q != sim.boss and q != sim.cap_i and sim.ms[q] != Sim.S_SHIELD and sim.mz[q] < -0.8 and sim.mz[q] > -40.0 and sim.mhp[q] > 0.0 and sim.mage[q] >= 0.6)
+	else:
+		pick = pick.slice(0, 5)
+		var near_ := []
+		for i in first:
+			if i >= 0 and sim.mz[i] > -24.0: near_.append(i)
+		near_.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
+		pick.append_array(near_.slice(0, 8 - mini(5, pick.size())))
 	var clear := []      # two numbers never lie on top of each other
 	for i in pick:
-		if not clear.any(func(j): return absf(sim.mx[i] - sim.mx[j]) < 1.5 and absf(sim.mz[i] - sim.mz[j]) < 2.2): clear.append(i)
+		if not clear.any(func(j): return absf(sim.mx[i] - sim.mx[j]) < 0.7 + 0.02 * absf(sim.mz[i]) and absf(sim.mz[i] - sim.mz[j]) < 0.9 + 0.05 * absf(sim.mz[i])): clear.append(i)
 	pick = clear
 	var m := mini(TAGS, pick.size())
 	for q in m:
@@ -861,23 +933,24 @@ var _show := 0.0           ## seconds left of the big dance after a perfect bell
 
 func _draw_shots() -> void:
 	var m := sim.sn
-	var off := 0.78 * gun_size
+	var from := _barrel
 	var style := float(["chain", "rapid", "fan", "heavy", "lens"].find(gun_kind))
+	var lone := lerpf(2.9, 1.0, smoothstep(6.0, 40.0, float(m)))      # a single shot is a fat bright bolt, a storm of them is made of thin ones
 	for i in m:
 		var b := i * 16
 		var r := sim.sr[i]
-		_sbuf[b] = (0.34 + r * 1.35) * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, sim.sz[i] + (8.0 if sim.boss >= 0 else 0.0))                 # width
-		_sbuf[b + 1] = 1.5 + r * 1.4               # length
+		_sbuf[b] = (0.34 + r * 1.35) * lone * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, sim.sz[i] + (8.0 if sim.boss >= 0 else 0.0))                 # width
+		_sbuf[b + 1] = (1.5 + r * 1.4) * (0.6 + 0.4 * lone)               # length
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
-		_sbuf[b + 3] = sim.sx[i] + off * exp((sim.sz[i] + 0.9) * 0.42)      # they leave the barrel, then swing into line
+		_sbuf[b + 3] = sim.sx[i]      # straight up the hall from the barrel, no bend
 		_sbuf[b + 5] = 1.0
-		_sbuf[b + 7] = 1.25 - 0.45 * smoothstep(0.0, -14.0, sim.sz[i]) + (2.3 * smoothstep(-3.0, -13.0, sim.sz[i]) if sim.boss >= 0 and absf(sim.sx[i] - sim.mx[sim.boss]) < 2.2 else 0.0)      # at the boss he aims for the chest
+		_sbuf[b + 7] = lerpf(from.y, 0.85, smoothstep(from.z, -16.0, sim.sz[i])) + (2.3 * smoothstep(-3.0, -13.0, sim.sz[i]) if sim.boss >= 0 and absf(sim.sx[i] - sim.mx[sim.boss]) < 2.2 else 0.0)      # at the boss he aims for the chest
 		_sbuf[b + 10] = 1.0
-		_sbuf[b + 11] = sim.sz[i]
+		_sbuf[b + 11] = minf(sim.sz[i], from.z)
 		_sbuf[b + 12] = 1.0 if sim.sk[i] == Sim.HIT_GIANT else 0.0
 		_sbuf[b + 13] = 1.0 if sim.surge_t > 0.0 else 0.0
 		_sbuf[b + 14] = style
-		_sbuf[b + 15] = -0.9 - sim.sz[i]
+		_sbuf[b + 15] = maxf(0.0, from.z - sim.sz[i])
 	shots.visible = m > 0
 	var area := 0.0
 	for i in range(0, m, 4): area += 4.0 * (0.34 + sim.sr[i] * 1.35) * (1.5 + sim.sr[i] * 1.4)
@@ -914,6 +987,10 @@ func set_gun(k: String) -> void:
 const BUILD := {"glazier": Vector3(0.84, 1.10, 0.86), "sexton": Vector3(1.13, 0.93, 1.10), "cantor": Vector3(0.96, 1.06, 0.96)}      ## not everyone is built like the Bellkeeper
 
 
+var _barrel := Vector3(0, 1.3, -1.4)
+var _side := 0.8           ## how far right of his middle the barrel is
+
+
 func _draw_hero(dt: float) -> void:
 	var want := clampf((sim.tx - sim.x) * 0.5, -1.0, 1.0)
 	_lean = lerpf(_lean, want, minf(1.0, dt * 14.0))
@@ -927,7 +1004,7 @@ func _draw_hero(dt: float) -> void:
 	hero.body_mat.set_shader_parameter("hit", glow)
 	var size: float = 0.92 + (sim.S.body / 0.55 - 1.0) * 0.6
 	hero.gun_size = 1.42 * (0.93 + 0.07 * gun_size)
-	hero.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * size) * Basis.from_scale(BUILD.get(sim.keeper, Vector3.ONE)), Vector3(sim.x - 0.38 * (sim.x + Sim.HALF) / (2.0 * Sim.HALF), 0, 0))      # his gun is on the right, so it needs the room there
+	hero.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * size) * Basis.from_scale(BUILD.get(sim.keeper, Vector3.ONE)), Vector3(sim.x - _side, 0, 0))      # he stands so that the barrel lies on the line the shots fly along
 	hero.firing = sim.fire_rate() if sim.phase in ["walk", "rush", "boss"] and sim.t > 0.5 else 0.0
 	if sim.phase == "dead": hero.fall()
 	elif sim.phase == "won": hero.cheer(true)
@@ -936,6 +1013,8 @@ func _draw_hero(dt: float) -> void:
 	_was_dist = sim.dist
 	_pace = lerpf(_pace, clampf(pace, 0.0, 12.0), minf(1.0, dt * 9.0))
 	hero.tick(dt, _pace / size, want)
+	_barrel = hero.muzzle()
+	_side = lerpf(_side, _side + (_barrel.x - sim.x), minf(1.0, dt * 6.0))
 
 
 func muzzle() -> Vector3:
@@ -1013,6 +1092,7 @@ func _draw_boss(dt: float) -> void:
 const BIG := 1.65         ## the boss fills the end of the hall
 var _boss_x := 0.0
 var _enter := 0.0
+var _land := 0.0
 var _toll := 0
 var _moth := Sprite3D.new()
 var _worn := 0.0
@@ -1046,32 +1126,31 @@ func _draw_things(_dt: float) -> void:
 		if not gate_nodes.has(id): gate_nodes[id] = _gate(g, tag)
 		var n: Node3D = gate_nodes[id]
 		var at := bent(Vector3(0, 0, g.z))
-		# close by they are pulled up like a curtain, so they never hide the fight
-		var up := 6.0 * smoothstep(-12.0, -6.0, g.z)
-		at.y += up
-		n.position = Vector3(0, up, g.z)
+		n.position = Vector3(0, 0, g.z)
+		var past := smoothstep(0.0, 1.6, g.z)
 		for t in n.get_meta("words"):
-			t.position = Vector3(t.get_meta("x") + at.x, t.get_meta("y") + at.y - up, 0.3)
-			var seen_ := smoothstep(-54.0, -48.0, g.z) if t.font_size > 100 else smoothstep(-36.0, -30.0, g.z) if t.font_size > 60 else smoothstep(-25.0, -21.0, g.z)      # only once it can be read
-			seen_ *= 1.0 - smoothstep(-15.0, -12.8, g.z)
-			if not speaks and t.font_size < 120: seen_ = 0.0      # the one after it keeps quiet until this one is passed
+			var mine: bool = g.used and g.get("took", 0) == int(t.get_meta("side"))
+			t.position = Vector3(t.get_meta("x") + at.x, t.get_meta("y") + at.y, 0.06)
+			var seen_ := smoothstep(-56.0, -50.0, g.z) * (1.0 - past)
+			if not speaks: seen_ *= 0.0 if t.font_size < 120 else 0.5      # the one after it keeps quiet until this one is passed
+			if g.used and not mine: seen_ = 0.0
 			t.modulate.a = seen_
 			t.outline_modulate.a = seen_
-		var left := sim.x < 0.0
 		for s in 2:
 			var m: ShaderMaterial = n.get_meta("cloth")[s]
-			var mine := left == (s == 0)
-			n.get_meta("rods")[s].visible = g.z < -13.5
+			# it stands whole until he walks through it. Then the one he took flares up and the other just goes dark
 			if g.used:
-				var q: float = n.get_meta("gone", 0.96) + _dt * (3.4 if (g.get("took", 0) == s) else 2.6)
-				if g.get("took", 0) == s: n.set_meta("gone", q)
+				var took: bool = g.get("took", 0) == s
+				var q: float = n.get_meta("gone%d" % s, 0.0) + _dt * (2.2 if took else 3.0)
+				n.set_meta("gone%d" % s, q)
 				m.set_shader_parameter("gone", minf(1.0, q))
-			elif g.z > -15.0:      # it burns away up there, before it could cover the health and the gold
-				m.set_shader_parameter("gone", smoothstep(-15.0, -10.8, g.z) * 0.96)
-			else: m.set_shader_parameter("dim", (1.12 if mine else 0.62) if g.z > -16.0 else 0.95)
+				m.set_shader_parameter("took", 1.0 if took else 0.0)
 		if g.used and not n.has_meta("used"):
 			n.set_meta("used", true)
-			for t in n.get_meta("words"): t.visible = false
+			var px := -HALL_W * 0.5 if g.get("took", 0) == 0 else HALL_W * 0.5
+			for q in 10: burst(Vector3(px + randf_range(-1.6, 1.6), randf_range(0.6, 2.6), g.z), 1.1, 1, 0.4)
+			for q in 2: ring(Vector3(sim.x + Sim.BODY, 0.15, 0.0), 2.4 + 1.6 * q, 1, 0.4 + 0.15 * q)
+			light_up(Vector3(px, 1.6, g.z), 3.0)
 	for id in gate_nodes.keys():
 		var live := false
 		for g in sim.gates:
@@ -1190,64 +1269,55 @@ func _pickup(d: Dictionary) -> Node3D:
 
 
 var _cloth: PlaneMesh
-var _rod: CylinderMesh
 
 
-## Two great banners over the split floor. Walk under one to take it.
+const HALL_W := 3.72       ## how wide one banner is
+const TALL := 2.75
+
+
+## Two flat colored banners side by side, wall to wall, at the height he walks. Go through one to take it.
 func _gate(g: Dictionary, tag: String) -> Node3D:
 	if _cloth == null:
 		_cloth = PlaneMesh.new()
-		_cloth.size = Vector2(3.35, 4.3)
+		_cloth.size = Vector2(HALL_W - 0.06, TALL)
 		_cloth.orientation = PlaneMesh.FACE_Z
-		_cloth.subdivide_width = 11
-		_cloth.subdivide_depth = 9
-		_rod = CylinderMesh.new()
-		_rod.top_radius = 0.075; _rod.bottom_radius = 0.075; _rod.height = 3.9; _rod.radial_segments = 8; _rod.rings = 1
 	var root := Node3D.new()
 	root.set_meta("tag", tag)
 	var cloths := []
 	var words := []
-	var rods := []
 	for side in 2:
 		var o = g.l if side == 0 else g.r
 		var info := gate_info(g.kind, o)
-		var px := -1.95 if side == 0 else 1.95
+		var px := -HALL_W * 0.5 if side == 0 else HALL_W * 0.5
 		var m := MeshInstance3D.new()
 		m.mesh = _cloth
 		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://view/banner.gdshader")
-		mat.set_shader_parameter("skin", load("res://textures/hall.png"))
+		mat.shader = preload("res://view/panel.gdshader")
 		mat.set_shader_parameter("color", info.color)
-		mat.set_shader_parameter("seed", randf())
+		mat.set_shader_parameter("size", Vector2(HALL_W, TALL))
+		mat.render_priority = 3
 		if g.kind == "rune":
 			var r: Dictionary = DB.rune[o]
 			mat.set_shader_parameter("sign_", load("res://textures/%s.png" % r.sheet))
 			mat.set_shader_parameter("cell", Vector4(int(r.cell) % 4 / 4.0, int(r.cell) / 4 / 3.0, 0.25, 1.0 / 3.0))
+			mat.set_shader_parameter("icon", 1.0)
+			if not sim.evolution_with(o).is_empty(): mat.set_shader_parameter("gold", 1.0)      # finishes a pair you carry: it shines
 		m.material_override = mat
-		m.position = Vector3(px, 3.95, 0)
+		m.position = Vector3(px, 0.12 + TALL * 0.5, 0)
 		m.custom_aabb = AABB(Vector3(-20, -8, -20), Vector3(40, 20, 40))
 		root.add_child(m)
 		cloths.append(mat)
-		var rod := MeshInstance3D.new()
-		rod.mesh = _rod
-		rod.material_override = _plain()
-		rod.rotation.z = PI * 0.5
-		rod.position = Vector3(px, 6.1, 0)
-		rod.custom_aabb = m.custom_aabb
-		root.add_child(rod)
-		rods.append(rod)
-		var big: bool = g.kind == "surge"
-		var many: Array = []      # [words, size, height]: big enough to read from far away
-		if g.kind == "gem": many = [[info.sign[0], 190 if info.sign[0].length() < 4 else 150, 4.75], [info.sign[1], 88, 3.75]]
-		elif big: many = [[info.get("sign", info.title), 210 if info.title.length() < 5 else 120, 4.4]]
-		else: many = [[info.title, 74, 2.75]]
+		var many: Array = []      # [words, size, height]
+		if g.kind == "gem": many = [[info.sign[0], 200 if info.sign[0].length() < 4 else 168, 1.95], [info.sign[1], 104, 0.78]]
+		elif g.kind == "surge" and not o.has("do"): many = [[info.title, 230, 1.85], ["gun power", 88, 0.70]]
+		elif g.kind == "surge": many = [[info.get("sign", info.title), 120, 1.6]]
+		else: many = [[info.title, 88 if info.title.length() < 11 else 74, 0.62]]
 		for q in many:
 			var t := _word(q[0], q[1], px, q[2])
+			t.set_meta("side", side)
 			root.add_child(t)
 			words.append(t)
-		if g.kind == "rune" and not sim.evolution_with(o).is_empty(): mat.set_shader_parameter("gold", 1.0)      # finishes a pair you carry: it shines
 	root.set_meta("cloth", cloths)
-	root.set_meta("rods", rods)
 	root.set_meta("words", words)
 	add_child(root)
 	return root
@@ -1439,7 +1509,7 @@ func _events() -> void:
 				for q in 5: burst(Vector3(sim.mx[sim.boss] + randf_range(-1.5, 1.5), randf_range(1.0, 4.5), -12.0), 1.6, 3, 0.4)
 				heard.emit("rage", 1.0)
 			"captain":
-				shake = minf(1.0, shake + 0.5)
+				_land = 0.62
 				heard.emit("captain", 1.0)
 			"captain_down":
 				var at := Vector3(e[1], 1.6, e[2])
@@ -1468,6 +1538,7 @@ func _events() -> void:
 			"hurt":
 				if _hurt < 0.4: hero.hurt()
 				_hurt = 1.0
+				if e[1] >= 1.0: heard.emit("pain", e[1])
 				shake = minf(1.0, shake + 0.3 + 1.0 * e[1] / sim.S.hp)
 				heard.emit("wax" if e[4] != "dark" else "snuff", 1.0)
 			"block":
@@ -1514,10 +1585,14 @@ func _events() -> void:
 				burst(Vector3(sim.x + 0.4, 1.4, -0.6), 2.2, 1, 0.4)
 				heard.emit("rune", 1.0)
 			"hall": enter_hall()
-			"fits":
-				for q in 3: burst(Vector3(sim.x + 0.7, 1.3, -0.8 - q * 0.5), 1.3, 0, 0.35)
-				heard.emit("fits", e[4])
-			"met", "gem", "seal", "ember", "gold", "dice", "buy", "rush", "windup", "boon", "gate", "choice", "steal", "dead", "miss", "shop", "surge_end": heard.emit(e[0], float(e[3]) if e[0] == "gold" else 1.0)
+			"gift":
+				var at := Vector3(e[1], 1.5, minf(e[2], -1.0))
+				_gifts.append([at, e[4], 0.0])
+				burst(at, 1.8, 1, 0.3)
+				ring(Vector3(at.x, 0.12, at.z), 3.0, 4 if e[4] == "g_health" else 1, 0.5)
+				light_up(at, 2.6)
+				heard.emit("gift", 1.0)
+			"met", "exile", "gem", "seal", "ember", "gold", "dice", "buy", "rush", "windup", "boon", "gate", "choice", "steal", "dead", "miss", "shop", "surge_end": heard.emit(e[0], float(e[3]) if e[0] == "gold" else 1.0)
 	if died > 0: heard.emit("die", float(died))
 	if sim.fired > 0 and sim.phase in ["walk", "rush", "boss"]:
 		_kick = 1.0

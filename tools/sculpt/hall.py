@@ -134,8 +134,8 @@ class H:
             y = y0 + (i + .5) * (y1 - y0) / n; w = (r * 1.6, r * .5) if i % 2 else (r * .5, r * 1.6)
             s.stone((x, y, z), (w[0], (y1 - y0) / n * .62, w[1]), "fblr", "iron", .01, .9, kind=kind)
     def flame(s, x, y, z, h):
-        for q in (0, 1):
-            w = h * .36; d = np.array([1, 0, 0]) if q == 0 else np.array([0, 0, 1]); c = np.array([x, y, z]); up = np.array([0, h, 0]); u = s.uvq("flame")
+        for q in (0,):      # the camera always looks down the hall, so one sheet facing it is enough
+            w = h * .46; d = np.array([1, 0, 0]) if q == 0 else np.array([0, 0, 1]); c = np.array([x, y, z]); up = np.array([0, h, 0]); u = s.uvq("flame")
             p = [c - d * w, c + d * w, c + d * w + up, c - d * w + up]; s.face(p, u, 4, 1.0); s.face(p[::-1], u[::-1], 4, 1.0)
     def candle(s, x, y, z, h, r=.13):
         s.lathe((x, y, z), [(0, r * 1.5), (h * .18, r * 1.08), (h * .8, r), (h, r * .95), (h * .97, r * .5), (h * .93, .01)], "candle", 7, glow=.42); s.flame(x, y + h * .92, z, .42)

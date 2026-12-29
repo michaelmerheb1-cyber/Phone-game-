@@ -59,9 +59,11 @@ func _go() -> void:
 			main.hud.beat = main.audio.beat; main.hud.hero_px = main.view.cam.unproject_position(Vector3(g.x, 2.7, 0)); main.hud.tick(1.0 / 60.0)
 			g.events.clear()
 		main.die_b.text = "Reroll (%d)" % g.dice
-		main.die_b.visible = g.dice > 0 and g.gates.any(func(q): return not q.used and q.kind != "surge" and q.z > -44.0 and q.z < -3.0)
+		main.die_b.visible = g.dice > 0 and g.gates.any(func(q): return not q.used and q.kind != "surge" and q.z > -36.0 and q.z < -3.0)
+		main.exile_b.text = "Exile (%d)" % g.exiles
+		main.exile_b.visible = g.exiles > 0 and g.gates.any(func(q): return not q.used and q.kind == "rune" and q.z > -44.0 and q.z < -3.0)
 		await _snap(str(snappedf(m, 0.01)).replace(".", "_"))
-	main.die_b.visible = false
+	main.die_b.visible = false; main.exile_b.visible = false
 	for s in a.screen.split(",", false):
 		main.hud.visible = false; main.bell_b.visible = false; main.pause_b.visible = false
 		g.gold = 2400
@@ -75,6 +77,9 @@ func _go() -> void:
 				main._demo()
 				for q in 90: main.audio.tick(1.0 / 30.0, 0, true); main.view.draw(1.0 / 30.0, main.audio.beat)
 				if a.has("wait"): await create_timer(0.1).timeout
+			"runes":
+				g.exile(g.deck[2]); g.favor(g.deck[4])
+				main.screens.runes("play", "Something is gone. The banner shows another one now")
 			"pause": main.screens.pause(true, true, false)
 			"deeds": main.screens.deeds(main.save)
 			"keepers": main.screens.keepers(main.save, main.opened("keeper", int(a.get("floors", "4"))))

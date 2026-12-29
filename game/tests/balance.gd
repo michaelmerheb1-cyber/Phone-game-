@@ -5,7 +5,21 @@ func _init() -> void:
 	for s in OS.get_cmdline_user_args():
 		var q := s.split("=")
 		a[q[0]] = float(q[1])
-	Sim.RAMP = a.get("ramp", Sim.RAMP); Sim.TOUGHEN = a.get("toughen", Sim.TOUGHEN); Sim.STEEP = a.get("steep", Sim.STEEP); Sim.MEAN = a.get("mean", Sim.MEAN); Sim.BOSS = a.get("boss", Sim.BOSS); Sim.BOSS2 = a.get("boss2", Sim.BOSS2); Sim.FIRST = a.get("first", Sim.FIRST); Sim.HURT = a.get("hurt", Sim.HURT); Sim.GLOW = a.get("glow", Sim.GLOW); Sim.DIM = a.get("dim", Sim.DIM); Sim.LATE = a.get("late", Sim.LATE); Sim.FIT = a.get("fit", Sim.FIT); Sim.HARD = a.get("hard", Sim.HARD); Sim.GROW = a.get("grow", Sim.GROW); Bot.RANDOM = a.get("random", 0.0) > 0.0; Sim.BAND = a.get("band", Sim.BAND); Sim.REACH = a.get("reach", Sim.REACH); Sim.BEND = a.get("bend", Sim.BEND); Sim.RUNNERS = a.get("runners", Sim.RUNNERS); Sim.SWARM = a.get("swarm", Sim.SWARM); Sim.SOFT = a.get("soft", Sim.SOFT)
+	var tune := {}
+	for k in a:
+		if k.to_upper() in ["RAMP", "TOUGHEN", "BOSS", "BOSS2", "FIRST", "HURT", "MEAN", "FULL", "MOST", "BASE_RATE", "BASE_DMG", "REACH", "RUNNERS", "GLOW", "DIM"]: tune[k.to_upper()] = float(a[k])
+	Bot.RANDOM = a.get("random", 0.0) > 0.0
+	if tune.has("RAMP"): Sim.RAMP = tune.RAMP
+	if tune.has("TOUGHEN"): Sim.TOUGHEN = tune.TOUGHEN
+	if tune.has("BOSS"): Sim.BOSS = tune.BOSS
+	if tune.has("BOSS2"): Sim.BOSS2 = tune.BOSS2
+	if tune.has("FIRST"): Sim.FIRST = tune.FIRST
+	if tune.has("HURT"): Sim.HURT = tune.HURT
+	if tune.has("MEAN"): Sim.MEAN = tune.MEAN
+	if tune.has("FULL"): Sim.FULL = tune.FULL
+	if tune.has("MOST"): Sim.MOST = tune.MOST
+	if tune.has("BASE_RATE"): Sim.BASE_RATE = tune.BASE_RATE
+	if tune.has("BASE_DMG"): Sim.BASE_DMG = tune.BASE_DMG
 	var fell := {}
 	var secs := 0.0
 	var by := {}
@@ -19,6 +33,7 @@ func _init() -> void:
 		var close := 0
 		var shots := 0
 		var pw := ""
+		var gifts := 0
 		var had := {}
 		var pt := 0
 		var looks := 0
@@ -37,7 +52,7 @@ func _init() -> void:
 			if g.phase != "won": had = g.runes
 			if int(g.t / 25.0) > pt:
 				pt += 1
-				pw += "%d," % int(g.power())
+				pw += "%d/%dn%d%%," % [int(g.power()), g.n, int(g.hp / g.S.hp * 100)]
 			lo = minf(lo, g.light)
 			if steps % 30 == 0 and g.phase in ["walk", "rush"]:
 				var c := -52.0

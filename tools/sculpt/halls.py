@@ -147,7 +147,7 @@ def basket(s, x, y, z, k=1.0):
 
 
 def bracket(s, g, x, y, z):
-    inw = "l" if g > 0 else "r"; s.stone((g * (x + .30), y + .05, z), (.05, .30, .13), "fbtd" + inw, "iron", .02, 1.1, kind=1); s.stone((g * x, y, z), (.30, .07, .07), "fbtd" + inw, "iron", .02, 1.1, kind=1); basket(s, g * (x - .22), y - .02, z, 1.0)
+    inw = "l" if g > 0 else "r"; s.stone((g * (x + .30), y + .05, z), (.05, .30, .13), "fbtd" + inw, "iron", .02, 1.1, kind=1); s.stone((g * (x + .42), y, z), (.72, .07, .07), "fbtd" + inw, "iron", .02, 1.5, kind=1); tube(s, [np.array([g * (x + 1.0), y - .75, z]), np.array([g * (x + .1), y - .05, z])], .05, "iron", 5, 1, 1.4, 1); basket(s, g * (x - .22), y - .02, z, 1.0)
 
 
 def candles(s, x, y, z, g):

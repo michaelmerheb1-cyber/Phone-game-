@@ -41,6 +41,15 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(bent(w), 1.0);
 }
 
+// how deep inside one tongue of flame this point lies: 0 at its edge, 1 at its heart
+float tongue(vec2 q, float x, float h, float w, float seed) {
+	float y = q.y / (h * (0.90 + 0.10 * sin(clock * 11.0 + seed * 3.0)));
+	if (y > 1.0) return 0.0;
+	float bent_ = x * (1.0 - 0.35 * y) + 0.16 * y * y * sin(clock * 7.0 + y * 4.0 + seed) * h;
+	float wide = w * pow(1.0 - y, 0.75) * (0.62 + 1.25 * smoothstep(0.0, 0.30, y) * (1.0 - 0.45 * y));
+	return clamp((1.0 - abs(q.x - bent_) / max(0.001, wide)) * (1.0 - 0.75 * y), 0.0, 1.0);
+}
+
 void fragment() {
 	vec4 paint = texture(skin, UV);
 	vec3 to = bent(v_w) - CAMERA_POSITION_WORLD;
@@ -54,9 +63,18 @@ void fragment() {
 		float own2 = max(1.0 - paint.a, v_light.a * 0.9);
 		ALBEDO = mix(paint.rgb * l2 * 1.25 + pow(1.0 - abs(dot(n, to / dist)), 3.0) * haze * 0.6, paint.rgb * vec3(1.35, 1.15, 0.95), own2);
 	} else if (v_kind > 3.5 && v_kind < 4.5) {
-		if (1.0 - paint.a < 0.35 || v_on < 0.02) discard;
-		vec3 fl = mix(paint.rgb, fire.rgb * (0.35 + 1.1 * paint.g) + vec3(0.8) * paint.b, fire.a);
-		ALBEDO = mix(fl * vec3(1.35, 1.15, 0.9), haze, f * 0.4);
+		// drawn, not painted: tongues that lick and flicker, yellow at the heart
+		if (v_on < 0.02) discard;
+		float bowl = step(UV.x, 0.86);      // the fire bowl has three tongues, a candle one
+		vec2 q = vec2((UV.x * 1024.0 - mix(912.0, 768.0, bowl)) / 92.0 * 2.0 - 1.0, 1.0 - fract(UV.y * 8.0));
+		float seed = floor(v_w.x * 2.0) * 1.7 + floor((v_w.z - scroll) * 1.5) * 2.3;
+		float inner = tongue(q, 0.0, 1.0, mix(0.50, 0.46, bowl), seed);
+		if (bowl > 0.5) inner = max(inner, max(tongue(q, -0.50, 0.66, 0.36, seed + 2.0), tongue(q, 0.52, 0.54, 0.34, seed + 4.0)));
+		if (inner <= 0.0) discard;
+		vec3 outer = mix(vec3(1.0, 0.36, 0.05), fire.rgb * 0.75, fire.a);
+		vec3 mid = mix(vec3(1.0, 0.72, 0.16), fire.rgb * 1.1 + 0.12, fire.a);
+		vec3 fl = mix(mix(outer, mid, smoothstep(0.0, 0.30, inner)), vec3(1.0, 0.98, 0.80), smoothstep(0.34, 0.72, inner));
+		ALBEDO = mix(fl * (1.0 + 0.10 * party), haze, f * 0.4);
 	} else {
 		float ground = mix(smoothstep(0.7, 0.95, v_n.y), 1.0, step(v_w.y, 0.06) * step(abs(v_w.x), 4.1) * step(-0.25, v_w.y)) * smoothstep(0.15, 0.0, v_w.y) * step(v_kind, 0.5);
 		vec3 c = paint.rgb * mix(stone.rgb, vec3(1.0), step(0.5, v_kind));
