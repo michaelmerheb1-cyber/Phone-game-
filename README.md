@@ -3,6 +3,7 @@
 A corridor roguelike for phones. Working title.
 
 - [Game design](docs/DESIGN.md)
+- [Where it stands and how to work on it](docs/STATUS.md)
 - [Build plan](docs/BUILD-PLAN.md)
 - [Art list](docs/ART-LIST.md): the 41 images the game needs
 

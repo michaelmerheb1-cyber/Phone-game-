@@ -32,23 +32,26 @@ static func steer(g: Sim, skill := 1.0) -> void:
 			var r := _worth(g, gate, gate.r)
 			g.tx = clampf(g.x, -Sim.HALF, -0.6) if l >= r else clampf(g.x, 0.6, Sim.HALF)
 			return
-	# stand where the best targets are, step around what would hurt too much
+	# stand in front of what is worth shooting, and out of the way of what would hurt
 	var best := g.x
 	var score := -1e9
 	var p := -Sim.HALF
-	var bite: float = g.hp * 0.09 + g.armor()
+	var arm := g.armor()
 	while p <= Sim.HALF:
-		var v := -absf(p - g.x) * 0.5
+		var v := -absf(p - g.x) * 0.25
 		for i in g.n:
 			var z := g.mz[i]
-			if z < -26.0 or z > 0.5: continue
+			if z < -24.0 or z > 0.6: continue
 			var dx := absf(g.mx[i] - p)
-			if dx < 0.5: v += 0.4 + (2.5 if g.mk[i] in [1, 2, 3] else 0.0) + (3.0 if i == g.boss else 0.0)
-			if z > -4.5 and dx < g.mr[i] + 0.8 and g.mhp[i] > bite: v -= 3.0 + g.mhp[i] / g.S.hp * 40.0
+			if dx < 0.45: v += (0.5 + (2.5 if g.mk[i] in [1, 2, 3] else 0.0) + (4.0 if i == g.boss else 0.0)) * (1.0 + z / 30.0)
+			if z > -7.0 and dx < g.mr[i] + 0.65:
+				# what is left of it by the time it gets here, if I keep shooting it
+				var left: float = g.mhp[i] + g.mshield[i] - g.S.damage * g.S.firerate * maxf(0.0, -z) / 5.0
+				if left > 0.0: v -= maxf(0.0, left - arm) / g.S.hp * 60.0 * (1.0 + (z + 7.0) / 7.0)
 		if v > score:
 			score = v
 			best = p
-		p += 0.45
+		p += 0.4
 	g.tx = best
 
 
