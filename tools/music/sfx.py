@@ -37,23 +37,24 @@ def tb(n, dur=1.2, vel=.8): return tubular(midi(n), dur, vel)
 def mbx(n, dur=1.0, vel=.8): return musicbox(midi(n), dur, vel)
 
 
-# --- the gun
-@sound(.075)
+def tone(x, *b): return eq(np.concatenate([x, np.zeros(4096)]), *b)[:len(x)]
+# --- the gun. A phone hears 1.5 to 5 kHz best: each shot is a crack there, a short body, and almost no tail
+@sound(.070)
 def shot():
-    b = np.tanh(2.2 * sweep(.075, 360, 120, .010)) * ex(.075, .016); k = bp(nz(.075, "shot"), 700, 4200) * ex(.075, .0055) * 1.1
-    return lowp(mix(.075, (b, 0, .9), (k, 0, .8), (bone(1, 1175.), .026, .16)), 6500)
+    d = .070; crack = bp(nz(d, "shot"), 1700, 4600) * ex(d, .0050, .0004); snap = np.tanh(1.8 * sweep(d, 3400, 620, .0055)) * ex(d, .010, .0004); b = np.tanh(2 * sweep(d, 560, 185, .009)) * ex(d, .013)
+    return lowp(np.tanh(1.7 * mix(d, (norm(crack), 0, .75), (snap, 0, .75), (b, 0, .50), (bone(1, 1760.), .018, .10))), 6200, 3)
 @sound(.40)
 def heavy():
-    b = np.tanh(3.2 * sweep(.4, 300, 62, .030)) * ex(.4, .085); k = bp(nz(.4, "heavy"), 250, 3200) * ex(.4, .045) * 1.4
-    return room(np.tanh(1.5 * mix(.4, (b, 0, 1), (k, 0, .7), (anvil(0, 587.3, .10, .4), .004, .22), (chain(2, 4, .05), .12, .12))), .35, .8)
-@sound(.17)
+    d = .4; b = np.tanh(3.0 * sweep(d, 420, 98, .026)) * ex(d, .070); snap = np.tanh(2.2 * sweep(d, 3000, 430, .010)) * ex(d, .026, .0004); k = bp(nz(d, "heavy"), 1300, 4600) * ex(d, .022, .0004)
+    return room(np.tanh(2.0 * mix(d, (b, 0, .75), (snap, 0, .8), (norm(k), 0, .85), (anvil(0, 1174.7, .08, .3), .003, .28), (chain(2, 4, .05), .10, .12))), .22, .6, 400)
+@sound(.13)
 def laser():
-    t = T(.17); f = 587.3 + 1760 * np.exp(-t / .035); ph = 2 * np.pi * np.cumsum(f) / SR
-    x = np.sin(ph + 2.6 * np.exp(-t / .06) * np.sin(ph * 1.5)) * ex(.17, .055, .002); return x + .18 * bp(nz(.17, "laser"), 2500, 9000) * ex(.17, .02)
-@sound(.50)
+    d = .13; t = T(d); f = 1174.7 + 2600 * np.exp(-t / .022); ph = 2 * np.pi * np.cumsum(f) / SR
+    x = np.sin(ph + 1.8 * np.exp(-t / .04) * np.sin(ph * .5)) * ex(d, .034, .0015); return lowp(x + .30 * np.sin(ph * .5) * ex(d, .040, .002) + .22 * bp(nz(d, "laser"), 2000, 5500) * ex(d, .010), 7000)
+@sound(.40)
 def flame():
-    e = swell(.5, .22, 1.2, 1.7); fl = 1 + .5 * drift(rs("fl"), len(e), 1, 38); w = band(.5, 420, 1300, "flame", q=.9) + .8 * lowp(nz(.5, "f2"), 300) * 2.5
-    return w * e * fl + .3 * crunch(.5, .25, "fc", lo=1800, hi=8000) * e
+    d = .4; e = swell(d, .10, .8, 2.2); fl = 1 + .6 * drift(rs("fl"), len(e), 1, 42); w = band(d, 1500, 2600, "flame", q=.8) + .55 * band(d, 380, 800, "f2", q=.8)
+    return lowp(np.tanh(1.8 * norm(w * e * fl)) + .55 * crunch(d, .16, "fc", lo=1700, hi=5200) * e, 6500)
 @sound(.28)
 def zap():
     r = rs("zap"); t = T(.28); g = np.zeros(len(t)); at = 0.0
@@ -65,13 +66,13 @@ S["click"] = (.055, lambda: mix(.055, (bone(0, 880.), 0, .9), (np.sin(2 * np.pi 
 
 # --- imps breaking
 @sound(.048)
-def hit(): return mix(.048, (shards(3, .010, 1100, 3400, "hit", d=.006), 0, .8), (bp(nz(.045, "hit"), 1200, 6000) * ex(.045, .006), 0, .6), (sweep(.045, 520, 260, .008) * ex(.045, .010), 0, .45))
+def hit(): return lowp(np.tanh(1.9 * mix(.048, (shards(3, .006, 1900, 3900, "hit", d=.006), 0, .8), (norm(bp(nz(.045, "hit"), 1900, 5200) * ex(.045, .005, .0004)), 0, .6), (sweep(.045, 1500, 420, .006) * ex(.045, .009), 0, .55))), 6500)
 def pop(note, v):
-    """a crunch with a note hidden in it"""
-    f = hz(midi(note)); tone = modal(np.array([1, 2.01, 3.93, 6.6]) * f, [1, .35, .3, .12], [.050, .032, .018, .010], .17, v)
-    return mix(.17, (tone, .002, .80), (shards(7, .05, 1000, 3800, "k", v, d=.009), 0, .85), (crunch(.13, .036, "k", v), 0, .95), (np.tanh(2 * sweep(.12, 560, 130, .013)) * ex(.12, .022), 0, .55))
+    """a crunch with a bell note in it: the streak of kills plays a tune, so the note has to win"""
+    f = hz(midi(note)); tone_ = modal(np.array([1, 2.0, 2.01, 3.0, 4.1, 5.4]) * f, [.75, 1., .5, .6, .45, .25], [.060, .050, .048, .034, .024, .014], .17, v)
+    return np.tanh(1.7 * mix(.17, (norm(tone_), .001, .95), (shards(6, .035, 1800, 4600, "k", v, d=.008), 0, .55), (crunch(.13, .022, "k", v, lo=1500, hi=5000), 0, .55), (np.tanh(2 * sweep(.12, 700, 210, .011)) * ex(.12, .016), 0, .40)))
 for i, n in enumerate(("D5", "F5", "G5", "A5", "C6")): S[f"kill{i + 1}"] = (.17, lambda n=n, i=i: pop(n, i))
-S["die"] = (.13, lambda: mix(.13, (shards(6, .04, 800, 3200, "die", d=.010), 0, .8), (crunch(.13, .035, "die"), 0, .8), (np.tanh(2 * sweep(.13, 480, 110, .014)) * ex(.13, .024), 0, .7)))
+S["die"] = (.11, lambda: np.tanh(1.5 * mix(.11, (shards(6, .025, 1500, 4000, "die", d=.009), 0, .8), (crunch(.11, .022, "die", lo=1300), 0, .8), (np.tanh(2 * sweep(.11, 640, 190, .012)) * ex(.11, .018), 0, .6))))
 @sound(.50)
 def die_big():
     th = np.tanh(2.5 * sweep(.5, 230, 52, .035)) * ex(.5, .10)
@@ -99,7 +100,7 @@ def bell_perfect():
         a = r.uniform(.04, 1.5); s = stomp(i % 5, 5, .012) if i % 2 else chain(i % 5, 6, .12); k = int(a * SR); q = min(len(s), len(crowd) - k); crowd[k:k + q] += s[:q] * np.exp(-a / .55) * r.uniform(.3, 1)
     shake = np.maximum(0, np.sin(2 * np.pi * (15 * T(2.5) - 2.0 * T(2.5) ** 2))) ** 2 * np.exp(-T(2.5) / .6) * bp(nz(2.5, "shake"), 250, 2200)
     x = mix(2.5, (big, 0, .6), (top, .002, 1), (sub, 0, .75), (crowd, .05, .24), (shake, .03, .30), (tb("D5", 2.2), .004, .28), (tb("A5", 2.0), .004, .22), (tb("D6", 1.8), .004, .14), (crash(1, 1.4, .3), 0, .10))
-    return room(np.tanh(1.3 * norm(x)), .30, 2.0)
+    return room(np.tanh(1.7 * tone(norm(x), ("pk", 1150, 3, .8), ("pk", 2900, 6, .6), ("hs", 5500, 3))), .24, 1.8)
 @sound(.36)
 def bell_ready(): return mix(.36, (bone(1, 980.), 0, .55), (bone(2, 1310.), .055, .75), (anvil(1, 880., .06, .3), .055, .10), (tb("D5", .36, .7), .06, .32), (mbx("A5", .3), .12, .30))
 
@@ -155,8 +156,10 @@ def slam():
 
 # --- warnings and big moments
 @sound(.52)
-def windup():      # two horn notes, always the same: low then the wrong one above it
-    a = brass(midi("A3"), .13, .9, False, 3, 1.0, 5, growl=.3); b = brass(midi("Eb4"), .22, 1.0, False, 3, 1.15, 5, growl=.35); return room(mix(.52, (a, 0, .8), (b, .19, 1), (stomp(1, 6, .003), 0, .3), (stomp(2, 6, .003), .19, .4)), .2, 1.0)
+def windup():      # two horn notes, always the same: low then the wrong one above it. Its colour sits at 700 to 2500 Hz, where the boss music leaves a gap
+    def horn(n, l, v): return norm(brass(midi(n) + 12, l, 1., False, 3, 1.2, 5, growl=.25, vib=0) * .9 + brass(midi(n), l, 1., False, 3, 1.3, 5, growl=.3, vib=0)) * v
+    x = mix(.52, (horn("A3", .13, .85), 0, 1), (horn("Eb4", .22, 1.), .19, 1), (boots(1, 6, .003), 0, .25), (boots(2, 6, .003), .19, .3))
+    return room(np.tanh(2.0 * norm(tone(x, ("hp", 260), ("pk", 1050, 7, .7), ("pk", 2000, 7, .8), ("hs", 4500, -3)))), .10, .7, 500)
 @sound(.45)
 def snort():
     def puff(d, k): return bp(nz(d, "sn", k), 350, 1500) * swell(d, .18, 1, 1.8) + .5 * bp(nz(d, "sm", k), 2200, 4200) * swell(d, .15, 1, 2.2)

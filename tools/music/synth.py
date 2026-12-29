@@ -201,6 +201,53 @@ def crash(v=0, dur=2.6, dec=.7):
     return norm(fade(y * np.minimum(1, t / .002), 8000))
 
 
+# ---------------------------------------------------------------- made for a phone: each hit carries its rhythm above 200 Hz
+@functools.lru_cache(None)
+def thump(v=0, body=225., knock=1650., sub=.55, dur=.30, dec=.055):
+    """kick: a little deep sine for headphones, a body one and two octaves up, and a wooden knock at 1 to 3 kHz"""
+    t = T(dur); r = rs("thump", v); sw_ = lambda a, b, d: np.sin(2 * np.pi * np.cumsum(b + (a - b) * np.exp(-t / d)) / SR)
+    x = sub * sw_(240, 57, .018) * np.exp(-t / .10) + .95 * np.tanh(1.8 * sw_(620, body, .016)) * np.exp(-t / dec)
+    x += .75 * modal([knock, knock * 1.42, knock * 1.93], [1, .6, .4], [.009, .007, .005], dur, ("th", v)) + .85 * bp(r.normal(0, 1, len(t)), 1100, 3600) * np.exp(-t / .0045)
+    x[:12] *= np.linspace(0, 1, 12); return norm(fade(np.tanh(1.5 * x), 1200))
+
+@functools.lru_cache(None)
+def boots(v=0, feet=14, spread=.006, sub=.3):
+    """the crowd's clogs: wood on stone, so the step is heard on a small speaker"""
+    r = rs("boots", v, feet); y = np.zeros(int(.34 * SR)); off = np.sort(np.abs(r.normal(0, spread, feet))); off -= off[0]
+    for i, o in enumerate(off):
+        t = T(.2); f = r.uniform(215, 330); k = r.uniform(950, 2300)
+        s = np.sin(2 * np.pi * np.cumsum(f * (1 + .9 * np.exp(-t / .008))) / SR) * np.exp(-t / r.uniform(.022, .045)) + sub * np.sin(2 * np.pi * 88 * t) * np.exp(-t / .05)
+        s += .8 * modal([k, k * 1.6], [1, .5], [.010, .006], .2, (v, i)) + 1.5 * bp(r.normal(0, 1, len(t)), 900, 4200) * np.exp(-t / r.uniform(.004, .010)); i = int(o * SR); y[i:i + len(t)] += s * r.uniform(.5, 1)
+    return norm(fade(np.tanh(2.0 * norm(y))))
+
+@functools.lru_cache(None)
+def tamb(v=0, dec=.045):
+    r = rs("tamb", v, dec); y = np.zeros(int(.22 * SR))
+    for i in range(7):
+        f = r.uniform(4200, 9500); s = modal([f, f * 1.31, f * 1.7], [1, .7, .5], [dec, dec * .7, dec * .5], .18, (v, i)); o = int(abs(r.normal(0, .005)) * SR); y[o:o + len(s)] += s
+    t = T(.22); y += 1.2 * bp(r.normal(0, 1, len(t)), 3500, 12000) * np.exp(-t / .010); return norm(fade(y))
+
+@functools.lru_cache(4096)
+def bronze(m, dur=.9, vel=.8, v=0, crack=.30, tau=.42):
+    """THE LEAD: a hand bell of cracked bronze. Minor third overtone, two halves a little apart in pitch, a rattle in the crack"""
+    f = hz(m); t = T(dur); r = rs("bronze", m, v); y = np.zeros(len(t)); k = (900 / f) ** .3
+    for q, a, d in ((.5, .16, 1.), (1, 1., 1.), (1.19, .24, .55), (1.5, .14, .4), (2, .85, .62), (2.52, .22, .3), (3.01, .5, .34), (4.1, .42, .2), (5.4, .30 * vel, .12), (6.8, .22 * vel, .08), (8.3, .14 * vel, .05)):
+        if f * q > 15000: continue
+        w = 1.1 + 1.3 * q * r.uniform(.8, 1.2); y += a * np.exp(-t / (tau * d * k)) * (np.sin(2 * np.pi * (f * q - w) * t) + .75 * np.sin(2 * np.pi * (f * q + w) * t + .5))
+    g = np.maximum(0, np.sin(2 * np.pi * f * .25 * t)) ** 8; y = norm(y) + crack * vel * bp(r.normal(0, 1, len(t)), 1800, 6500) * g * np.exp(-t / .045) + .35 * vel * bp(r.normal(0, 1, len(t)), 1500, 7000) * np.exp(-t / .003)
+    y[:20] *= np.linspace(0, 1, 20); return norm(fade(np.tanh(1.25 * y), 2500)) * vel
+
+@functools.lru_cache(4096)
+def growl(m, dur, vel=.8, v=0, sub=.35, open_=1.0):
+    """bass you can follow on a phone: the ear builds the low note from overtones at 250 to 900 Hz, and each note opens with a "wow" """
+    n = int((dur + .08) * SR); t = np.arange(n) / SR; f = np.full(n, hz(m)) * 2 ** (-.5 / 12 * np.exp(-t / .012)); y = np.zeros(n)
+    def amp(fr, tt):
+        c = 380 + 620 * open_ * vel * np.exp(-tt / .09); return adsr(tt, dur, .003, .12, .55, .025) * lp(fr, 500 + 1500 * open_ * vel * np.exp(-tt / .06), 1.6) * bump(fr, c, 13, .45) * (1 / (1 + (170 / fr) ** 2) + .15)
+    for c in (-6, 6): y += additive(f * 2 ** (c / 1200), amp, 6000, seed=(m, c, v), spread=.15)
+    y = np.tanh(2.0 * norm(y)) + sub * np.sin(2 * np.pi * np.cumsum(f) / SR) * adsr(t, dur, .004, .15, .6, .03)
+    y += .30 * bp(rs("gr", m, v).normal(0, 1, n), 900, 3500) * np.exp(-t / .004); return norm(fade(y, 250)) * vel
+
+
 # ---------------------------------------------------------------- plucks and bells
 @njit(fastmath=True, cache=True)
 def _ks(exc, n, delay, g, bright):

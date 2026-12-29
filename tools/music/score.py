@@ -1,19 +1,23 @@
 """The tunes and the arrangement. Lengths are in 16ths, one text line per bar.
-~ before a note = a quick klezmer grace note from below, ^ = accent, . = short, - = silence."""
+~ before a note = a quick klezmer grace note from below, ^ = accent, . = short, - = silence.
+The loop is 16 bars: 1-8 verse (the hook, twice), a break at the end of bar 8, 9-16 chorus (higher, in the major), a fill in bar 16."""
 from synth import *
 
-# THE HOOK. One rhythm (3+3+2+2+2+4) you can hum after one pass, with holes at the end of the phrases where the crowd stomps.
-A1 = "A4:3 D5:3 C#5:2 D5:2 E5:2 ^F5:4 | E5:3 ~F5:3 E5:2 C#5:2 Bb4:2 ^A4:4 | A4:3 D5:3 C#5:2 D5:2 F5:2 ^A5:4 | G5:3 ~F5:3 E5:2 ^D5:4 -:4"
-A2 = "A4:3 D5:3 C#5:2 D5:2 E5:2 ^F5:4 | E5:3 ~F5:3 E5:2 C#5:2 Bb4:2 ^A4:4 | D5:3 F5:3 E5:2 F5:2 G5:2 ^A5:4 | ^Bb5:3 ~A5:3 C#5:2 ^D5:4 -:4"
-B = "^G5:2 .G5:2 ~G5:4 F5:2 Eb5:2 D5:4 | ^F5:2 .F5:2 ~F5:4 E5:2 D5:2 C#5:4 | ^Eb5:2 .Eb5:2 ~Eb5:4 D5:2 C5:2 Bb4:4 | A4:2 C#5:2 E5:2 G5:2 ^Bb5:2 A5:2 G5:2 E5:2"
-A3 = "A4:3 D5:3 C#5:2 D5:2 E5:2 ^F5:4 | E5:3 ~F5:3 E5:2 C#5:2 Bb4:2 ^A4:4 | ^A5:3 Bb5:3 A5:2 G5:2 F5:2 E5:4 | F5:3 E5:3 ^D5:4 -:6"
-HOOK = " | ".join([A1, A2, B, A3])
-# second voice, a sixth or third under the last time round
-HARM = "F4:3 F4:3 E4:2 F4:2 G4:2 A4:4 | G4:3 A4:3 G4:2 E4:2 E4:2 C#4:4 | F5:3 G5:3 F5:2 E5:2 D5:2 C#5:4 | A4:3 G4:3 F4:4 -:6"
-CH = {"Dm": "D F A", "A7": "C# E G A", "Gm": "D G Bb", "Eb": "Eb G Bb", "Bb": "D F Bb", "F": "C F A"}
+# THE HOOK, on the cracked bronze bell. "DONG - DONG - ding DING-a-ding": two knocks on D, a jump, a wobble, and a hole the crowd stomps in.
+A1 = "^D5:3 ^D5:3 F5:2 ^A5:3 G#5:1 A5:2 -:2 | G5:3 ~F5:3 E5:2 ^C#5:4 -:4 | ^D5:3 ^D5:3 F5:2 ^A5:3 G#5:1 A5:2 .C6:2 | ^Bb5:3 ~A5:3 G5:2 ^A5:4 -:4"
+A2 = "^D5:3 ^D5:3 F5:2 ^A5:3 G#5:1 A5:2 -:2 | G5:3 ~F5:3 E5:2 ^C#5:4 .E5:2 .C#5:2 | ^Eb5:3 ^Eb5:3 G5:2 ^Bb5:3 A5:1 Bb5:2 -:2 | ^A5:2 G5:2 E5:2 C#5:2 ^D5:2 -:6"
+# the chorus: it enters late, off the beat, and sings up high
+B1 = "-:2 ^F6:4 D6:2 ^F6:3 D6:3 Bb5:2 | ^C6:3 A5:3 C6:2 ^F5:4 .A5:2 .C6:2 | -:2 ^D6:4 Bb5:2 ^D6:3 Bb5:3 G5:2 | ^A5:3 C#6:3 E6:2 ^G6:4 .E6:2 .C#6:2"
+B2 = "-:2 ^F6:4 D6:2 ^F6:3 G6:3 F6:2 | ^E6:3 C6:3 G5:2 ^C6:4 .D6:2 .E6:2 | ^Eb6:3 G6:3 Eb6:2 ^A6:2 G6:2 E6:2 C#6:2 | ^D6:3 ^D6:3 ^D6:2 -:8"
+HOOK = " | ".join([A1, A2, B1, B2])
+# second voice under the second time round, and under the chorus
+HARM = "A4:3 A4:3 D5:2 ^F5:3 F5:1 F5:2 -:2 | E5:3 D5:3 C#5:2 ^A4:4 .C#5:2 .A4:2 | Bb4:3 Bb4:3 Eb5:2 ^G5:3 F5:1 G5:2 -:2 | ^E5:2 E5:2 C#5:2 A4:2 ^A4:2 -:6"
+HARMB = "-:2 ^D5:4 Bb4:2 ^D5:3 Bb4:3 F4:2 | ^A4:3 F4:3 A4:2 ^C5:4 .F4:2 .A4:2 | -:2 ^Bb4:4 G4:2 ^Bb4:3 G4:3 D4:2 | ^E4:3 A4:3 C#5:2 ^E5:4 .C#5:2 .A4:2 | -:2 ^D5:4 Bb4:2 ^D5:3 Eb5:3 D5:2 | ^C5:3 G4:3 E4:2 ^G4:4 .G4:2 .C5:2 | ^G4:3 Bb4:3 G4:2 ^C#5:2 E5:2 C#5:2 A4:2 | ^A4:3 ^A4:3 ^F4:2 -:8"
+CH = {"Dm": "D F A", "A7": "C# E G A", "Gm": "D G Bb", "Eb": "Eb G Bb", "Bb": "D F Bb", "F": "C F A", "C": "C E G"}
+ROOT = {"Dm": 38, "A7": 45, "Gm": 43, "Eb": 39, "Bb": 46, "F": 41, "C": 48}
 # chords of the hall: (step in bar, name)
-HALL = [[(0, "Dm")], [(0, "A7")], [(0, "Dm")], [(0, "Gm"), (6, "A7"), (8, "Dm")], [(0, "Dm")], [(0, "A7")], [(0, "Dm")], [(0, "Gm"), (6, "A7"), (8, "Dm")],
-        [(0, "Gm")], [(0, "Dm"), (12, "A7")], [(0, "Eb")], [(0, "A7")], [(0, "Dm")], [(0, "A7")], [(0, "Gm"), (8, "A7")], [(0, "Dm")]]
+HALL = [[(0, "Dm")], [(0, "A7")], [(0, "Dm")], [(0, "Gm"), (8, "A7")], [(0, "Dm")], [(0, "A7")], [(0, "Eb")], [(0, "A7"), (8, "Dm")],
+        [(0, "Bb")], [(0, "F")], [(0, "Gm")], [(0, "A7")], [(0, "Bb")], [(0, "C")], [(0, "Eb"), (8, "A7")], [(0, "Dm")]]
 
 
 def parse(text, bar0=0, shift=0):
@@ -31,90 +35,82 @@ def chord_at(prog, step):
     b = prog[int(step // 16) % len(prog)]; s = step % 16; return [c for q, c in b if q <= s][-1]
 def voice(name, lo, hi):
     pc = [midi(x + "0") % 12 for x in CH[name].split()]; return tuple(m for m in range(lo, hi + 1) if m % 12 in pc)
-SW = 9.0                                    # late 16ths, in ms: the swagger
+SW = 16.0                                   # late 16ths, in ms: the swagger (57% swing)
 def sw(s): return SW if s % 2 == 1 else 0.0
 
 
-# ---------------------------------------------------------------- HALL
-def hall_kicks():
-    k = []
-    for b in range(16):
-        k += [b * 16 + s for s in {3: (0, 4, 8, 12, 14), 7: (0, 4, 8), 11: (0, 4, 8, 12, 14), 15: (0, 4)}.get(b, (0, 4, 8, 12))]
-        if b % 2 == 1 and b not in (3, 7, 11, 15): k.append(b * 16 + 11)
-    return k
+# ---------------------------------------------------------------- HALL: five layers, each one a new part of the crowd
+BREAK = 7 * 16 + 9          # everything stops here ...
+DROP = 8 * 16               # ... and comes back here
+FILL = 15 * 16 + 8          # last two beats: the roll back to the top
+def hush(x, g=-12.):
+    """pulls the tails down in the break, so the drop has something to drop from"""
+    e = np.zeros(N); a = int(BREAK * STEP + .06 * SR); e[a:int(DROP * STEP) - 40] = g; e = uniform_filter1d(e, 80, mode="wrap"); e[:a + 400] = np.minimum(uniform_filter1d(e, int(.05 * SR), mode="wrap"), e)[:a + 400]; return x * db(e)
+def quiet_bar(s): return BREAK <= s < DROP or s >= FILL
+def pulse_kicks(): return [b * 16 + s for b in range(16) for s in {3: (0, 8, 14), 7: (0, 8), 11: (0, 8, 14), 15: (0, 3, 6)}.get(b, (0, 8, 11) if b >= 8 and b % 2 else (0, 8))]
+def hall_kicks(): return sorted(set(pulse_kicks()) | set(floor_kicks()))
+def floor_kicks(): return [b * 16 + s for b in range(16) for s in {7: (4,), 15: ()}.get(b, (4, 12) if b < 8 else (4, 6, 12))]
 
 def hall_pulse():
-    r = rs("hall_pulse"); d = buf(); room = buf(); bs = buf()
-    for s in hall_kicks():
-        g = 1.0 if s % 4 == 0 else .62
-        put(d, kick(v=int(s) % 4), s, g * r.uniform(.96, 1))
-    # frame drum: the dance step, in twos with an answer
-    P1 = ((0, "dum", .55), (3, "tek", .8), (5, "ka", .32), (6, "dum", .75), (8, "ka", .3), (10, "tek", .85), (11, "ka", .4), (13, "ka", .35), (14, "tek", .6))
-    P2 = ((0, "dum", .55), (3, "tek", .8), (4, "ka", .3), (6, "dum", .8), (9, "ka", .4), (10, "tek", .85), (12, "dum", .5), (13, "tek", .5), (14, "tek", .7), (15, "ka", .45))
-    FILL = ((0, "dum", .6), (2, "ka", .4), (3, "tek", .85), (5, "ka", .4), (6, "dum", .8), (8, "tek", .8), (9, "ka", .5), (10, "tek", .8))
+    """what a dark hall sounds like: a knock, the crowd's feet, a few taps. Room for everyone else"""
+    r = rs("hall_pulse"); d = buf(); far = buf()
+    for s in pulse_kicks(): put(d, thump(int(s) % 4), s, (1.0 if s % 8 == 0 else .7) * r.uniform(.96, 1))
     for b in range(16):
-        p = FILL if b in (3, 7, 15) else (P2 if b % 2 else P1)
-        if b == 11: p = tuple((s, "tek" if s % 3 == 0 else "ka", .35 + .045 * s) for s in range(16))      # roll up into the last round
-        if b == 15: p = ((0, "dum", .6), (3, "tek", .8), (6, "dum", .8), (8, "tek", .8))
-        for s, k, g in p: put(d, frame(k, int(r.integers(4))), b * 16 + s, g * r.uniform(.85, 1.1) * .80, sw(s) + r.uniform(-3, 3))
-        # the crowd's feet
-        st = {3: ((4, .8), (12, 1), (14, .9)), 7: ((4, .8), (12, 1), (13, .7), (14, 1)), 11: ((4, .8), (8, .7), (12, .9), (14, 1)), 15: ((4, .85), (8, 1.0), (14, .8), (15, .55))}.get(b, ((4, .8), (12, .85)))
-        for s, g in st: put(room, stomp(int(r.integers(5)), 18), b * 16 + s, g * .75)
-    # smallest possible bass: answers the kick, says what chord it is
-    ROOT = {"Dm": 38, "A7": 33, "Gm": 31, "Eb": 39}
-    for b in range(16):
-        for s, o, l, g in ((2, 0, 1.6, .75), (6, 12, 1.2, .8), (10, 0, 1.6, .7), (14, 12 if b % 2 else 7, 1.4, .8)):
-            if (b in (3, 7) and s > 9) or (b == 15 and s > 5): continue
-            m = ROOT[chord_at(HALL, b * 16 + s)] + o
-            put(bs, synbass(m + (12 if m < 36 else 0), l * .125, .8, 0, 1.0, 1500), b * 16 + s, g * .55)
-    for s, g in ((0, .16), (128, .2), (240 - 0, .0)):
-        if g: put(room, bell(hz(50), 6, 2.0, 1.4, .1, .8, v=3), s, g)
-    x = d + rev(duck(bs, hall_kicks(), .35), .06, 1.2) + rev(room, .34, 1.9) + rev(d, .16, 1.5, lo=260) - d
-    x = eq(x, ("hp", 32), ("ls", 90, -1.5), ("pk", 260, 2, .8), ("pk", 1500, 4.5, .6), ("hs", 4500, 5))
-    return limit(sat(comp(x, -12, 2.2, .012, .1), 1.25), .92)
+        st = {1: ((4, .9), (12, 1.), (14, .8)), 3: ((4, .9), (12, 1.), (13, .55), (14, .9)), 5: ((4, .9), (12, 1.)), 7: ((4, .9),), 15: ((0, .5), (3, .5), (6, .8))}.get(b, ((4, .9), (12, 1.)))
+        for s, g in st: put(far, boots(int(r.integers(5))), b * 16 + s, g * .66)
+        taps = {7: ((3, .7), (6, .8), (12, .5), (14, .8)), 15: tuple((8 + i, .35 + .07 * i) for i in range(8))}.get(b, ((3, .7), (6, .55), (10, .85)) if b % 2 == 0 else ((3, .7), (7, .45), (10, .85), (15, .45)))
+        for s, g in taps: put(d, frame("tek", int(r.integers(4))) if b not in (7,) or s < 9 else bone(s % 5, 1300), b * 16 + s, g * .42 * r.uniform(.9, 1.08), sw(s) + r.uniform(-2, 2))
+        if b == 15:
+            for i in range(8): put(d, tom((196, 196, 220, 220, 247, 247, 294, 294)[i], i % 2), FILL + i, .30 + .06 * i, sw(i))
+    for s, g in ((0, .5), (DROP, .6)): put(far, damp(bell(hz(62), 4.5, 1.3, 1.8, .3, 1.0, v=3), 3.2, .5), s, g * .5)          # the far bell says where the tune begins
+    x = d + rev(far, .30, 1.7, lo=300) + rev(d, .12, 1.3, lo=350) - d
+    x = eq(x, ("hp", 40), ("ls", 95, -.5), ("pk", 260, 1.5, .8), ("pk", 1900, 2, .7))
+    return limit(sat(comp(x, -10, 2, .012, .09), 1.1), .92)
 
-BASS = """D2:3 .D2:1 F2:2 .E2:2 A2:4 .F2:2 .E2:2 | C#2:3 .C#2:1 E2:2 .A2:2 G2:4 .E2:2 .C#2:2 | D2:3 .D2:1 F2:2 .G2:2 A2:4 .C3:2 .A2:2 | G2:3 G2:3 A2:2 D2:4 ^D2:2 ^D2:2
-| D2:3 .D2:1 F2:2 .E2:2 A2:4 .D3:2 .A2:2 | A2:3 .A2:1 G2:2 .E2:2 C#2:4 .E2:2 .A2:2 | D2:3 .D2:1 A2:2 .D2:2 F2:4 .E2:2 .F2:2 | G2:3 G2:3 A2:2 D3:4 ^D2:1 D2:1 ^D2:2
-| G2:2 .G2:2 D3:2 .G2:2 Bb2:4 .A2:2 .G2:2 | D2:2 .D2:2 A2:2 .D2:2 F2:4 .E2:2 .C#2:2 | Eb2:2 .Eb2:2 Bb2:2 .Eb2:2 G2:4 .F2:2 .Eb2:2 | A2:2 .A2:2 .G2:2 .F2:2 .E2:2 .D2:2 .C#2:2 .A1:2
-| D2:3 .D2:1 F2:2 .E2:2 A2:4 .F2:2 .E2:2 | C#2:3 .C#2:1 E2:2 .A2:2 G2:4 .E2:2 .C#2:2 | G2:3 G2:3 D3:2 A2:4 .A2:2 .C#3:2 | D3:3 A2:3 ^D2:4 -:6"""
+BASS = """^D2:3 .D3:1 -:2 .D2:2 ^A2:3 .A2:1 .C3:2 .C#3:2 | ^A2:3 .A2:1 -:2 .E2:2 ^C#3:3 .E3:1 .G2:2 .A2:2 | ^D2:3 .D3:1 -:2 .D2:2 ^F2:3 .F2:1 .A2:2 .F2:2 | ^G2:3 .G2:1 -:2 .Bb2:2 ^A2:3 .A2:1 ^A2:2 ^A2:2
+| ^D2:3 .D3:1 -:2 .D2:2 ^A2:3 .A2:1 .C3:2 .C#3:2 | ^A2:3 .A2:1 -:2 .E2:2 ^C#3:3 .E3:1 .G2:2 .A2:2 | ^Eb2:3 .Eb3:1 -:2 .Eb2:2 ^Bb2:3 .Bb2:1 .G2:2 .Eb2:2 | ^A2:2 G2:2 E2:2 C#2:2 ^D2:2 -:6
+| ^Bb1:2 .Bb2:2 .Bb1:2 .Bb2:2 ^Bb1:2 .Bb2:2 .D2:2 .D3:2 | ^F2:2 .F3:2 .F2:2 .F3:2 ^F2:2 .F3:2 .A2:2 .A3:2 | ^G2:2 .G3:2 .G2:2 .G3:2 ^G2:2 .G3:2 .Bb2:2 .Bb3:2 | ^A2:2 .A3:2 .G2:2 .G3:2 ^E2:2 .E3:2 .C#2:2 .C#3:2
+| ^Bb1:2 .Bb2:2 .Bb1:2 .Bb2:2 ^Bb1:2 .Bb2:2 .D2:2 .D3:2 | ^C2:2 .C3:2 .C2:2 .C3:2 ^E2:2 .E3:2 .G2:2 .G3:2 | ^Eb2:3 .Eb3:1 .Bb2:2 .Eb3:2 ^A2:2 .A3:2 .C#3:2 .E3:2 | ^D3:3 ^A2:3 ^D2:2 -:8"""
 def hall_bass():
-    r = rs("hall_bass"); tb = buf(); sy = buf(); st = buf()
+    """the bass line and the other two kicks of the bar"""
+    r = rs("hall_bass"); g_ = buf(); st = buf(); d = buf()
     for s, m, l, f in parse(BASS):
-        L = (l * .52 if "." in f else l * .86) * .125; v = min(1, (.95 if "^" in f or s % 16 == 0 else .78) * r.uniform(.93, 1.04)); v = round(v, 2)
-        put(tb, tuba(m, L, v, int(r.integers(2))), s, .8, sw(s) - 3)
-        put(sy, synbass(m, L, v, 0, 1.1, 1100, .8), s, .55)
-        if l >= 2 and "." not in f: put(st, strings(m + 12, L, round(v * .8, 2), 0, 4, short=l < 4, dark=.7), s, .42, 4)
-    k = hall_kicks(); lowb = duck(sy + .6 * eq(tb, ("lp", 160)), k, .55, .03, .11) + duck(eq(tb, ("hp", 120, 1)), k, .22, .02, .08)
-    x = rev(lowb, .10, 1.4, lo=250) + rev(st, .22, 1.9)
-    x = eq(x, ("hp", 36), ("pk", 95, 1.5, .8), ("pk", 300, -1.5, .9), ("pk", 850, 2, .7), ("hs", 4000, -2))
-    return limit(sat(comp(x, -14, 2.5, .012, .12), 1.3), .9)
+        L = round((l * .55 if "." in f else l * .86) * .125, 3); v = round(min(1, (.98 if "^" in f else .8) * r.uniform(.95, 1.03)), 2); m = m if m > 34 else m + 12
+        put(g_, growl(m, L, v, int(r.integers(2)), .35, 1.2 if s >= DROP else .9), s, .8, sw(s) - 2)
+        if s >= DROP or "^" in f: put(st, reeds((m + 12, m + 24), max(.05, L * .7), .7, 1, 2200), s, .20 if s < DROP else .26, sw(s))
+    for s in floor_kicks(): put(d, thump(int(s) % 4, 240.), s, .62 if s % 4 == 0 else .4)
+    for b in range(16):                                                # a hand drum running in the gaps
+        for s, k, g in ((2, "ka", .5), (5, "ka", .35), (7, "tek", .6), (9, "ka", .4), (13, "ka", .45), (14, "tek", .65)):
+            if not quiet_bar(b * 16 + s): put(d, frame(k, int(r.integers(4)), 112.), b * 16 + s, g * .30, sw(s) + r.uniform(-3, 3))
+    x = duck(rev(g_, .08, 1.2, lo=300) + rev(st, .12, 1.4, lo=350), hall_kicks(), .35, .02, .07) + rev(d, .10, 1.2, lo=350)
+    x = eq(x, ("hp", 44), ("ls", 120, -.5), ("pk", 330, 1.5, .7), ("pk", 780, 3, .7), ("hs", 5000, -2))
+    return limit(hush(sat(comp(x, -13, 2.5, .01, .1), 1.3)), .9)
 
 def hall_clap():
+    """hands, shakers and squeeze box between the beats. In the chorus the hats open"""
     r = rs("hall_clap"); c = buf(); a = buf(); h = buf(); ch = buf()
     for b in range(16):
-        mid = 8 <= b < 12
-        cl = {3: ((4, 1), (12, 1), (14, .95)), 7: ((4, 1), (12, 1), (13, .6), (14, 1)), 11: tuple((s, .45 + .04 * s) for s in (4, 8, 10, 12, 13, 14, 15)), 15: ((4, 1), (8, 1))}.get(b, ((4, 1), (12, 1)) if not mid else ((4, 1), (7, .5), (12, 1), (15, .45)))
-        for s, g in cl: put(c, clap(int(r.integers(6)), 11), b * 16 + s, g * 1.0, r.uniform(-1, 3))
+        top = b >= 8
+        cl = {3: ((4, 1), (12, 1), (13, .5), (14, .95)), 7: ((4, 1), (8, .8)), 15: tuple((q, g) for q, g in ((0, .8), (3, .8), (6, 1), (8, .4), (10, .5), (12, .7), (13, .75), (14, .9), (15, 1)))}.get(b, ((4, 1), (12, 1), (15, .45)) if top else ((4, 1), (12, 1)))
+        for s, g in cl: put(c, clap(int(r.integers(6)), 11), b * 16 + s, g, r.uniform(-1, 3))
         for s in range(16):
-            if b == 15 and s > 8: continue
-            put(h, shaker(int(r.integers(6))), b * 16 + s, (.42 if s % 4 == 2 else .16 if s % 2 else .24) * r.uniform(.8, 1.15), sw(s) - 12)
-            if s % 4 == 2: put(h, hat(int(r.integers(4)), .03, open_=(s == 14 and b % 2 == 1)), b * 16 + s, .26 * r.uniform(.85, 1.1))
-            if s % 4 == 0 and b >= 4: put(h, hat(int(r.integers(4)), .012), b * 16 + s, .10)
-        # accordion pushes: always between the kicks
-        for s in (2, 6, 10, 14):
-            if (b in (3, 7) and s > 9) or (b == 15 and s > 6): continue
-            n = chord_at(HALL, b * 16 + s); long_ = (s == 14 and b % 4 == 1)
-            put(a, reeds(voice(n, 57, 68), .17 if long_ else .085, .9, s % 3), b * 16 + s, (.62 if s in (6, 14) else .5) * r.uniform(.92, 1.05), r.uniform(-2, 3))
-            if mid and s in (6, 14): put(a, reeds(voice(n, 57, 68), .05, .7, 1), b * 16 + s + 1, .38, sw(1))
-        # rib bones clacking 3+3+2, busier in the middle
-        for s, g in ((0, .5), (3, .8), (6, .9), (8, .4), (11, .8), (14, .7)) if (b % 4 == 2 or mid) and b != 11 else ():
-            put(h, bone(int(r.integers(5)), 1450 if s % 8 < 6 else 1150), b * 16 + s, .30 * g, sw(s) + r.uniform(-3, 3))
-        if b % 2 == 1 and b != 15: put(ch, chain(b % 5), b * 16 + 12, .30)
-    put(ch, chain(7, 26, .5), 15 * 16 + 9, .34)
-    for s, g in ((62, .16), (126, .34), (248, .38)): put(c, hey(int(s) % 7, 18, 62, 10., 1.25, .24, .5), s, g)       # the dancers join in
-    x = rev(c, .26, 1.5, lo=350) + rev(a, .15, 1.5, lo=350) + rev(h, .10, 1.2, lo=600) + rev(ch, .3, 2.0, lo=600)
-    x = eq(x, ("hp", 170), ("pk", 560, -2.5, .8), ("pk", 1300, 1.5, .8), ("hs", 6500, 3.5))
-    return limit(ride(sat(comp(x, -16, 2, .01, .09), 1.2), -1.5, 0, 0, .5), .9)
+            if BREAK <= b * 16 + s < DROP: continue
+            roll = b == 15 and s >= 8
+            put(h, shaker(int(r.integers(6))), b * 16 + s, (.46 if s % 4 == 2 else .17 if s % 2 else .24) * r.uniform(.8, 1.15) * (1.2 if top else 1), sw(s) - 12)
+            if s % 4 == 2 and not roll: put(h, hat(int(r.integers(4)), .03, open_=top), b * 16 + s, (.40 if top else .24) * r.uniform(.9, 1.1))
+            if top and not roll and s % 4 != 2: put(h, hat(int(r.integers(4)), .012), b * 16 + s, .15 if s % 2 else .10, sw(s))
+            if roll: put(c, snare(s % 4, 215, 1., .05), b * 16 + s, .22 + .055 * (s - 8), sw(s))
+            n = voice(chord_at(HALL, b * 16 + s), 60, 72) if not top else voice(chord_at(HALL, b * 16 + s), 64, 76)
+            if s in ((2, 6, 10, 14) if not top else (2, 3, 6, 10, 11, 14)) and not quiet_bar(b * 16 + s): put(a, reeds(n, .05 if s % 2 or s % 4 == 2 and top else .085, .9, s % 3), b * 16 + s, (.62 if s in (6, 14) else .5) * r.uniform(.92, 1.05), sw(s) + r.uniform(-2, 3))
+        for s, g in ((0, .5), (3, .8), (6, .9), (8, .4), (11, .8), (14, .7)):                   # rib bones clacking 3+3+2
+            if b % 2 == 1 and not quiet_bar(b * 16 + s): put(h, bone(int(r.integers(5)), 1450 if s % 8 < 6 else 1150), b * 16 + s, .30 * g, sw(s) + r.uniform(-3, 3))
+        if b % 4 == 1: put(ch, chain(b % 5), b * 16 + 12, .30)
+    for s, g in ((28, .30), (30, .36), (60, .34), (62, .4), (124, .85), (248 - 16, .0)):
+        if g: put(c, hey(int(s) % 7, 18, 62, 10., 1.25, .24, .5), s, g)          # the dancers answer the bell; in the break they are alone
+    for b in range(8, 15): put(c, hey(b % 7, 14, 64, 10., 1.3, .16, .5), b * 16 + 14, .24)
+    x = rev(c, .24, 1.4, lo=350) + rev(a, .15, 1.5, lo=350) + rev(h, .09, 1.1, lo=600) + rev(ch, .3, 2.0, lo=600)
+    x = eq(x, ("hp", 200), ("pk", 560, -2, .8), ("pk", 1300, 1.5, .8), ("hs", 6500, 4))
+    return limit(sat(comp(x, -15, 2, .008, .09), 1.2), .9)
 
 def damp(x, t, rel=.045):
     """a hand on the string: stops a note ringing into the next one"""
@@ -129,223 +125,227 @@ def play_tune(b, notes, fn, gain, r, legato=.92, late=0.0, grace=1.0, jit=3.0):
             put(b, fn(g, .055, round(v * .8, 2)), s, gain * .7 * grace, late - 52)
         L = l * .125 * (legato if "." not in f else .45)
         put(b, fn(m, round(L, 3), v), s, gain, late + sw(s) + r.uniform(-jit, jit))
-
+bz = lambda m, L, v: damp(bronze(m, 1.4, v), L * 1.25 + .05, .07)
 def hall_tune():
-    r = rs("hall_tune"); pl = buf(); mb = buf(); br = buf(); lead = buf(); T_ = parse(HOOK)
-    dul = lambda m, L, v: damp(dulcimer(m, 1.7, v, 0), L * 1.12 + .03, .06); box = lambda m, L, v: damp(musicbox(m + 12, 1.6, v, 0), L * 1.05, .05)
-    pl_ = buf(); play_tune(pl_, T_, dul, 1.0, r); pl += eq(pl_, ("pk", 620, 3.5, .5)); play_tune(mb, T_, box, .20, r, late=2, jit=2)
+    """the bell plays the hook; hammered strings make each note's pitch clear; muted horns answer, then sing an octave under the chorus"""
+    r = rs("hall_tune"); bl = buf(); pl = buf(); mb = buf(); br = buf(); lead = buf(); T_ = parse(HOOK)
+    dul = lambda m, L, v: damp(dulcimer(m, 1.5, v, 0), L * 1.1 + .03, .06)
+    play_tune(bl, T_, bz, 1.0, r, jit=2); play_tune(pl, T_, dul, .55, r)
     A = lambda lo, hi: [q for q in T_ if lo * 16 <= q[0] < hi * 16]
-    # dulcimer roll: soft re-strikes inside long notes keep the tune shimmering
-    for s, m, l, f in T_:
-        if l == 4 and s < 240:
-            for k, g in ((1, .28), (2, .4), (3, .24)): put(pl, dulcimer(m if k != 2 else m - 12, 1.2, .5, k), s + k, g * .8, sw(k) + r.uniform(-4, 4))
-    # muted brass: only punctuates first, then joins, then leads the middle part
-    mut = lambda m, L, v: brass(m, L, v, True, 2); ope = lambda m, L, v: brass(m, L, v, False, 3, .85)
-    for bar, seq_ in ((0, ((12, 65), (14, 69))), (1, ((12, 57), (14, 61))), (2, ((12, 69), (14, 65)))):
-        for s, m in seq_: put(br, brass(m, .10, .8, True, 2), bar * 16 + s, .34)
-    play_tune(br, A(4, 8), mut, .46, r, .85, late=4)
-    play_tune(lead, A(8, 12), ope, .60, r, .84, late=2)
-    play_tune(lead, A(12, 16), ope, .50, r, .84, late=2)
-    play_tune(br, parse(HARM, 12), mut, .40, r, .85, late=5)
-    # music box answers in the gaps of the middle part
-    for bar, run in ((8, "D6 G6 Bb6 G6"), (9, "C#6 E6 A6 E6"), (10, "Bb5 Eb6 G6 Eb6")):
-        for i, n in enumerate(run.split()): put(mb, damp(musicbox(midi(n), 1.5, .8, 1), .16), bar * 16 + 12 + i, .30, sw(i))
-    # and a counter line above the second round
-    for bar, run in ((4, "F6 - A6 - F6 - D6 -"), (5, "E6 - G6 - E6 - C#6 -"), (6, "F6 - A6 - D7 - A6 -"), (12, "F6 A6 D6 A6 F6 A6 D6 A6"), (13, "E6 G6 C#6 G6 E6 G6 C#6 G6")):
-        q = run.split()
-        for i, n in enumerate(q):
-            if n != "-": put(mb, damp(musicbox(midi(n), 1.3, .6, 2), .13), bar * 16 + i * 2 + 1, .13, SW)
-    for i, n in enumerate("D5 A5 D6 F6 A6 D7".split()): put(mb, musicbox(midi(n), 2.0, .7, 1), 15 * 16 + 10 + i, .22 + .02 * i, sw(i))   # the breath: box alone climbs back
-    x = rev(pl, .20, 1.9, lo=300) + rev(mb, .30, 2.4, lo=400) + rev(br, .24, 2.0, lo=300) + rev(lead, .22, 2.0, lo=300)
-    x = duck(x, [s for s in hall_kicks() if s % 4 == 0], .12, .01, .07)
-    x = eq(x, ("hp", 190), ("pk", 420, -1.5, .8), ("pk", 2400, 2, .8), ("hs", 6500, 3.5))
-    return limit(ride(sat(comp(x, -15, 2.2, .01, .12), 1.2), -1.5, -.5, .3, 1.2), .9)
+    for s, m, l, f in T_:                                         # the clapper stutters inside long notes
+        if l == 4 and s % 16 >= 8 and s < 240:
+            for k, g in ((1, .30), (2, .42), (3, .26)): put(pl, dulcimer(m if k != 2 else m - 12, 1.0, .55, k), s + k, g * .7, sw(k) + r.uniform(-3, 3))
+    mut = lambda m, L, v: brass(m, L, v, True, 2); ope = lambda m, L, v: brass(m - 12, L, v, False, 3, 1.1)
+    for bar, seq_ in ((0, ((14, 69),)), (1, ((12, 64), (13, 67), (14, 69), (15, 67))), (3, ((12, 64), (13, 67), (14, 70), (15, 73)))):
+        for s, m in seq_: put(br, brass(m, .09, .85, True, 2), bar * 16 + s, .42, sw(s))
+    play_tune(br, parse(HARM, 4), mut, .50, r, .85, late=4)
+    play_tune(lead, A(8, 16), ope, .50, r, .86, late=2); play_tune(br, parse(HARMB, 8), mut, .36, r, .8, late=5)
+    for bar, run in ((4, "F6 - A6 - F6 - D6 -"), (5, "E6 - G6 - E6 - C#6 -"), (6, "G6 - Bb6 - Eb7 - Bb6 -")):       # sparks above the second round
+        for i, n in enumerate(run.split()):
+            if n != "-": put(mb, damp(musicbox(midi(n), 1.3, .7, 2), .13), bar * 16 + i * 2 + 1, .20, SW)
+    for b in range(8, 15):                                        # and rolling under the chorus
+        for s in range(0, 16): 
+            v = voice(chord_at(HALL, b * 16 + s), 74, 86); put(mb, damp(musicbox(v[(s * 2 + s // 8) % len(v)], 1.0, .6, 3), .11), b * 16 + s, .13 if s % 4 else .08, sw(s))
+    for i, n in enumerate("D5 E5 F5 G5 A5 Bb5 C#6 E6".split()): put(bl, damp(bronze(midi(n), 1., .8), .14), FILL + i, .42 + .06 * i, sw(i)); put(pl, dulcimer(midi(n), .8, .7), FILL + i, .30, sw(i))     # the run back up to the top
+    x = rev(bl, .20, 1.9, lo=350) + rev(pl, .16, 1.7, lo=350) + rev(mb, .24, 2.0, lo=400) + rev(br, .22, 1.8, lo=300) + rev(lead, .18, 1.8, lo=300)
+    x = duck(x, [s for s in hall_kicks() if s % 4 == 0], .10, .01, .06)
+    x = eq(x, ("hp", 200), ("pk", 420, -2.5, .8), ("pk", 2700, 4.5, .7), ("hs", 6000, 4.5))
+    return limit(hush(sat(comp(x, -14, 2.2, .008, .11), 1.2)), .9)
 
-CHOIR = [  # bass, baritone, tenor, high voices ; long notes, moving against the tune
- "D2:16 | C#2:16 | D2:8 F2:8 | G2:8 D2:4 -:4 | D2:16 | A2:8 C#2:8 | D2:8 F2:8 | G2:6 A2:2 D2:4 -:4 | G2:16 | D2:12 C#2:4 | Eb2:16 | A2:8 A2:8 | D2:16 | C#2:16 | G2:8 A2:8 | D2:10 -:6",
- "A2:16 | G2:8 A2:8 | A2:8 C3:8 | Bb2:6 C#3:2 A2:4 -:4 | A2:8 F3:8 | E3:8 G3:8 | F3:8 D3:8 | D3:6 E3:2 F3:4 -:4 | D3:8 Bb2:8 | A2:12 A2:4 | Bb2:8 G2:8 | C#3:8 E3:8 | A2:8 F3:8 | E3:8 G3:8 | D3:8 E3:8 | A2:10 -:6",
- "D3:8 F3:8 | E3:8 C#3:8 | D3:8 A3:8 | Bb3:6 G3:2 F3:4 -:4 | F3:8 A3:8 | A3:8 Bb3:4 A3:4 | A3:8 F3:8 | G3:6 G3:2 A3:4 -:4 | Bb3:8 G3:8 | F3:8 A3:4 E3:4 | G3:8 Eb3:8 | E3:8 G3:8 | F3:8 A3:8 | A3:8 C#4:8 | G3:8 C#4:8 | F3:10 -:6",
- "-:16 | -:16 | -:16 | -:8 A3:4 -:4 | -:16 | C#4:8 E4:8 | D4:8 F4:8 | G4:6 E4:2 D4:4 -:4 | D4:8 G4:4 Bb4:4 | A4:12 E4:4 | G4:8 Bb4:4 G4:4 | A4:8 C#5:8 | D5:8 A4:8 | G4:8 E4:8 | D5:8 A4:8 | D5:10 -:6"]
+CHOIR = [  # bass, baritone, tenor, high voices
+ "D2:8 F2:8 | E2:8 A2:8 | D2:8 A2:8 | G2:8 A2:4 -:4 | D2:8 F2:8 | E2:8 A2:8 | Eb2:8 G2:8 | A2:8 D2:2 -:6 | Bb2:8 F2:8 | A2:8 F2:8 | G2:8 D3:8 | A2:8 G2:8 | Bb2:8 D3:8 | C3:8 E3:8 | Eb3:8 A2:8 | D3:3 D3:3 D3:3 -:7",
+ "A2:8 D3:8 | C#3:8 E3:8 | D3:8 F3:8 | D3:8 E3:4 -:4 | A3:8 F3:8 | E3:8 G3:8 | G3:8 Eb3:8 | E3:8 F3:2 -:6 | F3:8 Bb3:8 | C4:8 A3:8 | Bb3:8 G3:8 | C#4:8 A3:8 | F3:8 Bb3:8 | G3:8 C4:8 | Bb3:8 C#4:8 | A3:3 A3:3 D4:3 -:7",
+ "F3:8 F3:8 | G3:8 A3:8 | A3:8 A3:8 | Bb3:8 C#4:4 -:4 | D4:8 D4:8 | C#4:8 C#4:8 | Eb4:8 Bb3:8 | C#4:8 A3:2 -:6 | D4:8 F4:8 | F4:8 C4:8 | D4:8 D4:8 | E4:8 C#4:8 | D4:8 F4:8 | E4:8 G4:8 | G4:8 E4:8 | F4:3 F4:3 F4:3 -:7",
+ "-:16 | -:16 | -:16 | -:16 | -:8 A4:8 | G4:8 A4:8 | Bb4:8 G4:8 | G4:8 F4:2 -:6 | Bb4:8 D5:8 | C5:8 A4:8 | Bb4:8 D5:8 | C#5:8 E5:8 | D5:8 F5:8 | E5:8 G5:8 | G5:8 A5:8 | A5:3 A5:3 A5:3 -:7"]
 def hall_choir():
-    c = buf(2); s2 = buf(2); r = rs("hall_choir")
-    vows = [("o", "o"), ("o", "a"), ("o", "a"), ("a", "o")]
+    """the hall is full of light: everyone sings, strings run in sixteenths, tambourines, cymbals. This layer is meant to be too much"""
+    c = buf(2); s2 = buf(2); p = buf(2); r = rs("hall_choir"); mel = parse(HOOK)
     for vi, line in enumerate(CHOIR):
         for s, m, l, f in parse(line):
-            g = (.85, .8, .8, .62)[vi] * (1.12 if 128 <= s < 192 else 1.0) * (.8 if s < 64 else 1)
-            v1, v2 = vows[(int(s) // 32) % 4]
-            if s >= 128: v1, v2 = "a", "a"
-            put(c, choir_note(m, l * .125 - .02, 1.0, vi, 6 if vi < 3 else 5, v1, v2, 1.0 if vi < 3 else 1.14, att=.07, rel=.13, pan=((-.5, .5), (-.9, .3), (-.3, .9), (-.8, .8))[vi]), s, g * .5, -25)
-            if vi >= 1 and s >= 64:           # strings double the upper parts from the second round
-                put(s2, strings(m + 12, round(l * .125, 3), .6, vi, 5, dark=.75), s, .20 if vi < 3 else .24, -20, pan=(0, -.6, .6, .1)[vi])
-    # the monks grunt with the stomps
-    for s, g in ((60, .8), (62, .8), (124, .8), (126, .9), (232, .0), (248 - 0, .9)):
-        for m in (38, 45, 50):
-            if g: put(c, choir_note(m, .13, 1.0, m, 6, "o", "a", att=.012, rel=.05, breath=.08), s, g * .55)
-    for s, g in ((0, .30), (128, .40), (192, .32)): put(s2, bell(hz(62), 5.5, 1.7, 1.8, .15, .9, v=5), s, g * .55, pan=.25)
-    # quick violin sparks near the end of the middle part
-    for i, n in enumerate("A4 C#5 E5 G5 A5 Bb5 A5 G5 E5 G5 A5 Bb5 C#6 Bb5 A5 G5".split()): put(s2, strings(midi(n), .09, .7, 0, 4, short=True), 11 * 16 + i, .10 + .012 * i, sw(i), pan=-.5)
-    x = rev(c, .42, 2.7, lo=220) + rev(s2, .34, 2.6, lo=300)
-    x = duck(x, hall_kicks(), .38, .03, .14)
-    x = eq(x, ("hp", 100), ("pk", 240, -4, .7), ("pk", 620, -3, .9), ("pk", 1300, 3.5, .8), ("pk", 2800, 5.5, .7), ("hs", 6000, 3))
-    return limit(ride(sat(comp(x, -16, 2, .03, .2), 1.1), -3, -1, 0, 1.2), .9)
+            if m < 45 and vi == 0: m += 12
+            top = s >= DROP; g = (.6, .85, .9, .95)[vi] * (1.15 if top else .85); v1, v2 = ("a", "a") if top else ("o", "a") if s >= 64 else ("o", "o")
+            put(c, choir_note(m, round(l * .125 - .02, 3), 1.0, vi, 6 if vi < 3 else 7, v1, v2, 1.0 if vi < 3 else 1.14, att=.05, rel=.12, pan=((-.4, .4), (-.9, .2), (-.2, .9), (-.8, .8))[vi], bw=8000), s, g * .5, -22)
+            if s >= 64: put(s2, strings(m + 12, round(l * .125, 3), .7, vi, 5, dark=1.0), s, .22 if vi < 3 else .30, -18, pan=(0, -.6, .6, .1)[vi])
+    for s, g in ((14, .6), (28, .8), (30, .9), (46, .6), (60, .8), (62, .9), (78, .6), (124, 1.2)):                 # "HOH!" in the holes of the tune
+        for m in (50, 57, 62, 69): put(c, choir_note(m, .12, 1.0, m, 6, "o", "a", att=.010, rel=.05, breath=.10), s, g * .42)
+    fid = lambda m, L, v: strings(m + (12 if m < 81 else 0), L, v, 1, 6, vib=22, att=.018)                                         # fiddles double the tune
+    q = [n for n in mel if n[0] >= 64]; tmp = buf(); play_tune(tmp, q, fid, .55, r, .92, late=-2); s2 += np.stack([tmp * .8, tmp])
+    for b in range(16):
+        for s in range(16):
+            i = b * 16 + s
+            if BREAK <= i < DROP: continue
+            if b >= 4 and i < FILL:                              # sawing sixteenths, up an octave in the chorus
+                v = voice(chord_at(HALL, i), *((62, 74) if b < 8 else (74, 88))); put(s2, strings(v[(0, 2, 1, 2, 0, 3, 1, 2)[s % 8] % len(v)], .075, .8, s % 3, 4, short=True), i, (.30 if s % 4 == 0 else .24 if s % 2 == 0 else .15) * (1 if b < 8 else 1.1), sw(s), pan=-.45)
+            put(p, tamb(int(r.integers(5)), .06 if s % 4 == 2 else .03), i, (.36 if s % 4 == 2 else .10 if s % 2 else .2) * (.7 if b < 8 else 1.1) * r.uniform(.85, 1.1), sw(s), pan=.5)
+        if b >= 8 and b < 15:
+            for s in (4, 12): put(p, snare(b % 4, 200, 1.0, .10), b * 16 + s, .42); put(p, boots(b % 5, 20), b * 16 + s, .34)
+    for s, g in ((0, .30), (64, .28), (DROP, .75), (192, .5)): put(p, crash(int(s) % 3, 3.0, .9), s, g, pan=-.2)
+    for i in range(8): put(p, tom((147, 147, 165, 165, 196, 196, 247, 294)[i], i % 2), FILL + i, .32 + .06 * i, sw(i), pan=(i - 4) / 6)
+    for e, l, g in ((DROP, 5, .5), (256, 8, .5)): put(p, sweepnoise(l * .125, 700, 9000, e), e - l, g)
+    for s, g in ((0, .30), (64, .30), (DROP, .55), (192, .45)): put(s2, bell(hz(62), 5.0, 1.7, 1.8, .25, 1.0, v=5), s, g * .6, pan=.25)
+    x = rev(c, .36, 2.5, lo=250) + rev(s2, .26, 2.2, lo=350) + rev(p, .16, 1.6, lo=400)
+    x = duck(x, hall_kicks(), .26, .02, .10)
+    x = eq(x, ("hp", 130), ("pk", 300, -3, .7), ("pk", 620, -2.5, .9), ("pk", 1300, 2, .8), ("pk", 3000, 4.5, .7), ("hs", 6500, 3.5))
+    return limit(hush(ride(sat(comp(x, -15, 2, .02, .16), 1.2), -3, -1.5, 0, .8)), .9)
 
 
-# ---------------------------------------------------------------- RUSH: the hall runs
+# ---------------------------------------------------------------- RUSH: the hall runs. Same tempo, twice the notes
 RUSH = [[(0, "Dm")], [(0, "Dm")], [(0, "Eb")], [(0, "A7")], [(0, "Dm")], [(0, "Dm")], [(0, "Gm")], [(0, "A7")],
-        [(0, "Gm")], [(0, "Dm"), (12, "A7")], [(0, "Eb")], [(0, "A7")], [(0, "Dm")], [(0, "Dm")], [(0, "Eb"), (8, "A7")], [(0, "Dm")]]
-RIFF = """^D4:3 ^A4:3 G#4:2 A4:2 F4:2 ^D4:4 | ^D4:3 ^A4:3 G#4:2 .A4:1 .Bb4:1 A4:2 ^F4:4 | ^Eb4:3 ^Bb4:3 A4:2 Bb4:2 G4:2 ^Eb4:4 | C#4:2 E4:2 G4:2 ^Bb4:2 A4:2 .G4:1 .E4:1 ^A4:2 ^A4:2
-| ^D4:3 ^A4:3 G#4:2 A4:2 F4:2 ^D4:4 | ^D4:3 ^A4:3 G#4:2 .A4:1 .Bb4:1 A4:2 ^F4:4 | ^G4:3 ^D5:3 C#5:2 D5:2 Bb4:2 ^G4:4 | ^A4:2 C#5:2 E5:2 C#5:2 Bb4:2 A4:2 ^A4:2 ^A4:2
-| ^G4:2 .G4:2 ~G4:4 F4:2 Eb4:2 D4:4 | ^F4:2 .F4:2 ~F4:4 E4:2 D4:2 C#4:4 | ^Eb4:2 .Eb4:2 ~Eb4:4 D4:2 C4:2 Bb3:4 | A3:2 C#4:2 E4:2 G4:2 ^Bb4:2 A4:2 C#5:2 E5:2
-| ^D4:3 ^A4:3 G#4:2 A4:2 F4:2 ^D4:4 | ^D4:3 ^A4:3 G#4:2 .A4:1 .Bb4:1 A4:2 ^F4:4 | ^Eb5:3 D5:3 Bb4:2 ^A4:2 G4:2 E4:2 C#4:2 | ^D4:3 ^D4:3 ^D4:4 -:6"""
+        [(0, "Bb")], [(0, "F")], [(0, "Gm")], [(0, "A7")], [(0, "Dm")], [(0, "Dm")], [(0, "Eb"), (8, "A7")], [(0, "Dm")]]
+# the hook squeezed into half the time, then up another octave
+RIFF = """^D5:2 .D5:1 F5:1 ^A5:2 G#5:1 A5:1 ^D6:3 C#6:1 ^A5:2 .F5:2 | ^D5:2 .D5:1 F5:1 ^A5:2 G#5:1 A5:1 ^F6:3 E6:1 ^D6:2 .A5:2 | ^Eb5:2 .Eb5:1 G5:1 ^Bb5:2 A5:1 Bb5:1 ^Eb6:3 D6:1 ^Bb5:2 .G5:2 | ^A5:2 C#6:1 E6:1 ^G6:2 E6:1 C#6:1 ^A5:1 C#6:1 E6:1 C#6:1 ^A5:2 ^A5:2
+| ^D5:2 .D5:1 F5:1 ^A5:2 G#5:1 A5:1 ^D6:3 C#6:1 ^A5:2 .F5:2 | ^D5:2 .D5:1 F5:1 ^A5:2 G#5:1 A5:1 ^F6:3 E6:1 ^D6:2 .A5:2 | ^G5:2 .G5:1 Bb5:1 ^D6:2 C#6:1 D6:1 ^G6:3 F6:1 ^D6:2 .Bb5:2 | ^A5:2 -:2 ^A5:2 -:2 ^A5:1 Bb5:1 C#6:1 D6:1 ^E6:1 D6:1 C#6:1 E6:1
+| ^F6:6 .D6:2 ^F6:3 D6:3 Bb5:2 | ^C6:6 .A5:2 ^C6:3 A5:3 F5:2 | ^D6:6 .Bb5:2 ^D6:3 Bb5:3 G5:2 | ^C#6:2 E6:2 ^G6:2 E6:2 ^A5:2 -:2 ^A5:2 -:2
+| ^D6:2 .D6:1 F6:1 ^A6:2 G#6:1 A6:1 ^D6:3 C#6:1 ^A5:2 .F5:2 | ^D6:2 .D6:1 F6:1 ^A6:2 G#6:1 A6:1 ^F6:3 E6:1 ^D6:2 .A5:2 | ^Eb6:2 .Eb6:1 D6:1 ^Eb6:2 G6:1 Eb6:1 ^E6:2 .E6:1 C#6:1 ^E6:2 G6:1 E6:1 | ^D6:3 ^D6:3 ^D6:2 -:8"""
 def rush_kicks():
     k = []
     for b in range(16):
-        k += [b * 16 + s for s in ((0, 4, 8, 12) if b < 15 else (0, 3, 6))]
-        if b % 2 == 1 and b != 15: k += [b * 16 + 7, b * 16 + 15]
+        k += [b * 16 + s for s in {7: (0, 4), 11: (0, 4, 8, 12), 15: (0, 3, 6)}.get(b, (0, 4, 8, 12))]
+        if b % 2 == 1 and b not in (7, 11, 15): k += [b * 16 + 7, b * 16 + 15]
     return k
 def rush_drive():
-    r = rs("rush_drive"); d = buf(); sn = buf(); h = buf(); bs = buf()
-    for s in rush_kicks(): put(d, kick(55., 210., .3, .09, 3.0, .6, s % 4), s, 1.0 if s % 4 == 0 else .7)
+    r = rs("rush_drive"); d = buf(); sn = buf(); h = buf(); bs = buf(); LOW = lambda s: (lambda m: m if m > 35 else m + 12)({"Dm": 38, "A7": 45, "Gm": 43, "Eb": 39, "Bb": 46, "F": 41}[chord_at(RUSH, s)] )
+    for s in rush_kicks(): put(d, thump(s % 4, 235., 1800., .55, .26, .042), s, 1.0 if s % 4 == 0 else .7)
     for b in range(16):
-        fill = b % 4 == 3
+        roll = {3: 8, 7: 8, 11: 12, 15: 8}.get(b, 99)                   # snare rolls, growing, twice as fast at the end
         for s in (2, 6, 10, 14):
-            if (fill and s > 7) or (b == 15 and s > 5): continue
-            put(sn, snare(int(r.integers(4)), 190, 1.0, .06), b * 16 + s, .72 if s % 8 == 6 else .6)
-            put(sn, clap(int(r.integers(6)), 8), b * 16 + s, .30)
-        if fill and b != 15:
-            for i, s in enumerate(range(8, 16)): put(sn, tom((165, 165, 139, 139, 110, 110, 92, 92)[i], i % 2), b * 16 + s, .7 + .03 * i); put(sn, snare(i % 4, 200, .8, .04), b * 16 + s, .16 + .05 * i)
-        for s, g in (((4, .8), (12, 1.)) if b != 15 else ((0, 1.), (3, 1.), (6, 1.0))): put(sn, stomp(int(r.integers(5)), 16), b * 16 + s, .5 * g)
+            if s >= roll: continue
+            put(sn, snare(int(r.integers(4)), 215, 1.1, .055), b * 16 + s, .74 if s % 8 == 6 else .62); put(sn, clap(int(r.integers(6)), 8), b * 16 + s, .30)
+        for s in (5, 9, 13):
+            if s < roll: put(sn, snare(s % 4, 230, 1., .03), b * 16 + s, .42 if s == 9 else .30, sw(s) * .4)
+        if roll < 99:
+            q = np.arange(roll, 16, .5) if b in (7, 15) else np.arange(roll, 16, 1.)
+            for i, s in enumerate(q): put(sn, snare(i % 4, 220 + 3 * i, 1., .045), b * 16 + s, .26 + .5 * (i / len(q)) ** 1.3)
+            for i, s in enumerate(range(roll, 16)): put(sn, tom((294, 294, 247, 247, 220, 220, 196, 196)[i % 8], i % 2), b * 16 + s, .34)
+        for s, g in (((4, .8), (12, 1.)) if roll > 12 else ((4, .8),) if b != 15 else ((0, 1.), (3, 1.), (6, 1.))): put(sn, boots(int(r.integers(5)), 16), b * 16 + s, .45 * g)
         for s in range(16):
             if b == 15 and s > 6: break
-            put(h, hat(int(r.integers(4)), .018), b * 16 + s, (.34 if s % 4 == 2 else .15 if s % 2 else .22) * r.uniform(.85, 1.1), sw(s) * .6)
-        if 8 <= b < 12:
-            for s in (1, 3, 5, 7, 9, 11, 13, 15): put(h, frame("tek", s % 4), b * 16 + s, .22 * r.uniform(.7, 1.1), 4)
-        ch = lambda s: {"Dm": 38, "A7": 33, "Gm": 31, "Eb": 39}[chord_at(RUSH, b * 16 + s)]
-        for s, o, l in ((0, 0, .9), (2, 12, .8), (3, 0, .8), (4, 0, .9), (6, 12, .8), (7, 0, .8), (8, 0, .9), (10, 12, .8), (11, 0, .8), (12, 0, .9), (14, 7, .8), (15, 12, .8)) if b != 15 else ((0, 0, 2.6), (3, 0, 2.6), (6, 0, 4)):
-            put(bs, synbass(ch(s) + o + (12 if ch(s) + o < 33 else 0), l * .125, .95 if s % 4 == 0 else .8, 0, 2.6, 2600, .5), b * 16 + s, .62, sw(s) * .5)
-    for b, g in ((0, .5), (8, .5), (12, .4)): put(h, crash(b % 3), b * 16, g)
-    put(h, chain(3, 26, .5), 15 * 16 + 9, .4)
-    low_ = duck(eq(bs, ("hp", 45), ("pk", 900, 4, .7), ("lp", 5000, 1)), [k for k in rush_kicks()], .6, .02, .07)
-    x = d * .95 + rev(sn, .14, 1.1, lo=350) + rev(h, .10, 1.2, lo=600) + rev(low_, .05, 1.0, lo=300)
-    x = eq(x, ("hp", 32), ("pk", 320, -2, .8), ("hs", 6000, 2))
-    return limit(sat(comp(x, -10, 2.5, .01, .08), 1.4), .92)
+            put(h, hat(int(r.integers(4)), .018, open_=(s % 4 == 2 and 8 <= b < 12)), b * 16 + s, (.70 if s % 4 == 2 else .74 if s % 2 else .42) * r.uniform(.88, 1.1), sw(s) * .4)
+            put(h, shaker(int(r.integers(6))), b * 16 + s, (.80 if s % 2 else .30) * r.uniform(.85, 1.1), sw(s) * .4 - 10)
+            if 8 <= b < 12 and s % 2 == 0: put(h, tamb(s % 5), b * 16 + s + 1, .22, sw(1) * .4)
+        for s, o, l in ((0, 0, .9), (2, 12, .7), (3, 0, .7), (4, 0, .9), (6, 12, .7), (7, 0, .7), (8, 0, .9), (10, 12, .7), (11, 0, .7), (12, 0, .9), (14, 7, .7), (15, 12, .7)) if b not in (7, 15) else ((0, 0, 1.4), (4, 0, 1.4)) if b == 7 else ((0, 0, 2.4), (3, 0, 2.4), (6, 0, 1.8)):
+            put(bs, growl(LOW(b * 16 + s) + o, round(l * .125, 3), .98 if s % 4 == 0 else .85, 0, .35, 1.5), b * 16 + s, .62, sw(s) * .4)
+    for b, g in ((0, .5), (4, .35), (8, .65), (12, .5)): put(h, crash(b % 3), b * 16, g)
+    low_ = duck(eq(bs, ("hp", 55), ("pk", 820, 4, .7)), rush_kicks(), .5, .015, .06)
+    x = d * .9 + rev(sn, .13, 1.1, lo=350) + rev(h, .08, 1.1, lo=600) + rev(low_, .05, 1.0, lo=300)
+    x = eq(x, ("hp", 42), ("ls", 100, -.5), ("pk", 1700, 1.5, .7), ("hs", 6000, 3))
+    return limit(sat(comp(x, -10, 2.5, .008, .07), 1.4), .92)
 def rush_riff():
-    r = rs("rush_riff"); br = buf(); og = buf(); q = parse(RIFF)
-    play_tune(br, q, lambda m, L, v: brass(m, L, v, False, 3, 1.15, growl=.25, vib=8), .8, r, .8, late=0, jit=3)
-    play_tune(br, q, lambda m, L, v: brass(m - 12, L, v, False, 2, 1.0, 1, growl=.3, vib=5), .55, r, .8, late=3, jit=3)
-    for s, m, l, f in q:
-        L = l * .125 * .82
-        put(og, organ(m - 12, L, .9), s, .42, sw(s)); put(og, organ(m - 5 if (m - 5) % 12 in (0, 2, 3, 5, 7, 9, 10, 4) else m - 12, L, .7, 1), s, .22, sw(s))
-        if l == 4 and s < 240 and s % 32 >= 16:            # chattering answer on the long notes
-            for k in (1, 2, 3): put(br, brass(m + (0, 0, 0, 0)[k], .07, .7, True, 2), s + k, .42, sw(k))
+    r = rs("rush_riff"); br = buf(); og = buf(); bl = buf(); pl = buf(); q = parse(RIFF)
+    play_tune(bl, q, bz, .85, r, jit=2); play_tune(pl, q, lambda m, L, v: damp(dulcimer(m, 1.0, v, 0), L + .03, .05), .5, r)
+    play_tune(br, q, lambda m, L, v: brass(m - 12, L, v, False, 3, 1.25, growl=.2, vib=8), .75, r, .8, late=0, jit=2)
+    play_tune(br, q, lambda m, L, v: strings(m, L, v, 2, 5, short=L < .2, att=.012), .42, r, .8, late=0, jit=2)
     for b in range(16):                                     # organ stabs between the beats
-        for s in (2, 6, 10, 14):
-            if b == 15 and s > 5: continue
-            for m in voice(chord_at(RUSH, b * 16 + s), 62, 73): put(og, organ(m, .07, .7, 2), b * 16 + s, .10)
+        for s in (2, 6, 10, 14, 3, 11):
+            if (b in (7, 15) and s > 4) or (b == 11 and s > 8): continue
+            for m in voice(chord_at(RUSH, b * 16 + s), 65, 77): put(og, organ(m, .06, .7, 2), b * 16 + s, .17 if s % 2 == 0 else .11, sw(s) * .4)
     og = sat(og * 2.2, 2.0) * .55
-    x = rev(br, .16, 1.6, lo=350) + rev(og, .12, 1.4, lo=350)
-    x = duck(x, [s for s in rush_kicks() if s % 4 == 0], .18, .01, .06)
-    x = eq(x, ("hp", 130), ("pk", 350, -2, .8), ("pk", 1800, 2, .7), ("hs", 7000, 1))
-    return limit(ride(sat(comp(x, -13, 2.5, .008, .1), 1.5), -.5, 0, -1.5, 1), .9)
-BELLS = """D5:8 A5:8 | D5:8 F5:8 | Eb5:8 Bb5:8 | A5:8 C#5:8 | ^A4:3 D5:3 C#5:2 D5:2 E5:2 ^F5:4 | A4:3 D5:3 C#5:2 D5:2 F5:2 ^A5:4 | ^Bb5:3 A5:3 G5:2 F5:2 D5:2 ^G5:4 | ^A5:3 G5:3 E5:2 C#5:2 E5:2 ^A5:4
-| G5:4 G5:4 Bb5:4 D5:4 | F5:4 F5:4 A5:4 E5:4 | Eb5:4 Eb5:4 G5:4 Bb5:4 | A5:4 C#5:4 E5:4 A5:4 | ^A4:3 D5:3 C#5:2 D5:2 E5:2 ^F5:4 | A4:3 D5:3 C#5:2 D5:2 F5:2 ^A5:4 | ^Bb5:3 Bb5:3 G5:2 ^A5:2 G5:2 E5:4 | ^D5:3 ^D5:3 ^D5:10"""
+    x = rev(bl, .14, 1.4, lo=400) + rev(pl, .12, 1.3, lo=400) + rev(br, .14, 1.5, lo=350) + rev(og, .12, 1.4, lo=350)
+    x = duck(x, [s for s in rush_kicks() if s % 4 == 0], .15, .01, .05)
+    x = eq(x, ("hp", 190), ("pk", 400, -2, .8), ("pk", 2600, 2.5, .7), ("hs", 7000, 3))
+    return limit(sat(comp(x, -13, 2.5, .008, .09), 1.4), .9)
 def rush_high():
-    r = rs("rush_high"); tb = buf(); hy = buf(); rz = buf(); mb = buf(); q = parse(BELLS)
-    for s, m, l, f in q:
-        put(tb, damp(tubular(m, 2.6, .9 if "^" in f else .75), max(.25, l * .15), .12), s, .62, sw(s)); put(mb, damp(musicbox(m + 12, 1.4, .8), l * .13), s, .22, sw(s))
-        if 64 <= s < 128 or s >= 192: put(mb, strings(m + 12, l * .115, .8, 0, 5, short=l < 3), s, .30, sw(s))
-    for b in range(15):
-        ch = voice(chord_at(RUSH, b * 16), 81, 93)
+    """the scream on top: fiddles sawing sixteenths, a high counter tune on tubular bells, shouts, risers"""
+    r = rs("rush_high"); tb = buf(); hy = buf(); rz = buf(); mb = buf(); st = buf()
+    UP = "F6:8 A6:8 | F6:8 D6:8 | G6:8 Bb6:8 | E6:4 G6:4 ^A6:8 | F6:8 A6:8 | A6:8 F6:8 | Bb6:8 G6:8 | ^E6:4 ^E6:4 -:8 | ^Bb5:3 D6:3 F6:2 ^Bb6:8 | ^A5:3 C6:3 F6:2 ^A6:8 | ^Bb5:3 D6:3 G6:2 ^Bb6:8 | ^A5:3 C#6:3 E6:2 ^A6:8 | F6:4 D6:4 ^F6:8 | A6:4 F6:4 ^D6:8 | ^G6:8 ^A6:8 | ^D6:3 ^D6:3 ^D6:2 -:8"
+    for s, m, l, f in parse(UP): put(tb, damp(tubular(m, 2.4, .9 if "^" in f else .75), max(.25, l * .14), .12), s, .50, sw(s) * .4); put(st, strings(m, round(l * .122, 3), .9, 0, 6, vib=24, att=.03), s, .42, -8)
+    for b in range(16):
         for s in range(16):
-            if b % 4 != 3 and s % 4 != 0: put(mb, musicbox(ch[(s * 3 + b) % len(ch)], .7, .6, 3), b * 16 + s, .10 * r.uniform(.7, 1.1), sw(s))
-    for b in (3, 7, 11, 15):
-        for s in (4, 12): put(hy, hey((b + s) % 5, 16, 57, 9., 1.06, .27, .4), b * 16 + s, 1.0 if s == 12 else .85); put(hy, hey(5 + s % 3, 8, 69, 9., 1.3, .22, .4), b * 16 + s, .5)
-    for b, l, g in ((3, .5, .3), (7, 1, .5), (11, 1, .5), (15, .375, .4)): put(rz, sweepnoise(l * 2, 500, 9000, b), (b + 1) * 16 - l * 16, g)
-    for b in (0, 8): put(rz, sweepnoise(1.4, 6000, 400, b, up=False), b * 16, .35)
-    x = rev(tb, .3, 2.2, lo=350) + rev(mb, .25, 2.0, lo=400) + rev(hy, .28, 1.6, lo=350) + rev(rz, .2, 1.8, lo=400)
-    x = eq(x, ("hp", 220), ("pk", 3000, 1.5, .8), ("hs", 8000, 1.5))
-    return limit(ride(sat(comp(x, -14, 2.2, .008, .12), 1.2), -1, 0, -1.5, 1.5), .9)
+            if (b in (7, 15) and s > 7): continue
+            v = voice(chord_at(RUSH, b * 16 + s), *((74, 86) if b < 8 else (77, 91))); put(st, strings(v[(0, 1, 2, 1, 3, 2, 1, 2)[s % 8] % len(v)], .07, .9, s % 3, 4, short=True), b * 16 + s, (.5 if s % 4 == 0 else .34) * r.uniform(.92, 1.08) * (1.25 if s % 2 else 1), sw(s) * .4)
+            if s % 2: put(mb, musicbox(v[(s * 3 + b) % len(v)], .6, .7, 3), b * 16 + s, .16, sw(s) * .4)
+    for b in range(16):
+        for s in ((12,) if b % 4 != 3 else (4, 12)):
+            if b == 15: continue
+            put(hy, hey((b + s) % 5, 16, 60, 9., 1.1, .24, .4), b * 16 + s, .95 if b % 4 == 3 else .5); put(hy, hey(5 + s % 3, 8, 70, 9., 1.3, .2, .4), b * 16 + s, .45)
+    for e, l, g in ((64, 8, .3), (128, 8, .7), (192, 8, .5), (256, 8, .8)): put(rz, sweepnoise(l * .125, 600, 10000, e), e - l, g)
+    for b in (0, 8): put(rz, sweepnoise(1.2, 7000, 500, b, up=False), b * 16, .35)
+    x = rev(tb, .24, 1.9, lo=400) + rev(mb, .2, 1.8, lo=500) + rev(st, .16, 1.6, lo=400) + rev(hy, .22, 1.5, lo=350) + rev(rz, .16, 1.6, lo=400)
+    x = eq(x, ("hp", 260), ("pk", 3200, 2, .8), ("hs", 7500, 3))
+    return limit(sat(comp(x, -14, 2.2, .008, .11), 1.25), .9)
 
 
-# ---------------------------------------------------------------- BOSS: half the speed, twice the size
-BOSS = [[(0, "Dm")], [(0, "Dm")], [(0, "Eb")], [(0, "A7")], [(0, "Dm")], [(0, "Bb")], [(0, "Gm")], [(0, "A7")]] + HALL[8:]
-def boss_hits(): return [b * 16 + s for b in range(16) for s in ((0, 6) if b % 2 == 0 else (0, 6, 10)) if not (b == 15 and s > 3)] + [15 * 16 + 6]
+# ---------------------------------------------------------------- BOSS: half the speed, twice the size. 700 to 2500 Hz is kept low so his warning horn cuts through
+BOSS = [[(0, "Dm")], [(0, "Dm")], [(0, "Eb")], [(0, "A7")], [(0, "Dm")], [(0, "Bb")], [(0, "Gm")], [(0, "A7")]] + HALL[:8]
+def GAP(x, g=-4.5): return eq(x, ("pk", 1000, g, .9), ("pk", 1850, g, .9))
+def boss_hits(): return [b * 16 + s for b in range(16) for s in ((0, 8) if b == 15 else (0, 6) if b % 2 == 0 else (0, 6, 10))]
 def boss_drums():
     r = rs("boss_drums"); g_ = buf(); an = buf(); sm = buf()
     for s in boss_hits():
-        a = 1.0 if s % 16 == 0 else .62
-        put(g_, giant(s % 3), s, a); put(g_, kick(55., 230., .3, .08, 3., .7), s, a * .55); put(sm, stomp(s % 5, 22, .009), s, .4 * a)
+        a = 1.0 if s % 16 == 0 else .66
+        put(g_, giant(s % 3, 62.), s, a * .55); put(g_, damp(giant(3 + s % 3, 208., .7), .12, .06), s, a * .62); put(g_, thump(s % 4, 215., 2900., .6, .3, .08), s, a * .8); put(sm, boots(s % 5, 22, .009), s, .4 * a)
     for b in range(16):
-        put(an, anvil(b % 3, 1174.7, .4), b * 16 + 8, .62 if b != 15 else .8); put(g_, snare(b % 4, 150, 1.0, .13), b * 16 + 8, .7); put(sm, stomp(b % 5, 24, .010), b * 16 + 8, .8); put(sm, clap(b % 5, 14, .011), b * 16 + 8, .5)
-        if b % 4 == 1: put(an, anvil(1, 880., .2), b * 16 + 14, .26); put(an, anvil(2, 987.8, .2), b * 16 + 15, .2)
+        if b != 15:
+            put(an, anvil(b % 3, 1174.7, .4), b * 16 + 8, .5); put(g_, snare(b % 4, 205, 1.3, .13), b * 16 + 8, .85); put(sm, boots(b % 5, 24, .010), b * 16 + 8, .8); put(sm, clap(b % 5, 14, .011), b * 16 + 8, .5); put(g_, tom(247, b % 2), b * 16 + 8, .55)
         if b % 4 == 3 and b != 15:
-            for i, s in enumerate((10, 11, 12, 13, 14, 15)): put(g_, tom((139, 139, 110, 110, 82, 82)[i], i % 2), b * 16 + s, .55 + .07 * i, sw(s))
+            for i, s in enumerate((10, 11, 12, 13, 14, 15)): put(g_, tom((294, 294, 247, 247, 220, 196)[i], i % 2), b * 16 + s, .5 + .07 * i, sw(s))
         for s in range(0, 16, 2 if b < 8 else 1):              # a tick that never lets go; doubles in the second half
             if b == 15 and s > 8: break
-            put(sm, frame("ka" if s % 4 else "tek", s % 4), b * 16 + s, (.16 if s % 4 else .24) * (1.2 if b >= 8 else 1) * r.uniform(.85, 1.1), sw(s))
-        if b >= 12 and b != 15:
-            for s in (4, 12): put(g_, kick(v=1), b * 16 + s, .6)
-        if b % 2 == 1: put(an, chain(b % 5, 22, .4), b * 16 + 11, .22)
-    put(sm, crash(1), 0, .35); put(sm, crash(2), 128, .4)
-    x = rev(g_, .20, 1.8, lo=180) + rev(an, .32, 2.6, lo=350) + rev(sm, .22, 1.8, lo=300)
-    x = eq(x, ("hp", 34), ("ls", 75, -3), ("pk", 110, 1.5, .8), ("pk", 300, -2, .8), ("pk", 2500, 1.5, .7), ("hs", 7000, 2))
-    return limit(sat(comp(x, -11, 2.5, .012, .15), 1.4), .92)
-OST = {"Dm": "^D2:3 D2:3 ^Eb2:2 D2:3 .D2:1 C#2:2 A1:2", "Eb": "^Eb2:3 Eb2:3 ^F2:2 Eb2:3 .Eb2:1 D2:2 Bb1:2", "A7": "^A1:3 A1:3 ^Bb1:2 A1:3 .A1:1 G2:2 E2:2", "Bb": "^Bb1:3 Bb1:3 ^C2:2 Bb1:3 .Bb1:1 D2:2 F2:2", "Gm": "^G2:3 G2:3 ^A2:2 G2:3 .G2:1 F2:2 D2:2"}
+            put(sm, hat(s % 4, .02), b * 16 + s, (.22 if s % 4 else .32) * (1.2 if b >= 8 else 1) * r.uniform(.85, 1.1), sw(s))
+            if b >= 8 and s % 4 == 2: put(sm, tamb(b % 5), b * 16 + s, .30)
+        if b >= 8 and b != 15: put(g_, thump(1, 230., 2900.), b * 16 + 4, .5); put(g_, thump(2, 230., 2900.), b * 16 + 12, .5)
+        if b % 2 == 1 and b != 15: put(sm, chain(b % 5, 22, .4), b * 16 + 11, .22)
+    for i in range(6): put(g_, snare(i % 4, 205, 1., .05), 15 * 16 + 10 + i, .3 + .09 * i); put(g_, tom((196, 196, 220, 220, 247, 294)[i], i % 2), 15 * 16 + 10 + i, .4 + .08 * i)
+    put(sm, crash(1), 0, .4); put(sm, crash(2), 128, .6)
+    x = rev(g_, .18, 1.7, lo=200) + rev(an, .30, 2.4, lo=350) + rev(sm, .20, 1.7, lo=350)
+    x = GAP(eq(x, ("hp", 38), ("ls", 110, 1), ("pk", 330, 2.0, .7), ("pk", 3600, 6, .8), ("hs", 6500, 5)), -2.5)
+    return limit(sat(comp(x, -11, 2.5, .012, .13), 1.4), .92)
+OST = {"Dm": "^D2:3 D2:3 ^Eb2:2 D2:3 .D2:1 C#2:2 A2:2", "Eb": "^Eb2:3 Eb2:3 ^F2:2 Eb2:3 .Eb2:1 D2:2 Bb2:2", "A7": "^A2:3 A2:3 ^Bb2:2 A2:3 .A2:1 G2:2 E2:2", "Bb": "^Bb2:3 Bb2:3 ^C3:2 Bb2:3 .Bb2:1 D3:2 F2:2", "Gm": "^G2:3 G2:3 ^A2:2 G2:3 .G2:1 F2:2 D2:2"}
 def boss_low():
     r = rs("boss_low"); br = buf(); og = buf(); lo = buf()
     for b in range(16):
         c = BOSS[b][0][1]; line = OST[c]
-        if b == 14: line = "^G2:3 G2:3 ^Bb2:2 A2:3 .A2:1 G2:2 E2:2"
-        if b == 15: line = "^D2:3 ^D2:3 ^D2:4 -:6"
+        if b == 11: line = "^G2:3 G2:3 ^Bb2:2 A2:3 .A2:1 G2:2 E2:2"
+        if b == 15: line = "^A2:2 G2:2 E2:2 C#2:2 ^D2:3 -:5"
         for s, m, l, f in parse(line, b):
-            L = l * .125 * (.62 if l == 3 else .8); v = .95 if "^" in f else .78
-            put(br, brass(m + 12, round(L, 3), v, False, 3, .75, growl=.15, vib=4), s, .62, sw(s) + r.uniform(-3, 3))
-            put(lo, tuba(m if m > 32 else m + 12, round(L, 3), v), s, .7, sw(s)); put(lo, synbass(m if m > 32 else m + 12, round(L, 3), v, 0, 2.0, 1500), s, .42, sw(s))
-            if "^" in f: put(br, brass(m + 24, round(L, 3), .85, False, 2, .9, 1, growl=.2), s, .34, sw(s))
-        root = voice(c, 38, 62)
-        for m in root[:4]: put(og, organ(m, 1.85 if b != 15 else 1.2, .7, 0, (.2, 1, .8, .5, .3, .35, .2, .25), .1), b * 16, .085 if b < 8 else .11)
-    og = duck(sat(og * 2, 1.4) * .5, boss_hits(), .4, .03, .2); lo = duck(lo, boss_hits(), .35, .03, .1)
-    x = rev(br, .22, 2.2, lo=250) + rev(og, .25, 2.6, lo=300) + rev(lo, .08, 1.6, lo=250)
-    x = eq(x, ("hp", 38), ("pk", 260, -2, .8), ("pk", 950, 3, .7), ("hs", 5000, 1))
-    return limit(sat(comp(x, -13, 2.5, .012, .14), 1.5), .9)
-BCH = ["D2:16 | D2:16 | Eb2:16 | C#2:16 | D2:3 D2:3 D2:2 D2:4 F2:4 | Bb2:3 Bb2:3 Bb2:2 Bb2:4 F2:4 | G2:3 G2:3 G2:2 G2:4 Bb2:4 | A2:8 A2:8 | G2:16 | D2:12 C#2:4 | Eb2:16 | A2:8 A2:8 | D2:16 | C#2:16 | G2:8 A2:8 | D2:10 -:6",
-       "A2:16 | G#2:16 | Bb2:16 | A2:16 | A2:3 A2:3 A2:2 A2:4 A2:4 | D3:3 D3:3 D3:2 D3:4 Bb2:4 | D3:3 D3:3 D3:2 D3:4 G3:4 | C#3:8 G3:8 | Bb2:16 | A2:12 A2:4 | Bb2:16 | C#3:8 E3:8 | A2:16 | E3:16 | D3:8 E3:8 | A2:10 -:6",
-       "D3:8 F3:8 | F3:8 D3:8 | G3:8 Eb3:8 | E3:8 G3:8 | F3:3 F3:3 G#3:2 A3:4 F3:4 | F3:3 F3:3 G3:2 Bb3:4 F3:4 | G3:3 G3:3 A3:2 Bb3:4 D4:4 | C#4:8 Bb3:8 | D4:8 Bb3:8 | A3:8 F3:4 E3:4 | G3:8 Eb3:8 | G3:8 Bb3:8 | F3:8 A3:8 | G3:8 A3:8 | Bb3:8 C#4:8 | D4:10 -:6",
-       "-:16 | A3:8 B3:8 | Bb3:8 Bb3:8 | A3:8 C#4:8 | D4:3 D4:3 D4:2 E4:4 D4:4 | D4:3 D4:3 E4:2 F4:4 D4:4 | Bb3:3 D4:3 D4:2 G4:4 G4:4 | E4:8 G4:8 | G4:8 F4:4 D4:4 | F4:12 C#4:4 | Eb4:8 G4:8 | E4:8 G4:8 | A4:8 F4:8 | G4:8 E4:8 | D5:8 C#5:8 | D5:10 -:6"]
+            L = round(l * .125 * (.62 if l == 3 else .8), 3); v = .97 if "^" in f else .82
+            put(br, brass(m + 12, L, v, False, 3, .62, growl=.2, vib=4), s, .62, sw(s) + r.uniform(-3, 3)); put(lo, growl(m, L, v, 0, .5, .55), s, .85, sw(s)); put(lo, tuba(m + 12, L, v, 0, .6), s, .42, sw(s))
+            if "^" in f: put(br, brass(m + 24, L, .85, False, 2, .5, 1, growl=.25), s, .30, sw(s))
+        for m in voice(c, 50, 66)[:4]: put(og, organ(m, 1.85 if b != 15 else 1.2, .7, 0, (.2, 1, .8, .2, .1, .05, 0, 0), .1), b * 16, .06 if b < 8 else .08)
+    og = duck(sat(og * 2, 1.2) * .5, boss_hits(), .5, .03, .2); lo = duck(lo, boss_hits() + [b * 16 + 8 for b in range(16)], .4, .03, .08)
+    x = rev(br, .18, 2.0, lo=250) + rev(og, .22, 2.4, lo=300) + rev(lo, .06, 1.4, lo=280)
+    x = GAP(eq(x, ("hp", 42), ("ls", 130, 0), ("pk", 400, 3, .7), ("hs", 3500, 6)))
+    return limit(sat(comp(x, -13, 2.5, .012, .13), 1.4), .9)
+BCH = ["D2:16 | D2:16 | Eb2:16 | C#2:16 | D2:3 D2:3 D2:2 D2:4 F2:4 | Bb2:3 Bb2:3 Bb2:2 Bb2:4 F2:4 | G2:3 G2:3 G2:2 G2:4 Bb2:4 | A2:8 A2:8",
+       "A2:16 | G#2:16 | Bb2:16 | A2:16 | A2:3 A2:3 A2:2 A2:4 A2:4 | D3:3 D3:3 D3:2 D3:4 Bb2:4 | D3:3 D3:3 D3:2 D3:4 G3:4 | C#3:8 G3:8",
+       "D3:8 F3:8 | F3:8 D3:8 | G3:8 Eb3:8 | E3:8 G3:8 | F3:3 F3:3 G#3:2 A3:4 F3:4 | F3:3 F3:3 G3:2 Bb3:4 F3:4 | G3:3 G3:3 A3:2 Bb3:4 D4:4 | C#4:8 Bb3:8",
+       "-:16 | A3:8 B3:8 | Bb3:8 Bb3:8 | A3:8 C#4:8 | D4:3 D4:3 D4:2 E4:4 D4:4 | D4:3 D4:3 E4:2 F4:4 D4:4 | Bb3:3 D4:3 D4:2 G4:4 G4:4 | E4:8 G4:8"]
+BCH = [a + " | " + b for a, b in zip(BCH, [" | ".join(q.split(" | ")[:8]) for q in CHOIR[:3]] + ["D4:8 F4:8 | E4:8 C#4:8 | D4:8 A4:8 | G4:8 E4:4 -:4 | F4:8 A4:8 | G4:8 E4:8 | G4:8 Bb4:8 | A4:8 A4:2 -:6"])]
 def boss_choir():
-    c = buf(2); bl = buf(2)
+    c = buf(2); bl = buf(2); a = buf(2)
     for vi, line in enumerate(BCH):
         for s, m, l, f in parse(line):
-            ch = 64 <= s < 112; v1, v2 = ("o", "a") if s < 64 or ch else ("a", "a")
-            put(c, choir_note(m, l * .125 * (.8 if ch else 1) - .02, 1.0, vi, 6, v1, v2, 1.0 if vi < 3 else 1.12, att=.025 if ch else .06, rel=.09 if ch else .13, breath=.03, pan=((-.5, .5), (-.9, .3), (-.3, .9), (-.8, .8))[vi]), s, (.85, .8, .85, .72)[vi] * .5 * (1.15 if ch else 1), -8 if ch else -20)
+            ch = 64 <= s < 112; v1, v2 = ("u", "o") if s < 64 else ("o", "o")          # dark vowels: their colour sits below the gap
+            put(c, choir_note(m + (12 if vi == 0 else 0), round(l * .125 * (.8 if ch else 1) - .02, 3), 1.0, vi, 6, v1, v2, .92 if vi < 3 else 1.0, att=.025 if ch else .06, rel=.09 if ch else .13, breath=.05, pan=((-.5, .5), (-.9, .3), (-.3, .9), (-.8, .8))[vi]), s, (.7, .85, .9, .8)[vi] * .5 * (1.15 if ch else 1), -8 if ch else -20)
+            if s >= 128: put(a, strings(m, round(l * .125, 3), .7, vi, 5, dark=.8), s, .22, -15, pan=(0, -.6, .6, .1)[vi])
     for s, g in ((0, 1), (32, .7), (64, .9), (96, .6), (128, 1), (160, .7), (192, .9), (216, .7)):      # the split bell: two notes that hate each other
         put(bl, bell(hz(50), 5.5, 1.7, 2.6, .5, 1.0, v=7), s, g * .42, pan=-.4); put(bl, bell(hz(51) * 1.006, 5.5, 1.3, 3.4, .3, .9, v=8), s, g * .30, 9, pan=.4)
-    x = rev(c, .38, 2.8, lo=220) + rev(bl, .3, 3.0, lo=250)
-    x = duck(x, boss_hits() + [b * 16 + 8 for b in range(16)], .32, .03, .15)
-    x = eq(x, ("hp", 90), ("pk", 260, -3, .8), ("pk", 1100, 2, .8), ("pk", 2800, 3, .7), ("hs", 6000, 2))
+    for e, l, g in ((128, 8, .35), (256, 6, .35)): put(a, sweepnoise(l * .125, 2500, 10000, e), e - l, g)
+    x = rev(c, .32, 2.6, lo=240) + rev(bl, .26, 2.6, lo=300) + rev(a, .24, 2.2, lo=300)
+    x = duck(x, boss_hits() + [b * 16 + 8 for b in range(16)], .3, .03, .14)
+    x = GAP(eq(x, ("hp", 110), ("pk", 3600, 5, .8), ("hs", 6000, 4)))
     return limit(ride(sat(comp(x, -15, 2.2, .03, .2), 1.2), -2.5, -.5, 0, 1), .9)
+BHOOK = " | ".join([A1, A2])                             # the hall's own hook comes back an octave down, in the horns
 def boss_fast():
     r = rs("boss_fast"); st = buf(); hi = buf(); br = buf()
-    RUN = ["D5 E5 F5 E5 D5 C#5 D5 A4 D5 E5 F5 G5 A5 G5 F5 E5", "D5 F5 A5 F5 D5 F5 G#5 F5 D5 F5 A5 F5 G#5 F5 E5 D5", "Eb5 F5 G5 F5 Eb5 D5 Eb5 Bb4 Eb5 G5 Bb5 G5 Eb5 G5 F5 Eb5", "C#5 E5 G5 E5 A5 G5 E5 C#5 Bb5 A5 G5 E5 C#5 E5 G5 A5",
-           "D5 E5 F5 E5 D5 C#5 D5 A4 D5 E5 F5 G5 A5 G5 F5 E5", "D5 F5 Bb5 F5 D5 F5 Bb5 F5 Bb5 A5 G5 F5 E5 F5 D5 F5", "G5 D5 G5 A5 Bb5 A5 G5 D5 G5 Bb5 A5 G5 F5 Eb5 D5 C5", "A4 C#5 E5 G5 Bb5 G5 E5 C#5 A4 C#5 E5 A5 Bb5 A5 G5 E5"]
+    RUN = ["D4 E4 F4 E4 D4 C#4 D4 A3 D4 E4 F4 G4 A4 G4 F4 E4", "D4 F4 A4 F4 D4 F4 G#4 F4 D4 F4 A4 F4 G#4 F4 E4 D4", "Eb4 F4 G4 F4 Eb4 D4 Eb4 Bb3 Eb4 G4 Bb4 G4 Eb4 G4 F4 Eb4", "C#4 E4 G4 E4 A4 G4 E4 C#4 Bb4 A4 G4 E4 C#4 E4 G4 A4",
+           "D4 E4 F4 E4 D4 C#4 D4 A3 D4 E4 F4 G4 A4 G4 F4 E4", "D4 F4 Bb4 F4 D4 F4 Bb4 F4 Bb4 A4 G4 F4 E4 F4 D4 F4", "G4 D4 G4 A4 Bb4 A4 G4 D4 G4 Bb4 A4 G4 F4 Eb4 D4 C4", "A3 C#4 E4 G4 Bb4 G4 E4 C#4 A3 C#4 E4 A4 Bb4 A4 G4 E4"]
     for b in range(16):
         if b < 8: ns = [midi(n) for n in RUN[b].split()]
-        else:
-            ns = [];
-            for s in range(16): v = voice(chord_at(BOSS, b * 16 + s), 60, 75); ns.append(v[(0, 2, 1, 2, 3, 2, 1, 2)[s % 8] % len(v)])
+        else: ns = [(lambda v: v[(0, 2, 1, 2, 3, 2, 1, 2)[s % 8] % len(v)])(voice(chord_at(BOSS, b * 16 + s), 55, 70)) for s in range(16)]
         for s, m in enumerate(ns):
-            if b == 15 and s > 7: break
+            if b == 15 and s > 8: break
             a = (.8 if s % 4 == 0 else .62 if s % 2 == 0 else .52) * r.uniform(.92, 1.06)
-            put(st, strings(m, .075, .8, s % 3, 4, short=True), b * 16 + s, a * (.85 if b < 8 else .55), sw(s) * .5 + r.uniform(-3, 3))
-            if b < 8 and s % 4 == 0: put(st, strings(m - 12, .11, .8, 0, 4, short=True), b * 16 + s, .4)
-    for s, m, l in ((0, 81, 16), (16, 80, 16), (32, 82, 16), (48, 81, 8), (56, 85, 8), (64, 81, 16), (80, 82, 16), (96, 86, 16), (112, 85, 8), (120, 88, 8)): put(hi, strings(m, l * .125, .7, 0, 6, vib=22), s, .30, -15)
-    q = [n for n in parse(HOOK) if n[0] >= 128]
-    play_tune(hi, q, lambda m, L, v: strings(m + 12, L, v, 1, 6, short=False, vib=22, att=.02), .62, r, .95, late=-4)
-    play_tune(br, q, lambda m, L, v: brass(m, L, v, False, 3, 1.05), .62, r, .86); play_tune(br, parse(HARM, 12), lambda m, L, v: brass(m, L, v, False, 2, .9, 1), .4, r, .86)
-    for s, m, l, f in q: put(br, dulcimer(m + 12, 1.2, .8), s, .22, sw(s))
-    x = rev(st, .18, 1.9, lo=350) + rev(hi, .26, 2.4, lo=350) + rev(br, .2, 2.0, lo=350)
-    x = eq(x, ("hp", 200), ("pk", 500, -1, .8), ("pk", 2800, 2, .7), ("hs", 7500, 1.5))
-    return limit(ride(sat(comp(x, -15, 2.2, .01, .12), 1.3), -1, 0, .3, 1), .9)
+            put(st, strings(m, .075, .9, s % 3, 4, short=True), b * 16 + s, a * (.85 if b < 8 else .6), sw(s) * .5 + r.uniform(-3, 3))
+            put(st, hat(s % 4, .010), b * 16 + s, .10 * a)
+            if s % 2 == 0: put(hi, musicbox(ns[s] + 36 if ns[s] + 36 < 103 else ns[s] + 24, .5, .7, 1), b * 16 + s, .16 * a)       # frost above the gap
+    q = [(s + 128, m - 12, l, f) for s, m, l, f in parse(BHOOK)]
+    play_tune(br, q, lambda m, L, v: brass(m, L, v, False, 3, .75, growl=.12), .85, r, .86); play_tune(br, [(s + 64, m - 12, l, f) for s, m, l, f in parse(HARM, 8)], lambda m, L, v: brass(m, L, v, False, 2, .6, 1), .35, r, .86)
+    play_tune(br, q, lambda m, L, v: damp(bronze(m + 12, 1.2, v, 0, .8), L * 1.2, .06), .55, r, jit=2)
+    for s, m, l, f in q: put(br, dulcimer(m, 1.2, .8), s, .3, sw(s))
+    x = rev(st, .16, 1.8, lo=350) + rev(hi, .26, 2.2, lo=600) + rev(br, .16, 1.8, lo=300)
+    x = GAP(eq(x, ("hp", 190), ("pk", 430, 2.5, .7), ("pk", 4200, 9, .7), ("hs", 7500, 6)))
+    return limit(ride(sat(comp(x, -15, 2.2, .01, .12), 1.3), -1, 0, .5, 1), .9)
 
 
 # ---------------------------------------------------------------- SHOP: the Tallow Man hums while he counts
@@ -383,11 +383,11 @@ def menu_air():
         put(m_, musicbox(m + 12, 2.6, .8), s, .42, r.uniform(-6, 10), pan=.15); put(m_, felt(m, 3.4, .55), s, .55, r.uniform(-4, 12), pan=-.1)
         if l >= 4: put(a, bowed(m, l * .125, .7, 0, .25, .7), s, .20, -60)
         if l == 8: put(m_, musicbox(m + 19 if (m + 19) % 12 in (0, 2, 4, 5, 7, 9, 10, 1) else m + 24, 2.2, .5), s + 4, .16, pan=-.5)
-    prog = [HALL[i // 2] if i < 8 else HALL[8 + (i - 8) // 2] for i in range(16)]; prog[7] = [(0, "Dm")]; prog[6] = [(0, "Gm"), (12, "A7")]; prog[11] = [(0, "Dm"), (8, "A7")]
+    prog = [HALL[i // 2] if i < 8 else HALL[8 + (i - 8) // 2] for i in range(16)]; prog[6] = [(0, "Gm")]; prog[7] = [(0, "A7")]
     for b in range(16):
         for i, (s, c) in enumerate(prog[b]):
             L = ((prog[b][i + 1][0] if i + 1 < len(prog[b]) else 16) - s) * .125; v = voice(c, 50, 65)
-            root = {"Dm": 38, "A7": 45, "Gm": 43, "Eb": 39}[c]
+            root = ROOT[c]
             put(lo, strings(root, L, .7, b % 2, 5, dark=.45, att=.35), b * 16 + s, .26, -80); put(lo, choir_note(root + 12, L, .8, b, 6, "u", "o", att=.3, rel=.3, breath=.05), b * 16 + s, .20, -80)
             for m in v[1:4]: put(a, choir_note(m, L, .8, b + 1, 5, "u", "o" if b >= 8 else "u", att=.35, rel=.35, breath=.06), b * 16 + s, .13 if b < 8 else .17, -90)
             for m in v[-2:]: put(a, bowed(m + 12, L, .6, 1, .6, .9), b * 16 + s, .12 if b < 8 else .16, -120)
