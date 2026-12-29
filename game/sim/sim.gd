@@ -1337,8 +1337,8 @@ func _start_boss() -> void:
 		i = spawn(0, 0.0, -20.0)
 	boss = i
 	boss_id = mid[i]
-	# half of its health is fixed, half follows your gun: a weak build has a longer fight, never an endless one
-	mhp[i] = roundf((crowd_hp() * BOSS + power() * BOSS2) * float(boss_def.hp) * (1.25 if hall_no == 1 else 1.0))
+	# Hall health plus a smaller relative adjustment as the gun gets stronger.
+	mhp[i] = roundf((crowd_hp() * BOSS + boss_power() * BOSS2) * float(boss_def.hp) * (1.25 if hall_no == 1 else 1.0))
 	mmax[i] = mhp[i]
 	mr[i] = float(boss_def.wide)      # as wide as its body, claws and arms left out
 	mv[i] = 0.0
@@ -1383,7 +1383,7 @@ func _send_captain() -> void:
 	mage[i] = 0.0
 	cap = mid[i]
 	mr[i] = 1.15
-	mhp[i] = roundf(crowd_hp() * 13.0 + power() * 5.5)
+	mhp[i] = roundf(crowd_hp() * 13.0 + boss_power() * 5.5)
 	mmax[i] = mhp[i]
 	ms[i] = S_WALK
 	mshield[i] = 0.0
@@ -1442,7 +1442,17 @@ func _mate(dt: float) -> void:
 		ev("mend", mx[boss], mz[boss])
 
 
-## Damage a second if everything landed.
+## The central volley splits a fixed amount of damage between its strands.
+## Discount that visual spread so crossing a fire-rate threshold cannot
+## instantly multiply the life of the next boss.
+func boss_power() -> float:
+	# Sublinear scaling preserves the benefit of an extra point of damage.
+	var nominal := power() / strands()
+	var reference := crowd_hp() * 4.0
+	return 2.0 * sqrt(reference * nominal)
+
+
+## Pressure estimate for the whole crowd, including lane coverage.
 func power() -> float:
 	return S.damage * S.firerate * strands() * (1.0 + 0.35 * (FAN[mini(10, int(stat("side")))] - 1)) * (1.0 + 0.8 * stat("burst")) * (1.0 + 0.6 * stat("fourth"))
 

@@ -1,6 +1,29 @@
 extends SceneTree
 
+func encounter_health(hall: String, rate: float, evolved: bool) -> Vector2:
+	var trial := Sim.new(44)
+	trial.hall_no = DB.hall.keys().find(hall) + 1
+	trial.start_hall(hall)
+	trial.S.firerate = rate
+	trial.S.damage = 20 * pow(2.0, trial.hall_no)
+	# Hold the gun's stats constant while gaining a visible strand.
+	if evolved: trial.evolved[DB.evolves[0].id] = true
+	trial.t = trial.length
+	trial.dist = trial.t * Sim.WALK
+	trial._send_captain()
+	var captain_hp := trial.mmax[trial.n - 1]
+	trial._start_boss()
+	return Vector2(captain_hp, trial.mmax[trial.boss])
+
+
 func _init() -> void:
+	for hall in DB.hall:
+		for rate in [6.5, 10.0, 16.0]:
+			var before := encounter_health(hall, rate - 0.01, false)
+			var after := encounter_health(hall, rate + 0.01, false)
+			assert(before == encounter_health(hall, rate - 0.01, true))
+			assert(after.x >= before.x and after.x < before.x * 1.01)
+			assert(after.y >= before.y and after.y < before.y * 1.01)
 	var samples := []
 	for i in 19: samples.append(0.016)
 	samples.append(0.096)
