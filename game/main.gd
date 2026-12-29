@@ -465,6 +465,7 @@ func _ring() -> void:
 	if sim.bell < 1.0: return
 	sim.beat_now = audio.beat
 	sim.ring()
+	if OS.has_feature("mobile"): Input.vibrate_handheld(35 if sim.rung == "perfect" else 18)
 	hud.rang(sim.rung, sim.toll)
 
 
@@ -538,6 +539,7 @@ func _heard(what: String, amount: float) -> void:
 				if e[0] == "gift": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.55), 25)
 		"pain":
 			hud.ouch(amount, sim.S.hp)
+			if OS.has_feature("mobile") and amount >= sim.S.hp * 0.1: Input.vibrate_handheld(25)
 		"gem":
 			for e in sim.events:
 				if e[0] == "gem": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.55), 28)

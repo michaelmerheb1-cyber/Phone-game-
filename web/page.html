@@ -57,7 +57,7 @@ const hordeAudio = window.hordeAudio = (() => {
 			s.buffer = buf[n]; s.playbackRate.value = rate; g.gain.value = lin(db);
 			s.connect(g); g.connect(master); voices++; s.onended = () => { voices--; g.disconnect() }; s.start();
 		},
-		/// change the music on the next bar line; every cue has the same tempo, so the beat never breaks
+		// Enter combat on the next beat, keeping the same downbeat as the feet.
 		cue(c) {
 			if (c === cue || !music.cues[c]) return;
 			cue = c;
@@ -67,14 +67,17 @@ const hordeAudio = window.hordeAudio = (() => {
 				if (cue !== c) return;
 				const now = ctx.currentTime;
 				if (start < 0) start = now + .12;
-				const at = now < start ? start : start + Math.ceil((now + .06 - start) / bar) * bar, old = playing, mine = { gains: [], srcs: [] };
+				const grid = c === 'rush' || c === 'boss' ? bar / 4 : bar;
+				const at = start + Math.max(0, Math.ceil((now + .04 - start) / grid)) * grid;
+				const offset = Math.round((at - start) / (bar / 4)) % 4 * (bar / 4);
+				const old = playing, mine = { cue: c, gains: [], srcs: [] };
 				for (const [i, l] of music.cues[c].layers.entries()) {
 					const b = buf[l.file], s = ctx.createBufferSource(), g = ctx.createGain();
 					if (!b) continue;
 					const pre = music.pre + (b.duration > 34.01 && b.duration > long + 2.02 ? .0251 : 0);
 					s.buffer = b; s.loop = true; s.loopStart = pre; s.loopEnd = pre + long;
 					g.gain.value = lin(want[i] ?? (l.from > 0 ? -60 : l.db));
-					s.connect(g); g.connect(song); s.start(at, pre); mine.gains[i] = g; mine.srcs.push(s);
+					s.connect(g); g.connect(song); s.start(at, pre + offset); mine.gains[i] = g; mine.srcs.push(s);
 				}
 				if (old) { for (const g of old.gains) g?.gain.setTargetAtTime(0, at, .05); for (const s of old.srcs) s.stop(at + .5) }
 				playing = mine;
@@ -83,8 +86,8 @@ const hordeAudio = window.hordeAudio = (() => {
 			});
 		},
 		forget() { cue = '' },
-		soon(c) { soon = c; if (ctx) ready(c) },
-		layer(i, db) { want[i] = db; playing?.gains[i]?.gain.setTargetAtTime(lin(db), ctx.currentTime, .3) },
+		soon(c) { if (soon === c && files(c).every(n => buf[n] || decoding[n])) return; soon = c; if (ctx) ready(c) },
+		layer(i, db) { want[i] = db; if (playing?.cue !== cue) return; playing.gains[i]?.gain.setTargetAtTime(lin(db), ctx.currentTime, .3) },
 		fresh() { want = {} },
 		duck() { if (song) { const t = ctx.currentTime; song.gain.cancelScheduledValues(t); song.gain.setTargetAtTime(.62, t, .015); song.gain.setTargetAtTime(1, t + .5, .35) } },
 		at() { return start < 0 || ctx.currentTime < start ? -1 : ctx.currentTime - start - (ctx.outputLatency || ctx.baseLatency || 0) }

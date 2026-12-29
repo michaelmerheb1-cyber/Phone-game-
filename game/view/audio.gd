@@ -104,6 +104,10 @@ func play(k: String, amount := 1.0) -> void:
 func _one(k: String, louder: float, pitch := 1.0) -> void:
 	var d: Dictionary = _def[k]
 	if _t - _last.get(k, -9.0) < d.gap: return
+	# Keep rapid volleys under the music without thinning the opening shots.
+	if k in ["shot", "hit", "die", "heavy"]:
+		var density := 1.0 - smoothstep(0.07, 0.24, _t - _last.get(k, -9.0))
+		louder = minf(louder, 1.0) - density * (6.0 if k == "shot" else 4.0)
 	_last[k] = _t
 	pitch *= 1.0 + randf_range(-d.jitter, d.jitter)
 	if _js:
