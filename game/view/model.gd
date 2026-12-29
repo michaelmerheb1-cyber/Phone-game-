@@ -3,6 +3,7 @@ extends RefCounted
 ## Reads the .bin models that tools/sculpt makes: meshes, bones and finished poses.
 
 static var _have := {}
+static var _steps: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/footwork.json"))
 var head := {}
 var mesh := {}                ## near, far
 var clip := {}                ## name -> [first frame, frames, loops, beats]
@@ -39,9 +40,37 @@ func _init(name: String) -> void:
 	if int(head.frames) > 0:
 		var b := raw.slice(at + int(head.anim), at + int(head.anim) + int(head.frames) * _bones * 48)
 		_m = b.to_float32_array()
+		if _steps.has(name):
+			_plant(_steps[name])
+			b = _m.to_byte_array()
 		bones = ImageTexture.create_from_image(Image.create_from_data(_bones * 3, int(head.frames), false, Image.FORMAT_RGBAF, b))
 	if ResourceLoader.exists("res://textures/%s.png" % name): skin = load("res://textures/%s.png" % name)
 	skin_far = load("res://textures/%s_far.png" % name) if ResourceLoader.exists("res://textures/%s_far.png" % name) else skin
+
+
+## Apply the fitted sole path once, before uploading the animation texture.
+## Taper the correction to zero at the joint above the moving bone.
+func _plant(curves: Dictionary) -> void:
+	for part: String in curves:
+		var bone: int = head.bones.find(part)
+		var samples: Array = curves[part]
+		if bone < 0 or samples.size() != clip.walk[1]: continue
+		var side := part.right(2)
+		var parent := part
+		if part.begins_with("foot"): parent = "shin" + side
+		if part.begins_with("hoof"): parent = "leg" + side
+		if part.begins_with("heel"): parent = "back" + side
+		var joint: int = head.bones.find(parent)
+		if joint < 0: continue
+		var top := pivot(parent).y
+		var base := 0.0 if joint == bone else pivot(part).y
+		if top <= base: continue
+		for f in samples.size():
+			var offset: int = (clip.walk[0] + f) * _bones * 12
+			var shear: float = samples[f] / (top - base)
+			_m[offset + joint * 12 + 9] -= shear
+			_m[offset + joint * 12 + 11] += shear * top
+			if joint != bone: _m[offset + bone * 12 + 11] += samples[f]
 
 
 func _mesh(v: PackedFloat32Array, t: PackedInt32Array) -> ArrayMesh:

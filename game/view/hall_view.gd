@@ -140,9 +140,9 @@ class Crowd:
 		mat.set_shader_parameter("tall", tall)
 		mat.set_shader_parameter("dye", float(model.head.get("dye", 0.0)))
 		var legs := 0
-		for k in model.head.bones.size(): if String(model.head.bones[k]).get_slice("_", 0) in ["leg", "shin", "foot"]: legs |= 1 << k
+		for k in model.head.bones.size(): if String(model.head.bones[k]).get_slice("_", 0) in ["leg", "shin", "foot", "hoof", "heel", "back"]: legs |= 1 << k
 		mat.set_shader_parameter("legs", legs)
-		if legs > 0:
+		if legs > 0 and model.head.bones.has("leg_l"):
 			mat.set_shader_parameter("hip", model.pivot("leg_l").y)
 			mat.set_shader_parameter("walk", Vector2i(model.clip.walk[0], model.clip.walk[1]))
 		mat.set_shader_parameter("calm", 0.72 if tall > 1.3 else 0.12)
