@@ -1027,7 +1027,7 @@ var gilts := 0
 
 func _gild_near(px: float, pz: float) -> void:
 	for j in n:
-		if mk[j] == 0 and mhp[j] > 0.0 and absf(mx[j] - px) < 2.0 and absf(mz[j] - pz) < 2.0:
+		if j != boss and mid[j] != cap and mk[j] == 0 and mhp[j] > 0.0 and absf(mx[j] - px) < 2.0 and absf(mz[j] - pz) < 2.0:
 			mk[j] = DB.kind["gilt"]
 			return
 
@@ -1936,6 +1936,9 @@ func _call_storm(dt: float) -> void:
 func _calm_storm() -> void:
 	var most := crowd_hp() * maxf(STAND, _match(MATCH))
 	for i in n:
+		# Bosses use the first crowd model as a simulation slot. Their health
+		# and the captain’s belong to the encounter, even after a surge ends.
+		if i == boss or mid[i] == cap: continue
 		if DB.monsters[mk[i]].part == "crowd" and mhp[i] > most:
 			mhp[i] = most
 			mmax[i] = most

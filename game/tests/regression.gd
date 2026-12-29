@@ -121,6 +121,20 @@ func _init() -> void:
 		s.start_hall(h)
 		s.plan.clear()
 		s._start_boss()
+		var life := s.mmax[s.boss]
+		s.surge_t = 0.001
+		s._timers(1.0 / 60)
+		s._gild_near(s.mx[s.boss], s.mz[s.boss])
+		assert(s.mmax[s.boss] == life and s.mhp[s.boss] == life and s.mk[s.boss] == 0)
+		var wave := Sim.new(7)
+		wave.start_hall(h)
+		wave._send_captain()
+		var captain := wave.n - 1
+		var small := wave.spawn(0, 0, -4)
+		wave.mhp[small] = 1e7
+		wave.mhp[captain] = 1e7
+		wave._calm_storm()
+		assert(wave.mhp[captain] == 1e7 and wave.mhp[small] < 1e7)
 		for angry in [false, true]:
 			var moves: Array = s.boss_def.angry if angry else s.boss_def.moves
 			for index in moves.size():
