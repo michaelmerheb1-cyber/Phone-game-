@@ -19,12 +19,12 @@ def skirts(rig, pose):
         piv = rig.at[rig.i["sk_b" + n]] - rig.at[h]
         for b, o in BACK:
             p = at(b + n, o, piv); low = -p[2]
-            if low < 178 and p[1] > -20: pb = max(pb, min(math.degrees(math.atan2(p[1] + 38, max(low, 24))) + 6, 102) * (1 if low < 150 else (178 - low) / 28))
+            if low < 178 and p[1] > -50: pb = max(pb, min(math.degrees(math.atan2(p[1] + 54, max(low, 24))) + 9, 106) * (1 if low < 138 else (178 - low) / 40) * (1 if p[1] > 0 else (p[1] + 50) / 50))
         piv = rig.at[rig.i["sk_" + n]] - rig.at[h]
         for b, o, r in SIDE:
             p = at(b + n, o, piv); low = -p[2]
             if 14 < low < 128: ps = max(ps, min(60, math.degrees(math.atan2(m * p[0] + r, low)) - 13))
-        pose["sk_f" + n] = R(-pf, -m * ps * .5); pose["sk_b" + n] = R(pb, -m * ps * .5); pose["sk_" + n] = R(pb * .92 if pb > 12 else (pb - pf) * .35, -m * ps)
+        pose["sk_f" + n] = R(-pf, -m * ps * .5); pose["sk_b" + n] = R(pb, -m * ps * .5); k = min(1, max(0, (pb - 4) / 26)); k = k * k * (3 - 2 * k); pose["sk_" + n] = R(pb * .92 * k + (pb - pf) * .35 * (1 - k), -m * ps)
 def clips(bones):
     o, q = B.skirts, B.SPR; B.skirts = skirts; B.SPR = [{**x, "k": 260., "c": 19.} if x["bone"].startswith("sk_") else ({**x, "k": 320., "c": 24., "max": 5} if x["bone"] == "bell" else x) for x in q]
     try: return B.clips(bones)

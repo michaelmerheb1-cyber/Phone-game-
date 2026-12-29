@@ -30,6 +30,9 @@ func _go() -> void:
 			if i >= 0: g.ms[i] = Sim.S_WALK
 			j += 1
 	g.hot = float(a.hot)
+	if a.has("rush"):      # the red light of the last stretch
+		g.phase = "rush"
+		for k in 90: v.draw(0.033, 16.0)
 	var n := 0
 	for m in a.moves.split(","):
 		for b in a.beats.split(","):

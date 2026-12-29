@@ -1,0 +1,3 @@
+cd ~/w/forge; tail -1 /tmp/pb.log; ./cview.sh powderback 07-powderback.png 1000 40 3.4 300 775 1290 </dev/null; ./mon.sh powderback ramhorn; for h in 0 1; do SZ=1206x2609 CROP=100,760,1106,1500 K=0.9 COL=1 ./ogdh.sh ogb$h hall=crypt no=1 kinds=cinderling,powderback,censer moves=1 beats=0.3 hot=$h first=-7 >/dev/null; done; cd ../tmp; ../v/bin/python -c "
+from PIL import Image
+a=Image.open('v_powderback.png').crop((0,700,1800,1400)); b=Image.open('dh_ogb0.png'); c=Image.open('dh_ogb1.png'); a=a.resize((b.size[0]*2,int(700*b.size[0]*2/1800))); W=Image.new('RGB',(b.size[0]*2,a.size[1]+b.size[1])); W.paste(a,(0,0)); W.paste(b,(0,a.size[1])); W.paste(c,(b.size[0],a.size[1])); W.save('ogb.png')"

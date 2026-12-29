@@ -23,4 +23,4 @@ class Ogre(Two):
 def clips(rig):
     sp = [dict(bone="flame", tip=(0, 0, 34), k=220, c=12, g=0, wind=1.0, max=45), dict(bone="skirt", tip=(0, 0, -110), k=90, c=9, g=200, wind=.35, max=14)]
     m = Ogre(rig, 722, stride=.52, foot=(100, 0, 0), hand=(.03, -.08, -1), springs=sp, lift=.04, lean=6, heavy=.9, swing=.75, aw=.55, wide=.8); m.grow = 1.2; m.thick = .22; c, x = m.all(1.2 / 3.4 * 722)
-    c["die"] = (rig.bake(30, m.die, False, [sp[1]], fps=26), 2); c["lunge"] = (rig.bake(20, m.lunge, False, sp, fps=22), 2); x["deep"] = .42; return c, x
+    c["die"] = (rig.bake(30, m.die, False, [sp[1]], fps=26), 2); c["lunge"] = (rig.bake(20, m.lunge, False, sp, fps=22), 2); x["deep"] = .16; return c, x

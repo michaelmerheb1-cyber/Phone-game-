@@ -63,7 +63,9 @@ def look(rig, pose, W=R(), k=.85):
     G, _, _, _ = rig.solve(pose); c = G[rig.i["chest"]]; pose["head"] = part(c.T @ W, k)
 
 
+CALM = (.68, .80)      # long coats: a lower heel kick, or the boots come out through the cloth
 def gait(rig, T, travel, st, lift, bob, crouch, lean, side=0, turn=0, sway=7, arm=1.0, track=80, kick=62, strike=-14, hipyaw=9, armup=0, roll=4):
+    kick, lift = kick * CALM[0], lift * CALM[1]
     def fn(p):
         a = TAU * p; low = C(2 * (a - TAU * st / 2)); late = C(2 * (a - TAU * st / 2) - .9); pose = {}
         pose["root"] = (R(0, side, 0), np.array([side * 1.6, 0, 0.]))

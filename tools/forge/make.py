@@ -42,6 +42,7 @@ def main(name, size=2048, again=False, clips=None):
 
 
 def pack(name, clips, out=None, extras=None):
+    if clips and "run" in clips and any(b[0] == "sk_l" for b in pickle.load(open(f"{CACHE}/{name}_mesh.pkl", "rb"))["bones"]): import skirtfix; clips = skirtfix.fix(name, clips)
     m = pickle.load(open(f"{CACHE}/{name}_mesh.pkl", "rb")); wi, ww = m["wi"]
     glb.write(out or f"{OUT}/{name}.glb", name, m["V"], m["N"], m["T"], m["uv"], m["tan"], m["sgn"], wi, ww, m["bones"], clips, m["scale"], (name + ".png", name + "_n.png"), extras, fps=60 if clips else 30)
 
