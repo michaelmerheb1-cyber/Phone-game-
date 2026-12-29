@@ -35,6 +35,7 @@ mat4 bone(int row, int b) {
 
 uniform int legs = 0;               // which bones are legs, one bit each. While he dances they go on running under him
 uniform float hip = 0.3;
+uniform ivec2 walk = ivec2(0, 20);  // first picture of the walk, and how many
 
 void vertex() {
 	int code = int(UV2.x + 0.5);
@@ -49,17 +50,25 @@ void vertex() {
 	mat4 place = MODEL_MATRIX;
 	float run = place[0].y;
 	place[0].y = 0.0;
+	float stretch = 0.0;
+	vec3 off = vec3(0.0);
 	if (run > 0.5 && ((legs >> a) & 1) == 1) {
-		int rl = int(run - 0.5);
+		float reach = run > 5000.0 ? 1.0 / 0.72 : 1.0;      // running: every step reaches further, so the feet do not slide
+		float at_ = mod(run, 10000.0) - 1.0;
+		int rl = int(at_);
+		int rn = rl + 1 >= walk.x + walk.y ? walk.x : rl + 1;
+		float rt = at_ - float(rl);
+		stretch = reach - 1.0;
 		vec4 top = vec4(0.0, hip, 0.0, 1.0);
-		mat4 leg = bone(rl, a);
-		vec3 off = ((bone(r0, 1) * (1.0 - t) + bone(r1, 1) * t) * top - bone(rl, 1) * top).xyz;
-		if (UV2.y < 0.995 && ((legs >> b) & 1) == 1) leg = leg * UV2.y + bone(rl, b) * (1.0 - UV2.y);
-		leg[3].xyz += off;
+		mat4 leg = bone(rl, a) * (1.0 - rt) + bone(rn, a) * rt;
+		off = ((bone(r0, 1) * (1.0 - t) + bone(r1, 1) * t) * top - (bone(rl, 1) * (1.0 - rt) + bone(rn, 1) * rt) * top).xyz;
+		if (UV2.y < 0.995 && ((legs >> b) & 1) == 1) leg = leg * UV2.y + (bone(rl, b) * (1.0 - rt) + bone(rn, b) * rt) * (1.0 - UV2.y);
 		if (UV2.y < 0.995 && ((legs >> b) & 1) == 0) leg = leg * UV2.y + (bone(r0, b) * (1.0 - t) + bone(r1, b) * t) * (1.0 - UV2.y);
 		m = leg;
 	}
 	vec3 p = (m * vec4(VERTEX, 1.0)).xyz;
+	p += off * clamp(p.y / hip, 0.0, 1.0);      // the top of a leg goes with the hips, the foot stands
+	p.z += stretch * p.z * clamp(1.0 - p.y / hip, 0.0, 1.0);
 	vec3 n = mat3(m) * NORMAL;
 
 	float mark = INSTANCE_CUSTOM.z;

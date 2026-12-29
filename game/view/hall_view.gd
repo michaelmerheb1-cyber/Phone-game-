@@ -141,7 +141,9 @@ class Crowd:
 		var legs := 0
 		for k in model.head.bones.size(): if String(model.head.bones[k]).get_slice("_", 0) in ["leg", "shin", "foot"]: legs |= 1 << k
 		mat.set_shader_parameter("legs", legs)
-		if legs > 0: mat.set_shader_parameter("hip", model.pivot("leg_l").y)
+		if legs > 0:
+			mat.set_shader_parameter("hip", model.pivot("leg_l").y)
+			mat.set_shader_parameter("walk", Vector2i(model.clip.walk[0], model.clip.walk[1]))
 		mat.set_shader_parameter("calm", 0.72 if tall > 1.3 else 0.12)
 		mat.set_shader_parameter("deep", float(model.head.get("deep", {1.8: 0.85, 3.4: 0.8, 2.6: 0.3, 2.4: 0.3}.get(tall, 0.0))))
 		node.material_override = mat
@@ -383,7 +385,7 @@ func _piece(p: String, count: int) -> MultiMeshInstance3D:
 func _make_crowds() -> void:
 	for d in DB.monsters:
 		var name: String = d.id if Model.exists(d.id) else d.model
-		kinds.append([null, Color(Color(d.tint), 0.85) if d.has("tint") and name != d.id else (Color(0.22, 0.17, 0.42, 0.8) if name == "hush" else Color(1, 1, 1, 0)), d.tall, name, name == "cinderling" or name == d.id and d.get("part", "") in ["crowd", "helper"]])
+		kinds.append([null, Color(Color(d.tint), 0.85) if d.has("tint") and name != d.id else (Color(0.22, 0.17, 0.42, 0.35) if name == "hush" else Color(1, 1, 1, 0)), d.tall, name, name == "cinderling" or name == d.id and d.get("part", "") in ["crowd", "helper"]])
 
 
 ## The body of a kind of monster. Loaded when it is first needed.
@@ -893,12 +895,12 @@ func _draw_crowd(dt: float) -> void:
 	_heads()
 	_boxes(dt)
 	Crowd.hero_x = sim.x - _side * 0.5
-	Crowd.full = 7.0 * smoothstep(110.0, 220.0, float(sim.n))
+	Crowd.full = 7.0 * smoothstep(110.0, 200.0, float(sim.n)) + 2.0 * smoothstep(200.0, 260.0, float(sim.n))
 	for i in sim.n:
 		var pz := sim.mz[i]
 		var px := sim.mx[i]
 		if eased < 3 or kinds[sim.mk[i]][2] > 1.6 or i == sim.boss:
-			_shadow(dark, px, pz, sim.mr[i] * (2.7 if i != sim.boss else 7.5))
+			_shadow(dark, px, pz, sim.mr[i] * 2.7 if i != sim.boss else 7.4 + 2.5 * sim.mr[i])
 			dark += 1
 		if i == sim.boss: continue
 		var leave := smoothstep(0.9, 1.9, pz) if kinds[sim.mk[i]][2] > 1.6 else smoothstep(0.9, 2.1, pz)      # what got past him sinks away, so nothing big covers the buttons
@@ -950,7 +952,7 @@ func _draw_crowd(dt: float) -> void:
 			var b: float = (sim.dist - pz) / (float(c.model.head.get("run_stride" if id == "run" else "stride", STRIDE)) * tall * big) + sim.mseed[i] * 7.0
 			if into > 0.0 and id not in ["walk", "run"]:      # his legs run on while the rest of him dances, in longer strides the faster he comes
 				var wl: Array = clips.walk
-				legs_ = 1.0 + wl[0] + fposmod(-b * (0.72 if sim.phase == "rush" else 1.0), 1.0) * (wl[1] - 0.01)
+				legs_ = 1.0 + wl[0] + fposmod(-b * (0.72 if sim.phase == "rush" else 1.0), 1.0) * wl[1] + (10000.0 if sim.phase == "rush" else 0.0)
 			b = -b if id in ["walk", "run"] else (held if id == "star" else beat) / cl[3]
 			var f: float = fposmod(b, 1.0) * cl[1]
 			f0 = cl[0] + int(f)
@@ -1239,6 +1241,8 @@ func _letters(buf: PackedFloat32Array, at: int, v: float, color: float) -> void:
 
 
 var _thick := 0.0
+var _drawn := 0
+var _few := 1.0
 var _slim := 1.0           ## how small the shaped shots are drawn, so together they never cover more than a part of the floor
 var _show := 0.0           ## seconds left of the big dance after a perfect bell or a blaze
 
@@ -1286,18 +1290,22 @@ func _draw_shots() -> void:
 			if dye_a == 0: dye_a = q[1]
 			else: dye_b = q[1]
 	if dye_b == 0: dye_b = dye_a
-	var few := 1.0 - smoothstep(6.0, 30.0, float(m))
-	var lone := lerpf(0.66, 1.75, few)
-	shots.material_override.set_shader_parameter("few", few)      # a single shot is a fat bright bolt, a storm of them is made of thin ones
-	var pairs_ := mini(10, int(sim.stat("side")) + (int(sim.stat("flare_side")) if sim.flare_on > 0.0 else 0))
-	var gap := 2.0 * Sim.FAN_W[pairs_] / 20.0 / maxf(1.0, Sim.FAN[pairs_] - 1.0)      # how fast the shots of a fan draw apart
+	var few := lerpf(_few, 1.0 - smoothstep(6.0, 26.0, float(_drawn)), 0.1)
+	_few = few
+	var lone := lerpf(0.62, 1.75, few)
+	shots.material_override.set_shader_parameter("few", few)      # a single shot is a fat bright bolt, a stream of them is made of slim dashes
 	var covered := 0.0
 	var aim_y := SAFE_Y - 0.6 if _safe_open() else 2.3
-	var apart: float = 0.56 * sim.S.shot_v / maxf(1.0, sim.fire_rate())      # there is always a gap between one shot and the next, so you see them fly
+	var rate_ := maxf(1.0, sim.fire_rate())
+	var apart: float = 0.48 * sim.S.shot_v / (rate_ / ceilf(rate_ / Sim.LINES))      # as much dark between two dashes as they are long
+	var out := 0
 	for i in m:
-		var b := i * 16
+		var many := sim.sw[i]
+		if many <= 0.0: continue
+		var b := out * 16
+		out += 1
 		var r := sim.sr[i]
-		_sbuf[b] = (0.30 + r * 1.15) * lone * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, sim.sz[i] + (8.0 if sim.boss >= 0 else 0.0))                 # width
+		_sbuf[b] = (0.30 + r * 1.15) * lone * minf(1.75 - 0.5 * few, 1.0 + 0.22 * log(many) / log(2.0)) * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, sim.sz[i] + (8.0 if sim.boss >= 0 else 0.0))                 # width
 		_sbuf[b + 1] = 2.7 + r * 1.6               # length
 		var shape := 2 if sim.sk[i] == Sim.HIT_GIANT and _shape_a != 3 else (_shape_a if absf(sim.svx[i]) < 0.8 else _shape_b)
 		if shape > 0:
@@ -1309,13 +1317,13 @@ func _draw_shots() -> void:
 			if _sbuf[b] > 1.0:      # never so big that it hides the crowd
 				_sbuf[b + 1] *= 1.0 / _sbuf[b]
 				_sbuf[b] = 1.0
-		if pairs_ > 0 and absf(sim.svx[i]) > 0.3:      # thin at the barrel, full once there is room beside it
-			_sbuf[b] = minf(_sbuf[b], 0.07 + gap * 0.92 * maxf(0.0, -sim.sz[i]))
+		if absf(sim.svx[i]) > 0.3:      # thin at the barrel, full once there is room beside it
+			_sbuf[b] = minf(_sbuf[b], 0.05 + absf(sim.svx[i]) / sim.S.shot_v * 0.55 * maxf(0.0, -0.9 - sim.sz[i]))
 		_sbuf[b + 1] = clampf(_sbuf[b + 1], 0.7, maxf(0.9, apart))
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
-		_sbuf[b + 3] = sim.sx[i]      # out of the barrel and straight up the hall
+		_sbuf[b + 3] = sim.sx[i] + sim.slx[i]      # out of the barrel and straight up the hall
 		_sbuf[b + 5] = 1.0
-		_sbuf[b + 7] = lerpf(from.y, 0.85, smoothstep(from.z, -16.0, sim.sz[i])) + (aim_y * smoothstep(-3.0, -13.0, sim.sz[i]) if sim.boss >= 0 and absf(sim.sx[i] - sim.mx[sim.boss]) < 2.2 else 0.0)      # at the boss he aims for the chest
+		_sbuf[b + 7] = lerpf(from.y, 0.85, smoothstep(from.z, -16.0, sim.sz[i])) + (aim_y * smoothstep(-3.0, -13.0, sim.sz[i]) if sim.boss >= 0 and absf(sim.sx[i] - sim.mx[sim.boss]) < sim.mr[sim.boss] + 0.7 else 0.0)      # at the boss he aims for the chest
 		_sbuf[b + 10] = 1.0
 		_sbuf[b + 11] = minf(sim.sz[i], from.z)
 		_sbuf[b + 12] = 1.0 if sim.sk[i] == Sim.HIT_GIANT else 0.0
@@ -1323,14 +1331,15 @@ func _draw_shots() -> void:
 		_sbuf[b + 14] = style + 8.0 * (dye_a if absf(sim.svx[i]) < 0.8 else dye_b) + 64.0 * shape
 		_sbuf[b + 15] = maxf(0.0, from.z - sim.sz[i])
 	_slim = lerpf(_slim, clampf(sqrt(85.0 / maxf(1.0, covered)), 0.50, 1.0), 0.12)
-	shots.visible = m > 0
+	_drawn = out
+	shots.visible = out > 0
 	var area := 0.0
-	for i in range(0, m, 4): area += 4.0 * (0.34 + sim.sr[i] * 1.35) * (1.5 + sim.sr[i] * 1.4)
+	for i in range(0, out, 4): area += 4.0 * _sbuf[i * 16] * _sbuf[i * 16 + 1]
 	_thick = lerpf(_thick, smoothstep(50.0, 260.0, area), 0.1)      # many shots: each one thinner and dimmer, so the crowd behind stays in sight
 	shots.material_override.set_shader_parameter("dim", lerpf(1.0, 0.18, _thick) * (0.38 if _show > 0.0 else 1.0))
-	if m > 0:
+	if out > 0:
 		shots.multimesh.buffer = _sbuf
-		shots.multimesh.visible_instance_count = m
+		shots.multimesh.visible_instance_count = out
 
 
 ## The gun wears what you picked: evolved runes first, then whatever you have most of.
@@ -1912,7 +1921,7 @@ func _events() -> void:
 					if _pops <= 3: _num(e[1], 1.7, e[2], e[3], e[4], 0.5 + 0.12 * clampf(e[3] / maxf(1.0, sim.crowd_hp()) * 0.3, 0.0, 3.0))
 			"spark":
 				_pops += 1
-				var on_boss: bool = sim.boss >= 0 and e[2] < -8.0 and absf(e[1] - sim.mx[sim.boss]) < 2.0
+				var on_boss: bool = sim.boss >= 0 and e[2] < -8.0 and absf(e[1] - sim.mx[sim.boss]) < sim.mr[sim.boss] + 0.5
 				if on_boss:
 					if _pops < 5:
 						var hit_at := Vector3(e[1] + randf_range(-0.7, 0.7), randf_range(2.2, 4.0), e[2] + 1.0)

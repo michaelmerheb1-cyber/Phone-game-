@@ -49,9 +49,12 @@ func _go() -> void:
 			turn = maxf(turn, absf(rad_to_deg(atan2(f.x, -f.z))))
 			g.events.clear()
 			if t < 1.0: continue
+			var out := -1
 			for i in g.sn:
+				if g.sw[i] <= 0.0: continue      # not drawn: another dash stands for it
+				out += 1
 				if absf(g.svx[i]) > 0.02: continue
-				var x: float = v._sbuf[i * 16 + 3]
+				var x: float = v._sbuf[out * 16 + 3]
 				var z: float = g.sz[i]
 				var id := "%d %d" % [roundi((z + g.S.shot_v * t) * 50.0), roundi(g.sx[i] * 500.0)]
 				if not known.has(id):
