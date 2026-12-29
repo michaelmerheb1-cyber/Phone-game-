@@ -261,7 +261,7 @@ func calc() -> void:
 	S.regen_now = (3.0 + g.call("regen") + g.call("rich_regen") * rich) * (1.0 + g.call("regen_mul"))
 	S.damage = (BASE_DMG + g.call("dmg") + g.call("rich_dmg") * rich + weight * g.call("weight_dmg") + trade) * (1.0 + g.call("dmg_mul"))
 	S.firerate = BASE_RATE * (1.0 + oil() + g.call("rate") + g.call("rich_rate") * rich) * (1.0 + g.call("rate_mul")) * slow
-	S.steer = 11.8 * (1.0 + g.call("move")) * (1.0 if g.call("strong_back") > 0.0 else slow)
+	S.steer = 11.8 * (1.0 + g.call("move")) * (1.0 if g.call("strong_back") > 0.0 or g.call("no_slow") > 0.0 else slow)
 	S.body = 0.55 * (1.0 + 0.8 * g.call("size"))
 	S.shot_r = 0.16 * (1.0 + g.call("radius"))
 	S.shot_v = SHOT_SPEED * (1.0 + g.call("shot_speed")) * (0.55 if g.call("halo") > 0.0 else 1.0)
@@ -441,7 +441,7 @@ func _lay_carriers() -> void:
 	_walls = []
 	for k in GATES.size() - 1:
 		var at: float = GATES[k][0] * PIECE + 4.0
-		if (k % 2 == 1 or k == 4 or hall_no > 1) and at > 80.0 and at < STRETCH - 30.0 and (at + 16.0 < RUSH[0] or at > RUSH[1]): _walls.append(at + (rng.randf_range(14.0, 18.0) if k != 4 else 27.0))
+		if (k % 2 == 1 or k == 4 or hall_no > 1) and at > (245.0 if hall_no == 1 else 80.0) and at < STRETCH - 30.0 and (at + 16.0 < RUSH[0] or at > RUSH[1]): _walls.append(at + (rng.randf_range(14.0, 18.0) if k != 4 else 27.0))
 	# two between one gate and the next, the first soon after it: so one can be read at a time, and none hangs before a banner
 	var spots: Array = [22.0]
 	for g in GATES:
@@ -509,6 +509,7 @@ func _queue_piece(v: float) -> void:
 
 func _queue_wave() -> void:
 	var v := wanted(_laid)
+	if hall_no == 1: v = lerpf(3.6, v, smoothstep(235.0, 300.0, _laid))
 	if v > 60.0: return _queue_piece(v)
 	var each := maxf(0.02, v / 40.0)      # how many to a row, on average
 	var out: Array = []
@@ -566,7 +567,7 @@ func _queue_wave() -> void:
 		total += 2
 	elif v > 7.0 and rng.randf() < 0.07: text.append("....h....")
 	rows.append_array(text)
-	for i in clampi(roundi(total / each * rng.randf_range(0.75, 1.25)) - text.size(), 1, 12): rows.append(".........")
+	for i in clampi(roundi(total / each * rng.randf_range(0.75, 1.25)) - text.size(), 1, 26 if hall_no == 1 and _laid < 250.0 else 12): rows.append(".........")
 
 
 const LETTER := {"c": "cinderling", "g": "gilt", "l": "lead", "p": "censer", "r": "ramhorn", "b": "powderback", "d": "doorman", "z": "raiser"}
@@ -751,7 +752,9 @@ func _fill_gate(g: Dictionary) -> void:
 		if not done.is_empty():
 			g.l = done[rng.randi() % done.size()]
 			shown_evolve = true
-	elif g.kind == "rune" and not (g.l in SEEN) and rune_gates % 2 == 0: g.l = SEEN[rng.randi() % SEEN.size()]
+	elif g.kind == "rune" and not (g.l in SEEN) and rune_gates % 2 == 0:
+		var visible := pool.filter(func(q): return q in SEEN)
+		if not visible.is_empty(): g.l = visible[rng.randi() % visible.size()]
 	g.r = g.l
 	while g.r == g.l:
 		g.r = pool[rng.randi() % pool.size()]
@@ -772,7 +775,9 @@ func rune_pool() -> Array:
 	var out: Array = []
 	if deck.is_empty() or _dealt != visited.size() + more_runes.size(): _deal()
 	for id in deck:
-		if not (id in exiled): out.append(id)
+		if id in exiled: continue
+		out.append(id)
+		if stat("lucky") > 0.0 and DB.rune[id].rare: out.append(id)
 	if favorite in out: out.append_array([favorite, favorite])
 	return out
 
@@ -1070,7 +1075,7 @@ func hurt(raw: float, why := "") -> void:
 	var d := maxf(raw * 0.1, raw - a)
 	if stat("debt") > 0.0: debt += minf(raw, a) * 0.4 * stat("debt") * 4.0
 	# however hard the hall is: no more than half of all his health within about a second. He tanks, he is not switched off
-	d = minf(d, maxf(S.hp * 0.03, S.hp * MOST_AT_ONCE - _taken))
+	d = minf(minf(d, S.hp / 3.0), maxf(S.hp * 0.03, S.hp * MOST_AT_ONCE - _taken))
 	_taken += d
 	hp -= d
 	clean = 0.0
@@ -1104,7 +1109,7 @@ func revive() -> void:
 	ev("saved")
 
 
-func _strike_tough(dmg: float, reach: float) -> void:
+func _strike_tough(dmg: float, reach: float, execute := false) -> void:
 	var best := -1
 	var top := 0.0
 	for j in n:
@@ -1113,6 +1118,8 @@ func _strike_tough(dmg: float, reach: float) -> void:
 			best = j
 	if best >= 0:
 		ev("strike", mx[best], mz[best])
+		if execute and best != boss and best != cap_i and top - dmg <= mmax[best] * 0.25:
+			dmg = maxf(dmg, top)
 		_hit(best, dmg, HIT_STRIKE)
 
 
@@ -1294,7 +1301,7 @@ func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 		if sn > 0: sz[sn - 1] = -0.9 + absf(a) * 0.6      # a wedge, its point in front
 	if stat("shadow") > 0.0:
 		for f in fans:
-			_shot(clampf(-x, -2.4, 2.4) + (f - (fans - 1) * 0.5) * 0.36, _sway(20, sc), d * 0.33 * stat("shadow") * many / fans, r, p, k, seen * fans if f == fans / 2 else 0.0, -(f - (fans - 1) * 0.5) * 0.36)
+			_shot(clampf(-x, -2.4, 2.4) + (f - (fans - 1) * 0.5) * 0.36, _sway(20, sc), (d * 0.33 + armor() * stat("shadow_armor") * 0.25) * stat("shadow") * many / fans, r, p, k, seen * fans if f == fans / 2 else 0.0, -(f - (fans - 1) * 0.5) * 0.36)
 	if stat("doors") > 0.0:
 		for q in 6:
 			for e in 1 + int(stat("doors_extra")):
@@ -1626,6 +1633,7 @@ func stock() -> void:
 
 
 func price(p: float, in_seals: bool) -> int:
+	if stat("half_once") > 0.0: p = ceilf(p * 0.5)
 	if in_seals: return int(p)
 	return int(roundf(p * 1.4 * (1.0 + MEAN * (hall_no - 1)) / 10.0) * 10.0)
 
@@ -1636,12 +1644,18 @@ func buy(i: int) -> bool:
 	if o.seals: seals -= o.price
 	else: gold -= o.price
 	o.sold = true
+	if stat("half_once") > 0.0:
+		items.broken -= 1
+		if items.broken == 0: items.erase("broken")
 	if o.kind == "gem":
 		rune_gems[o.id] = true
 	else:
 		items[o.id] = items.get(o.id, 0) + 1
 		gold += DB.item[o.id].mods.get("gold_now", 0.0)
 	_recalc_keep()
+	for offer in offers:
+		if not offer.sold:
+			offer.price = price(900 if offer.kind == "gem" else DB.item[offer.id].price, offer.seals)
 	ev("buy")
 	return true
 
@@ -1809,7 +1823,7 @@ func _timers(dt: float) -> void:
 				if mhp[i] > 0.0 and absf(mx[i] - x) < 0.42 + mr[i] and mz[i] > REACH: _hit(i, burnt, HIT_BURN)
 			if phase == "won": return
 	if stat("debt") > 0.0 and debt > S.damage * 10.0:
-		_strike_tough(debt + S.damage * 10.0, 30.0)
+		_strike_tough(debt + S.damage * 10.0, 30.0, stat("debt_kill") > 0.0)
 		debt = 0.0
 	if stat("moth") > 0.0:
 		moth_t -= dt
@@ -2195,7 +2209,7 @@ func _touch(i: int) -> void:
 	if d.has("gift"): _gift(d.gift, mx[i], -1.0)
 	ev("die", mx[i], mz[i], mr[i], mk[i], mid[i])
 	ev("block", mx[i], mz[i], dmg)
-	if d.get("act", "") == "rime" and stat("no_stun") <= 0.0: stun = maxf(stun, 0.35)
+	if d.get("act", "") == "rime" and stat("no_slow") <= 0.0 and stat("no_stun") <= 0.0: stun = maxf(stun, 0.35)
 	if d.get("act", "") == "stun" and stat("no_stun") <= 0.0: stun = 0.7
 	kills += 1
 	streak = maxi(0, streak - 5)

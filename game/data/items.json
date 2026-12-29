@@ -36,7 +36,7 @@
   {"id": "heavy_heart", "name": "Heavy Heart", "shop": "bone", "text": "+1 damage per 10 weight", "mods": {"weight_dmg": 0.1}, "price": 700, "sheet": "40-item-icons-3", "cell": 10},
   {"id": "trade_skin", "name": "Trade Skin", "shop": "bone", "text": "Half your armor becomes damage", "mods": {"trade_skin": 0.5}, "price": 700, "sheet": "40-item-icons-3", "cell": 11},
   {"id": "rib", "name": "Extra Rib", "shop": "bone", "text": "Seals give 5 more health", "mods": {"seal_hp": 5}, "price": 500, "sheet": "41-item-icons-4", "cell": 0},
-  {"id": "clean", "name": "Clean Blood", "shop": "bone", "text": "No rot or slow", "mods": {"no_slow": 1}, "price": 400, "sheet": "41-item-icons-4", "cell": 1},
+  {"id": "clean", "name": "Clean Blood", "shop": "bone", "text": "Ignore frost and weight when steering", "mods": {"no_slow": 1}, "price": 400, "sheet": "41-item-icons-4", "cell": 1},
   {"id": "lungs", "name": "Iron Lungs", "shop": "bone", "text": "+50% healing", "mods": {"regen_mul": 0.5}, "price": 600, "sheet": "41-item-icons-4", "cell": 2},
   {"id": "glass_bones", "name": "Glass Bones", "shop": "bone", "text": "+45% damage, -35% health", "mods": {"dmg_mul": 0.45, "hp_mul": -0.35}, "price": 650, "sheet": "41-item-icons-4", "cell": 3},
   {"id": "greedy", "name": "Greedy Seal", "shop": "seal", "text": "A killed Gilt gilds a neighbor", "mods": {"greedy": 1}, "price": 8, "sheet": "41-item-icons-4", "cell": 4},
@@ -45,6 +45,6 @@
   {"id": "loud", "name": "Loud Seal", "shop": "seal", "text": "Censers explode", "mods": {"loud": 1}, "price": 6, "sheet": "41-item-icons-4", "cell": 7},
   {"id": "poor", "name": "Poor Seal", "shop": "seal", "text": "No crowd gold, triple from others", "mods": {"poor": 1}, "price": 6, "sheet": "41-item-icons-4", "cell": 8},
   {"id": "hungry", "name": "Hungry Seal", "shop": "seal", "text": "Powderbacks heal you", "mods": {"hungry": 1}, "price": 6, "sheet": "41-item-icons-4", "cell": 9},
-  {"id": "lucky", "name": "Lucky Seal", "shop": "seal", "text": "Better runes", "mods": {"lucky": 1}, "price": 8, "sheet": "41-item-icons-4", "cell": 10},
-  {"id": "broken", "name": "Broken Seal", "shop": "seal", "text": "Half prices once", "mods": {"half_once": 1}, "price": 5, "sheet": "41-item-icons-4", "cell": 11}
+  {"id": "lucky", "name": "Lucky Seal", "shop": "seal", "text": "Double rare rune weight", "mods": {"lucky": 1}, "price": 8, "sheet": "41-item-icons-4", "cell": 10},
+  {"id": "broken", "name": "Broken Seal", "shop": "seal", "text": "Next purchase half price", "mods": {"half_once": 1}, "price": 5, "sheet": "41-item-icons-4", "cell": 11}
 ]

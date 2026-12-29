@@ -1,0 +1,50 @@
+extends SceneTree
+
+func _init() -> void:
+	var s := Sim.new(5)
+	s.hurt(1e6)
+	assert(s.hp >= s.S.hp * 0.6666)
+	s = Sim.new(5)
+	s.add_rune("shadow")
+	s.add_rune("debt")
+	s._volley(1.0, 1, 0)
+	var plain := s.sd[1]
+	s.rune_gems.shadow = true
+	s.items.clean = 1
+	s.items.lucky = 1
+	s.calc()
+	s._volley(1.0, 1, 0)
+	assert(is_equal_approx(s.sd[3] - plain, s.armor() * 0.25))
+	s._touch(s.spawn(DB.kind.rime, 0, -1))
+	assert(s.stun == 0)
+	var i := s.spawn(0, 0, -2)
+	s._strike_tough(s.mhp[i] * 0.8, 15, true)
+	assert(s.mhp[i] <= 0)
+	s.rune_pool()
+	if "shadow" not in s.deck: s.deck.append("shadow")
+	assert(s.rune_pool().count("shadow") == 2)
+	assert(s.exile("shadow"))
+	var gate := {"kind":"rune", "used":false, "z":-10.0}
+	s.gates = [gate]
+	s.dice = 500
+	for j in 500:
+		assert(s.reroll())
+		assert("shadow" not in [gate.l, gate.r])
+	s.seals = 20
+	s.offers = []
+	for id in ["broken", "lucky", "clean"]:
+		s.offers.append({"kind":"item","id":id,"sold":false,"seals":id != "clean","price":DB.item[id].price})
+	assert(s.buy(0) and s.offers[1].price == 4)
+	assert(s.buy(1) and s.offers[2].price == s.price(400, false) and s.stat("half_once") == 0)
+	for h in DB.hall:
+		s = Sim.new(5)
+		s.start_hall(h)
+		s._start_boss()
+		var resumed := Sim.new()
+		assert(resumed.restore(bytes_to_var(var_to_bytes(s.checkpoint()))))
+		for j in 180:
+			s.step(1.0/60)
+			resumed.step(1.0/60)
+		assert(s.mhp == resumed.mhp and s.rng.state == resumed.rng.state and s.hp == resumed.hp)
+	print("PASS effects, exile, hits and boss checkpoints")
+	quit()

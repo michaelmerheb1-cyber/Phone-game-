@@ -9,5 +9,6 @@ o=$(timeout 300 godot4 --headless --path game -s tests/dance.gd 2>&1 | grep "lin
 o=$(python3 tools/build_web.py 2>&1); [ -s build/web/page/game.bin ] && ! echo "$o" | grep -q ERROR; say "web build" $?
 s=$(stat -c %s build/web/page/game.bin 2>/dev/null || echo 0); [ "$s" -gt 1000000 ] && [ "$s" -lt 33500000 ]; say "game.bin fits: $s of 33500000 bytes" $?
 o=$(timeout 120 node tests/web_boot.mjs 700 195,745 2>&1 | tail -1); echo "$o" | grep -q "^ran 700 frames"; say "web build starts and runs: $o" $?
-python3 tools/check_data.py > /tmp/hh_data.txt; say "every pick does what it says (known fault, see HANDOFF.md)" $?; tail -n +2 /tmp/hh_data.txt
+python3 tools/check_data.py > /tmp/hh_data.txt; say "all effect keys referenced" $?; tail -n +2 /tmp/hh_data.txt
+o=$(timeout 30 godot4 --headless --path game -s tests/regression.gd 2>&1); echo "$o" | grep -q "^PASS effects"; say "effects and recovery" $?; if [[ "$o" != *"PASS effects"* ]]; then echo "$o"; fi
 exit $bad
