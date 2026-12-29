@@ -198,7 +198,7 @@ var _val := PackedInt32Array()
 var _cells := 0
 var _tick := 0
 var _dps_t := 0.0
-var shot_cap := MAX_S      ## the picture lowers this on slow phones
+var shot_cap := MAX_S
 
 
 func _init(seed_no := 0) -> void:
@@ -1196,10 +1196,10 @@ func _ring_now() -> void:
 
 # ------------------------------------------------------------------ gun
 
-func _shot(px: float, vx: float, d: float, r: float, p: int, k: int, w := 1.0, lx := 0.0, lane := 0.0) -> void:
+func _shot(px: float, vx: float, d: float, r: float, p: int, k: int, w := 1.0, lx := 0.0, lane := 0.0, start_z := -0.9) -> void:
 	if sn >= mini(shot_cap, MAX_S): return
 	sw[sn] = w; slx[sn] = lx; sln[sn] = lane
-	sx[sn] = px; sz[sn] = -0.9; svx[sn] = vx; sd[sn] = d; sr[sn] = r; sp[sn] = p; sl[sn] = 0; sk[sn] = k
+	sx[sn] = px; sz[sn] = start_z; svx[sn] = vx; sd[sn] = d; sr[sn] = r; sp[sn] = p; sl[sn] = 0; sk[sn] = k
 	sn += 1
 
 
@@ -1303,16 +1303,14 @@ func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 		var line := 0 if lines_ == 1 else (-1 if f == 0 else (1 if f == fans - 1 else 0))
 		var show_ := f == fans / 2 if lines_ == 1 else (line != 0 or lines_ == 3 and f == fans / 2)
 		var at_ := 0.0 if lines_ == 1 else line * (0.20 if lines_ == 2 else 0.52)
-		_shot(x + a * (0.40 if surge_t <= 0.0 else 0.36), 0.4 * _sway(0, sc), d * many / fans, r, p, k, seen * fans / float(lines_) if show_ else 0.0, at_ - a * 0.4)
-		if sn > 0: sz[sn - 1] = -0.9 + absf(a) * 0.42 + (f % 2) * 0.12      # they fly like a flock, not in a flat line
+		_shot(x + a * (0.40 if surge_t <= 0.0 else 0.36), 0.4 * _sway(0, sc), d * many / fans, r, p, k, seen * fans / float(lines_) if show_ else 0.0, at_ - a * 0.4, 0.0, -0.9 + absf(a) * 0.42 + (f % 2) * 0.12)      # they fly like a flock, not in a flat line
 	var m: int = FAN[pairs]
 	var w: float = FAN_W[pairs] * (0.6 if stat("side_tight") > 0.0 else 1.0)
 	for q in m:
 		var a := q / maxf(1.0, m - 1.0) * 2.0 - 1.0
 		if m % 2 == 1 and q == m / 2: continue
 		var ray := q == 0 or q == m - 1 or m >= 9 and (q == m / 4 or q == m - 1 - m / 4)
-		_shot(clampf(x + a * w, -HALF, HALF), 0.4 * _sway(0, sc), d * 0.5 * sqrt(many), r * 0.85, p, k, seen * (m / 4.0 if m >= 9 else m / 2.0) if ray else 0.0, 0.0, a * w)
-		if sn > 0: sz[sn - 1] = -0.9 + absf(a) * 0.6      # a wedge, its point in front
+		_shot(clampf(x + a * w, -HALF, HALF), 0.4 * _sway(0, sc), d * 0.5 * sqrt(many), r * 0.85, p, k, seen * (m / 4.0 if m >= 9 else m / 2.0) if ray else 0.0, 0.0, a * w, -0.9 + absf(a) * 0.6)      # a wedge, its point in front
 	if stat("shadow") > 0.0:
 		for f in fans:
 			_shot(clampf(-x, -2.4, 2.4) + (f - (fans - 1) * 0.5) * 0.36, _sway(20, sc), (d * 0.33 + armor() * stat("shadow_armor") * 0.25) * stat("shadow") * many / fans, r, p, k, seen * fans if f == fans / 2 else 0.0, -(f - (fans - 1) * 0.5) * 0.36)

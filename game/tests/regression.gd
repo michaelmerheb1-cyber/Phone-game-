@@ -49,6 +49,15 @@ func _init() -> void:
 		assert(trial.S == Sim.new(8).S)
 		trial.add_rune(rune.id)
 		assert(trial.S == original)
+	# A rejected projectile must never reposition the previous one.
+	for capacity in [1, 3, 5, Sim.MAX_S]:
+		var full := Sim.new(7)
+		full.shot_cap = capacity
+		for j in capacity: full._shot(0.0, 0.0, 1.0, 0.1, 0, 0)
+		full.sz[capacity - 1] = -12.0
+		var positions := full.sz.duplicate()
+		full._volley(1.0, 3, 3)
+		assert(full.sn == capacity and full.sz == positions)
 	var samples := []
 	for i in 19: samples.append(0.016)
 	samples.append(0.096)

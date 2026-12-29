@@ -679,6 +679,7 @@ func _start_test() -> void:
 	_frames = 0
 	_slow = 0.0
 	sim = Sim.new(7)
+	sim.auto_bell = false
 	bot_plays = false
 	_attach()
 	state = "test"
@@ -691,7 +692,8 @@ func _start_test() -> void:
 	sim.hot = 1.0
 	sim.phase = "rush"
 	sim.safe = 60.0
-	_test = {"t": 0.0, "part": 0, "times": [], "out": []}
+	_test = {"t": 0.0, "part": 0, "times": [], "out": [], "shots": 0, "peak": 0, "scale": _scale}
+	_test_step()
 	hud.say("300 monsters", "Leave it alone for 20 seconds")
 
 
@@ -703,10 +705,13 @@ func _test_step() -> void:
 	while sim.n < 300:
 		var i := sim.spawn(0, sim.rng.randf_range(-3.5, 3.5), sim.rng.randf_range(-50.0, -4.0))
 		if i < 0: break
-	if _test.part == 0:
-		for i in sim.n:
+	# Leave enough travel time for the second workload's volleys to overlap.
+	for i in sim.n:
+		if _test.part == 0:
 			sim.mhp[i] = maxf(sim.mhp[i], 60.0)
 			if sim.mz[i] > -1.4: sim.mz[i] -= 44.0
+		elif sim.mz[i] > -18.0:
+			sim.mz[i] -= 29.0
 
 
 func _return_from_test() -> void:
@@ -738,24 +743,37 @@ static func frame_stats(times: Array) -> Array:
 
 func _sample_frame(dt: float) -> void:
 	if dt <= 0.0: return
-	if _test.t >= 1.0: _test.times.append(dt)
+	if _test.t >= 1.0:
+		_test.times.append(dt)
+		_test.shots += view._drawn
+		_test.peak = maxi(_test.peak, view._drawn)
 	_test.t += dt
 	if _test.t < 10.0 or _test.times.is_empty(): return
-	_test.out.append(frame_stats(_test.times))
+	var result := frame_stats(_test.times)
+	result.append_array([_test.times.size(), roundi(float(_test.shots) / _test.times.size()), _test.peak, roundi(_test.scale * 100), roundi(_scale * 100)])
+	_test.out.append(result)
+	_test.shots = 0
+	_test.peak = 0
+	_test.scale = _scale
 	_test.t = 0.0
 	_test.times = []
 	_test.part += 1
 	if _test.part == 1:
-		sim.runes = {"side": 6, "crank": 8, "wild": 4, "triple": 2, "arc": 3, "drill": 1}
+		sim.runes = {"side": 6, "crank": 12, "doors": 1, "triple": 1, "arc": 3, "drill": 1}
+		sim.banners = 12
 		sim.calc()
+		view.look_at_build()
+		_test_step()
 		hud.say("Huge spread build", "10 seconds")
 	else:
 		var words := ""
 		for i in 2:
 			var row: Array = _test.out[i]
-			words += "%s · %.1f fps\n95%% of frames within %.1f ms\n%d frames over 50 ms\n\n" % ["300 dancers" if i == 0 else "Huge spread", row[0], row[1], row[2]]
-		words += "3D resolution %d%%" % roundi(_scale * 100)
-		words += "\n%d detail reductions" % _eased.size()
+			words += "%s · %.1f fps\n" % ["300 dancers" if i == 0 else "Huge spread", row[0]]
+			words += "95%% within %.1f ms\n%d of %d frames over 50 ms\n" % [row[1], row[2], row[3]]
+			if i == 1: words += "Shots · %d average, %d peak\n" % [row[4], row[5]]
+			words += "3D scale %d%% to %d%%\n\n" % [row[6], row[7]]
+		words += "Target · 60 fps\n%d detail reductions" % _eased.size()
 		state = "menu"
 		hud.show_fps = false
 		screens.result("Speed test", words)
