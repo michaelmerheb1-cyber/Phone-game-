@@ -149,6 +149,10 @@ func _draw() -> void:
 		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "This one can not be stopped: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
 		elif sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "Ring on the beat to stop it" if sim.bell > 0.85 else "Dodge!", 17, Color("#ffe27a"), 1, Kit.TEXT, 5)
 	if sim.phase in ["walk", "rush"]: _road(Rect2(17, top + 122, 13, foot - 190.0 - top - 122.0))
+	if sim.cap_i >= 0 and sim.boss < 0:
+		var r := Rect2(w * 0.5 - 96, top + 74, 192, 16)
+		_text(Vector2(w * 0.5, top + 68), sim.captain().name, 18, Color("#ffd9a8"), 1)
+		_bar(r, sim.mhp[sim.cap_i] / sim.mmax[sim.cap_i], Kit.RED)
 	# how much of the hall burns. Empty means the dark bites
 	if sim.phase in ["walk", "rush"]:
 		var r := Rect2(110, top + 16, maxf(60.0, w - 92 - 168), 15)
@@ -178,7 +182,8 @@ func _draw() -> void:
 	for g in sim.gates:
 		if g.used and g.z < 3.0: break      # still between the walls of the last one
 		if g.used or g.z < -36.0: continue
-		var show := clampf((g.z + 36.0) / 4.0, 0.0, 1.0)
+		var show := smoothstep(-36.0, -34.5, g.z)
+		if show < 0.35: continue
 		var s := 0 if sim.x < 0.0 else 1
 		var o = g.l if s == 0 else g.r
 		var info := HallView.gate_info(g.kind, o)
@@ -212,7 +217,7 @@ func _draw() -> void:
 			var name_: String = i2.get("short", i2.title)
 			var ts := 18
 			while ts > 14 and Kit.TITLE.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > t.size.x - 8.0: ts -= 1
-			_text(Vector2(t.get_center().x, t.position.y + 21.0), name_, ts, Color(1, 1, 1, show * (1.0 if mine else 0.62)), 1, Kit.TITLE, 4)
+			_text(Vector2(t.get_center().x, t.position.y + 21.0), name_, ts, Color(1, 1, 1, show * (1.0 if mine else 0.7)), 1, Kit.TITLE, 4)
 		var lines := []
 		if info.text != "": lines.append([info.text, 17, Color(1.0, 0.93, 0.82, show)])
 		if under != "": lines.append([under, 16, Color(ucol, show)])
@@ -275,6 +280,11 @@ func _road(r: Rect2) -> void:
 	draw_rect(Rect2(r.position.x, y, r.size.x, r.end.y - y), col)
 	draw_rect(Rect2(r.position.x + 2.0, y, 3.0, r.end.y - y), Color(1, 1, 1, 0.28))
 	for g in Sim.GATES: draw_rect(Rect2(r.position.x, at.call(g[0] * Sim.PIECE + 4.0), r.size.x, 1.5), Color(1, 0.9, 0.7, 0.35))
+	# its captain stands half way
+	var cy := Vector2(r.get_center().x, at.call(Sim.RUSH[1] + 20.0))
+	draw_circle(cy, 9.5, Kit.BRONZE)
+	draw_circle(cy, 7.5, Color("#c21f14") if sim.cap_i >= 0 else (Color("#3a130c") if sim.dist < Sim.RUSH[1] + 20.0 else Color("#4a3a2a")))
+	draw_colored_polygon(PackedVector2Array([cy + Vector2(-5, -3), cy + Vector2(-2, 1), cy + Vector2(0, -5), cy + Vector2(2, 1), cy + Vector2(5, -3), cy + Vector2(4, 4), cy + Vector2(-4, 4)]), Color("#ffe0a0"))
 	# the boss waits at the top
 	var e := Vector2(r.get_center().x, r.position.y - 6.0)
 	var near := all - sim.dist < all - Sim.STRETCH

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dc6rddid3qtwc"
-path="res://.godot/imported/gun_chain.png-5233f0defc15e7eb51f36ec235d09776.ctex"
+uid="uid://dklla0bssd7dd"
+path="res://.godot/imported/bellkeeper.png-c868d2769b81953d019ecdbc6b2a6825.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/gun_chain.png"
-dest_files=["res://.godot/imported/gun_chain.png-5233f0defc15e7eb51f36ec235d09776.ctex"]
+source_file="res://models/bellkeeper.png"
+dest_files=["res://.godot/imported/bellkeeper.png-c868d2769b81953d019ecdbc6b2a6825.ctex"]
 
 [params]
 

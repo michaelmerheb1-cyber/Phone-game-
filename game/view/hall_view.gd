@@ -17,9 +17,9 @@ var bits := Pool.new()
 var flash := Pool.new()
 var shots: MultiMeshInstance3D
 var halo: MultiMeshInstance3D
-var hero: Actor
-var gun: Actor
-var gear: Gear
+var hero: Keeper
+var _pace := 0.0
+var _was_dist := 0.0
 var boss: Actor
 var pieces := {}
 var portal: MultiMeshInstance3D
@@ -66,27 +66,6 @@ var _halo_for := -1.0
 var _cam_mode := 0.0
 var _fov := 44.0
 var _font: Font = preload("res://fonts/lilita-one.woff2")
-
-
-## What makes one keeper look different from another: something on the head and on the back.
-class Gear extends MeshInstance3D:
-	var who := ""
-
-	func _init() -> void:
-		var m := ShaderMaterial.new()
-		m.shader = preload("res://view/world.gdshader")
-		m.set_shader_parameter("skin", load("res://textures/hall.png"))
-		m.set_shader_parameter("worn", 1.0)
-		material_override = m
-		custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
-
-	func wear(id: String) -> void:
-		if id == who: return
-		who = id
-		mesh = Model.hall("gear_" + id).mesh if id != "bell" else null
-
-	func follow(at: Transform3D, body: Actor) -> void:
-		if mesh: transform = at * body.model.bone_at(body.frame, "body")
 
 
 ## Many of one model in one or two draws: a full one close by, a light one far away.
@@ -210,16 +189,9 @@ func _ready() -> void:
 	_make_shade()
 	_make_numbers()
 	_make_shots()
-	hero = Actor.new()
-	hero.setup("bellkeeper", 1.10)
-	hero.mat.set_shader_parameter("calm", 0.62)
-	hero.mat.set_shader_parameter("edge", 0.75)      # moonlight round him, so he never melts into the orange
-	hero.mat.set_shader_parameter("hero", 1.0)
-	gear = Gear.new()
-	add_child(gear)
+	hero = Keeper.new()
 	add_child(hero)
-	gun = Actor.new()
-	add_child(gun)
+	hero.setup("bellkeeper", "gun_chain")
 	set_gun("chain")
 	boss = Actor.new()
 	boss.setup("candlemaker", 1.02)
@@ -412,7 +384,6 @@ func show_everything() -> void:
 	for q in 5: flash.add(Vector3(clock, 9.0, q), Vector3(1, 1, -4), Vector3(0, scroll, 0), Vector3(0, 1, -4))
 	scatter(Vector3(0, 1, -5), 3, 0.2, 0)
 	_num(0.0, 2.0, -5.0, 12.0, 1, 0.5)
-	for k in ["chain", "rapid", "fan", "heavy", "lens"]: Model.get_("gun_" + k)
 
 
 func end_show() -> void:
@@ -686,7 +657,9 @@ func _draw_crowd(dt: float) -> void:
 		var one := false
 		var into := 0.0      # how far it has gone from walking to dancing. Not all at once: it spreads through the crowd
 		var tall: float = kd[2]
-		if sim.mage[i] < 0.6:
+		if i == sim.cap_i and sim.cap_wind > 0.0:      # it winds up and comes down with the mark
+			id = "lunge"; q = 1.0 - sim.cap_wind; one = true
+		elif sim.mage[i] < 0.6:
 			id = "rise"; q = sim.mage[i] / 0.6; one = true
 		elif sim.mstun[i] > 0.0: id = "stun"
 		elif st == Sim.S_CHARGE and sim.mt[i] > 0.0:
@@ -719,9 +692,9 @@ func _draw_crowd(dt: float) -> void:
 				f1 = dl[0] + int(fposmod((held if move == "star" else beat) / dl[3], 1.0) * dl[1])
 				t = into
 		var status := 2.0 if sim.mrott[i] > 0.0 else (1.0 if sim.mburnt[i] > 0.0 else 0.0)
-		c.add(px, 0.0, pz, (0.95 + 0.10 * sim.mseed[i]) * (0.8 if kd[2] > 3.0 else 1.0) * (1.0 - leave), 0.0, f0, f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
-		# only the big ones wear their health
-		if kd[2] >= 1.7 and hn < 5 and pz > -14.0 and pz < -1.5 and sim.mhp[i] > 0.0 and (st == Sim.S_SHIELD or sim.mhp[i] < sim.mmax[i] * 0.995):
+		c.add(px, 0.0, pz, _size(i) * (1.0 - leave), 0.0, f0, f1, t, clampf(sim.mhit[i], 0.0, 1.0) * 0.98 + status * 2.0, kd[1])
+		# doors wear a bar until they are broken open
+		if kd[2] >= 1.7 and hn < 5 and pz > -14.0 and pz < -1.5 and sim.mhp[i] > 0.0 and st == Sim.S_SHIELD and i != sim.cap_i:
 			var h := hn * 16
 			hn += 1
 			_hbuf[h] = 0.46
@@ -758,6 +731,12 @@ func _held() -> float:
 	return posmod(int(floorf(beat)), 2) + 0.56 * smoothstep(0.0, 0.2, q) + 0.44 * smoothstep(0.82, 1.0, q)
 
 
+func _size(i: int) -> float:
+	if i == sim.cap_i: return 2.1
+	var own: float = DB.monsters[sim.mk[i]].radius
+	return (0.95 + 0.10 * sim.mseed[i]) * (0.8 if kinds[sim.mk[i]][2] > 3.0 else 1.0) * (0.7 if sim.mr[i] < own * 0.8 else 1.0)
+
+
 ## Every one at the head of its lane, and every big one, wears what is left of its health over its head.
 var tags: MultiMeshInstance3D
 var _tbuf := PackedFloat32Array()
@@ -785,13 +764,18 @@ func _heads() -> void:
 	var first := PackedInt32Array([-1, -1, -1, -1, -1, -1, -1, -1, -1])
 	var pick := []
 	for i in sim.n:
-		if i == sim.boss or sim.mz[i] > -1.6 or sim.mz[i] < (-34.0 if sim.n < 45 else -17.0) or sim.mhp[i] <= 0.0 or sim.mage[i] < 0.6: continue
+		if i == sim.boss or i == sim.cap_i or sim.mz[i] > -1.6 or sim.mz[i] < (-34.0 if sim.n < 45 else -17.0) or sim.mhp[i] <= 0.0 or sim.mage[i] < 0.6: continue
 		if kinds[sim.mk[i]][2] > 1.6: pick.append(i)
 		else:
 			var l := clampi(roundi(sim.mx[i] / Sim.COL) + 4, 0, 8)
 			if first[l] < 0 or sim.mz[i] > sim.mz[first[l]]: first[l] = i
+	pick.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
+	pick = pick.slice(0, 3)
+	var near_ := []
 	for i in first:
-		if i >= 0: pick.append(i)
+		if i >= 0 and sim.mz[i] > -20.0: near_.append(i)
+	near_.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
+	pick.append_array(near_.slice(0, 5 - mini(3, pick.size())))
 	var m := mini(TAGS, pick.size())
 	for q in m:
 		var i: int = pick[q]
@@ -888,8 +872,7 @@ func _draw_shots() -> void:
 ## The gun wears what you picked: evolved runes first, then whatever you have most of.
 func look_at_build() -> void:
 	var want: String = DB.keeper[sim.keeper].gun
-	hero.multimesh.set_instance_color(0, Color(DB.keeper[sim.keeper].coat))
-	gear.wear(sim.keeper)
+	hero.body_mat.set_shader_parameter("coat", Color(DB.keeper[sim.keeper].coat))
 	var best := 1
 	for q in [["fan", ["side", "triple"]], ["rapid", ["crank", "wild"]], ["heavy", ["heavy", "bore", "fourth", "cannon"]], ["lens", ["ahead", "drill", "arc"]]]:
 		var have := 0
@@ -906,11 +889,7 @@ func look_at_build() -> void:
 
 func set_gun(k: String) -> void:
 	gun_kind = k
-	gun.setup("gun_" + k, 1.3)
-	gun.mat.set_shader_parameter("calm", 0.6)
-	gun.mat.set_shader_parameter("edge", 0.6)
-	gun.mat.set_shader_parameter("hero", 1.0)
-	gun.mat.set_shader_parameter("deep", 0.9)
+	hero.arm("gun_" + k)
 
 
 const BUILD := {"glazier": Vector3(0.84, 1.10, 0.86), "sexton": Vector3(1.13, 0.93, 1.10), "cantor": Vector3(0.96, 1.06, 0.96)}      ## not everyone is built like the Bellkeeper
@@ -925,31 +904,23 @@ func _draw_hero(dt: float) -> void:
 	_hurt = maxf(0.0, _hurt - dt * 2.8)
 	_ring_t += dt
 	_show = maxf(0.0, _show - dt)
-	hero.hit = clampf((_hurt - 0.72) * 3.6, 0.0, 1.0) if _hurt > 0.0 else (0.35 * (0.5 + 0.5 * sin(clock * 30.0)) if sim.safe > 0.0 else 0.0)
+	var glow := clampf((_hurt - 0.72) * 3.6, 0.0, 1.0) if _hurt > 0.0 else (0.35 * (0.5 + 0.5 * sin(clock * 30.0)) if sim.safe > 0.0 else 0.0)
+	hero.body_mat.set_shader_parameter("hit", glow)
 	var size: float = 0.92 + (sim.S.body / 0.55 - 1.0) * 0.6
-	var basis_ := Basis.from_euler(Vector3(0, PI + _lean * -0.32, 0)).scaled(Vector3.ONE * size) * Basis.from_scale(BUILD.get(sim.keeper, Vector3.ONE))
-	basis_ = Basis(Vector3.FORWARD, _lean * 0.13) * basis_
-	var at := Transform3D(basis_, Vector3(sim.x, 0, 0))
-	if sim.phase == "dead": hero.pose("fall", minf(1.0, _ring_t * 1.2), at)
-	elif sim.phase == "won": hero.pose("cheer", beat * 0.5, at)
-	elif _ring_t < 0.55: hero.pose("ring", _ring_t / 0.55, at)
-	elif _hurt > 0.55: hero.pose("hurt", (1.0 - _hurt) / 0.45, at)
-	elif sim.phase == "boss" and absf(sim.tx - sim.x) < 0.05: hero.pose("idle", beat * 0.25, at)
-	else: hero.pose("walk", sim.dist / 2.1, at)
-	gear.follow(at, hero)
-	# the gun hangs on his right arm and always looks up the hall
-	var arm := at * hero.model.bone_at(hero.frame, "arm_l") * hero.model.pivot("fore_l")
-	_spin += dt * minf(40.0, 5.0 + sim.fire_rate() * 1.2)
-	var recoil := _kick * 0.10
-	var gb := Basis.from_euler(Vector3(0.04 + _kick * 0.05, -PI * 0.5 - 0.20 + _lean * 0.05, 0)) * Basis(Vector3.RIGHT, 0.0)
-	var k := gun_size * 0.98
-	gun.hit = 0.0
-	gun.visible = sim.phase != "dead"
-	gun.pose("still", 0.0, Transform3D(gb.scaled(Vector3.ONE * k), Vector3(arm.x + 0.18, arm.y + 0.03, arm.z - 0.40 + recoil)))
+	hero.gun_size = 1.42 * (0.93 + 0.07 * gun_size)
+	hero.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * size) * Basis.from_scale(BUILD.get(sim.keeper, Vector3.ONE)), Vector3(sim.x, 0, 0))
+	hero.firing = sim.fire_rate() if sim.phase in ["walk", "rush", "boss"] and sim.t > 0.5 else 0.0
+	if sim.phase == "dead": hero.fall()
+	elif sim.phase == "won": hero.cheer(true)
+	elif hero._full != "": hero.stand()
+	var pace := (sim.dist - _was_dist) / maxf(dt, 0.001)
+	_was_dist = sim.dist
+	_pace = lerpf(_pace, clampf(pace, 0.0, 12.0), minf(1.0, dt * 9.0))
+	hero.tick(dt, _pace / size, want)
 
 
 func muzzle() -> Vector3:
-	return Vector3(sim.x + 0.78, 1.30, -1.55 * gun_size)
+	return hero.muzzle()
 
 
 func _draw_boss(dt: float) -> void:
@@ -1154,7 +1125,7 @@ func _falling() -> void:
 		m.visible = i < need.size()
 		if not m.visible: continue
 		var z: Dictionary = need[i]
-		m.material_override.set_shader_parameter("color", {"warden": Color("#a8dcff"), "paymaster": Color("#ffc23a"), "silence": Color("#c8ccd8"), "candlemaker": Color("#ffa040")}.get(sim.boss_def.id, Color("#9a8a7a")))
+		m.material_override.set_shader_parameter("color", {"warden": Color("#a8dcff"), "paymaster": Color("#ffc23a"), "silence": Color("#c8ccd8"), "candlemaker": Color("#ffa040")}.get(sim.boss_def.get("id", ""), Color("#9a8a7a")))
 		m.material_override.set_shader_parameter("glow", 0.25)
 		if z.kind == "clapper":
 			var a: float = z.x / 9.0
@@ -1392,6 +1363,7 @@ func _events() -> void:
 			"moth": flash.add(Vector3(clock, 0.2, 2), Vector3(0.35, e[1], e[2]), Vector3(1, scroll, randf()), _moth.position)
 			"bell":
 				_ring_t = 0.0
+				hero.ring()
 				var good: bool = e[4] == "perfect"
 				_wave = Vector4(0.0, 1.0 if good else (0.62 if e[4] == "good" else 0.28), sim.x, minf(60.0 if good else 26.0, e[1] * (3.0 if good else 1.6)))
 				ring(Vector3(sim.x, 0.15, 0), 7.0, 0, 0.35)
@@ -1441,6 +1413,19 @@ func _events() -> void:
 				ring(Vector3(sim.mx[sim.boss], 0.2, -12.0), 12.0, 3, 0.8)
 				for q in 5: burst(Vector3(sim.mx[sim.boss] + randf_range(-1.5, 1.5), randf_range(1.0, 4.5), -12.0), 1.6, 3, 0.4)
 				heard.emit("rage", 1.0)
+			"captain":
+				shake = minf(1.0, shake + 0.5)
+				heard.emit("captain", 1.0)
+			"captain_down":
+				var at := Vector3(e[1], 1.6, e[2])
+				_show = 1.6
+				shake = 1.0
+				for q in 5: burst(at + Vector3(randf_range(-1.4, 1.4), randf_range(-0.6, 1.4), 0.0), 2.8, q % 2, 0.45)
+				ring(Vector3(e[1], 0.2, e[2]), 11.0, 1, 0.9)
+				scatter(at, 22, 0.6, 4)
+				light_up(at, 8.0)
+				heard.emit("boom", 1.0)
+				heard.emit("captain_down", 1.0)
 			"stretch":
 				shake = minf(1.0, shake + 0.6)
 				ring(Vector3(0, 0.2, -10.0), 14.0, 3, 0.9)
@@ -1456,6 +1441,7 @@ func _events() -> void:
 			"snuff": burst(Vector3(clampf(e[1], -3.4, 3.4), 0.5, 0.6), 0.34, 8, 0.25); heard.emit("snuff", 1.0)
 			"spite": ring(Vector3(sim.x, 0.2, 0), 9.0, 6, 0.45)
 			"hurt":
+				if _hurt < 0.4: hero.hurt()
 				_hurt = 1.0
 				shake = minf(1.0, shake + 0.3 + 1.0 * e[1] / sim.S.hp)
 				heard.emit("wax" if e[4] != "dark" else "snuff", 1.0)
@@ -1510,6 +1496,7 @@ func _events() -> void:
 	if died > 0: heard.emit("die", float(died))
 	if sim.fired > 0 and sim.phase in ["walk", "rush", "boss"]:
 		_kick = 1.0
+		hero.shot(clampf(9.0 / maxf(4.0, sim.fire_rate()), 0.18, 1.0))
 		var m := muzzle()
 		flash.add(Vector3(clock, 0.07, 0), Vector3(0.40 * gun_size + 0.10 * randf(), 0, 0), Vector3(0 if randf() < 0.5 else 1, scroll, randf()), m)
 		heard.emit("shot", float(sim.fired))

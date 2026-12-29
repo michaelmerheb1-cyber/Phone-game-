@@ -15,9 +15,8 @@ var _ruin: MultiMeshInstance3D
 var _top: MultiMeshInstance3D
 var _halo: MultiMeshInstance3D
 var _fans: HallView.Crowd
-var _hero := HallView.Actor.new()
-var _gun := HallView.Actor.new()
-var _gear := HallView.Gear.new()
+var _hero := Keeper.new()
+var _who := "bell"
 var _new := 9.0
 var _t := 0.0
 var _cheer := 0.0
@@ -60,11 +59,9 @@ func _ready() -> void:
 	_fans.split = -99.0
 	add_child(_fans.near)
 	add_child(_fans.far)
-	_hero.setup("bellkeeper", 1.35)
-	_hero.mat.set_shader_parameter("calm", 0.3)
-	add_child(_gear)
 	add_child(_hero)
-	add_child(_gun)
+	_hero.setup("bellkeeper", "gun_chain")
+	_hero.home(true)
 	wear("chain", coat, "bell")
 
 
@@ -87,11 +84,12 @@ func _piece(p: String, mat: Material, count: int) -> MultiMeshInstance3D:
 
 
 func wear(gun: String, c: Color, who: String) -> void:
-	_gear.wear(who)
 	gun_kind = gun
 	coat = c
-	_gun.setup("gun_" + gun, 1.4)
-	_hero.multimesh.set_instance_color(0, c)
+	_hero.arm("gun_" + gun)
+	_hero.body_mat.set_shader_parameter("coat", c)
+	_hero.scale = Vector3.ONE
+	_who = who
 	_cheer = 1.2
 
 
@@ -149,11 +147,10 @@ func draw(dt: float, beat: float, cam: Camera3D, fov: float) -> void:
 	var hz := d - 6.9
 	var hb := Basis(Vector3.UP, -0.42 + sin(_t * 0.5) * 0.1)
 	var at := Transform3D(hb, Vector3(0.1, 0.0 + pitch * 6.9, hz))
-	if _cheer > 0.0 or _new < 2.4: _hero.pose("cheer", beat * 0.5, at)
-	else: _hero.pose("idle", beat * 0.25, at)
-	_gear.follow(at, _hero)
-	var arm := at * _hero.model.bone_at(_hero.frame, "arm_l") * _hero.model.pivot("fore_l")
-	_gun.pose("still", 0.0, Transform3D(Basis(Vector3.UP, hb.get_euler().y + PI * 0.5 - 0.25) * Basis(Vector3(0, 0, 1), -0.16), Vector3(arm.x, arm.y + 0.03, arm.z) + hb * Vector3(0, 0, 0.34)))
+	_hero.transform = Transform3D(at.basis * Basis.from_scale(HallView.BUILD.get(_who, Vector3.ONE) * 1.12), at.origin)
+	if _cheer > 0.0 or _new < 2.4: _hero.cheer(true)
+	else: _hero.home(true)
+	_hero.tick(dt, 0.0, 0.0)
 	RenderingServer.global_shader_parameter_set("hero_at", Vector4(-1.0, 1.0, hz + 1.6, 1.1))
 	# the crowd round the foot
 	var bar := int(floorf(beat / 8.0))

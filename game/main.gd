@@ -494,6 +494,8 @@ func _heard(what: String, amount: float) -> void:
 		"flare": hud.shout("Ablaze!")
 		"rush":
 			if sim.dist < Sim.STRETCH: hud.say("Rush!", "Gold is doubled")
+		"captain": hud.say(sim.captain().name, "It blocks the way")
+		"captain_down": hud.say("Down it goes!", "+1 reroll, a seal and three gems", 2.2)
 		"stretch": hud.say("%d m to the boss" % int(roundf(sim.to_boss() / 10.0) * 10.0), "They throw everything at you")
 		"won": hud.say("It falls", "")
 		"steal": hud.tell("It took some of your gold")

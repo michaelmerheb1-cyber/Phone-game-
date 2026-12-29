@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cpg4puw1b50n0"
-path="res://.godot/imported/gun_fan.png-f4efead60e4f7793fe75b566376d4d08.ctex"
+uid="uid://c2t6x8l8t0807"
+path="res://.godot/imported/gun_chain.png-da41587c693c87aa8738ea2bf952aa20.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/gun_fan.png"
-dest_files=["res://.godot/imported/gun_fan.png-f4efead60e4f7793fe75b566376d4d08.ctex"]
+source_file="res://models/gun_chain.png"
+dest_files=["res://.godot/imported/gun_chain.png-da41587c693c87aa8738ea2bf952aa20.ctex"]
 
 [params]
 

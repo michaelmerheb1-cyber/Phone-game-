@@ -2,23 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://crbckwi4kg34j"
-path="res://.godot/imported/gun_rapid.png-e9b2935d2bb77f65f87d07e80ef0e6b1.ctex"
+uid="uid://b4hbm7m534pl5"
+path="res://.godot/imported/gun_chain_n.png-375161dea0d6e8a308ddf97d11a5ce6a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/gun_rapid.png"
-dest_files=["res://.godot/imported/gun_rapid.png-e9b2935d2bb77f65f87d07e80ef0e6b1.ctex"]
+source_file="res://models/gun_chain_n.png"
+dest_files=["res://.godot/imported/gun_chain_n.png-375161dea0d6e8a308ddf97d11a5ce6a.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.88
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

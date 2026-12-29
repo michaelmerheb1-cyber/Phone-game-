@@ -4,7 +4,7 @@ extends RefCounted
 ## The hall runs along z. The hero stands at z = 0 and monsters come from z = -52.
 ## Monsters and shots are kept in plain arrays because there can be hundreds of each.
 
-const HALF := 3.6          ## how far left or right the hero can walk
+const HALF := 3.25          ## how far left or right the hero can walk
 const FAR := -52.0
 const MAX_M := 380         ## most monsters at once
 const MAX_S := 380         ## most shots at once
@@ -358,6 +358,8 @@ func start_hall(id: String) -> void:
 	grit = 1.0
 	hot = 0.0
 	press = 0.0
+	cap = 0
+	cap_i = -1
 	_laid = 0.0
 	_wide.fill(-9)
 	if hall_no == 1:      # the very first ones can be counted on one hand
@@ -449,6 +451,7 @@ func _spawn_row(z: float) -> void:
 	var c := crowding(_laid)
 	var extra := maxf(0.0, c - 0.22) * 1.05 + (SWARM * light * smoothstep(0.25, 0.7, c))
 	if _hard > 0: extra = maxf(extra, 0.25)
+	if cap != 0: extra *= 0.45
 	if _laid > RUSH[0] - 4.0 and _laid < RUSH[1] - 10.0: extra = maxf(extra, 0.78)
 	for i in 9:      # a big one walks alone in its lanes
 		if r[i] in "rb" or (r[i] == "s"):
@@ -694,6 +697,10 @@ func _hit(i: int, dmg: float, kind: int) -> void:
 		return
 	if i == boss:      # a huge gun still has to fight it: past a point most of it splashes off
 		dmg = _splash(dmg)
+	elif i == cap_i:
+		var most := dmg
+		dmg = minf(dmg, _cap_room + (dmg - _cap_room) * 0.02 if dmg > _cap_room else dmg)
+		_cap_room = maxf(0.0, _cap_room - most)
 	var left := mhp[i] - dmg
 	mhp[i] = left
 	if mhit[i] <= -1.0 or left <= 0.0: mhit[i] = 1.0 if kind != HIT_BELL or mz[i] > -8.0 else 0.25      # one short flash, then its own colors again
@@ -731,6 +738,19 @@ func _killed(i: int, kind: int) -> void:
 			if j != i and mhp[j] > 0.0 and absf(mx[j] - px) < 1.6 and absf(mz[j] - pz) < 1.6:
 				mrot[j] += mrot[i] * 0.6
 				mrott[j] = 5.0
+	if mid[i] == cap:
+		cap = 0
+		cap_i = -1
+		dice += 1
+		seals += 1
+		seals_ever += 1
+		zones.clear()
+		gold += 60.0 * hall_no * S.goldx
+		for q in 3: drops.append({"kind": "gem", "id": DB.gems[rng.randi() % 5].id, "x": (q - 1) * 1.2, "z": pz})
+		drops.append({"kind": "ember", "id": "", "x": 0.0, "z": pz - 1.0})
+		light = maxf(light, 0.7)
+		count("captain")
+		ev("captain_down", px, pz)
 	match d.get("drop", ""):
 		"gem":
 			drops.append({"kind": "gem", "id": DB.gems[int(mseed[i] * 4.999)].id, "x": px, "z": pz})
@@ -1072,6 +1092,55 @@ func _start_boss() -> void:
 	ev("boss")
 
 
+# ---- the captain: a lesser boss half way, right after the rush. It walks ahead of him and swings
+var cap := 0               ## its number, 0 = none
+var cap_i := -1            ## where it is in the lists right now
+var cap_t := 0.0
+var cap_left := 0.0        ## seconds until it gives up on him and runs him down
+var cap_wind := 0.0
+var _cap_room := 0.0       ## how much more it can lose right now
+
+
+func captain() -> Dictionary:
+	return DB.hall[hall_id].captain
+
+
+func _send_captain() -> void:
+	var i := spawn(DB.kind[captain().kind], 0.0, -46.0)
+	if i < 0: return
+	cap = mid[i]
+	mr[i] = 1.15
+	mhp[i] = roundf(crowd_hp() * 26.0 + power() * 7.0)
+	mmax[i] = mhp[i]
+	ms[i] = S_WALK
+	mshield[i] = 0.0
+	cap_t = 2.2
+	_cap_room = mmax[i] / 8.0
+	cap_left = 24.0
+	ev("captain")
+
+
+func _lead_captain(dt: float) -> void:
+	cap_i = -1
+	if cap == 0: return
+	for i in n:
+		if mid[i] == cap: cap_i = i
+	if cap_i < 0:
+		cap = 0
+		return
+	cap_wind = maxf(0.0, cap_wind - dt)
+	_cap_room = minf(mmax[cap_i] / 8.0, _cap_room + mmax[cap_i] / 9.0 * dt)
+	if mz[cap_i] < -9.6 or phase == "boss": return
+	cap_left -= dt
+	if cap_left <= 0.0 or dist > STRETCH - 14.0: return
+	cap_t -= dt
+	if cap_t > 0.0 or mstun[cap_i] > 0.0: return
+	cap_t = 2.5
+	cap_wind = 1.0
+	_zone(clampf(x, -HALF + 0.8, HALF - 0.8), 2.0, 1.0, "lane")
+	ev("snort", mx[cap_i], mz[cap_i])
+
+
 var mate_t := 0.0          ## until the second gardener comes back
 
 
@@ -1104,6 +1173,7 @@ func power() -> float:
 
 ## A marked place on the floor. It hits when the mark is full. stay: how long it goes on hurting after that.
 func _zone(px: float, w: float, warn: float, kind := "lane", delay := 0.0, stay := 0.0) -> void:
+	if is_nan(px) and delay <= 0.0: px = clampf(x, -HALF + 0.4, HALF - 0.4)
 	zones.append({"x": px, "w": w, "t": warn, "m": warn, "kind": kind, "iron": boss_guard > 0, "wait": delay, "z": 0.0, "done": 0.0, "stay": stay, "bite": 0.0, "age": 0.0})
 
 
@@ -1338,7 +1408,7 @@ func dance() -> float:
 
 
 func _heat() -> float:
-	if phase == "rush" or phase == "won" or flare_on > 0.0: return 1.0
+	if phase == "rush" or phase == "won" or flare_on > 0.0 or cap_i >= 0: return 1.0
 	if boss >= 0: return 1.0 if boss_mad else 0.0
 	return 1.0 if hall_no >= 4 and dist > RUSH[0] else 0.0
 
@@ -1372,6 +1442,7 @@ func step(dt: float) -> void:
 		elif what == "calm":
 			phase = "walk"
 			ev("calm")
+			_send_captain()
 		elif what == "boss": _start_boss()
 		else: _gate(what, next[2])
 	_hero(dt)
@@ -1380,6 +1451,7 @@ func step(dt: float) -> void:
 	_grid()
 	_gun(dt)
 	_shots(dt)
+	_lead_captain(dt)
 	_monsters(dt)
 	if phase == "dead": return
 	if boss >= 0: _boss_think(dt)
@@ -1689,7 +1761,9 @@ func _monsters(dt: float) -> void:
 		var v := (mv[i] if phase != "boss" else mv[i] * 1.6) + walk
 		if ms[i] == S_WALK: v += gloom       # in the dark they run
 		if mz[i] < -5.5: v += press * smoothstep(-5.5, -12.0, mz[i])      # nobody in front of them: they come running
-		if kind > 2: v = _act(i, v, dt)
+		if i == cap_i:      # it keeps its distance and walks before him, until it has had enough
+			v = 0.0 if cap_left > 0.0 and mz[i] > -8.4 and dist < STRETCH - 14.0 else (walk + (9.0 if mz[i] < -10.0 else 3.0))
+		elif kind > 2: v = _act(i, v, dt)
 		mage[i] += dt
 		if mage[i] < 0.6: v = walk
 		if mstun[i] > 0.0:
@@ -1762,6 +1836,11 @@ func _act(i: int, v: float, dt: float) -> float:
 
 
 func _touch(i: int) -> void:
+	if i == cap_i:
+		hurt(S.hp * 0.25 + 90.0 * (1.0 + MEAN * (hall_no - 1)), "captain")
+		cap = 0
+		cap_i = -1
+		mr[i] = 0.6
 	var d: Dictionary = DB.monsters[mk[i]]
 	# what is left of it decides how hard it hits
 	var dmg: float = d.hurt * HURT * (0.45 + 0.55 * clampf(mhp[i] / mmax[i], 0.0, 1.0)) * (1.0 + 0.45 * (hall_no - 1)) * (lerpf(0.22, 1.0, clampf(t / 48.0, 0.0, 1.0)) if hall_no == 1 else 1.0) * (1.0 + LATE * smoothstep(80.0, length, t))      # the door is kinder, the end is not
@@ -1815,9 +1894,9 @@ func _queue(i: int, pz: float) -> float:
 
 
 func _scorch(z: Dictionary, part: float) -> void:
-	if absf(x - z.x) >= z.w * 0.5 + 0.1 or (stat("no_burn") > 0.0 and z.kind == "lane" and boss_def.id == "candlemaker"): return
+	if absf(x - z.x) >= z.w * 0.5 + 0.1 or (stat("no_burn") > 0.0 and z.kind == "lane" and boss >= 0 and boss_def.id == "candlemaker"): return
 	z.bite = 0.5 if z.kind != "clapper" else 1.0
-	hurt((S.hp * 0.13 + 170.0 * HURT * (1.0 + MEAN * (hall_no - 1))) * part, boss_def.id)
+	hurt((S.hp * 0.13 + 170.0 * HURT * (1.0 + MEAN * (hall_no - 1))) * part * (1.0 if boss >= 0 else 0.6), boss_def.id if boss >= 0 else "captain")
 
 
 func _things(dt: float) -> void:
