@@ -594,6 +594,9 @@ func _lights(dt: float) -> void:
 	if sim.boss >= 0 and _lamp[2].w < 1.5:      # its furnace lights the floor between them
 		var fire := bent(Vector3(sim.mx[sim.boss], 2.6, sim.mz[sim.boss] + 3.4))
 		_lamp[2] = Vector4(fire.x, fire.y, fire.z, 1.5 + 0.25 * sin(clock * 9.0) * sin(clock * 5.3))
+	elif sim.cap_i >= 0 and sim.mz[sim.cap_i] > -48.0 and _lamp[2].w < 1.8:      # the lesser boss walks in his own light
+		var near_ := bent(Vector3(sim.mx[sim.cap_i], 3.6, sim.mz[sim.cap_i] + 2.6))
+		_lamp[2] = Vector4(near_.x, near_.y, near_.z, 1.8 + 0.2 * sin(clock * 8.0))
 	var g := RenderingServer
 	g.global_shader_parameter_set("lamp_a", _lamp[0])
 	g.global_shader_parameter_set("lamp_b", _lamp[1])

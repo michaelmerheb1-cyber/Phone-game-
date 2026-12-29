@@ -81,10 +81,10 @@ func tick(dt: float) -> void:
 func _teach() -> void:
 	if sim != null and lesson == 2 and note_t > 0.0 and note_small.begins_with("Tap when") and sim.bell < 0.95: note_t = 0.0      # it has been rung
 	if sim == null or lesson >= 9 or note_t > 0.0: return
-	if lesson == 0 and sim.t > 0.2: lesson = 1; say("", "Drag to walk. Pick by walking through a banner", 3.4)
+	if lesson == 0 and sim.t > 0.2: lesson = 1; say("", "Drag to walk. Walk through a banner", 3.4)
 	elif lesson == 1 and sim.bell >= 1.0 and sim.t > 5.0: lesson = 2; say("", "Tap when the ring closes on the bell", 5.0)
-	elif lesson == 2 and sim.t > 17.0: lesson = 3; say("", "Their number is what it costs to block them", 3.6)
-	elif lesson == 3 and sim.t > 30.0: lesson = 9; say("", "The box they carry is yours when they fall", 3.6)
+	elif lesson == 2 and sim.t > 17.0: lesson = 3; say("", "Their number is what blocking costs", 3.6)
+	elif lesson == 3 and sim.t > 30.0: lesson = 9; say("", "Beat a carrier, get its box", 3.6)
 
 
 ## One short shout over the hero, where nothing else is written.
@@ -219,13 +219,13 @@ func _draw() -> void:
 		var ny := slot + 8.0
 		if note == "":       # a hint: down by the thumb, on its own plate
 			ny = top + 98.0
-			var hw := minf(w - 20.0, Kit.TEXT.get_string_size(note_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 30.0)
+			var hw := minf(w - 116.0, Kit.TEXT.get_string_size(note_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 30.0)      # clear of the meters on the left and the runes on the right
 			draw_style_box(Kit.box(Color(0.08, 0.03, 0.05, 0.96 * clampf(note_t * 3.0, 0.0, 1.0)), Color(Kit.BRONZE, clampf(note_t * 3.0, 0.0, 1.0)), 12, 2, 0), Rect2(w * 0.5 - hw * 0.5, ny + 6, hw, 32))
 		var a := clampf(note_t * 3.0, 0.0, 1.0)
 		var fs := 38
 		while fs > 26 and Kit.TITLE.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40: fs -= 2
 		_text(Vector2(w * 0.5, ny), note, fs, Color(1, 0.9, 0.72, a), 1, Kit.TITLE, int(12 * a))
-		if note_small != "": _text(Vector2(w * 0.5, ny + 28), note_small, 18 if Kit.TEXT.get_string_size(note_small, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x < w - 44 else 15, Color(1, 0.85, 0.65, a), 1, Kit.TEXT, int(7 * a))
+		if note_small != "": _text(Vector2(w * 0.5, ny + 28), note_small, _fit(note_small, w - 136.0), Color(1, 0.85, 0.65, a), 1, Kit.TEXT, int(7 * a))
 	if toast_t > 0.0:
 		var a := clampf(toast_t * 3.0, 0.0, 1.0)
 		var age := 1.6 - toast_t
@@ -238,6 +238,12 @@ func _draw() -> void:
 			draw_style_box(Kit.box(Color(0.08, 0.03, 0.05, 0.85 * a), Color(Kit.BRONZE, a), 12, 2, 0), Rect2(w * 0.5 - tw * 0.5, slot - 24, tw, 34))
 		if not quiet: _text(Vector2(w * 0.5, slot), toast, 23, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
 	if show_fps: _text(Vector2(8, foot - 12), fps_text, 13, Color("#b9ffb0"), 0, Kit.TEXT, 4)
+
+
+func _fit(s: String, room: float) -> int:
+	for q in [18, 17, 16, 15, 14, 13]:
+		if Kit.TEXT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, q).x < room: return q
+	return 12
 
 
 ## [words, color, seconds left, size, sideways]

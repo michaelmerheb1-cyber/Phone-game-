@@ -29,7 +29,7 @@ static var BOSS := 60.0
 static var BOSS2 := 16.0
 static var FIRST := 1.0
 static var STAMPEDE := 45.0     ## how many more come in the last stretch
-static var FIRST_HURT := 0.72
+static var FIRST_HURT := 0.62
 static var PRESS := 1.1
 static var STAND := 1.25         ## how much they take there
 static var FULL := 1.0          ## how many come
@@ -343,7 +343,7 @@ func start_hall(id: String) -> void:
 	tx = 0.0
 	gates.clear(); drops.clear(); zones.clear(); pools.clear(); rows.clear(); burst_q.clear()
 	bell = 0.7
-	light = (0.16 if not ("dark" in vows) else 0.06) + stat("start_light")
+	light = (0.16 + 0.18 * minf(1.0, hall_no - 1) if not ("dark" in vows) else 0.06) + stat("start_light")
 	toll = 0
 	dist = 0.0
 	bell_on = 0.0
@@ -577,6 +577,7 @@ var _wide := PackedInt32Array([-9, -9, -9, -9, -9, -9, -9, -9, -9, -9, -9])     
 
 ## How tough a monster has to be for the crowd to hold its ground against this gun, measured by what the gun really does to it.
 static var MATCH := 1.75
+static var WALK_MATCH := 0.8      ## the same, for the ordinary walk between the rushes
 var _shed := 0.0
 var _flow := 0.0            ## health shot away per second, smoothed
 var _best := 0.0            ## the most of it lately
@@ -598,7 +599,8 @@ func _spawn_row(z: float) -> void:
 	var tough := 1.0
 	if _laid > RUSH[0] - 4.0 and _laid < RUSH[1] + 20.0: tough = maxf(0.35, _match(0.85))      # many, and they fall like grass
 	elif _laid > STRETCH: tough = maxf(STAND, _match(MATCH + 0.12 * mini(hall_no - 1, 5)))      # a strong gun meets a strong crowd here
-	elif _laid > RUSH[1] + 40.0: tough = clampf(sqrt(power() / (crowd_hp() * PRESS)), 1.0, 2.8)      # they come closer, however strong the gun is
+	elif _laid > RUSH[1] + 40.0: tough = maxf(clampf(sqrt(power() / (crowd_hp() * PRESS)), 1.0, 2.8), minf(8.0, _match(WALK_MATCH if hall_no > 1 else 0.45)))      # they come closer, however strong the gun is
+	elif hall_no > 1: tough = clampf(_match(WALK_MATCH), 1.0, 8.0)
 	var r: String = rows.pop_front()
 	var c := crowding(_laid)
 	if not _carry.is_empty() and _laid >= _carry[0][0]:
@@ -1666,7 +1668,7 @@ func step(dt: float) -> void:
 			_send_captain()
 		elif what == "boss": _start_boss()
 		else: _gate(what, next[2])
-	_flow = lerpf(_flow, _shed / dt, minf(1.0, dt * 0.6))
+	if surge_t <= 0.0: _flow = lerpf(_flow, _shed / dt, minf(1.0, dt * 0.6))      # what a banner lends the gun does not count
 	_shed = 0.0
 	_best = maxf(_flow, _best * (1.0 - 0.03 * dt))
 	_hero(dt)
@@ -1713,7 +1715,9 @@ func _timers(dt: float) -> void:
 	speed_t = maxf(0.0, speed_t - dt)
 	if surge_t > 0.0:
 		surge_t -= dt
-		if surge_t <= 0.0: ev("surge_end")
+		if surge_t <= 0.0:
+			ev("surge_end")
+			_calm_storm()
 	if bell_again > 0.0:
 		bell_again -= dt
 		if bell_again <= 0.0: _ring_now()
@@ -1767,7 +1771,7 @@ func _timers(dt: float) -> void:
 
 
 ## Twice in every hall a cold wind blows the lamps out. A bell on time brings the light back at once.
-const GUSTS: Array[float] = [47.0, 97.0]
+const GUSTS: Array[float] = [47.0, 142.0]
 var gust_n := 0
 var gust_off := [0.0, 0.0]          ## never at the same second twice
 var gust_t := 0.0          ## seconds left to answer it
@@ -1787,8 +1791,44 @@ func _gusts(dt: float) -> void:
 		ev("gust")
 
 
+## The big banner before the boss calls a wall of them. It charges out of the dark and keeps coming for as long as the gun is huge.
+static var STORM := 2.5
+var storm := 0.0            ## the gun power this wall was made for, 0 when there is none
+var _storm_t := 0.0
+func _call_storm(dt: float) -> void:
+	var was := storm
+	storm = 0.0
+	if dist > STRETCH - 60.0 and phase != "boss" and phase != "won" and t < length - 5.0:
+		if surge_t > 0.3: storm = surge
+		for g in gates:
+			if g.kind == "surge" and not g.used and g.z > -13.0: storm = minf(g.l.m, g.r.m)
+	if was > 0.0 and storm <= 0.0 and surge_t <= 0.0: _calm_storm()
+	if storm <= 0.0: return
+	_storm_t -= dt
+	if _storm_t > 0.0: return
+	_storm_t += 0.16
+	var many := 6.5 / 0.16
+	var tough := clampf(STORM * (1.0 if hall_no > 1 else 0.4) * maxf(_best, power() * 0.45) * storm / (many * crowd_hp()), 1.0, 60.0)
+	var small: int = DB.kind[DB.hall[hall_id].small] if DB.hall[hall_id].small != "" else 0
+	for q in 9:
+		if rng.randf() > 0.72: continue
+		var j := spawn(small if hall_no > 1 else 0, (q - 4) * COL, FAR + 8.0 + rng.randf_range(-0.1, 0.1), tough)
+		if j >= 0: mv[j] += 6.5
+
+
+## The gun is itself again: whoever is left of the wall is an ordinary one.
+func _calm_storm() -> void:
+	var most := crowd_hp() * maxf(STAND, _match(MATCH))
+	for i in n:
+		if DB.monsters[mk[i]].part == "crowd" and mhp[i] > most:
+			mhp[i] = most
+			mmax[i] = most
+			mv[i] = minf(mv[i], 4.5)
+
+
 func _rows(dt: float) -> void:
 	if phase == "boss": return
+	_call_storm(dt)
 	if t > length - 4.0: return
 	row_t -= dt
 	if row_t > 0.0: return

@@ -200,7 +200,7 @@ func _start() -> void:
 	state = "play"
 	screens.close()
 	hud.say("", DB.hall[sim.hall_id].name + ". Every kill lights the hall", 2.6)
-	hud.lesson = 0 if save.runs <= 2 else 9
+	hud.lesson = 0 if save.runs <= 1 else 9
 	hud.coach = save.runs <= 5
 	_buttons()
 
