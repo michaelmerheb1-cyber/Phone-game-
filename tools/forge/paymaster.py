@@ -76,7 +76,7 @@ rng = np.random.default_rng(35); TH = np.array([22, 27, 22, 29, 25, 30, 24, 31, 
 for i, h in enumerate(TH):
     s = s0 + h / 2; s0 += h; k = np.clip(s / AL, 0, 1); c = along(s); d = unit(along(min(s + 6, AL)) - along(max(s - 6, 0)) + 1e-9); thin = i % 2 == 0
     r = np.interp(k, (0, .15, .5, .85, 1), (38, 43, 48, 50, 49)) - (3.5 if thin else 0); j = np.array([(-1) ** i * rng.uniform(.02, .075), rng.uniform(-.055, .055), 0]); c = c + np.array([(-1) ** (i // 1) * rng.uniform(2, 4.5), rng.uniform(-4, 4), 0]); r = r + rng.uniform(-2.5, 2.5); CO.append((c, unit(d + j), r, h - 1.2, s))
-coins = [coin(c, d, r, h) for c, d, r, h, _ in CO]; spine = limb([along(q) for q in np.linspace(4, AL - 6, 6)], [30, 34, 37, 38, 38, 36], lo=9, seg=9)
+coins = [coin(c, d, r, h) for c, d, r, h, _ in CO]; spine = limb([along(q) for q in np.linspace(4, AL - 6, 6)], [35, 39, 43, 45, 45, 43], lo=9, seg=9)
 NB = ["arm_", "ar2_", "ar3_", "hand_"]; BS = np.array([0, .31, .60, .86]) * AL; BM = np.array([.12, .45, .72, .95]) * AL; BP = [along(s) for s in BS]
 def chain(sd):
     g = 1 if sd == "l" else -1
@@ -111,45 +111,49 @@ def metal(t, tones, edge, dark, gloss=.8, big_=.20, vein=.35, vsize=52, hi=.30, 
     c = mix(c, np.asarray(edge, float) * L, smooth(.034, .008, d2) * on_ * vein); c = mix(c, np.asarray(dark, float), np.clip(smooth(.30, .95, -f) * .75 * smooth(-.92, -.7, n[:, 2]) + smooth(.40, .10, t.near) * .55, 0, 1)); br = noise(t.p, 15, t.seed + 9, 2); e = smooth(.34, .80, f + .40 * (br - .5)) * smooth(-.92, -.7, n[:, 2]) * smooth(.25, .6, t.ao); c = mix(c, np.asarray(edge, float) * (.62 + .45 * sun(n))[:, None], e * ek)
     c = mix(c, np.asarray(dark, float), smooth(chip, chip + .06, noise(t.p, 11, t.seed + 12, 1)) * smooth(.25, .6, f) * smooth(-.92, -.7, n[:, 2]) * .7); s = shine(n, 16) * ao * gloss; c = c + s[:, None] * np.array([92, 66, 40.]); sd = t.seed; gl = np.clip((.42 + .30 * e + .25 * (big - .5)) * min(1, .35 + gloss * .6) * smooth(.15, .55, t.ao), 0, 1)
     return c, (lambda p: dent * (6 * noise(p, 36, sd + 21, 1) + 1.6 * noise(p, 15, sd + 22, 1))), gl, 0 * v, 1 + 0 * v
-PL = lambda t: metal(t, [(24, 13, 15), (50, 32, 35), (76, 52, 52), (118, 86, 78)], (196, 124, 84), (15, 8, 10), gloss=.18, vein=.22, vsize=70, dent=.35, pct=97)
-CU = lambda t: hammer(metal(t, [(38, 15, 6), (98, 48, 22), (160, 88, 42), (238, 156, 84)], (255, 198, 116), (28, 10, 3), gloss=1.0, vein=.15, pct=93, chip=.90), t)
+PL = lambda t: metal(t, [(9, 12, 20), (21, 27, 41), (36, 45, 64), (78, 94, 122)], (140, 158, 186), (5, 7, 13), gloss=.30, vein=.22, vsize=70, dent=.35, pct=97)
+CU = lambda t: hammer(metal(t, [(30, 15, 8), (66, 38, 19), (108, 66, 33), (172, 116, 66)], (232, 178, 112), (18, 8, 4), gloss=.8, vein=.15, pct=93, chip=.90), t)
+RD = lambda t: hammer(metal(t, [(38, 11, 8), (88, 32, 20), (138, 60, 36), (212, 116, 76)], (255, 186, 132), (26, 5, 4), gloss=.9, vein=.15, pct=93, chip=.90), t)
 def hammer(r, t, size=17):
     """Small flat dents, each with one lighter side."""
     d1, d2, idn = cells(t.p, size, 31, .9, .25); big = smooth(.35, .65, noise(t.p, 46, 33, 2)); c = r[0] * (1 + (.26 * (idn - .5) + .10 * smooth(.10, .0, d2)) * (.4 + .6 * big))[:, None]; return (c, *r[1:])
-CT = lambda t: metal(t, [(34, 14, 6), (84, 41, 19), (138, 74, 36), (206, 128, 66)], (255, 196, 118), (30, 10, 3), gloss=.9, vein=.14, vsize=34, chip=2, pct=93, hi=.4)
-ST = lambda t: metal(t, [(80, 32, 10), (150, 76, 28), (206, 118, 52), (250, 172, 92)], (255, 212, 134), (40, 14, 4), gloss=1.0, vein=0, dent=.2, ek=.35, chip=2)
-AU0 = lambda t: metal(t, [(78, 28, 3), (168, 82, 12), (226, 132, 28), (253, 190, 76)], (255, 226, 130), (62, 26, 2), gloss=1.1, vein=.34, vsize=26, dent=.4, ek=.5, chip=2)
+CT = lambda t: metal(t, [(28, 14, 8), (62, 36, 19), (102, 64, 34), (166, 114, 66)], (232, 180, 116), (18, 8, 4), gloss=.8, vein=.14, vsize=34, chip=2, pct=93, hi=.4)
+ST = lambda t: metal(t, [(96, 60, 22), (164, 114, 48), (216, 166, 82), (252, 218, 140)], (255, 238, 180), (40, 20, 6), gloss=1.0, vein=0, dent=.2, ek=.35, chip=2)
+AU0 = lambda t: metal(t, [(128, 78, 14), (212, 152, 44), (248, 208, 96), (255, 244, 186)], (255, 252, 226), (92, 52, 8), gloss=1.1, vein=.34, vsize=26, dent=.4, ek=.5, chip=2)
 AU = AU0
 CA, CB, CR_, CH_ = (np.array([x[i] for x in CO]) for i in range(4))
 def coinp(t, who):
     """Every coin of the stack: a bright worn lip along both rims, a dark gap between, nicks here and there."""
     c, h, g, e, m = AU0(t); q = t.p * np.where(t.p[:, :1] < 0, [-1, 1, 1], [1, 1, 1]); w = q[:, None] - CA[None]; ax = (w * CB[None]).sum(2); rd = np.linalg.norm(w - ax[..., None] * CB[None], axis=2); i = np.full(len(q), who); k = np.arange(len(q)); a = ax[k, i]; r = rd[k, i]; hh = CH_[i] * .5
     side = smooth(-4.5, -2.5, r - CR_[i]); L = (.50 + .60 * sun(t.n))[:, None]; br = noise(t.p, 16, 77, 2); up = -a / hh; c = c * (.98 + .22 * up)[:, None] * (1 + .13 * np.sin(i * 7.7))[:, None]      # lighter to its upper edge
-    lip = smooth(3.0, 1.0, np.abs(a + hh - 1.8)) * side; c = mix(c, np.array([255., 218, 118]) * L, lip * smooth(.26, .5, br) * .9); low = smooth(hh * .55, hh - .5, a) * side; c = mix(c, np.array([118., 56, 6]) * (.7 + .4 * sun(t.n))[:, None], low * .5)
-    face = smooth(hh - 2.6, hh - 1.2, np.abs(a)) * smooth(-3.5, -5.5, r - CR_[i]); c = mix(c, np.array([176., 98, 20]) * (.8 + .35 * noise(t.p, 14, 78, 2))[:, None], face * .95); gr = smooth(1.6, .5, np.abs(r - CR_[i] + 10)) * face; c = mix(c, np.array([70., 28, 0]), gr * .7)
+    lip = smooth(3.0, 1.0, np.abs(a + hh - 1.8)) * side; c = mix(c, np.array([255., 246, 204]) * L, lip * smooth(.26, .5, br) * .9); low = smooth(hh * .55, hh - .5, a) * side; c = mix(c, np.array([168., 104, 22]) * (.7 + .4 * sun(t.n))[:, None], low * .5)
+    face = smooth(hh - 2.6, hh - 1.2, np.abs(a)) * smooth(-3.5, -5.5, r - CR_[i]); c = mix(c, np.array([206., 146, 48]) * (.8 + .35 * noise(t.p, 14, 78, 2))[:, None], face * .95); gr = smooth(1.6, .5, np.abs(r - CR_[i] + 10)) * face; c = mix(c, np.array([110., 64, 8]), gr * .7)
     ang = np.arctan2(((q - CA[i]) * [0, 1, 0]).sum(1), ((q - CA[i]) * [1, 0, 0]).sum(1)); nt = smooth(.86, .97, np.cos(ang * 3 + i * 2.1)) * smooth(-hh * .2, -hh + 1, a) * smooth(.45, .6, noise(t.p, 26, 92, 1)) * side; c = mix(c, np.array([86., 38, 2]), nt * .75); return c, h, g, e, m
 def capp(t):
     """The steel toe cap: a bright worn ridge along its back edge and a few cracks."""
     c, h, g, e, m = CT(t); y, z = t.p[:, 1], t.p[:, 2]; k = np.exp(-(((t.p[:, 0] - np.sign(t.p[:, 0]) * 96) / 34) ** 2 + ((y + 96) / 26) ** 2)); c = c * (1 + .22 * k)[:, None]; b = smooth(3.4, 1.2, np.abs(z - 27)) ; c = mix(c, c * .4, b * .6); return c, h, g, e, m
 def bodyp(t):
     hid = (t.p[:, 1] < -20) * (np.hypot(t.p[:, 0], t.p[:, 2] - DZ) < 178); t.ao = np.where(hid, np.maximum(t.ao, .80), t.ao); t.near = np.where(hid, np.maximum(t.near, .8), t.near); c, h, g, e, m = PL(t); x, y, z = t.p.T
-    inside = smooth(-88, -80, y) * (np.hypot(x, z - DZ) < 116.5) * (y < -20); w = np.clip(noise(t.p, 30, 4, 2) * .5 + .8 * smooth(420, 260, z), 0, 1); c = mix(c, ramp(w, (0, (120, 44, 6)), (.6, (214, 110, 14)), (1, (255, 176, 40))).astype(float), inside); e = np.maximum(e, inside * .75)
-    fr = np.abs(y + 1) > 84; qx, qz = HX - np.abs(x), HZ - np.abs(z - ZC); d = np.where(fr, np.minimum(qx, qz), np.minimum(96 - np.abs(y), qz)); out = np.where(fr, 1.0, 0.0); br = smooth(.40, .62, noise(t.p, 22, 61, 2)); LG = np.array([206., 132, 88]) * (.4 + .65 * sun(t.n))[:, None]
+    inside = smooth(-88, -80, y) * (np.hypot(x, z - DZ) < 116.5) * (y < -20); w = np.clip(noise(t.p, 30, 4, 2) * .5 + .8 * smooth(420, 260, z), 0, 1); c = mix(c, ramp(w, (0, (120, 44, 6)), (.6, (214, 110, 14)), (1, (255, 176, 40))).astype(float), inside); e = np.maximum(e, inside * .72)
+    fr = np.abs(y + 1) > 84; qx, qz = HX - np.abs(x), HZ - np.abs(z - ZC); d = np.where(fr, np.minimum(qx, qz), np.minimum(96 - np.abs(y), qz)); out = np.where(fr, 1.0, 0.0); br = smooth(.40, .62, noise(t.p, 22, 61, 2)); LG = np.array([150., 172, 206]) * (.4 + .65 * sun(t.n))[:, None]
     c = mix(c, LG, smooth(2.2, .8, np.abs(d - 37)) * out * br * .75 * (1 - inside)); c = mix(c, c * .45, smooth(3.4, 1.2, np.abs(d - 41.5)) * out * .8 * (1 - inside)); c = mix(c, LG, smooth(3.4, 1.4, np.abs(d - 3.5)) * smooth(.45, .66, noise(t.p, 17, 62, 2)) * .6)
     ln = smooth(2.6, 1.2, np.abs(x + 126)) * (y > 80) * (np.abs(z - ZC) < 158); c = mix(c, c * .35, ln * .8)
     for pts, wd in (([(70, 88, 418), (34, 88, 446), (16, 88, 466)], 3.4), ([(74, 88, 404), (48, 88, 420), (22, 88, 434)], 2.4), ([(60, 88, 436), (40, 88, 452)], 2.0), ([(66, 88, 246), (46, 88, 266)], 2.0), ([(54, 88, 238), (40, 88, 248)], 1.6)):
         d, s = line_dist(t.p, pts); r = wd * np.sin(np.clip(s, .02, .98) * math.pi) ** .6; q = smooth(1.2, .5, d / np.maximum(r, .3)) * (y > 80); c = mix(c, np.array([168., 112, 92]), smooth(3.2, 1.2, d / np.maximum(r, .3)) * (y > 80) * .5); c = mix(c, np.array([18., 9, 12]), q)
     return c, h, g * (1 - inside), e, m
 def doorp(t):
-    q = t.p - np.array([0, 0, DZ]); r = np.hypot(q[:, 0], q[:, 2]); hid = (np.minimum(np.abs(q[:, 0]), np.abs(q[:, 2])) < 27) * (r > 72) | (t.p[:, 1] > DY - 4); t.ao = np.where(hid, np.maximum(t.ao, .72), t.ao); t.near = np.where(hid, np.maximum(t.near, .75), t.near); c, h, g, e, m = CU(t); q = t.p - np.array([0, 0, DZ]); r = np.hypot(q[:, 0], q[:, 2]); sp_ = np.exp(-((q[:, 0] - 50) ** 2 + (q[:, 2] - 66) ** 2) / 55 ** 2) + .6 * np.exp(-((q[:, 0] + 70) ** 2 + (q[:, 2] - 20) ** 2) / 40 ** 2); c = c * (1 + .42 * sp_ * (r < 118))[:, None]; c = mix(c, c * .5, smooth(66, 50, r) * (r > 46) * .6); c = mix(c, c * .45, smooth(108, 121, r) * smooth(127, 122, r) * .7)
+    q = t.p - np.array([0, 0, DZ]); r = np.hypot(q[:, 0], q[:, 2]); hid = (np.minimum(np.abs(q[:, 0]), np.abs(q[:, 2])) < 27) * (r > 72) | (t.p[:, 1] > DY - 4); t.ao = np.where(hid, np.maximum(t.ao, .72), t.ao); t.near = np.where(hid, np.maximum(t.near, .75), t.near); c, h, g, e, m = RD(t); q = t.p - np.array([0, 0, DZ]); r = np.hypot(q[:, 0], q[:, 2]); sp_ = np.exp(-((q[:, 0] - 50) ** 2 + (q[:, 2] - 66) ** 2) / 55 ** 2) + .6 * np.exp(-((q[:, 0] + 70) ** 2 + (q[:, 2] - 20) ** 2) / 40 ** 2); c = c * (1 + .42 * sp_ * (r < 118))[:, None]; c = mix(c, c * .5, smooth(66, 50, r) * (r > 46) * .6); c = mix(c, c * .45, smooth(108, 121, r) * smooth(127, 122, r) * .7)
     LG = np.array([255., 196, 118]) * (.45 + .6 * sun(t.n))[:, None]; br = smooth(.34, .56, noise(t.p, 24, 71, 2)); top_ = t.p[:, 1] < DY - 36
     for rr, wd, kk in ((152.5, 2.2, .8), (126.5, 1.8, .7)): c = mix(c, LG, smooth(wd, .6, np.abs(r - rr)) * br * kk * top_)
-    for pts, wd in (([(38, 0, 410), (50, 0, 420), (54, 0, 436), (66, 0, 446), (62, 0, 458)], 2.6), ([(50, 0, 420), (66, 0, 424)], 1.5), ([(46, 0, 312), (58, 0, 306), (64, 0, 292), (78, 0, 284)], 3.4), ([(58, 0, 306), (74, 0, 308)], 2.2), ([(64, 0, 292), (56, 0, 282)], 2.0), ([(0, 0, 424), (3, 0, 440)], 1.8), ([(-4, 0, 312), (-8, 0, 296)], 1.6), ([(-60, 0, 452), (-72, 0, 440)], 1.8)):
+    for pts, wd in (([(46, 0, 312), (58, 0, 306), (64, 0, 292), (78, 0, 284)], 3.4), ([(58, 0, 306), (74, 0, 308)], 2.2), ([(64, 0, 292), (56, 0, 282)], 2.0)):
         d, s = line_dist(t.p * [1, 0, 1], pts); w = wd * (1.05 - .8 * s); fr = t.p[:, 1] < DY - 20; c = mix(c, np.array([255., 188, 108]), smooth(3.0, 1.4, d / w) * fr * .35); c = mix(c, np.array([52., 20, 7]), smooth(1.1, .55, d / w) * fr * .9)
-    bk = (t.p[:, 1] > DY - 3); c = mix(c, PL(t)[0] * [1.2, 1.0, .9], bk * .8); return c, h, g, e, m
+    bk = (t.p[:, 1] > DY - 3); c = mix(c, PL(t)[0] * [1.2, 1.0, .9], bk * .8); u, w = np.abs(q[:, 0]) - 56, q[:, 2] - 54; ca, sa = math.cos(math.radians(24)), math.sin(math.radians(24)); x_, z_ = u * ca + w * sa, -u * sa + w * ca; fr = (t.p[:, 1] < DY - 20) * (r < 116)
+    low = np.abs(x_) ** 2 / 52 - 13; din = np.minimum(np.minimum(7 - z_, z_ - low), 29 - np.abs(x_)); c = mix(c, np.array([24., 5, 4]), smooth(-9, -5, din) * fr); lit_ = smooth(-.8, 1.0, din) * fr; core = smooth(0, 7, din)[:, None]
+    brow = smooth(3.5, 1.5, np.abs(z_ - 15.5)) * (np.abs(x_) < 34) * fr; c = mix(c, np.array([255., 176, 120]), brow * .75); c = mix(c, np.array([255., 178, 40]) * (1 - core) + np.array([255., 250, 190]) * core, lit_); e = np.maximum(e, lit_ * .72); g = g * (1 - lit_); return c, h, g, e, m
 def hubp(t):
-    c, *r = CU(t); q = t.p - np.array([0, 0, DZ]); rr = np.hypot(q[:, 0], q[:, 2]); fr = t.p[:, 1] < DY - 78; c = c * (1 + .45 * np.exp(-((q[:, 0] + 6) ** 2 + (q[:, 2] - 10) ** 2) / 24 ** 2) * fr - .18 * smooth(34, 42, rr) * fr)[:, None]
-    c = mix(c, np.array([255., 200, 122]) * (.5 + .55 * sun(t.n))[:, None], smooth(2.6, .8, np.abs(rr - 42.5)) * fr * .75 * smooth(.3, .5, noise(t.p, 22, 5, 2))); return (c, *r)
+    c, *r = RD(t); q = t.p - np.array([0, 0, DZ]); rr = np.hypot(q[:, 0], q[:, 2]); fr = t.p[:, 1] < DY - 78; c = c * (1 + .45 * np.exp(-((q[:, 0] + 6) ** 2 + (q[:, 2] - 10) ** 2) / 24 ** 2) * fr - .18 * smooth(34, 42, rr) * fr)[:, None]
+    c = mix(c, np.array([255., 200, 122]) * (.5 + .55 * sun(t.n))[:, None], smooth(2.6, .8, np.abs(rr - 42.5)) * fr * .75 * smooth(.3, .5, noise(t.p, 22, 5, 2)))
+    dk = np.maximum(13 - np.hypot(q[:, 0], q[:, 2] - 9), np.minimum(6 - q[:, 2] * .28 - np.abs(q[:, 0]) , np.minimum(q[:, 2] + 24, 9 - q[:, 2]))); c = mix(c, np.array([24., 5, 4]), smooth(-5, -2.5, dk) * fr); k = smooth(-.6, .8, dk) * fr; c = mix(c, np.array([255., 226, 120]), k); r[2] = np.maximum(r[2], k * .72); r[1] = r[1] * (1 - k); return (c, *r)
 def legp(t):
     c, h, g, e, m = PL(t); d, s = line_dist(t.p * [0, 0, 1] + np.c_[t.p[:, 1], 0 * t.ao, 0 * t.ao], [(8, 0, 80), (13, 0, 66), (8, 0, 52), (12, 0, 36)]); c = mix(c, np.array([16., 8, 10]), smooth(1.3, .7, d / (2.2 * (1.1 - .8 * s))) * (np.abs(t.p[:, 0]) > 120)); return c, h, g, e, m
 def hot(t):
@@ -158,8 +162,9 @@ def hot(t):
     other = np.where(np.arange(len(HC))[None] == i[:, None], 99, np.linalg.norm(w, axis=2) + 30 * (np.array([c[1] for c, _ in HC])[None] > np.array([c[1] for c, _ in HC])[i][:, None])).min(1); sh = smooth(12, 34, other)
     v = (.12 + .34 * dep + .34 * face + .20 * sun(t.n)) * (.45 + .55 * sh); c = ramp(v, (0, (96, 34, 2)), (.28, (190, 88, 6)), (.52, (244, 156, 18)), (.80, (255, 214, 72)), (1, (255, 246, 168))).astype(float); c = mix(c, np.array([150., 66, 4]), smooth(1.8, .6, np.abs(r - 17.5)) * face * .7); c = mix(c, np.array([255., 244, 160]), smooth(2.4, .8, np.abs(r - 23.5)) * face * .6); return c, None, 0 * v, .34 + .22 * v, 0 * v
 def heapp(t): v = smooth(250, 330, t.p[:, 2]); return ramp(v, (0, (150, 62, 4)), (1, (232, 132, 16))).astype(float), None, 0 * v, .55 + 0 * v, 0 * v
-def backp(t): r = np.hypot(t.p[:, 0], t.p[:, 2] - 330) / 130; z = 0 * r; return ramp(r, (0, (255, 214, 84)), (.45, (250, 150, 22)), (1, (130, 48, 6))).astype(float), None, z, z + .95, z
-HO = lambda t: tuple(x * .55 if i == 0 else x for i, x in enumerate(AU(t)))
+def backp(t): r = np.hypot(t.p[:, 0], t.p[:, 2] - 330) / 130; z = 0 * r; return ramp(r, (0, (255, 214, 84)), (.45, (250, 150, 22)), (1, (130, 48, 6))).astype(float), None, z, z + .80, z
+def HO(t):
+    t.ao = np.maximum(t.ao, .55); t.near = np.maximum(t.near, .6); return tuple(x * .62 if i == 0 else x for i, x in enumerate(AU(t)))
 PAINT = {"body": bodyp, "flank": PL, "caps": CU, "bolts": ST, "door": doorp, "drv": ST, "hub": hubp, "clamps": CU, "hinge": CU, "heap": heapp, "hoard": hot, "hback": backp}
 for s in "lr": PAINT.update({"socket_" + s: CU, "srv_" + s: ST, **{f"coin{k}_" + s: (lambda t, k=k: coinp(t, k)) for k in range(len(CO))}, "spine_" + s: HO, "fing_" + s: AU, "knuck_" + s: HO, "leg_" + s: legp, "band_" + s: CU, "brv_" + s: ST, "sole_" + s: CU, "toe_" + s: lambda t: hammer(capp(t), t)})
 m_ = lambda p: (-p[0], p[1], p[2])

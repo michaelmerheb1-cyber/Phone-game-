@@ -42,7 +42,7 @@ BL = bend_weights((.72, -.1, -.69), (118, -8, 224), 16, "arm_l", "fore_l"); BR =
 parts = [Part("hood", hood(), "cloth", hoodw, 1.0, reach=16), Part("face", face, "dark", "head", .6), Part("lip", lip, "cloth", "head", 1.0), Part("eye_l", eye(1), "glow", "head", 1.2, noao=True), Part("eye_r", eye(-1), "glow", "head", 1.2, noao=True), Part("scarf", scarf, "linen", "head", 1.1), Part("knot", knot, "linen", "knot", .9),
          Part("cloak", cloak, "cloth", "body", .95, sheet=50), Part("trim", trim(), "bronze", "body", 1.0), Part("arm_l", A, "cloth", BL, .8), Part("arm_r", mirrored(A), "cloth", BR, .8), Part("hand_l", HL, "linen", "fore_l", 1.0), Part("hand_r", HR, "linen", "fore_r", 1.1), Part("leg_l", G, "bronze", "leg_l", .7), Part("leg_r", mirrored(G), "bronze", "leg_r", .7)]
 def cloth(t):
-    c, *r = heavy(t, [(12, 11, 16), (34, 33, 42), (66, 64, 76), (120, 116, 128)], (178, 168, 178), (6, 5, 9), k=.80); up = smooth(.45, .95, t.n[:, 2]) * smooth(.45, .85, t.ao); return (mix(c, np.array([150., 138, 186]), up * .34), *r)
+    c, *r = heavy(t, [(26, 23, 42), (66, 60, 96), (110, 102, 152), (172, 162, 212)], (214, 206, 240), (14, 11, 26), k=.80); up = smooth(.45, .95, t.n[:, 2]) * smooth(.45, .85, t.ao); return (mix(c, np.array([176., 186, 240]), up * .42), *r)
 def linen(t):
     """Grave linen: strips wound round, frayed dark gaps between them."""
     v = .12 + .66 * sun(t.n) ** 1.1 + .22 * (noise(t.p, 26, t.seed, 2) - .5); v = v * (.32 + .68 * smooth(.1, .9, t.ao)); c = ramp(v, (0, (62, 50, 46)), (.3, (134, 116, 100)), (.6, (200, 184, 158)), (.95, (244, 234, 208))).astype(float); return c, None, 0 * v, 0 * v, 0 * v
@@ -58,5 +58,8 @@ def cloakp(t):
     c, *r = cloth(t); a = np.arctan2(t.p[:, 1], t.p[:, 0]); lo = smooth(300, 130, t.p[:, 2]); v = V_(a); c = c * (1 - .50 * smooth(.35, .0, v) * lo)[:, None]; L = (.4 + .7 * sun(t.n))[:, None]; c = mix(c, np.array([164., 154, 162]) * L, smooth(.80, .98, v) * lo * .45); return (c, *r)
 BRZ = lambda t: iron(t, [(48, 20, 8), (124, 62, 24), (190, 108, 48), (246, 172, 92)], (255, 214, 140), (24, 9, 3), plate=40, gloss=.9, rust=.2)
 def glovep(t): c, r0, r1, g, r3 = handp(t); return np.clip(c * 1.22 + [10, 14, 26], 0, 255), r0, r1, 0 * np.asarray(t.ao) + .32, r3      # its hands catch the light of its eyes, so they show when it dances
-PAINT = {"hood": cloth, "face": facep, "lip": lipp_, "eye_l": eyep, "eye_r": eyep, "scarf": scarfp, "knot": handp, "cloak": cloakp, "trim": BRZ, "arm_l": cloth, "arm_r": cloth, "hand_l": glovep, "hand_r": glovep, "leg_l": BRZ, "leg_r": BRZ}
+def white(f):      # the bandage, bone white
+    def g(t): c, *r = f(t); return (np.clip(c * 1.18 + 14, 0, 255), *r)
+    return g
+PAINT = {"hood": cloth, "face": facep, "lip": lipp_, "eye_l": eyep, "eye_r": eyep, "scarf": white(scarfp), "knot": handp, "cloak": cloakp, "trim": BRZ, "arm_l": cloth, "arm_r": cloth, "hand_l": glovep, "hand_r": glovep, "leg_l": BRZ, "leg_r": BRZ}
 BONES = [("root", -1, (0, 0, 0)), ("body", 0, (0, 0, 110)), ("head", 1, (0, 4, 300)), ("tip", 2, (-4, 66, 556)), ("knot", 2, (98, 62, 316)), ("arm_l", 1, (70, 0, 270)), ("fore_l", 5, (118, -8, 224)), ("arm_r", 1, (-70, 0, 270)), ("fore_r", 7, (-118, -8, 224)), ("leg_l", 0, (56, 4, 100)), ("leg_r", 0, (-56, 4, 100))]

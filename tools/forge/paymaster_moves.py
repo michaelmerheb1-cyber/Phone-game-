@@ -14,7 +14,7 @@ class Pay(Boss):
         """st = 1: as built. More: the stack stretches."""
         for k in (1, 2, 3):
             b = CH[k] + sd; q = s.i[b]; m = p.get(b, np.eye(3)); p[b] = (m[0] if isinstance(m, tuple) else m, (s.at[q] - s.at[s.i[CH[k - 1] + sd]]) * (st - 1))
-    def tool(s, p, n, t):
+    def doors(s, p, n, t):
         b = t * 4; q = b % 1; door = 0.0; dial = 0.0; st = [1.0, 1.0]; cl = [6., 6.]
         if n == "idle": dial = -90 * ease5((t - .30) / .16) + 90 * ease5((t - .72) / .16) ; st = [1 + .03 * S(TAU * t)] * 2; cl = [8 + 10 * S(TAU * t), 8 + 10 * S(TAU * t + 1.5)]; door = 2.0 * max(0, S(TAU * t))
         elif n == "walk": cl = [10, 10]; door = 5 * snap(t * 2 + .02, .12); dial = 0
@@ -33,8 +33,29 @@ class Pay(Boss):
         """Both arms climb over its head, stretch, hang, and hammer the floor at .64."""
         c = key(t, (0, 0.), (.40, 1.), (.53, 1.06), (.63, 0.)); f = key(t, (.53, 0.), (.64, 1.), (.78, 1.), (1, .06)); sh = math.sin(math.pi * np.clip((t - .64) / .16, 0, 1)); m = min(1, c)
         p = s.base(z=.015 * c - .060 * f - .02 * sh, y=.05 * c - .06 * f, lean=-14 * c + 30 * f, sq=-.03 * c + .06 * f)
-        for sd in "lr": s.arm(p, sd, slerp3(slerp3((.85, .15, -.72), (.62, -.05, .80), m), (.42, .92, -.10), f), slerp3(slerp3((.30, .45, -.75), (-.12, -.25, 1.0), m), (-.10, .55, -.95), f))
+        w1, w2 = min(1, m * 2), max(0, m * 2 - 1)      # on the way up the elbows bend and the fists pass in front of the door, never straight out to the side
+        for sd in "lr": s.arm(p, sd, slerp3(slerp3(slerp3((.85, .15, -.72), (.80, .62, -.22), w1), (.62, -.05, .80), w2), (.42, .92, -.10), f), slerp3(slerp3(slerp3((.30, .45, -.75), (-.55, .85, .50), w1), (-.12, -.25, 1.0), w2), (-.10, .55, -.95), f))
         s.feet(p, (.035, .02 * c + .05 * f, 0), (-.035, -.05 * f, .035 * math.sin(math.pi * np.clip((t - .50) / .14, 0, 1))), (10 * f, 0), (8, -8)); return s._x(p, "slam", t)
+    def roar(s, t):
+        """Draws in with the fists before the door, then flexes like a strong man while the door flies open."""
+        c = key(t, (0, 0.), (.28, 1.), (.40, 0.)); f = key(t, (.28, 0.), (.42, 1.), (.80, 1.), (1, 0.)); j = f * math.sin(t * 74) * (1 - ease((t - .5) / .4)); p = s.base(z=-.05 * c + .012 * f, lean=17 * c - 12 * f + .8 * j, roll=.9 * j, sq=.05 * c - .03 * f)
+        for sd in "lr": s.arm(p, sd, slerp3(slerp3((.85, .15, -.72), (.55, .75, -.50), c), (.92, .42, .16), f), slerp3(slerp3((.30, .45, -.75), (-.60, .80, .25), c), (-.38, .55, 1.0), f))
+        s.feet(p, (.035, 0, 0), (-.035, 0, 0), (0, 0), (10, -10)); return s._x(p, "roar", t)
+    def arms_up(s, p, f):
+        for sd in "lr": s.arm(p, sd, slerp3((.85, .2, -.65), (.92, .42, .16), f), slerp3((.35, .6, -.5), (-.38, .55, 1.0), f))
+    def enter(s, t):
+        """As every boss wakes, but it ends flexing, not with its arms straight out to the lanterns."""
+        f = key(t, (.70, 0.), (.80, 1.), (.93, 1.), (1, .25)); s.flex = f; p = Boss.enter(s, t); s.flex = None; return p
+    flex = None
+    def tool(s, p, n, t):
+        if n == "enter" and s.flex: s.arms_up(p, s.flex)
+        s.doors(p, n, t)
+    def dance(s, t):
+        """Stamps with one bent arm pumping up, the other fist at the door."""
+        b = t * 4; q = b % 1; k = math.tanh(2.0 * C(math.pi * b)) / math.tanh(2.0); up = math.sin(math.pi * q) ** 1.1; g = 1 if int(b) % 2 == 0 else -1; land = snap(b, .18)
+        p = s.base(z=.008 * up - .022 * land, x=-.030 * g * up, lean=4 + 2 * land, roll=-5.5 * g * up, yaw=9 * k, sq=.030 * land)
+        for sd, h in (("l", 1), ("r", -1)): o = .5 + .5 * k * h; s.arm(p, sd, slerp3((.85, .45, -.55), (.80, .45, .30), o), slerp3((-.25, .95, .05), (-.25, .35, 1), o))
+        s.feet(p, (.02, -.02 * up * (g > 0), .065 * up * (g > 0)), (-.02, -.02 * up * (g < 0), .065 * up * (g < 0)), (8 * up * (g > 0), 8 * up * (g < 0)), (8, -8)); return s._x(p, "dance", t)
     def fall(s, t):
         """Staggers with its door flung open, legs give way, sits down hard and topples on its side, spilling."""
         g = key(t, (0, 0.), (.09, 1.), (.24, .1), (.30, 0.)); kn = key(t, (.22, 0.), (.40, 1.), e=lambda u: u ** 1.7 if u > 0 else 0); b1 = math.sin(math.pi * np.clip((t - .40) / .10, 0, 1)); tip = key(t, (.48, 0.), (.72, 1.), e=lambda u: u ** 2.3 if u > 0 else 0); b2 = math.sin(math.pi * np.clip((t - .72) / .12, 0, 1)); w = S(t * 40) * (1 - kn)

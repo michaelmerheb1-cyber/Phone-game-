@@ -81,7 +81,7 @@ parts = [Part("smoke", smoke(), "smoke", low, 1.0, reach=26), Part("mask", mask,
 def fine(p, r, n=1600):
     from scipy.ndimage import gaussian_filter1d; u = np.linspace(0, 1, n); o = np.linspace(0, 1, len(p)); q = gaussian_filter1d(CubicSpline(o, p)(u), 14, axis=0, mode="nearest"); return cKDTree(q), q, np.interp(u, o, r)
 TREE = [fine(p, r) for p, r in LINES]
-TON = [(10, 7, 12), (38, 28, 34), (84, 62, 62), (132, 106, 108)]
+TON = [(6, 5, 9), (17, 13, 19), (34, 27, 34), (62, 50, 56)]
 def smk(t, flow=None):
     """Smoke: dark in the folds, long soft streaks along each strand, a warm light where it turns over."""
     n = len(t.p); best = np.full(n, 1e9); s = np.zeros(n); q = np.zeros((n, 3)); T = np.zeros((n, 3)); k_ = np.zeros(n)
@@ -89,15 +89,17 @@ def smk(t, flow=None):
         d, i = tr.query(t.p); e = d - r[i]; w = e < best; best = np.where(w, e, best); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; s = np.where(w, L[i], s); k_ = np.where(w, j, k_); q[w] = (t.p - P[i])[w]; g = unit(np.gradient(P, axis=0)); T[w] = g[i][w]
     q = q - T * (q * T).sum(1)[:, None]; u = np.cross(T, np.broadcast_to([0, 0, 1.], T.shape)); u = unit(u + 1e-6); v = np.cross(u, T); a = np.arctan2((q * v).sum(1), (q * u).sum(1)); f = np.stack([np.cos(a) * 60, np.sin(a) * 60, s * .11 + k_ * 300], 1)
     st = noise(f, 30, t.seed, 1); s2_ = noise(f, 15, t.seed + 1, 1); b = np.clip(rel(t.broad, 94), -1, 1); vv = .06 + .60 * sun(t.n) ** 1.3 + .50 * (st - .5) + .14 * (s2_ - .5) + .16 * b; vv = vv * (.20 + .80 * smooth(.12, .92, t.ao)); c = ramp(vv, *zip((0, .28, .58, .95), TON)).astype(float)
-    e = smooth(.06, .015, np.abs(st - .64)) * smooth(.3, .75, sun(t.n)) * smooth(.4, .8, t.ao); c = mix(c, np.array([176., 122, 92]), e * .34); c = mix(c, np.array([8., 6, 8]), smooth(.5, .1, t.near) * .7); r_ = smooth(.45, .95, t.n[:, 2]) * smooth(.5, .9, t.ao) * smooth(.35, .6, st); c = mix(c, np.array([176., 122, 92]), r_ * .26)
+    e = smooth(.06, .015, np.abs(st - .64)) * smooth(.3, .75, sun(t.n)) * smooth(.4, .8, t.ao); c = mix(c, np.array([92., 74, 76]), e * .30); c = mix(c, np.array([8., 6, 8]), smooth(.5, .1, t.near) * .7); r_ = smooth(.45, .95, t.n[:, 2]) * smooth(.5, .9, t.ao) * smooth(.35, .6, st); c = mix(c, np.array([92., 74, 76]), r_ * .20)
     # the light it carries: a pale hot edge along the outside of every fold, so it shows on a dark floor
     out = t.p - mid(np.clip(t.p[:, 2], 0, 930)) if flow is None else np.broadcast_to([0, -.5, .8], t.p.shape); lead = unit(unit(out * [1, 1, .2]) + np.array([0, 0, .55])); lead = unit(lead - T * (lead * T).sum(1)[:, None]); ang = np.arccos(np.clip((unit(q) * lead).sum(1), -1, 1)); wd = ang * np.linalg.norm(q, axis=1)
-    br = smooth(.30, .52, noise(np.stack([s * .5, k_ * 90, 0 * s], 1), 40, 5, 1)); tip = smooth(.05, .25, t.ao); w_ = .6 + 5.0 * br * noise(np.stack([s, k_ * 50, 0 * s], 1), 26, 9, 1); edge = smooth(w_ * 2.2 + 4.0, 0, wd) ** 1.7 * br * tip * (flow is None); wide = smooth(26, 4, wd) * tip * (1 if flow is None else .5)
-    c = mix(c, np.array([150., 122, 128]), wide * .50); c = mix(c, np.array([240., 220, 214]), edge * .9); return c, None, 0 * vv, .62 * edge + .12 * wide, 0 * vv
+    tip = smooth(.10, .35, t.ao); r0 = np.linalg.norm(q, axis=1); g2 = np.stack([np.cos(a) * 90, np.sin(a) * 90, s * .10 + k_ * 170], 1); f2 = noise(g2, 34, 21, 2); f3 = noise(g2, 20, 33, 1); on = smooth(.42, .62, noise(np.stack([s * .7, k_ * 90, 40 * np.cos(a)], 1), 60, 5, 1))
+    side = smooth(.15, .75, (unit(q) * lead).sum(1))      # thin wisps that run with the smoke, more of them where it faces up and out. No single line down the middle, that reads as shine
+    fine_ = smooth(.075, .0, np.abs(f2 - .5)) ** 1.3 * on; hair = smooth(.09, .0, np.abs(f3 - .52)) * .5; edge = np.clip(fine_ * .9 + hair * .45, 0, 1) * (.25 + .75 * side) * tip * (flow is None); low_ = smooth(190, 20, t.p[:, 2])
+    c = mix(c, np.array([66., 58, 72]), side * tip * .34); c = mix(c, np.array([118., 110, 126]), low_ * .55); c = mix(c, np.array([196., 184, 196]), edge * .62); return c, None, 0 * vv, .45 * edge + .10 * low_, 0 * vv
 AP = np.array([(70, 14, 600), (104, 6, 560), (112, -6, 526), (166, -46, 484), (192, -84, 432), (200, -108, 380), (204, -120, 320), (200, -124, 240)], float); AF = [(cKDTree(curve(AP, 4)), curve(AP, 4), np.full(len(curve(AP, 4)), 20.))]
 AFR = [(cKDTree(AF[0][1] * [-1, 1, 1]), AF[0][1] * [-1, 1, 1], AF[0][2])]
 def armp(fl):
-    def f(t): c, *r = smk(t, fl); L = sun(t.n) ** 1.5 * smooth(.4, .8, t.ao); out = smooth(.1, .8, t.n[:, 2]) ; c = mix(c, np.array([176., 116, 80]), out * L * .42); k = smooth(640, 560, t.p[:, 2]); return (c * (.5 + .5 * k)[:, None], *r)
+    def f(t): c, *r = smk(t, fl); L = sun(t.n) ** 1.5 * smooth(.4, .8, t.ao); out = smooth(.1, .8, t.n[:, 2]) ; c = mix(c, np.array([96., 76, 74]), out * L * .42); k = smooth(640, 560, t.p[:, 2]); return (c * (.5 + .5 * k)[:, None], *r)
     return f
 def maskp(t):
     c, *z = iron(t, [(56, 20, 6), (150, 74, 24), (212, 120, 46), (255, 182, 88)], (222, 136, 62), (30, 10, 3), plate=30, gloss=1.0, rust=.24, dent=.6); x, h = t.p[:, 0], t.p[:, 2]; L = (.5 + .6 * sun(t.n))[:, None]; d = np.full(len(x), 1e9)

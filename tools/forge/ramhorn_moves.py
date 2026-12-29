@@ -49,4 +49,4 @@ class Ram(Four):
     def rise(s, t):
         p = Four.rise(s, t); k = ease((t - .30) / .30); p["eyes"] = (np.eye(3), np.array([0, 22 * (1 - k), 0]), (1, 1, max(.05, k))); return p
 def clips(rig):
-    f = {"leg_l": (130, -124, 0), "leg_r": (-130, -124, 0), "back_l": (110, 176, 0), "back_r": (-110, 176, 0)}; m = Ram(rig, 460, .72, f, heavy=.8, lift=.085); m.L = 300; m.hr = .74; c, e = m.all(1.9 / 1.8 * 460); return c, {**e, "deep": .3}
+    f = {"leg_l": (130, -124, 0), "leg_r": (-130, -124, 0), "back_l": (110, 176, 0), "back_r": (-110, 176, 0)}; m = Ram(rig, 460, .72, f, heavy=.8, lift=.085); m.L = 300; m.hr = .74; c, e = m.all(1.9 / 1.8 * 460); return c, {**e, "deep": .0}

@@ -39,7 +39,7 @@ def write(path, name, m, rig, clips, far, extra):
     for k, v, t in (("near", A, T), ("far", A[u], tf)):
         t = t[:, ::-1].astype("<i4"); head["meshes"][k] = [len(blob), len(v), len(blob) + v.nbytes, len(t) * 3]; blob += v.tobytes() + np.ascontiguousarray(t).tobytes()
     head["anim"] = len(blob); blob += M.tobytes(); h = json.dumps(head).encode(); h += b" " * (-(len(h) + 4) % 4)
-    open(path, "wb").write(gzip.compress(struct.pack("<I", len(h)) + h + blob, 9, mtime=0)); return len(T), len(tf), len(M), len(rig.names)
+    import slim; open(path, "wb").write(slim.pack(gzip.compress(struct.pack("<I", len(h)) + h + blob, 1, mtime=0))); return len(T), len(tf), len(M), len(rig.names)
 
 
 def main(name, size=1024, again=False, moves_only=False):
