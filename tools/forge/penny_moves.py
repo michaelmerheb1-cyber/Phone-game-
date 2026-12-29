@@ -6,7 +6,10 @@ class Penny(Two):
         p = Two.walk(s, t); a = TAU * t; p["body"] = (R(4 + 1.5 * C(2 * a), 8 * S(a + .15), 19 * C(a)), np.zeros(3)); return p
     def run(s, t):
         """Off with the money: leaning hard, both arms in the air."""
-        p = Two.walk(s, t); a = TAU * t; p["body"] = (R(17 + 2 * C(2 * a), 9 * S(a + .15), 15 * C(a)), np.zeros(3))
+        D0, l0 = s.D, s.lift; s.D, s.lift, s.duty = D0 * 1.7, l0 * 1.7, .33      # long strides with both feet off the floor between them
+        try: p = Two.walk(s, t)
+        finally: s.D, s.lift, s.duty = D0, l0, None
+        a = TAU * t; p["body"] = (R(17 + 2 * C(2 * a), 9 * S(a + .15), 15 * C(a)), np.zeros(3))
         for sd, g in (("l", 1), ("r", -1)): s.arm(p, sd, (.7, .1 + .2 * S(2 * a) * g, .8), (.25, .1 - .35 * S(2 * a) * g, 1))
         return p
     def lunge(s, t):

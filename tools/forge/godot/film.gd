@@ -67,9 +67,13 @@ func _go() -> void:
 		else: main.view.clock += 1.0 / 60.0
 		main.hud.beat = main.audio.beat; main.hud.hero_px = main.view.cam.unproject_position(Vector3(g.x, 2.7, 0)); main.hud.tick(1.0 / 60.0)
 		g.events.clear()
+		if a.has("trace") and main.view.trace != null: main.view.trace.append(["frame", t, g.phase, main.audio.beat, main.view.sim.hot])
+		if a.has("trace") and t >= from and main.view.trace == null: main.view.trace = []
+		if a.has("nopic"): continue
 		if t >= from and steps % (60 / fps) == 0:
 			main.hud.visible = not a.has("nohud")
 			await process_frame
 			root.get_texture().get_image().save_png("%s%04d.png" % [a.out, n])
 			n += 1
+	if a.has("trace"): FileAccess.open(a.trace, FileAccess.WRITE).store_string(JSON.stringify(main.view.trace))
 	quit()

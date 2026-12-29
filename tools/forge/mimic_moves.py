@@ -5,14 +5,14 @@ class Chest(Two):
     def mouth(s, p, a, chew=0.0): p["lid"] = R(26 * a, 0, 0); p["jaw"] = R(-13 * a if a > 0 else -7 * a + 4 * chew)
     def fin(s, p, n, t, l=(0, 0, 0), r=(0, 0, 0), pit=(0, 0), yaw=(0, 0)): s.feet(p, l, r, pit, yaw); return p
     def walk(s, t, run=False):
-        D = s.D / s.H; duty = .56 if not run else .46
+        D = s.D / s.H * (1.8 if run else 1); duty = .56 if not run else .30
         def step(u):
             u %= 1
             if u < duty: k = u / duty; return D * duty * (.5 - k), 0.0, 12 * ease((k - .7) / .3)
             k = (u - duty) / (1 - duty); return D * duty * (-.5 + (k * .35 + .65 * ease5(k))), s.lift * (1.5 if run else 1) * math.sin(math.pi * k ** .8), 12 * (1 - ease(k / .4)) - 10 * ease((k - .55) / .45)
         fl, hl, pl = step(t); fr, hr, pr = step(t + .5); a = TAU * t; q = 1.25 if run else 1
         p = s.base(z=-.018 - .012 * C(2 * a - .5), x=.035 * S(a + .15), lean=(9 if run else 3) + 1.5 * C(2 * a), roll=7.5 * q * S(a + .15), yaw=9 * q * C(a), sq=.018 * C(2 * a - .5))
-        if run: s.mouth(p, .30 + .85 * math.tanh(3.0 * C(2 * a - .4)) , .5)
+        if run: s.mouth(p, .34 + .66 * C(2 * a - .4), .5)
         else: s.mouth(p, .06 + .26 * C(2 * a - .8))
         p["top"] = R(2.5 * C(2 * a - 1.2), -5 * S(a - .3)); return s.fin(p, "walk", t, (0, -fl, hl), (0, -fr, hr), (pl, pr))
     def run(s, t): return s.walk(t, True)

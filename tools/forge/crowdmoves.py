@@ -51,7 +51,7 @@ class Two:
         q = s.squash * sq; return {"root": (np.eye(3), np.array([x, y, z]) * s.H), "body": (R(lean, roll, yaw), np.zeros(3), (1 + q * .5, 1 + q * .5, 1 - q))}
     # ---- the clips
     def walk(s, t):
-        D = s.D / s.H; h = D / 2; duty = .56 if s.two else .5
+        D = s.D / s.H; h = D / 2; duty = getattr(s, "duty", None) or (.56 if s.two else .5)
         def step(u):        # u = 0: heel comes down in front. returns forward place, height, pitch of the foot
             u %= 1
             if u < duty: k = u / duty; return D * duty * (.5 - k), 0.0, -14 * (1 - ease(k / .18)) + 20 * ease((k - .72) / .28)

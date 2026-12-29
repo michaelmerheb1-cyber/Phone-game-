@@ -11,3 +11,11 @@ sub('		mat.set_shader_parameter("tall", tall)\n','		mat.set_shader_parameter("ta
 sub('Crowd.new(name, Sim.MAX_M + 170 if name == "cinderling" else 40, d.tall)','Crowd.new(name, Sim.MAX_M + 170 if d.get("part", "") in ["crowd", "helper"] or name == "cinderling" else 40, d.tall)',"room for every crowd")
 sub('if name != "cinderling": c.split = -22.0','if not (d.get("part", "") in ["crowd", "helper"] or name == "cinderling"): c.split = -22.0',"split")
 open(p,'w').write(s)
+# only in my test copy: writes down the pose of every monster in every picture (motion.py reads it)
+s=open(p).read()
+if "var trace" not in s:
+    s=s.replace("const STRIDE :=","var trace = null\nconst STRIDE :=",1)
+    s=s.replace("		c.add(px, up, pz, _size(i) * (1.0 - leave)","		if trace != null: trace.append([kd[3], snappedf(sim.mseed[i], 0.00001), id, f0, f1, t, _size(i) * (1.0 - leave), px, pz, sim.dist])\n		c.add(px, up, pz, _size(i) * (1.0 - leave)",1)
+    s=s.replace("			kd[0].add(d[0], 0.0, d[1] + scroll - d[4], 1.0,","			if trace != null: trace.append([kd[3], d[7] if d.size() > 7 else -1.0, \"die\", cl[0] + int(f), cl[0] + mini(int(f) + 1, cl[1] - 1), f - int(f), d[8] if d.size() > 8 else 1.0, d[0], d[1] + scroll - d[4], sim.dist])\n			kd[0].add(d[0], 0.0, d[1] + scroll - d[4], 1.0,",1)
+    s=s.replace("			kd[0].add(d[0], 0.0, d[1] + scroll - d[4], d[7],","			if trace != null: trace.append([kd[3], d[9] if d.size() > 9 else -1.0, \"die\", g0, g1, gt, d[7], d[0], d[1] + scroll - d[4], sim.dist])\n			kd[0].add(d[0], 0.0, d[1] + scroll - d[4], d[7],",1)
+    open(p,'w').write(s)

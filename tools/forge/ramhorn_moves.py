@@ -23,7 +23,7 @@ class Ram(Four):
     def walk(s, t, run=False):
         if not run: p = Four.walk(s, t); p["head"] = R(4) @ p["head"]; return p
         # the charge: a heavy gallop, head down, horn first
-        D = s.D / s.H; duty = .46; ph = {"back_l": 0, "back_r": .10, "leg_l": .46, "leg_r": .56}; sh, pt = {}, {}
+        D = s.D / s.H * 2.2; duty = .25; ph = {"back_l": 0, "back_r": .10, "leg_l": .46, "leg_r": .56}; sh, pt = {}, {}
         for b, o in ph.items():
             u = (t + o) % 1
             if u < duty: k = u / duty; sh[b] = (0, -D * duty * (.5 - k), 0); pt[b] = 11 * ease((k - .65) / .35)

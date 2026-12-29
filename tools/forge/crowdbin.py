@@ -8,10 +8,38 @@ from rig import Rig
 C = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
 
 
+def desnap(names, tup, what=""):
+    """A joint that turns over between two pictures while it hardly moves before and after is a flip, not a hit: it is spread over nine pictures."""
+    from scipy.spatial.transform import Rotation as Ro, Slerp
+    F, Rl, tl, loop, ex = tup; Rl = np.array(Rl, float); n = F - 1 if loop else F; said = []
+    if n < 12: return tup
+    for k in range(Rl.shape[1]):
+        X = Rl[:n, k]; Y = np.roll(X, -1, 0); a = np.degrees(np.arccos(np.clip((np.einsum("fij,fij->f", X, Y) - 1) / 2, -1, 1)))
+        if not loop: a = a[:-1]
+        m = len(a); f = 0; hot = a > (32 if what == "die" else 62); hot[-1] |= loop and a[-1] > 35 and not names[k].startswith(("arm", "fore", "leg", "shin", "foot", "hoof", "body"))      # quick hits on the beat stay as they are
+        while f < m:
+            if not hot[f]: f += 1; continue
+            e = f
+            while e + 1 < m and hot[e + 1]: e += 1
+            ix = [q for q in list(range(f - 5, f)) + list(range(e + 1, e + 6)) if loop or 0 <= q < m]; around = np.median(a[np.array(ix) % m]) if ix else 0
+            if e - f <= 2 and a[f:e + 1].max() > 3.2 * max(around, 2):
+                if not loop and f == 0: Rl[:e + 1, k] = Rl[e + 1, k]
+                else:
+                    lo, hi = f - 4, e + 5
+                    if not loop: lo, hi = max(0, lo), min(n - 1, hi)
+                    fr = np.arange(lo, hi + 1); u = (fr - lo) / (hi - lo); u = u * u * (3 - 2 * u); Rl[fr % n, k] = Slerp([0, 1], Ro.from_matrix(Rl[[lo % n, hi % n], k]))(u).as_matrix()
+                said.append(f"{what}:{names[k]}@{f} {a[f:e + 1].max():.0f}")
+            f = e + 1
+    if loop: Rl[-1] = Rl[0]
+    if said: print("  smoothed", *said)
+    return F, Rl, tl, loop, ex
+
+
 def poses(rig, clips, scale):
     """clips = {name: (rig.bake result, beats)} -> frames x bones x 3 x 4, and the list of clips"""
     rows, meta, at = [], [], 0; A = rig.at
-    for n, ((F, Rl, tl, loop, ex), beats) in clips.items():
+    for n, (tup, beats) in clips.items():
+        F, Rl, tl, loop, ex = desnap(rig.names, tup, n)
         F = F - 1 if loop else F; S = (ex or {}).get("S")
         for f in range(F):
             pose = {b: (Rl[f, k], tl[f, k]) for k, b in enumerate(rig.names)}; G, T, _, _ = rig.solve(pose); M = np.zeros((len(A), 3, 4))
@@ -59,7 +87,7 @@ def main(name, size=1024, again=False, moves_only=False):
     if not getattr(mod, "GLOSS", 0):
         import farmesh; m["far"], fa = farmesh.build(m, Image.open(f"{make.OUT}/{name}_big.png"), min(mod.FAR, 850)); fa.save(f"{make.OUT}/{name}_far.png")
     mv = importlib.import_module(name + "_moves"); rig = Rig(mod.BONES); rig.dense = 2.5; rig.dense_loop = getattr(mod, 'DENSE', 1); clips, extra = mv.clips(rig)
-    r = write(f"{make.OUT}/{name}.bin", name, m, rig, clips, mod.FAR, extra); print(name, "tris near %d far %d, frames %d, bones %d" % r, round(time.time() - t0), "s")
+    r = write(f"{make.OUT}/{name}.bin", name, m, rig, clips, mod.FAR, extra); import restride; restride.main([name]) if hasattr(restride, "main") else 0; print(name, "tris near %d far %d, frames %d, bones %d" % r, round(time.time() - t0), "s")
 
 
 def pics(name, im, s):

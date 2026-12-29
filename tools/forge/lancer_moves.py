@@ -40,7 +40,7 @@ class Lancer(Two):
         s.cloth(p); return p
     def run(s, t):
         """The charge: low, lance levelled, short hard strides."""
-        D = s.D / s.H; duty = .46
+        D = s.D / s.H * 2.2; duty = .25      # nine metres a second: long bounds, not a blur of feet
         def step(u):
             u %= 1
             if u < duty: k = u / duty; return D * duty * (.5 - k), 0.0, 26 * ease((k - .55) / .45)
