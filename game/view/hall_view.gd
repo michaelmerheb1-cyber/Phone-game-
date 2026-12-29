@@ -650,7 +650,7 @@ func _draw_crowd(dt: float) -> void:
 		_shadow(dark, px, pz, sim.mr[i] * (2.7 if i != sim.boss else 5.0))
 		dark += 1
 		if i == sim.boss: continue
-		var leave := smoothstep(0.7, 2.2, pz)      # what got past him sinks away, so nothing big covers the buttons
+		var leave := smoothstep(1.5, 2.35, pz)      # what got past him sinks away, so nothing big covers the buttons
 		if leave > 0.95: continue
 		var kd: Array = kinds[sim.mk[i]]
 		var c: Crowd = kd[0]
@@ -789,9 +789,13 @@ func _letters(buf: PackedFloat32Array, at: int, v: float, color: float) -> void:
 			v /= 1000.0
 			unit += 1
 		var q := int(v / 100.0)      # tenths
-		if q < 100:
-			a = q / 10; b = 10; c = q % 10; d = unit
+		if q < 100 and unit == 11:      # 1300 reads better than 1.3K in the middle of a fight
+			q *= 10
+			a = q / 100; b = q / 10 % 10; c = q % 10; d = 0
 			many = 4
+		elif q < 100:
+			a = q / 10; b = unit
+			many = 2
 		else:
 			q /= 10
 			if q < 100:
@@ -944,6 +948,7 @@ func _draw_things(_dt: float) -> void:
 		for t in n.get_meta("words"):
 			t.position = Vector3(t.get_meta("x") + at.x, t.get_meta("y") + at.y - up, 0.3)
 			var seen_ := smoothstep(-36.0, -30.0, g.z) if t.font_size > 60 else smoothstep(-25.0, -21.0, g.z)      # only once it can be read
+			seen_ *= 1.0 - smoothstep(-13.0, -10.5, g.z)
 			t.modulate.a = seen_
 			t.outline_modulate.a = seen_
 		var left := sim.x < 0.0
@@ -951,9 +956,11 @@ func _draw_things(_dt: float) -> void:
 			var m: ShaderMaterial = n.get_meta("cloth")[s]
 			var mine := left == (s == 0)
 			if g.used:
-				var q: float = n.get_meta("gone", 0.0) + _dt * (3.4 if (g.get("took", 0) == s) else 2.6)
+				var q: float = n.get_meta("gone", 0.96) + _dt * (3.4 if (g.get("took", 0) == s) else 2.6)
 				if g.get("took", 0) == s: n.set_meta("gone", q)
 				m.set_shader_parameter("gone", minf(1.0, q))
+			elif g.z > -13.0:      # it burns away up there, before it could cover the health and the gold
+				m.set_shader_parameter("gone", smoothstep(-13.0, -8.6, g.z) * 0.96)
 			else: m.set_shader_parameter("dim", (1.12 if mine else 0.62) if g.z > -16.0 else 0.95)
 		if g.used and not n.has_meta("used"):
 			n.set_meta("used", true)
@@ -1078,7 +1085,7 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		rod.custom_aabb = m.custom_aabb
 		root.add_child(rod)
 		var big: bool = g.kind == "surge"
-		var t := _word(info.title, 210 if big and info.title.length() < 5 else ((58 if g.kind == "surge" else 92) if g.kind == "gem" or info.title.length() > 4 else 74), px, 4.4 if big or g.kind == "gem" else 2.75)
+		var t := _word(info.title, 210 if big and info.title.length() < 5 else ((80 if g.kind == "surge" else 92) if g.kind == "gem" or info.title.length() > 4 else 74), px, 4.4 if big or g.kind == "gem" else 2.75)
 		root.add_child(t)
 		words.append(t)
 		if g.kind == "rune":
