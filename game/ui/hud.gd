@@ -146,8 +146,8 @@ func _draw() -> void:
 		var r := Rect2(92, top + 26, w - 92 - 66, 22)
 		_text(Vector2(r.get_center().x, top + 18), sim.boss_def.name, 20, Color("#ffd9a8"), 1)
 		_bar(r, sim.mhp[sim.boss] / sim.mmax[sim.boss], Kit.RED)
-		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "This one can not be stopped: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
-		elif sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "Ring on the beat to stop it" if sim.bell > 0.85 else "Dodge!", 17, Color("#ffe27a"), 1, Kit.TEXT, 5)
+		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5 + 24, r.end.y + 26), "This one can not be stopped: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
+		elif sim.boss_wind > 0.0: _text(Vector2(w * 0.5 + 24, r.end.y + 26), "Ring on the beat to stop it" if sim.bell > 0.85 else "Dodge!", 17, Color("#ffe27a"), 1, Kit.TEXT, 5)
 	if sim.phase in ["walk", "rush"]: _road(Rect2(17, top + 122, 13, foot - 190.0 - top - 122.0))
 	if sim.cap_i >= 0 and sim.boss < 0:
 		var r := Rect2(w * 0.5 - 96, top + 74, 192, 16)

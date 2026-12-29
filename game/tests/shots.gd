@@ -41,8 +41,13 @@ func _go() -> void:
 	for m in marks:
 		while t < m:
 			if steps % 5 == 0: Bot.steer(g)
-			if g.phase in ["spare", "keep", "shop", "door"] : break
-			if g.hp < g.S.hp * 0.4: g.hp = g.S.hp
+			if g.phase in ["spare", "keep", "shop", "door"]:
+				if not a.has("run"): break
+				Bot.between(g)      # run=1: a whole run through every hall, marks are seconds of the run
+				main.view.draw(1.0 / 60.0, main.audio.beat)
+				g.events.clear()
+				continue
+			if not a.has("run") and g.hp < g.S.hp * 0.4: g.hp = g.S.hp
 			g.step(1.0 / 60.0)
 			if a.has("log") and g.events.any(func(e): return e[0] in ["gust", "relight"]): print("GUST ", g.t)
 			if g.phase == "dead": g.revive()

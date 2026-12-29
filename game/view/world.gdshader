@@ -71,7 +71,7 @@ void fragment() {
 		c *= mix(vec3(1.0), vec3(0.95), ground);
 		c *= mix(1.0, 0.62, ground * smoothstep(-5.5, 2.0, v_w.z));      // darker toward us, the fight is further up
 		l += hall_light.rgb * vec3(1.0, 0.85, 0.6) * v_wave * 1.2;
-		c *= honest(l, mix(0.42, 0.58, ground));
+		c *= honest(l, mix(0.42, 0.70, ground));
 		if (gloss > 0.0 && ground > 0.01) {
 			// the fire bowls and the glow at the far end, seen again in the floor
 			vec2 rip = vec2(sin(v_w.x * 3.1 + clock * 1.3 + sin((v_w.z - scroll) * 1.7)), sin((v_w.z - scroll) * 2.7 - clock * 1.1 + sin(v_w.x * 2.3 + clock * 0.7))) * 0.045 * wet;

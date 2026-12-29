@@ -643,7 +643,7 @@ func _draw_crowd(dt: float) -> void:
 	for i in sim.n:
 		var pz := sim.mz[i]
 		var px := sim.mx[i]
-		_shadow(dark, px, pz, sim.mr[i] * (2.7 if i != sim.boss else 5.0))
+		_shadow(dark, px, pz, sim.mr[i] * (2.7 if i != sim.boss else 7.5))
 		dark += 1
 		if i == sim.boss: continue
 		var leave := smoothstep(0.9, 1.9, pz) if kinds[sim.mk[i]][2] > 1.6 else 0.0      # what got past him sinks away, so nothing big covers the buttons
@@ -908,7 +908,7 @@ func _draw_hero(dt: float) -> void:
 	hero.body_mat.set_shader_parameter("hit", glow)
 	var size: float = 0.92 + (sim.S.body / 0.55 - 1.0) * 0.6
 	hero.gun_size = 1.42 * (0.93 + 0.07 * gun_size)
-	hero.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * size) * Basis.from_scale(BUILD.get(sim.keeper, Vector3.ONE)), Vector3(sim.x, 0, 0))
+	hero.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * size) * Basis.from_scale(BUILD.get(sim.keeper, Vector3.ONE)), Vector3(sim.x - 0.38 * (sim.x + Sim.HALF) / (2.0 * Sim.HALF), 0, 0))      # his gun is on the right, so it needs the room there
 	hero.firing = sim.fire_rate() if sim.phase in ["walk", "rush", "boss"] and sim.t > 0.5 else 0.0
 	if sim.phase == "dead": hero.fall()
 	elif sim.phase == "won": hero.cheer(true)
@@ -946,7 +946,7 @@ func _draw_boss(dt: float) -> void:
 			if q < 0.0: pass
 		else:      # he stomps with the music and leans at you
 			at.origin.z += 0.7 * pow(absf(sin(beat * PI * 0.25)), 3.0)
-			at.origin.y += 0.16 * absf(sin(beat * PI * 0.5))
+			at.origin.y -= 0.10 * (1.0 - absf(sin(beat * PI * 0.5)))
 			boss.pose("dance", beat * 0.25, at)
 	elif sim.phase in ["walk", "rush"]:
 		# three tolls before it gets up
@@ -965,14 +965,15 @@ func _draw_boss(dt: float) -> void:
 			boss.pose("dance", beat * 0.125, Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(0, 0, z)))
 	elif _boss_t >= 0.0:
 		_boss_t += dt
-		boss.pose("die", minf(1.0, _boss_t / 2.4), Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(_boss_x, -maxf(0.0, _boss_t - 2.4) * 5.0, -15.0)))
-		if int(_boss_t * 12.0) != int((_boss_t - dt) * 12.0) and _boss_t < 2.7:
+		var sink := clampf(_boss_t - 0.5, 0.0, 2.0)      # his legs give way, he drops to the floor and goes under in his own heap
+		boss.pose("die", minf(1.0, _boss_t / 1.6), Transform3D(Basis(Vector3.RIGHT, 0.10 * sink) * Basis.from_scale(Vector3(1.0 + 0.10 * sink, 1.0 - 0.16 * sink, 1.0 + 0.10 * sink) * BIG), Vector3(_boss_x + 0.06 * sin(clock * 60.0) * minf(1.0, sink), -0.35 * minf(1.0, _boss_t * 2.0) - sink * sink * 1.1 - maxf(0.0, _boss_t - 1.7) * 7.0, -15.0)))
+		if int(_boss_t * 12.0) != int((_boss_t - dt) * 12.0) and _boss_t < 2.0:
 			var p := Vector3(_boss_x + randf_range(-1.8, 1.8), randf_range(0.6, 5.0), -13.8)
 			burst(p, 2.6, randi() % 2)
 			for q in 5: bits.add(Vector3(clock, randf_range(0.16, 0.30), 3), Vector3(randf_range(-5.0, 5.0), randf_range(5.0, 10.0), randf_range(1.0, 9.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), p)      # it was full of gold
 			scatter(p, 5, 0.55, 1 + randi() % 2)
 			light_up(p, 3.0)
-		if _boss_t >= 2.4 and _boss_t - dt < 2.4:      # the last of him bursts: wax, gold and the whole crowd jumping
+		if _boss_t >= 1.7 and _boss_t - dt < 1.7:      # the last of him bursts: wax, gold and the whole crowd jumping
 			_show = 2.5
 			shake = 1.0
 			var p := Vector3(_boss_x, 2.0, -14.0)
@@ -983,7 +984,7 @@ func _draw_boss(dt: float) -> void:
 			light_up(p, 10.0)
 			heard.emit("boom", 1.0)
 			heard.emit("hey", 1.0)
-		if _boss_t > 3.4: boss.visible = false
+		if _boss_t > 2.6: boss.visible = false
 
 
 const BIG := 1.65         ## the boss fills the end of the hall

@@ -227,7 +227,7 @@ func _process(dt: float) -> void:
 			sim.step(STEP)
 			if state == "test": _test_step()
 	if state in ["play", "pause", "test"]:
-		audio.cue({"rush": "rush", "boss": "boss", "won": "boss"}.get(sim.phase, "hall"))
+		audio.cue({"rush": "rush", "boss": "boss", "won": "boss"}.get(sim.phase, "hall" if sim.hall_id == "crypt" else "hall_" + sim.hall_id))
 		if sim.phase == "walk" and sim.dist > 180.0: audio.soon("rush")
 		if sim.dist > Sim.STRETCH: audio.soon("boss")
 	audio.tick(dt, _loud(), state in ["pause", "menu"])

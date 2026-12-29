@@ -61,6 +61,7 @@ const hordeAudio = window.hordeAudio = (() => {
 		cue(c) {
 			if (c === cue || !music.cues[c]) return;
 			cue = c;
+			if (c.startsWith('hall')) home = c;
 			if (!ctx) return;
 			ready(c).then(() => {
 				if (cue !== c) return;
@@ -78,7 +79,7 @@ const hordeAudio = window.hordeAudio = (() => {
 				if (old) { for (const g of old.gains) g?.gain.setTargetAtTime(0, at, .05); for (const s of old.srcs) s.stop(at + .5) }
 				playing = mine;
 				// what is not playing and not next is let go, it can be unpacked again
-				setTimeout(() => { for (const k in music.cues) if (k !== cue && k !== 'hall') for (const n of files(k)) if (!files(cue).includes(n) && k !== soon) delete buf[n] }, 4000);
+				setTimeout(() => { const keep = [...files(cue), ...files(home), ...files(soon)]; for (const k in music.cues) for (const n of files(k)) if (!keep.includes(n)) delete buf[n] }, 4000);
 			});
 		},
 		forget() { cue = '' },
@@ -88,7 +89,7 @@ const hordeAudio = window.hordeAudio = (() => {
 		duck() { if (song) { const t = ctx.currentTime; song.gain.cancelScheduledValues(t); song.gain.setTargetAtTime(.62, t, .015); song.gain.setTargetAtTime(1, t + .5, .35) } },
 		at() { return start < 0 || ctx.currentTime < start ? -1 : ctx.currentTime - start - (ctx.outputLatency || ctx.baseLatency || 0) }
 	};
-	let soon = '';
+	let soon = '', home = '';
 	return api;
 })();
 // never draw more than about twice the points of the screen: a 3x phone would push twice as many dots for nothing you can see

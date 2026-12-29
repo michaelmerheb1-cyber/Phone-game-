@@ -26,8 +26,8 @@ static var BOSS := 100.0
 static var BOSS2 := 40.0
 static var FIRST := 16.0
 static var HURT := 1.0
-static var TOUGHEN := 0.011   ## how fast the crowd catches up with a gun that nothing can touch
-static var STEEP := 3.6       ## how much tougher the crowd is in every next hall
+static var TOUGHEN := 0.015   ## how fast the crowd catches up with a gun that nothing can touch
+static var STEEP := 4.0       ## how much tougher the crowd is in every next hall
 static var MEAN := 0.8        ## how much harder it hits in every next hall
 const GX := 9
 const GZ := 64
@@ -156,6 +156,7 @@ var boss_mad := false
 var boss_side := 0
 var boss_near := 0.0       ## seconds it stays close after it marched up
 var boss_worn := 0         ## how broken it looks, 0 to 3
+var fight := 0.0           ## seconds this boss has been standing
 var _boss_room := 0.0      ## how much more it can lose right now. Beyond that the wax holds
 var boss_guard := 0        ## swings that no bell can stop, after one was broken
 var tolls := 0             ## free bells still to ring, one each beat
@@ -210,9 +211,9 @@ func _resize_all() -> void:
 	_head.resize(GX * GZ); _nxt.resize(MAX_M * 12); _val.resize(MAX_M * 12)
 
 
+const MANY := ["die", "num", "arc", "spark", "strike", "block", "snort", "gold", "crack", "land", "moth", "mark", "double", "snuff"]
 func ev(k: String, a = 0.0, b = 0.0, c = 0.0, d = 0) -> void:
-	if events.size() < 260:
-		events.append([k, a, b, c, d])
+	if events.size() < 260 or not (k in MANY): events.append([k, a, b, c, d])      # only the small ones may be skipped in a crowd
 
 
 # ------------------------------------------------------------------ numbers
@@ -346,7 +347,7 @@ func start_hall(id: String) -> void:
 	surge_t = 0.0
 	streak = 0
 	stun = 0.0
-	dice += 1 + int(stat("dice"))
+	_die(1 + int(stat("dice")))
 	hp = minf(S.hp, hp + S.hp * 0.35)
 	_behind = []
 	_hard = 0
@@ -412,10 +413,33 @@ func _queue_wave() -> void:
 	var pick: Array = DB.waves.filter(func(w): return int(w.tier) == want)
 	var w: Dictionary = pick[rng.randi() % pick.size()]
 	var flip := rng.randf() < 0.5
-	for r in w.rows:
-		rows.append((r as String).reverse() if flip else r)
-	# open floor between two groups: a lot at the door, none at the end
-	for i in int(maxf(0.0, lerpf(8.0, -2.0, sqrt(c)) + rng.randf_range(-1.0, 1.5))): rows.append(".........")
+	var tight := _laid > RUSH[0] - 4.0 and _laid < RUSH[1] - 10.0 or _laid > STRETCH
+	# every group has a shape: columns, one side, a wedge, two wings, a checkered block. What fills it up later keeps to it
+	var kind: String = ["columns", "columns", "side", "wedge", "wings", "checks", "middle"][rng.randi() % 7]
+	var on := []
+	if kind == "columns":
+		var lanes := [0, 1, 2, 3, 4, 5, 6, 7, 8]
+		for q in 3 + int(c > 0.5): on.append(lanes.pop_at(rng.randi() % lanes.size()))
+	elif kind == "side": on = [0, 1, 2, 3] if flip else [5, 6, 7, 8]
+	elif kind == "wings": on = [0, 1, 7, 8]
+	elif kind == "middle": on = [3, 4, 5]
+	var tall: int = w.rows.size()
+	if tall < 5 and c > 0.3:      # a longer group, so its shape can be read
+		tall += 1 + rng.randi() % 3
+	for q in tall:
+		var r: String = w.rows[q] if q < w.rows.size() else "........."
+		if flip: r = r.reverse()
+		var out := ""
+		for i in 9:
+			var ch := r[i]
+			if ch == ".":
+				var mine: bool = i in on if not on.is_empty() else (absi(i - 4) <= q if kind == "wedge" else (i + q) % 2 == 0)
+				ch = "+" if mine else ","
+				if mine and q == 0 and hall_no > 1 and c > 0.3 and rng.randf() < 0.10 + 0.04 * hall_no: ch = "d" if rng.randf() < 0.6 else "p"      # someone bigger leads this column
+			out += ch
+		rows.append(out)
+	# open floor between two groups: a lot at the door, a breath at the end
+	for i in int(maxf(1.0 if tight else 2.0, lerpf(8.0, 1.0, sqrt(c)) + rng.randf_range(-1.0, 1.0))): rows.append("_________")
 
 
 const LETTER := {"c": "cinderling", "g": "gilt", "l": "lead", "p": "censer", "r": "ramhorn", "b": "powderback", "d": "doorman", "z": "raiser"}
@@ -459,8 +483,9 @@ func _spawn_row(z: float) -> void:
 	for i in 9:
 		var ch := r[i]
 		# empty places fill up as the hall goes on
-		if ch == "." and rng.randf() < extra: ch = "c"
-		if ch == ".": continue
+		if ch == "+" and rng.randf() < extra * 2.1: ch = "c"
+		elif ch in ",." and rng.randf() < extra * 0.22: ch = "c"
+		if ch in ".,+_": continue
 		if ch in "cghlpdz" and _wide[i + 1] >= _row_no: continue
 		var id: String = LETTER.get(ch, "")
 		if ch == "s":
@@ -675,7 +700,15 @@ func _take(g: Dictionary) -> void:
 
 # ------------------------------------------------------------------ hurting
 
+## Six rerolls are all he can carry, the rest turns into gold.
+func _die(k: int) -> void:
+	for q in k:
+		if dice < 6: dice += 1
+		else: gold += 40.0 * hall_no * S.goldx
+
+
 func _splash(d: float) -> float:
+	d *= 1.0 + 0.10 * maxf(0.0, fight - 28.0)      # the longer it stands, the more it cracks: no fight drags on
 	if d > _boss_room: d = _boss_room + (d - _boss_room) * 0.004
 	_boss_room = maxf(0.0, _boss_room - d)
 	return d
@@ -741,7 +774,7 @@ func _killed(i: int, kind: int) -> void:
 	if mid[i] == cap:
 		cap = 0
 		cap_i = -1
-		dice += 1
+		_die(1)
 		seals += 1
 		seals_ever += 1
 		zones.clear()
@@ -772,7 +805,7 @@ func _killed(i: int, kind: int) -> void:
 		"charge":
 			if stat("safe") > 0.0: safe = maxf(safe, 1.0)
 	match d.get("boon", ""):
-		"die": dice += 1; ev("boon", px, pz, 0.0, "+1 die")
+		"die": _die(1); ev("boon", px, pz, 0.0, "+1 die")
 		"bell": bell = 1.0; ev("boon", px, pz, 0.0, "Bell full")
 		"fire": fire_t = 6.0; ev("boon", px, pz, 0.0, "Fire shots")
 		"speed": speed_t = 6.0; ev("boon", px, pz, 0.0, "Quick feet")
@@ -1087,6 +1120,7 @@ func _start_boss() -> void:
 	boss_near = 0.0
 	boss_worn = 0
 	_boss_room = mmax[i] / 12.0
+	fight = 0.0
 	boss_crowd = 1.5
 	mate_t = 4.0
 	ev("boss")
@@ -1181,6 +1215,7 @@ func _boss_think(dt: float) -> void:
 	var angry := mhp[boss] < mmax[boss] * 0.5
 	boss_near = maxf(0.0, boss_near - dt)
 	mz[boss] = move_toward(mz[boss], -15.0 if boss_near <= 0.0 else -9.2, dt * (9.0 if mz[boss] < -15.1 else 4.6))
+	fight += dt
 	_boss_room = minf(mmax[boss] / 12.0, _boss_room + mmax[boss] / (24.0 + 2.0 * mini(hall_no, 6)) * dt)
 	if t > length + 75.0: mhp[boss] = maxf(1.0, mhp[boss] - mmax[boss] * 0.012 * dt)      # its candles burn down: no fight lasts forever
 	var third := 3 - int(clampf(mhp[boss] / mmax[boss] * 4.0, 0.0, 3.99))
@@ -1431,8 +1466,8 @@ func step(dt: float) -> void:
 	t += dt
 	if phase != "boss":
 		dist += WALK * dt
-		if hp < S.hp * 0.45: grit = maxf(1.0, grit * exp(-dt * 0.07))
-		elif clean > 3.0 and hp > S.hp * 0.7: grit *= exp(dt * TOUGHEN * (hall_no - 0.8))
+		if hp < S.hp * 0.5: grit = maxf(0.6, grit * exp(-dt * 0.15))
+		elif clean > 1.5 and hp > S.hp * 0.75: grit *= exp(dt * TOUGHEN * (hall_no - 0.8))
 	while not plan.is_empty() and t >= plan[0][0]:
 		var next: Array = plan.pop_front()
 		var what: String = next[1]

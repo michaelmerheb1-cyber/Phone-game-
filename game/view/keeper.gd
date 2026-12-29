@@ -75,7 +75,7 @@ static func paint(s: Node3D, id: String, dir: String) -> ShaderMaterial:
 	return m
 
 
-const TINT := {"gun_fan": Color(0.10, 0.42, 0.40, 0.55), "gun_rapid": Color(0.75, 0.16, 0.10, 0.5), "gun_heavy": Color(0.16, 0.18, 0.30, 0.6), "gun_lens": Color(0.30, 0.55, 0.95, 0.5)}
+const TINT := {"gun_fan": Color(0.10, 0.42, 0.40, 0.2), "gun_rapid": Color(0.75, 0.16, 0.10, 0.22), "gun_heavy": Color(0.16, 0.18, 0.30, 0.28), "gun_lens": Color(0.30, 0.55, 0.95, 0.2)}
 
 
 func arm(gun_name: String, dir := "res://models/") -> void:
