@@ -76,9 +76,10 @@ func pivot(id: String) -> Vector3:
 	return Vector3(p[0], p[1], p[2])
 
 
-## The files are gzipped, so the game downloads faster.
+## The files are packed so the game downloads faster: gzip as they arrive, brotli once tools/squeeze.py has been over them.
 static func unpack(path: String) -> PackedByteArray:
-	return FileAccess.get_file_as_bytes(path).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+	var b := FileAccess.get_file_as_bytes(path)
+	return b.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP if b[0] == 0x1f and b[1] == 0x8b else FileAccess.COMPRESSION_BROTLI)
 
 
 ## One hall piece: see tools/sculpt/hall.py

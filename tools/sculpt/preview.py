@@ -7,7 +7,7 @@ R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../game")
 
 def far_tex(name): return np.asarray(Image.open(f"{R}/textures/{name}_far.png").convert("RGBA")).astype(np.float32) / 255
 def load(name):
-    b = __import__("gzip").open(f"{R}/models/{name}.bin").read(); n = struct.unpack("<I", b[:4])[0]; h = json.loads(b[4:4 + n]); d = b[4 + n:]
+    b = open(f"{R}/models/{name}.bin", "rb").read(); b = __import__("gzip").decompress(b) if b[:2] == b"\x1f\x8b" else __import__("brotli").decompress(b); n = struct.unpack("<I", b[:4])[0]; h = json.loads(b[4:4 + n]); d = b[4 + n:]
     m = {k: (np.frombuffer(d, "<f4", v[1] * 10, v[0]).reshape(-1, 10), np.frombuffer(d, "<i4", v[3], v[2]).reshape(-1, 3)) for k, v in h["meshes"].items()}
     a = np.frombuffer(d, "<f4", h["frames"] * len(h["bones"]) * 12, h["anim"]).reshape(h["frames"], len(h["bones"]), 3, 4)
     return h, m, a, np.asarray(Image.open(f"{R}/textures/{name}.png").convert("RGBA")).astype(np.float32) / 255

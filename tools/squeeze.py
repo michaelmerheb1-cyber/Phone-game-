@@ -1,6 +1,7 @@
 """Makes the finished models smaller to download: rounds their numbers to what an eye can see, so they pack far better.
 python3 tools/squeeze.py game/models/*.bin     (safe to run twice)"""
 import gzip, json, struct, sys
+import brotli
 import numpy as np
 
 
@@ -9,7 +10,7 @@ def grid(a, step): return (np.round(a / step) * step).astype("<f4")
 
 for path in sys.argv[1:]:
     packed = open(path, "rb").read()
-    raw = bytearray(gzip.decompress(packed))
+    raw = bytearray(gzip.decompress(packed) if packed[:2] == b"\x1f\x8b" else brotli.decompress(packed))
     n = struct.unpack_from("<I", raw, 0)[0]
     head = json.loads(raw[4:4 + n])
     at = 4 + n
@@ -28,7 +29,7 @@ for path in sys.argv[1:]:
         a = at + int(head["anim"]); e = a + int(head["frames"]) * len(head["bones"]) * 48
         m = np.frombuffer(bytes(raw[a:e]), "<f4").copy()
         raw[a:e] = grid(m, 1 / 2048).tobytes()
-    out = gzip.compress(bytes(raw), 9, mtime=0)
+    out = brotli.compress(bytes(raw), quality=11, lgwin=24)
     if len(out) < len(packed):
         open(path, "wb").write(out)
         print(path.split("/")[-1], len(packed) // 1024, "->", len(out) // 1024, "KB")
