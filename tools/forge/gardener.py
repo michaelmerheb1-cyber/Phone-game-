@@ -169,7 +169,7 @@ def skirtp(t):
     return (c, *r)
 def POT(t):
     c, *r = stone(t, [(82, 28, 10), (156, 66, 28), (204, 98, 46), (238, 138, 76)], (255, 178, 112), (60, 18, 8), plate=60, crack=.55, chip=44); e = crackd(t.p); c = mix(c, np.array([250., 160, 100]), smooth(4.2, 2.2, e) * smooth(.8, 1.8, e) * .35); c = mix(c, np.array([255., 184, 120]) * (.72 + .36 * sun(t.n))[:, None], EDGE(t, .6, 1) * .7 * smooth(3, 8, np.abs(e))); return (mix(c, np.array([30., 9, 5]), smooth(1.6, -.6, e)), *r)
-def MOSS(t):
+def MOSS0(t):
     """Soft round tufts: sun on every lobe, deep green where they meet."""
     b = np.clip(rel(t.broad, 92), -1, 1); f = np.clip(rel(t.fine, 93), -1, 1); big = noise(t.p, 70, t.seed + 1, 2); fz = noise(t.p, 4.5, t.seed + 2, 1); ao = smooth(.15, .95, t.ao); v = .10 + .56 * sun(t.n) ** 1.1 + .22 * b + .10 * f + .14 * (big - .5) + .08 * (fz - .5); v = v * (.22 + .78 * ao) * 1.06
     c = ramp(v, (0, (36, 34, 2)), (.24, (84, 80, 4)), (.48, (144, 134, 8)), (.72, (190, 176, 20)), (.98, (230, 214, 76))).astype(float); c = mix(c, np.array([34., 34, 3]), smooth(.05, .8, -b) * .7); return c, None, .06 + 0 * v, 0 * v, 0 * v
@@ -184,6 +184,7 @@ def CLO(t): c, *r = heavy(t, [(80, 42, 16), (160, 104, 50), (208, 150, 84), (242
 DRK = lambda t: (np.array([20., 11, 9]) * (.5 + .9 * sun(t.n))[:, None], None, 0 * t.ao, 0 * t.ao, 0 * t.ao)
 def FACE(t): c = np.array([22., 11, 7]) * (.4 + .9 * sun(t.n))[:, None]; d = np.min([np.linalg.norm(t.p - e, axis=1) for e in EY], 0); return c + np.array([150., 70, 10]) * (np.exp(-(d / 17) ** 2) * .55)[:, None], None, 0 * d, 0 * d, 0 * d
 def EYE(t): d = np.min([np.linalg.norm((t.p - e) * [1, .3, 1], axis=1) for e in EY], 0) / 10.5; return ramp(d, (0, (255, 236, 130)), (.55, (255, 204, 60)), (1.05, (250, 150, 16))).astype(float), None, 0 * d, 1 + 0 * d, 0 * d
+def MOSS(t): c, *r = MOSS0(t); return (c * np.array([.74, 1.02, .9]), *r)
 PAINT = {"torso": LEAT, "skirt": skirtp, "under": DRK, "belt": STR, "loops": STR, "buckle": GOLD, "sflap": LEAT, "bflap": LEAT, "lapel": LEAT, "edge": LEAT, "btns": GOLD, "pockets": LEAT, "pot": POT, "potin": DRK, "face": FACE, "eyes": EYE, "scarf": CLO, "scarfb": CLO, "moss": MOSS, "mossk": MOSS, "mossh": MOSS,
          **{k + "_" + s: v for s in "lr" for k, v in (("sleeve", LEAT), ("cuff", STR), ("plug", DRK), ("mossa", MOSS), ("shank", lambda t: tuple(x * .5 if i == 0 else x for i, x in enumerate(STL(t)))), ("ba", BLD), ("bb", BLD), ("bolt", BOLT), ("boot", BOOT), ("sole", BOOT), ("trs", STR))}}
 mr = lambda p: (-p[0], p[1], p[2]); AP, FP = (128, 6, 492), (180, 4, 392)

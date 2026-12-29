@@ -6,7 +6,7 @@ from sdf import Clay, clay, lighten
 from bake import Part
 from paint import smooth, mix, ramp, noise, line_dist
 from crowdkit import *
-SCALE = 3.2 / 982; FAR = 1500; TEX = 2048; GLOSS = 1024; F = -math.pi / 2; D2R = math.pi / 180
+SCALE = 7.6 / 982; FAR = 1500; TEX = 2048; GLOSS = 1024; F = -math.pi / 2; D2R = math.pi / 180
 # ---- the can
 CZ = [(0, 981), (17, 978), (21, 970), (18, 961), (12, 957), (12, 947), (22, 943), (46, 938), (62, 930)]
 lid = turned(CZ, [0, 7, 6, 5, 3, 3, 4, 8, 0], seg=14, arc=0); rimT = turned([(58, 912), (67, 913), (71, 922), (67, 932), (58, 933)], [0, 4, 6, 4, 0], seg=20, arc=0)
@@ -161,7 +161,7 @@ def BOOT(t):      # a polished toe
 def rootp(t):
     big = noise(t.p, 70, t.seed, 2); s = noise(t.p * [1, 1, .15], 6.5, t.seed + 3, 3); o = unit(t.p * [1, 1, 0]); lit_ = unit(o + np.array([-.28, 0, .42])); f = np.clip((t.n * lit_).sum(1), -1, 1); v = .10 + .74 * smooth(-.15, 1.0, f) ** 1.25 + .14 * (big - .5) + .42 * (s - .5) * smooth(-.1, .6, f); v = v * (.34 + .66 * smooth(.08, .80, t.ao)) * (.62 + .38 * smooth(.10, .60, t.near))
     c = ramp(v, (0, (38, 14, 4)), (.26, (110, 54, 16)), (.52, (172, 92, 30)), (.80, (224, 136, 56)), (1, (250, 178, 92))).astype(float); g = smooth(.77, .84, noise(t.p, 34, t.seed + 8, 2)) * .4; c = mix(c, np.array([150., 136, 24]) * (.4 + .8 * v)[:, None], g); return c, None, .16 + 0 * v, 0 * v, 0 * v
-def mossp(t):
+def mossp0(t):
     n = t.n; v = .10 + .62 * sun(n) ** 1.1 + .20 * np.clip(rel(t.broad), -1, 1) + .10 * (noise(t.p, 30, t.seed, 2) - .5); v = v * (.30 + .70 * smooth(.12, .95, t.ao)); c = ramp(v, (0, (46, 44, 2)), (.32, (112, 102, 5)), (.60, (176, 160, 12)), (.95, (236, 214, 58))).astype(float); c = mix(c, np.array([52., 50, 2]), smooth(.5, .15, t.near) * .6); return c, None, .12 + 0 * v, 0 * v, 0 * v
 CLOTH0 = lambda t: heavy(t, [(74, 38, 18), (148, 88, 50), (204, 134, 82), (246, 182, 122)], (255, 198, 140), (38, 17, 8), fuzz=.14)
 def CLOTH(t):      # every fold gets a light back and a dark throat
@@ -172,6 +172,7 @@ def coatl(t):
 def lidp(t):
     c, h, gl, e, m = CU(t); g = green(t)[0]; r_ = np.hypot(t.p[:, 0], t.p[:, 1]); return mix(c, g, smooth(24, 28, r_)), h, gl, e, m
 def handlep(t): c, *r = green(t); q = t.p - np.array([0, 60, 880.]); k = np.maximum(smooth(.25, .6, rel(t.fine, 95)), smooth(.58, .66, noise(t.p, 22, 3, 2))); return (mix(c, CU(t)[0], k * .85), *r)
+def mossp(t): c, *r = mossp0(t); return (c * np.array([.74, 1.02, .9]), *r)
 PAINT = {"lid": lidp, "rimT": CU, "rimB": CU, "can": canp, "spout": green, "collar": green, "rose": rosep, "handle": handlep, "neck": DK, "under": DK, "scarf": CLOTH, "coatU": COAT, "coatL": coatl, "flap": veined(COAT, (170, 100, 60), .5), "btn": GD, "bk": GD, "belt": veined(lambda t: heavy(t, [(34, 16, 9), (72, 38, 22), (106, 62, 38), (150, 92, 58)], (190, 120, 74), (12, 6, 4)), (180, 110, 66), .4), "mossC": mossp, "mossB": mossp}
 for q in GR: PAINT["roots_" + q] = rootp; PAINT["mossr_" + q] = mossp
 for s in "lr": PAINT.update({"arm_" + s: veined(COAT, (150, 88, 54), .35), "cuff_" + s: CUFF, "cbtn_" + s: GD, "hand_" + s: GLOVE, "shr_" + s: rootp, "armr_" + s: rootp, "mossS_" + s: mossp, "leg_" + s: COAT, "lcuff_" + s: CUFF, "boot_" + s: BOOT, "sole_" + s: BOOT})

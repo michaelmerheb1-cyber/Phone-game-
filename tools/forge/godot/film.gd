@@ -37,6 +37,9 @@ func _go() -> void:
 	for e in a.get("evolved", "").split(",", false): g.evolved[e] = true
 	g.calc()
 	main.view.look_at_build()
+	if a.has("jump"):      # straight to the end of the hall, nobody on the floor
+		g.t = g.length - float(a.jump)
+		g.dist = g.t * Sim.WALK
 	# from=seconds, take=seconds of film at fps
 	var t := 0.0
 	var from := float(a.get("from", "8"))
@@ -45,11 +48,11 @@ func _go() -> void:
 	var n := 0
 	var sweep := a.has("sweep")
 	while t < to:
-		if steps % 5 == 0: Bot.steer(g)
+		if steps % 5 == 0 and not a.has("still"): Bot.steer(g)
 		if sweep and t > from - 0.2: g.tx = 2.6 * signf(sin((t - from) * PI / 0.9 + 0.001))
 		if a.has("dieat") and t > float(a.dieat) and g.phase != "dead": g.hp = 0.0; g.phase = "dead"; main.view._ring_t = 0.0
 		if g.phase in ["spare", "keep", "shop", "door"]: break
-		if g.hp < g.S.hp * 0.4: g.hp = g.S.hp
+		if g.hp < g.S.hp * 0.4 or a.has("jump"): g.hp = g.S.hp
 		if g.phase != "dead": g.step(1.0 / 60.0)
 		steps += 1
 		t += 1.0 / 60.0
