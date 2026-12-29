@@ -562,6 +562,10 @@ func enter_hall() -> void:
 	pickup_nodes.clear()
 	boss.visible = false
 	_boss_t = -1.0
+	_boss_sum = 0.0
+	_boss_num = -1.0
+	_stack.clear()
+	pops.clear()
 	_dead.clear()
 	_stood.clear()
 	_k0 = -99
@@ -633,6 +637,12 @@ func draw(dt: float, beats: float) -> void:
 	g.global_shader_parameter_set("party", party)
 	g.global_shader_parameter_set("bend", bend)
 	_events()
+	# Flush a final isolated hit even if no new shots arrive this frame.
+	if sim.boss >= 0 and _boss_sum > 0.0 and clock - _boss_num >= 0.32:
+		_boss_num = clock
+		_boss_side = -_boss_side
+		_num(sim.mx[sim.boss] + _boss_side * 2.0, 3.8, sim.mz[sim.boss] + 1.6, _boss_sum, 1, 0.62)
+		_boss_sum = 0.0
 	_draw_hall(dt)
 	_draw_crowd(dt)
 	_draw_shots()
@@ -1154,10 +1164,17 @@ func _heads() -> void:
 		else:
 			var l := clampi(roundi(sim.mx[i] / Sim.COL) + 4, 0, 8)
 			if first[l] < 0 or sim.mz[i] > sim.mz[first[l]]: first[l] = i
-	pick.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
-	if sim.n < 16:      # few enough to choose from: every one of them shows what it still has
+	if sim.boss >= 0:
+		# Keep the boss silhouette clear. Only label the nearest threats
+		# in front of it, even as reinforcements cross the crowd threshold.
+		for i in first:
+			if i >= 0: pick.append(i)
+		pick = pick.filter(func(i): return sim.mz[i] > -12.0 or sim.mk[i] == DB.kind["thin"])
+		pick.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
+	elif sim.n < 16:      # few enough to choose from: every one of them shows what it still has
 		pick = range(sim.n).filter(func(q): return q != sim.boss and q != sim.cap_i and sim.ms[q] != Sim.S_SHIELD and sim.mz[q] < -0.8 and sim.mz[q] > -40.0 and sim.mhp[q] > 0.0 and sim.mage[q] >= 0.6)
 	else:
+		pick.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
 		pick = pick.slice(0, 5)
 		var near_ := []
 		for i in first:
@@ -1175,7 +1192,7 @@ func _heads() -> void:
 	for i in pick:
 		if not clear.any(func(j): return absf(sim.mx[i] - sim.mx[j]) < 0.7 + 0.02 * absf(sim.mz[i]) and absf(sim.mz[i] - sim.mz[j]) < 0.9 + 0.05 * absf(sim.mz[i])): clear.append(i)
 	pick = clear
-	var m := mini(TAGS, pick.size())
+	var m := mini(3 if sim.boss >= 0 else TAGS, pick.size())
 	for q in m:
 		var i: int = pick[q]
 		var o := q * 16
@@ -1901,16 +1918,12 @@ func _events() -> void:
 					light_up(at, 1.6)
 					heard.emit("die_big", 1.0)
 			"num":
-				# the boss: what lands within a fifth of a second is one gold number that jumps off its chest
-				if sim.boss >= 0 and absf(e[1] - sim.mx[sim.boss]) < 0.01 and absf(e[2] - sim.mz[sim.boss]) < 0.01:
+				# the boss: what lands within a third of a second is one gold number that jumps off its chest
+				if sim.boss >= 0 and e[5] == sim.mid[sim.boss]:
 					_boss_sum += e[3]
-					if clock - _boss_num > 0.2:
-						_boss_num = clock
-						_boss_side = -_boss_side
-						_num(e[1] + _boss_side * randf_range(0.5, 1.3), randf_range(2.6, 3.4), e[2] + 1.6, _boss_sum, 1, 0.62)
-						_boss_sum = 0.0
-				# every hit jumps off as a small number, what stands out gets a big one
-				elif e[4] != Sim.HIT_BELL and clock - _tick_t > (0.14 if sim.n > 55 else 0.065) and e[2] > -19.0 and e[2] < -2.5 and e[3] <= sim.crowd_hp() * 2.6 and not _on_words(1.6, e[2]):
+				elif sim.boss >= 0 and e[2] < -12.0:
+					continue  # keep incidental hits off the boss
+				elif e[4] != Sim.HIT_BELL and clock - _tick_t > (0.30 if sim.boss >= 0 else (0.14 if sim.n > 55 else 0.065)) and e[2] > -19.0 and e[2] < -2.5 and e[3] <= sim.crowd_hp() * 2.6 and not _on_words(1.6, e[2]):
 					_tick_t = clock
 					# hits on the same one stack upward like a tally
 					var col_ := int(roundf(e[1] / 0.7))

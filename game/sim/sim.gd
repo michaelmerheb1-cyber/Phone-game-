@@ -2172,7 +2172,7 @@ func _monsters(dt: float) -> void:
 
 
 func _pop(i: int) -> void:
-	if mpop[i] >= 1.0: ev("num", mx[i], mz[i], mpop[i], mpopk[i])
+	if mpop[i] >= 1.0: ev("num", mx[i], mz[i], mpop[i], mpopk[i], mid[i])
 	mpop[i] = 0.0
 	mpopt[i] = 0.0
 

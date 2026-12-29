@@ -121,6 +121,12 @@ func _init() -> void:
 		s.start_hall(h)
 		s.plan.clear()
 		s._start_boss()
+		s.mpop[s.boss] = 25.0
+		s._pop(s.boss)
+		var pop: Array = s.events.back()
+		s.mx[s.boss] += 0.1
+		assert(pop[0] == "num" and pop[5] == s.mid[s.boss] and pop[1] != s.mx[s.boss])
+		s.mx[s.boss] -= 0.1
 		var life := s.mmax[s.boss]
 		s.surge_t = 0.001
 		s._timers(1.0 / 60)
