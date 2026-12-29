@@ -86,10 +86,20 @@ void fragment() {
 	o += v_hit * (1.0 - hero) * (o * 0.35 + pow(1.0 - max(0.0, dot(n, -dir)), 1.6) * vec3(1.0, 0.72, 0.42) * 0.9);
 	o = mix(o, mix(vec3(1.0, 0.80, 0.50), vec3(1.0, 0.25, 0.12), hero), v_hit * mix(0.07, 0.40, hero));
 	if (worn > 0.01) {
-		vec2 q = v_w.xy * 1.7 + vec2(UV.x * 9.0, UV.y * 7.0);
-		q += 0.55 * sin(q.yx * 2.3 + vec2(0.0, 1.7));
-		float line = min(abs(sin(q.x * 1.9 + sin(q.y * 1.3))), abs(sin(q.y * 1.6 + 1.1 * sin(q.x * 1.7))));
-		float crack = smoothstep(0.05 + 0.17 * worn, 0.0, line) * worn;
+		// thick jagged cracks between plates of wax
+		vec2 q = v_w.xy * 0.95 + vec2(UV.x * 3.0, UV.y * 2.0);
+		vec2 g0 = floor(q);
+		float d1 = 9.0, d2 = 9.0;
+		for (int j = 0; j < 9; j++) {
+			vec2 g = g0 + vec2(float(j % 3) - 1.0, float(j / 3) - 1.0);
+			vec2 h = fract(sin(vec2(dot(g, vec2(127.1, 311.7)), dot(g, vec2(269.5, 183.3)))) * 43758.5453);
+			vec2 e = abs(q - g - h);
+			float d = e.x + e.y;
+			if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+		}
+		float line = d2 - d1;
+		o *= 1.0 - 0.75 * smoothstep(0.10 + 0.30 * worn, 0.0, line) * worn;      // burnt lips
+		float crack = smoothstep(0.03 + 0.17 * worn, 0.01, line) * smoothstep(0.0, 0.3, worn);
 		o = mix(o, vec3(1.0, 0.50, 0.10) * (1.1 + 0.4 * beat_pulse()), crack);
 	}
 	float f = haze_amount(dist) * thin;

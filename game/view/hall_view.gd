@@ -212,7 +212,8 @@ func _ready() -> void:
 	_make_shots()
 	hero = Actor.new()
 	hero.setup("bellkeeper", 1.10)
-	hero.mat.set_shader_parameter("calm", 0.42)
+	hero.mat.set_shader_parameter("calm", 0.62)
+	hero.mat.set_shader_parameter("edge", 0.75)      # moonlight round him, so he never melts into the orange
 	hero.mat.set_shader_parameter("hero", 1.0)
 	gear = Gear.new()
 	add_child(gear)
@@ -553,7 +554,7 @@ func light_up(at: Vector3, power: float) -> void:
 ## Lays the pieces that can be seen. How far the lamps burn follows the light you made.
 func _draw_hall(dt: float) -> void:
 	var before := lamps_on
-	var want := sim.light * 9.6 + 0.4
+	var want := sim.light * 9.6 + 0.4 if sim.gust_t <= 0.0 else -2.0      # blown out means every flame, the near ones too
 	lamps_on = move_toward(lamps_on, want, dt * (5.0 if want > lamps_on else (3.0 if sim.gust_t <= 0.0 else 26.0)))
 	if floorf(lamps_on) > floorf(before) and dt > 0.0: heard.emit("lamp", floorf(lamps_on))
 	var k0 := int(floorf(sim.dist / Sim.PIECE)) - 1
@@ -647,6 +648,8 @@ func _draw_crowd(dt: float) -> void:
 	var move: String = DANCES[posmod(bar, 8)]
 	if sim.flare_on > 0.0: move = "star" if posmod(bar, 2) == 0 else "sway"
 	var other: String = DANCES[posmod(bar + 1, 8)] if sim.flare_on <= 0.0 else ("sway" if move == "star" else "star")
+	# every fourth bar the whole hall does one big move together, arms up
+	var all_ := posmod(int(floorf(beat)), 16) < 4 and dn > 0.3
 	var hopping := pow(absf(sin(beat * PI)), 0.8) * (0.35 + 0.65 * dn)
 	for i in sim.n:
 		var pz := sim.mz[i]
@@ -667,7 +670,7 @@ func _draw_crowd(dt: float) -> void:
 		var big := false
 		if sim.mage[i] < 0.6:
 			id = "rise"; q = sim.mage[i] / 0.6; one = true
-		elif c == crowds.cinderling and (sim.mstun[i] > 0.0 or (_show > 0.0 and pz > -15.0)):      # a bell on the beat: they can not help it, they all dance as one
+		elif c == crowds.cinderling and (sim.mstun[i] > 0.0 or all_ or (_show > 0.0 and pz > -15.0)):      # a bell on the beat: they can not help it, they all dance as one
 			id = "star"; big = true
 		elif sim.mstun[i] > 0.0: id = "stun"
 		elif st == Sim.S_CHARGE and sim.mt[i] > 0.0:
@@ -705,7 +708,7 @@ func _draw_crowd(dt: float) -> void:
 			_hbuf[h + 5] = 1.0; _hbuf[h + 10] = 1.0
 			_hbuf[h + 12] = clampf(sim.mshield[i] / 60.0, 0.05, 1.0) if st == Sim.S_SHIELD else clampf(sim.mhp[i] / sim.mmax[i], 0.0, 1.0)
 			_hbuf[h + 13] = 1.0 if st == Sim.S_SHIELD else 0.0
-	_fans(move, dn)
+	_fans("star" if all_ or _show > 0.0 else move, dn)
 	# the ones that are still falling over
 	var i := _dead.size() - 1
 	while i >= 0:
@@ -740,8 +743,8 @@ func _fans(move: String, _dn: float) -> void:
 			for g in [-1.0, 1.0]:
 				var open: bool = p in ["bridge", "fork"] or (p == "gallery" and g > 0.0) or (p == "gallery2" and g < 0.0)
 				for q in (3 if open else 7):
-					if open: l.append([g * 4.34, 0.42, -2.3 - q * 1.0 - rng.randf() * 0.3, 0.72])
-					else: l.append([g * (4.72 + 0.62 * (q % 2)), 0.34, (-2.2 - q * 0.55) if q < 4 else (-5.9 - (q - 4) * 0.6), rng.randf_range(0.8, 0.95)])
+					if open: l.append([g * 4.34, 0.42, -2.3 - q * 1.2 - rng.randf() * 0.3, 1.0])
+					else: l.append([g * (4.5 + 0.8 * (q % 2)), 0.34, (-2.0 - q * 0.75) if q < 4 else (-5.9 - (q - 4) * 0.8), rng.randf_range(1.2, 1.35)])
 			_fan_at[p] = l
 	var c: Crowd = crowds.cinderling
 	var cl: Array = c.model.clip["star" if party > 0.5 else ("sway" if move == "walk" else move)]
@@ -756,7 +759,7 @@ func _fans(move: String, _dn: float) -> void:
 		for e in _fan_at[sim.course[k]]:
 			var z: float = z0 + e[2]
 			if z > 2.0: continue
-			c.add(e[0], e[1] + 0.10 * beat_hop(), z, e[3], -signf(e[0]) * 0.75, cl[0] + a, cl[0] + b, f - a, 0.0, Color(0.42, 0.30, 0.42, 0.55))
+			c.add(e[0], e[1] + 0.24 * beat_hop(), z, e[3], -signf(e[0]) * 0.55, cl[0] + a, cl[0] + b, f - a, 0.0, Color(0.52, 0.36, 0.46, 0.30))
 
 
 	# round the boss they stand in a half ring and cheer for whoever is winning
@@ -833,7 +836,7 @@ func _draw_shots() -> void:
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
 		_sbuf[b + 3] = sim.sx[i] + off * exp((sim.sz[i] + 0.9) * 0.42)      # they leave the barrel, then swing into line
 		_sbuf[b + 5] = 1.0
-		_sbuf[b + 7] = 1.25 - 0.45 * smoothstep(0.0, -14.0, sim.sz[i])
+		_sbuf[b + 7] = 1.25 - 0.45 * smoothstep(0.0, -14.0, sim.sz[i]) + (2.3 * smoothstep(-3.0, -13.0, sim.sz[i]) if sim.boss >= 0 and absf(sim.sx[i] - sim.mx[sim.boss]) < 2.2 else 0.0)      # at the boss he aims for the chest
 		_sbuf[b + 10] = 1.0
 		_sbuf[b + 11] = sim.sz[i]
 		_sbuf[b + 12] = 1.0 if sim.sk[i] == Sim.HIT_GIANT else 0.0
@@ -870,9 +873,10 @@ func look_at_build() -> void:
 func set_gun(k: String) -> void:
 	gun_kind = k
 	gun.setup("gun_" + k, 1.3)
-	gun.mat.set_shader_parameter("calm", 0.25)
+	gun.mat.set_shader_parameter("calm", 0.6)
+	gun.mat.set_shader_parameter("edge", 0.6)
 	gun.mat.set_shader_parameter("hero", 1.0)
-	gun.mat.set_shader_parameter("deep", 0.65)
+	gun.mat.set_shader_parameter("deep", 0.9)
 
 
 const BUILD := {"glazier": Vector3(0.84, 1.10, 0.86), "sexton": Vector3(1.13, 0.93, 1.10), "cantor": Vector3(0.96, 1.06, 0.96)}      ## not everyone is built like the Bellkeeper
@@ -936,6 +940,16 @@ func _draw_boss(dt: float) -> void:
 			boss.pose("roar" if sim.boss_move == "crowd" else ("pour" if sim.boss_move == "pour2" else "slam"), f, at)
 			if q < 0.0: pass
 		else: boss.pose("dance", beat * 0.25, at)
+	elif sim.phase in ["walk", "rush"] and sim.length - sim.t < 3.2:
+		# three tolls and a growing shadow, then it drops out of the dark
+		var left := sim.length - sim.t
+		if int(ceilf(left)) != _toll and left > 0.05:
+			_toll = int(ceilf(left))
+			shake = minf(1.0, shake + 0.4)
+			heard.emit("toll", 1.0)
+			ring(Vector3(0, 0.2, -16.0), 6.0 + 3.0 * (3 - _toll), 3, 0.8)
+		boss.visible = left < 0.55
+		if boss.visible: boss.pose("roar", 0.2, Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(0, left * 40.0, -20.0)))
 	elif _boss_t >= 0.0:
 		_boss_t += dt
 		boss.pose("die", _boss_t / 1.5, Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3(_boss_x, -maxf(0.0, _boss_t - 1.5) * 6.0, -15.0)))
@@ -950,6 +964,7 @@ func _draw_boss(dt: float) -> void:
 
 const BIG := 1.25         ## the boss fills the end of the hall
 var _boss_x := 0.0
+var _toll := 0
 var _worn := 0.0
 var _flinch := 0.0
 
@@ -975,7 +990,7 @@ func _draw_things(_dt: float) -> void:
 			t.position = Vector3(t.get_meta("x") + at.x, t.get_meta("y") + at.y - up, 0.3)
 			var seen_ := smoothstep(-54.0, -48.0, g.z) if t.font_size > 78 else smoothstep(-36.0, -30.0, g.z) if t.font_size > 60 else smoothstep(-25.0, -21.0, g.z)      # only once it can be read
 			seen_ *= 1.0 - smoothstep(-15.0, -12.8, g.z)
-			if not speaks: seen_ = 0.0      # the one after it keeps quiet until this one is passed
+			if not speaks and t.font_size < 120: seen_ = 0.0      # the one after it keeps quiet until this one is passed
 			t.modulate.a = seen_
 			t.outline_modulate.a = seen_
 		var left := sim.x < 0.0
@@ -1226,7 +1241,7 @@ func _events() -> void:
 				if _dead.size() < 46: _dead.append([e[1], e[2], e[4], 0.0, scroll, randf_range(-0.6, 0.6), 0.42 if small else 0.75])
 				var many := (3 if died < 5 else (1 if died < 16 else 0)) if small else 9
 				scatter(at, many, 0.15 + tall * 0.055, BIT.get(d.id, 0))
-				if died < 9: burst(at, 0.55 + tall * 0.32, 0 if small else 1, 0.2)
+				if died < 5: burst(at, 0.55 + tall * 0.32, 0 if small else 1, 0.2)
 				if not small:
 					light_up(at, 1.6)
 					heard.emit("die_big", 1.0)
@@ -1238,7 +1253,13 @@ func _events() -> void:
 					if _pops <= 3: _num(e[1], 1.7, e[2], e[3], e[4], 0.5 + 0.12 * clampf(e[3] / maxf(1.0, sim.crowd_hp()) * 0.3, 0.0, 3.0))
 			"spark":
 				_pops += 1
-				if _pops < 26 - int(12.0 * _thick): burst(Vector3(e[1], 0.8, e[2] + 0.3), (0.26 + e[3] * 0.5) * (1.0 - 0.45 * _thick), 1, 0.12)
+				var on_boss: bool = sim.boss >= 0 and e[2] < -8.0 and absf(e[1] - sim.mx[sim.boss]) < 2.0
+				if on_boss:
+					if _pops < 5:
+						var hit_at := Vector3(e[1] + randf_range(-0.7, 0.7), randf_range(2.2, 4.0), e[2] + 1.0)
+						burst(hit_at, 0.75, 1, 0.12)
+						if _pops < 3: scatter(hit_at, 1, 0.3, 1)
+				elif _pops < 14 - int(9.0 * _thick): burst(Vector3(e[1], 0.8, e[2] + 0.3), (0.26 + e[3] * 0.4) * (1.0 - 0.5 * _thick) * (1.0 - 0.35 * smoothstep(-6.0, -16.0, e[2])), 1, 0.11)
 				heard.emit("hit", 1.0)
 			"arc":
 				_arcs += 1
@@ -1284,7 +1305,9 @@ func _events() -> void:
 				shake = minf(1.0, shake + 0.7)
 				heard.emit("break", 0.0)
 			"land":
-				ring(Vector3(0, 0.2, -10.0), 13.0, 3, 0.8)
+				ring(Vector3(0, 0.2, -18.0), 13.0, 3, 0.8)
+				for q in 6: burst(Vector3(q * 1.3 - 3.2, 0.6, -18.0), 2.2, 3, 0.4)
+				scatter(Vector3(0, 0.5, -17.0), 18, 0.5, 4)
 				shake = 1.0
 				heard.emit("boom", 1.0)
 			"double":

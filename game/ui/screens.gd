@@ -141,7 +141,7 @@ func title(save: Dictionary, news := "") -> void:
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var ink := Color("#fff3c8") if can else Kit.INK
 		v.add_child(Kit.label("%s: %s" % ["Build floor %d" % (n + 1) if can else "Floor %d" % (n + 1), f.name], 21, ink, true))
-		v.add_child(Kit.label("%d of %d embers.  %s" % [mini(int(save.embers), int(f.cost)), int(f.cost), f.text], 14, ink.lerp(Kit.SOFT, 0.35)))
+		v.add_child(Kit.label("%d of %d embers.  %s" % [mini(int(save.embers), int(f.cost)), int(f.cost), f.text], 16, ink.lerp(Kit.SOFT, 0.35)))
 		b.add_child(v)
 		if not can:
 			var bar := ColorRect.new()
@@ -302,7 +302,7 @@ func book(save: Dictionary) -> void:
 		h.add_theme_constant_override("separation", 8)
 		for id in e.needs:
 			h.add_child(Icon.make("rune", id, 40))
-			h.add_child(Kit.label(DB.rune[id].name, 14, Kit.SOFT, false, false))
+			h.add_child(Kit.label(DB.rune[id].name, 15, Kit.SOFT, false, false))
 		p.get_child(0).add_child(h)
 		c.add_child(p)
 	c.add_child(grid)
@@ -467,7 +467,7 @@ func door() -> void:
 func dead(new_best: bool, gain: int, fresh: Array, save: Dictionary) -> void:
 	var c := _sheet("dead", 0.92)
 	c.add_child(Kit.label("The light went out", 38, Kit.INK, true))
-	c.add_child(Kit.label("Hall %d, %d%% of the way. %s kills.%s" % [sim.hall_no, int(minf(1.0, sim.t / sim.length) * 100), DB.short(sim.kills), " Your best yet!" if new_best else ""], 19, Kit.SOFT))
+	c.add_child(Kit.label("Hall %d, %s. %s kills.%s" % [sim.hall_no, "%d%% of the way" % int(minf(1.0, sim.t / sim.length) * 100) if sim.boss < 0 else "%s had %d%% left" % [sim.boss_def.name, ceili(sim.mhp[sim.boss] / sim.mmax[sim.boss] * 100.0)], DB.short(sim.kills), " Your best yet!" if new_best else ""], 19, Kit.SOFT))
 	c.add_child(Kit.label("+%d embers for the tower" % gain, 28, Kit.GOLD, true))
 	if int(save.floors) < DB.tower.size():       # what the next floor brings, and how close it is
 		var f: Dictionary = DB.tower[int(save.floors)]
@@ -483,7 +483,7 @@ func dead(new_best: bool, gain: int, fresh: Array, save: Dictionary) -> void:
 	if not sim.revived:
 		c.add_child(_b("Get back up, once a run", "revive", "", false, 21))
 	c.add_child(_b("Go to the tower", "home", "", true, 28))
-	c.add_child(_b("Run again", "play", "", false, 22))
+	c.add_child(_b("Run again", "play", "", false, 28))
 
 
 func words(big: String, small: String) -> void:

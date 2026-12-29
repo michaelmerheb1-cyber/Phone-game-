@@ -76,7 +76,8 @@ func _teach() -> void:
 	if sim == null or lesson >= 9 or note_t > 0.0: return
 	if lesson == 0 and sim.t > 0.2: lesson = 1; say("", "Drag to walk under the banner you want", 3.4)
 	elif lesson == 1 and sim.bell >= 1.0 and sim.t > 5.0: lesson = 2; say("", "Tap when the ring closes on the bell", 5.0)
-	elif lesson == 2 and sim.t > 16.0: lesson = 3; say("", "In the dark they run. Kills relight the lamps", 3.0)
+	elif lesson == 2 and note_t > 0.0 and sim.bell < 0.95: note_t = 0.0
+	elif lesson == 2 and sim.t > 16.0 and sim.light < 0.45 and sim.flare_on <= 0.0: lesson = 3; say("", "In the dark they run. Kills relight the lamps", 3.0)
 	elif lesson == 3 and sim.light < 0.15: lesson = 9; say("", "Monsters that slip past put out the lamps", 3.5)
 
 
@@ -145,7 +146,7 @@ func _draw() -> void:
 		if sim.boss_guard > 0 and sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "This one can not be stopped: dodge!", 17, Color("#d9a8ff"), 1, Kit.TEXT, 5)
 		elif sim.boss_wind > 0.0: _text(Vector2(w * 0.5, r.end.y + 20), "Ring on the beat to stop it", 17, Color("#ffe27a"), 1, Kit.TEXT, 5)
 	elif sim.phase in ["walk", "rush"]:
-		var r := Rect2(92, top + 14, maxf(60.0, w - 92 - 150), 9)
+		var r := Rect2(92, top + 14, maxf(60.0, w - 92 - 176), 9)
 		_bar(r, sim.t / sim.length, Color("#c9a27a"))
 		# the crown at its end is the boss, the dot is him
 		var e := Vector2(r.end.x + 5.0, r.get_center().y)
@@ -252,6 +253,9 @@ func _draw() -> void:
 			var z := 78.0 * (0.55 + 0.45 * minf(1.0, age * 9.0)) * (1.0 + 0.25 * maxf(0.0, 0.16 - age))
 			Icon.paint(self, Rect2(hero_px + Vector2(-z * 0.5, -z - 8.0 - age * 26.0), Vector2(z, z)), toast_icon[0], toast_icon[1], toast_icon[0].name.left(1))
 		var quiet := note_t > 0.0 or sim.surge_t > 0.0
+		if not quiet and sim.boss >= 0:      # the window behind is bright, so the words get a plate
+			var tw := Kit.TITLE.get_string_size(toast, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 28.0
+			draw_style_box(Kit.box(Color(0.08, 0.03, 0.05, 0.85 * a), Color(Kit.BRONZE, a), 12, 2, 0), Rect2(w * 0.5 - tw * 0.5, slot - 24, tw, 34))
 		if not quiet: _text(Vector2(w * 0.5, slot), toast, 23, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
 	if show_fps: _text(Vector2(8, foot - 12), fps_text, 13, Color("#b9ffb0"), 0, Kit.TEXT, 4)
 

@@ -53,7 +53,7 @@ void fragment() {
 		if (1.0 - paint.a < 0.35 || v_on < 0.02) discard;
 		ALBEDO = mix(paint.rgb * vec3(1.35, 1.15, 0.9), haze, f * 0.4);
 	} else {
-		float ground = smoothstep(0.7, 0.95, v_n.y) * smoothstep(0.15, 0.0, v_w.y) * step(v_kind, 0.5);
+		float ground = mix(smoothstep(0.7, 0.95, v_n.y), 1.0, step(v_w.y, 0.06) * step(abs(v_w.x), 4.1) * step(-0.25, v_w.y)) * smoothstep(0.15, 0.0, v_w.y) * step(v_kind, 0.5);
 		vec3 c = paint.rgb * mix(stone.rgb, vec3(1.0), step(0.5, v_kind));
 		c = mix(c, min(c, vec3(0.60, 0.52, 0.50) + 0.15 * c), ground);      // the worn, pale edges of the stones stay quiet
 		float own = max(1.0 - paint.a, v_light.a * step(v_kind, 1.5));
@@ -67,12 +67,13 @@ void fragment() {
 		c = c * c * (1.4 - 0.4 * c) * 1.15;      // deeper paint, so light has something to do
 		// the floor is darker and redder than the walls, so the crowd and the lamps stand out on it
 		c *= mix(vec3(1.0), vec3(0.50, 0.38, 0.38), ground);
-		c *= mix(1.0, 0.50, ground * smoothstep(-4.5, 3.0, v_w.z));      // darker toward us, the fight is further up
+		c *= mix(1.0, 0.45, ground * smoothstep(-5.5, 2.0, v_w.z));      // darker toward us, the fight is further up
 		l += hall_light.rgb * vec3(1.0, 0.85, 0.6) * v_wave * 1.2;
 		c *= l;
 		c = c / (1.0 + 0.32 * c);
 		if (v_kind > 4.5) c = paint.rgb * own * mix(vec3(0.9, 1.0, 1.25), vec3(1.0), lit) * (0.85 + 0.5 * party * beat_pulse());
 		else c = mix(c, paint.rgb * vec3(1.5, 1.25, 0.95), own * v_on);
+		c *= 1.0 - 0.82 * own * (1.0 - v_on);      // glass with no flame behind it is dark
 		// chasms fall away into dark
 		c *= smoothstep(-9.0, -0.4, v_w.y);
 		haze *= mix(0.55, 1.0, smoothstep(-14.0, 0.0, v_w.y));

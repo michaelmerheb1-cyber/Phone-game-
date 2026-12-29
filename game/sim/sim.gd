@@ -11,14 +11,14 @@ const MAX_S := 380         ## most shots at once
 const ROW := 1.15           ## space between rows of a wave
 const COL := 0.8
 const WALK := 4.2          ## how fast the hall moves past
-static var REACH := -19.0       ## shots burn out here, so there is always a wall of them still coming
+static var REACH := -13.5       ## shots burn out here, so there is always a wall of them still coming
 const BASE_RATE := 10.0
 static var SHOT_SPEED := 33.0
 const BPM := 120.0
 const PIECE := 8.0         ## the hall is laid in pieces this long
 const BOSS_K := 55         ## the piece where the boss waits
 const GOLD := 0.12
-static var RAMP := 36.0
+static var RAMP := 30.0
 static var BEND := 1.8          ## above 1: the hall starts gentle and turns hard later
 static var FILL := 0.30      ## share of empty places that hold one anyway, at the door
 static var FILL2 := 0.58     ## and what is added on the way to the boss
@@ -1000,10 +1000,10 @@ func _start_boss() -> void:
 	n = 0
 	rows.clear()
 	ev("land")
-	var i := spawn(0, 0.0, -30.0)
+	var i := spawn(0, 0.0, -20.0)
 	if i < 0:
 		n -= 1
-		i = spawn(0, 0.0, -30.0)
+		i = spawn(0, 0.0, -20.0)
 	boss = i
 	boss_id = mid[i]
 	# half of its health is fixed, half follows your gun: a weak build has a longer fight, never an endless one

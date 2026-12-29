@@ -480,12 +480,13 @@ func _heard(what: String, amount: float) -> void:
 			if amount > 0.5: hud.shout("Swing broken!")
 			else: hud.shout("It cracks!")
 		"gust": hud.say("", "The lamps are out! Ring the bell", 2.6)
-		"relight": hud.shout("Light!")
+		"relight":
+			hud.note_t = 0.0
+			hud.shout("Light!")
 		"double": hud.shout("Taken twice!")
 		"rage": hud.shout("It is furious!")
 		"flare": hud.shout("Ablaze!")
 		"rush": hud.say("Rush!", "Gold is doubled")
-		"boss": hud.say("", "Ring on the beat to break its swing", 3.2)
 		"won": hud.say("It falls", "")
 		"steal": hud.tell("It took some of your gold")
 
