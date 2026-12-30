@@ -458,6 +458,7 @@ func check_common_banners() -> void:
 		for run in 12:
 			trial.start_hall("crypt")
 			var seen := false
+			var gun := false
 			var last := []
 			for info in Sim.GATES:
 				if info[1] != "gem": continue
@@ -468,8 +469,23 @@ func check_common_banners() -> void:
 				assert(Sim.KIN[g.l] != Sim.KIN[g.r])
 				assert(g.l in Sim.COMMON or g.r in Sim.COMMON)
 				last = [g.l, g.r]
+				if "rate" in last or "damage" in last: gun = true
+				if info == Sim.GATES[1]: assert(gun)
 				if at < Sim.RUSH[0] and "spread" in last: seen = true
 			assert(seen)
+	var opening := Sim.new(17)
+	opening._last_pair = ["spread", "charge"]
+	for other in ["spread", "wild_damage", "wild_rate", "wild_health", "wild_bell"]:
+		for roll in [0, 0xffffffff]:
+			var pair := {"l": "armor", "r": other}
+			opening._balance_opening(pair, roll)
+			assert(pair.r == other and pair.l in ["damage", "rate"])
+			assert(Sim.KIN[pair.l] != Sim.KIN[pair.r])
+			var prev := [pair.l, pair.r]
+			pair.kind = "gem"
+			pair.at = Sim.GATES[1][0] * Sim.PIECE + 4.0
+			opening._fill_gate(pair, prev)
+			assert(pair.l not in prev and pair.r not in prev)
 	var legacy := trial.compact_checkpoint()
 	assert(trial.restore(legacy) and trial._spread_shown)
 	legacy._last_pair = ["unknown", "damage"]

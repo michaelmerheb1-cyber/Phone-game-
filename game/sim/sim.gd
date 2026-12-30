@@ -859,7 +859,8 @@ func _fill_gate(g: Dictionary, previous: Array = []) -> void:
 	if g.kind == "gem":
 		# Most banners give two permanent bonuses. Occasionally one has a cost.
 		var safe_picks := COMMON.filter(func(q): return q not in previous)
-		g.l = safe_picks[rng.randi() % safe_picks.size()]
+		var roll := rng.randi()
+		g.l = safe_picks[roll % safe_picks.size()]
 		# A player may always pass on spread or reroll it away.
 		if previous.is_empty() and not _spread_shown and g.at >= _spread_deadline():
 			g.l = "spread"
@@ -871,6 +872,8 @@ func _fill_gate(g: Dictionary, previous: Array = []) -> void:
 			other = other.filter(func(q): return q not in _last_pair)
 		g.r = other[rng.randi() % other.size()]
 		if previous.is_empty():
+			if g.at == GATES[1][0] * PIECE + 4.0:
+				_balance_opening(g, roll)
 			_last_pair = [g.l, g.r]
 			if "spread" in _last_pair: _spread_shown = true
 		if rng.randf() < 0.5:
@@ -901,6 +904,24 @@ func _fill_gate(g: Dictionary, previous: Array = []) -> void:
 		var q = g.l
 		g.l = g.r
 		g.r = q
+
+
+# Give the player a basic gun upgrade before the first rune, even when
+# the first two deals both missed. Rerolls are always free to skip it.
+func _balance_opening(g: Dictionary, roll: int) -> void:
+	if _last_pair.is_empty(): return
+	var opening := _last_pair + [g.l, g.r]
+	if "damage" in opening or "rate" in opening: return
+	# Keep a risky alternative if present. Otherwise preserve Spread,
+	# then prefer an option that wasn't already on the first banner.
+	if g.r in COMMON and g.r != "spread":
+		if g.l == "spread" or (g.r in _last_pair and g.l not in _last_pair):
+			g.r = g.l
+	# Reuse the high bit so this adjustment consumes no extra RNG draws.
+	match g.r:
+		"wild_damage": g.l = "rate"
+		"wild_rate": g.l = "damage"
+		_: g.l = "damage" if roll < 0x80000000 else "rate"
 
 
 ## Runes you can see leaving the gun. Every second gate has one.
