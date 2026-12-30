@@ -455,6 +455,10 @@ func _make_numbers() -> void:
 	add_child(pops)
 
 
+# The keeper casts one body shadow and a contact shadow under each boot.
+const KEEPER_SHADOWS := 3
+
+
 func _make_shade() -> void:
 	shade = MultiMeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -463,7 +467,7 @@ func _make_shade() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = q
-	mm.instance_count = Sim.MAX_M + 2
+	mm.instance_count = Sim.MAX_M + KEEPER_SHADOWS
 	shade.multimesh = mm
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://view/shade.gdshader")
@@ -471,9 +475,9 @@ func _make_shade() -> void:
 	shade.material_override = mat
 	shade.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 20, 90))
 	add_child(shade)
-	_shbuf.resize((Sim.MAX_M + 2) * 12)
+	_shbuf.resize(mm.instance_count * 12)
 	_shbuf.fill(0.0)
-	for i in Sim.MAX_M + 2:
+	for i in mm.instance_count:
 		_shbuf[i * 12 + 5] = 1.0
 		_shbuf[i * 12 + 7] = 0.045
 
@@ -913,7 +917,7 @@ func _draw_crowd(dt: float) -> void:
 	for k in 2:
 		var foot := hero.foot(k)
 		_shadow(1 + k, foot.x, foot.z, 0.95 * smoothstep(0.34, 0.14, foot.y))
-	var dark := 3
+	var dark := KEEPER_SHADOWS
 	var dn := sim.dance()
 	# once the music kicks in, the whole hall does the same move and changes it every four bars
 	var move: String = DANCES[posmod(int(floorf(beat / 16.0)), 8)]

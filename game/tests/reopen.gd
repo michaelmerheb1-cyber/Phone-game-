@@ -21,6 +21,7 @@ func run() -> void:
 		profile.merge(bad, true)
 		assert(not m._valid_profile(profile))
 	assert(not m._valid_run({"sim": {}, "deeds": []}))
+	full_crowd(m)
 	m._start()
 	banner_layout(m)
 	m._process(1.0 / 60.0)
@@ -152,6 +153,23 @@ func run() -> void:
 	await create_timer(0.6).timeout
 	print("PASS reopen, focus, interrupted writes, revive, single payout and six visible bosses")
 	quit()
+
+
+func full_crowd(m: Node) -> void:
+	m._start()
+	var sim: Sim = m.sim
+	sim.n = 0
+	for i in Sim.MAX_M:
+		assert(sim.spawn(DB.kind.cinderling, (i % 9 - 4) * 0.8, -2.0 - floorf(i / 9.0) * 1.1) == i)
+	for i in Sim.MAX_S:
+		sim._shot((i % 9 - 4) * 0.7, 0.0, 10.0, 0.2, 0, Sim.HIT_SHOT, 1.0, 0.0, 0.0, -2.0 - floorf(i / 9.0) * 0.4)
+	m.view.draw(1.0 / 60, 1.0)
+	assert(m.view.shade.multimesh.visible_instance_count == Sim.MAX_M + 3)
+	assert(m.view.shots.multimesh.visible_instance_count == Sim.MAX_S)
+	sim.n = 0
+	sim.sn = 0
+	m.view.draw(1.0 / 60, 1.0)
+	assert(m.view.shade.multimesh.visible_instance_count == 3 and not m.view.shots.visible)
 
 
 func touch(m: Node, index: int, pressed: bool, canceled := false) -> void:
