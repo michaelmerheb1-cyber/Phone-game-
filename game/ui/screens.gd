@@ -401,15 +401,20 @@ func book(save: Dictionary) -> void:
 
 
 func vows(save: Dictionary) -> void:
-	var c := _head("Vows", "Each one makes the hall harder and brings home 40% more embers.")
+	var keep_at := _scroll.scroll_vertical if _name == "Vows" else 0
+	var bonus: int = 40 * save.vows.size()
+	var c := _head("Vows", "Each vow adds 40%% more embers. Current bonus: +%d%%" % bonus)
 	for q in DB.vows:
-		var open_ := false
-		for i in int(save.floors): open_ = open_ or DB.tower[i].get("vow", "") == q.id
+		var floor_no := 0
+		for i in DB.tower.size():
+			if DB.tower[i].get("vow", "") == q.id: floor_no = i + 1
+		var open_ := floor_no > 0 and floor_no <= int(save.floors)
 		var on: bool = q.id in save.vows
-		var p := _row(q.name, q.text if open_ else "Comes with a higher floor", "Sworn" if on else "", -1.0, on)
+		var p := _row(q.name, q.text, ("Sworn" if on else "") if open_ else "Floor %d" % floor_no, -1.0, on)
 		if open_: p.get_child(0).add_child(_b("Take it back" if on else "Swear it", "vow", q.id, not on, 18))
 		c.add_child(p)
 	_back()
+	if keep_at > 0: _scroll.set_deferred("scroll_vertical", keep_at)
 
 
 func deeds(save: Dictionary) -> void:

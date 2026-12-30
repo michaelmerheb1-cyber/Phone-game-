@@ -203,7 +203,9 @@ var _dps_t := 0.0
 var shot_cap := MAX_S
 
 
-func _init(seed_no := 0) -> void:
+func _init(seed_no := 0, starting_vows: Array = []) -> void:
+	# The first 27 rows are populated before control returns to the menu.
+	vows = starting_vows.duplicate()
 	if seed_no: rng.seed = seed_no
 	else: rng.randomize()
 	for a in [mx, mz, mhp, mmax, mr, mv, mt, mhit, mseed, mburn, mburnt, mrot, mrott, mecho, mechot, mpop, mpopt, mpush, mshield]:
@@ -523,7 +525,9 @@ func _queue_piece(v: float) -> void:
 
 func _queue_wave() -> void:
 	var v := wanted(_laid)
-	if hall_no == 1: v = lerpf(3.6, v, smoothstep(235.0, 300.0, _laid))
+	if hall_no == 1:
+		var opening := 3.6 * (1.3 if "full" in vows else 1.0)
+		v = lerpf(opening, v, smoothstep(235.0, 300.0, _laid))
 	if v > 60.0: return _queue_piece(v)
 	var each := maxf(0.02, v / 40.0)      # how many to a row, on average
 	var out: Array = []
@@ -614,6 +618,7 @@ func _spawn_row(z: float) -> void:
 	_row_no += 1
 	_laid = dist - z * WALK / (WALK + 1.3)      # where he will be when this row reaches him
 	var opening := hall_no == 1 and _laid < 250.0
+	var limit := 8 if "full" in vows else 6
 	if _reading(z):
 		# The clear stretch before a banner also counts as a break between groups.
 		if opening and not rows.is_empty() and rows.front() == ".........":
@@ -632,13 +637,13 @@ func _spawn_row(z: float) -> void:
 	var r: String = rows.front()
 	var c := crowding(_laid)
 	if not _carry.is_empty() and _laid >= _carry[0][0]:
-		if opening and n >= 6: return
+		if opening and n >= limit: return
 		var lane := 1 + rng.randi() % 7
 		var who: String = _carry.pop_front()[1]
 		if spawn(DB.kind[who], (lane - 4) * COL, z) >= 0:
 			for q in [lane - 1, lane, lane + 1]: _wide[q + 1] = _row_no + 2
 	# Let the carrier through first, then wait for room for the whole rank.
-	if opening and n + r.length() - r.count(".") > 6: return
+	if opening and n + r.length() - r.count(".") > limit: return
 	rows.pop_front()
 	var ranks := (_laid > RUSH[0] - 4.0 and _laid < RUSH[1] + 20.0) or _laid > STRETCH      # in the rush and in the last stretch they march in ranks
 	var loose := 0.12 if ranks else 1.1      # on the way there everyone walks at his own pace

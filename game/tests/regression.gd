@@ -165,6 +165,17 @@ func _init() -> void:
 			first.events.clear()
 			assert(first.n <= 6 and first.dance() == 0)
 		assert(first._carry.size() <= carriers - 7)
+	# The larger crowd must be present before the opening tutorial ends.
+	var sworn_run := Sim.new(11, ["full", "dark", "still"])
+	assert(is_equal_approx(sworn_run.light, 0.06) and is_equal_approx(sworn_run.S.bell_time_now, 7.8))
+	assert(sworn_run.earned(100) == 220)
+	var sworn_peak := sworn_run.n
+	for frame in 1800:
+		if frame % 6 == 0: Bot.steer(sworn_run)
+		sworn_run.step(1.0 / 60)
+		sworn_run.events.clear()
+		sworn_peak = maxi(sworn_peak, sworn_run.n)
+	assert(sworn_peak == 8)
 	var opening := Sim.new(1)
 	for vows in [[], ["dark"], ["dark", "full", "still"]]:
 		opening.vows = vows

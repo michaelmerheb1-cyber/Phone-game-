@@ -182,14 +182,12 @@ static func opened(what: String, floors: int) -> Array:
 
 
 func _start() -> void:
-	sim = Sim.new()
+	sim = Sim.new(0, save.vows)
 	sim.keeper = save.keeper
 	sim.perks = {"keeper": DB.keeper[save.keeper].mods}
 	sim.more_runes = opened("runes", int(save.floors))
-	sim.vows = save.vows.duplicate()
 	sim.calc()
 	sim.hp = sim.S.hp
-	sim.light = 0.06 if "dark" in sim.vows else 0.16
 	var rank := int(save.ranks.get(save.keeper, 0))
 	if rank >= 1:
 		sim.perks["learned"] = DB.keeper[save.keeper].learn_mods
