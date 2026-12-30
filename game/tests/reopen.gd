@@ -346,6 +346,40 @@ func inspect_stats(m: Node) -> void:
 	assert(m.sim.bell == 1.0 and m.drag == -1)
 	m.screens._footer.pressed.emit()
 	assert(m.state == "play")
+	for id in DB.rune.keys().slice(0, 12): m.sim.add_rune(id, 2)
+	m.hud.tick(0.01)
+	assert(m.hud._badges.visible and m.hud._pulse_until > m.hud.clock)
+	m.hud.tick(0.8)
+	assert(m.hud._pulse_until < 0)
+	var count: int = m.hud.visible_runes()
+	assert(count > 0 and count <= 9)
+	icon.position.y += count * m.hud._rank_stride()
+	assert(m.hud.rune_at(icon.position) == "" and m.hud.more_runes_at(icon.position))
+	slide.position = icon.position + slide.relative
+	m.sim.tx = 0.0
+	icon.pressed = true
+	m._input(icon)
+	m._input(slide)
+	icon.pressed = false
+	m._input(icon)
+	assert(m.state == "play" and m.sim.tx < 0 and m.sim.bell == 1.0)
+	for pressed in [true, false]:
+		icon.pressed = pressed
+		m._input(icon)
+	assert(m.state == "pause" and m.screens._name == "More runes")
+	assert(m.sim.bell == 1.0 and m.drag == -1)
+	var hidden: Array = m.sim.runes.keys().slice(count)
+	assert(m.screens._col.get_child_count() == hidden.size() + 2)
+	for i in hidden.size():
+		var line: Node = m.screens._col.get_child(i + 2)
+		assert(line.get_child(0).info == DB.rune[hidden[i]])
+		var card: Node = line.get_child(1)
+		assert(card.get_child(0).get_child(0).get_child(0).text == DB.rune[hidden[i]].name)
+	m.screens._footer.pressed.emit()
+	assert(m.state == "play" and m.hud.count_in > 0.0)
+	m.sim.phase = "boss"
+	m.hud.tick(0.0)
+	assert(not m.hud._badges.visible and not m.hud.more_runes_at(icon.position))
 
 
 func market(m: Node) -> void:

@@ -605,16 +605,34 @@ func _gun_table(current: Dictionary, focus: int) -> GridContainer:
 	return grid
 
 
+func _rune_card(focus_rune: String) -> PanelContainer:
+	var rune: Dictionary = DB.rune[focus_rune]
+	var detail := _rune_detail(focus_rune)
+	if sim.rune_gems.has(focus_rune): detail += "\nGem · " + rune.gem_text
+	for id in sim.evolved:
+		if focus_rune in DB.evolve[id].needs: detail += "\n" + DB.evolve[id].name + " · " + DB.evolve[id].text
+	return _row(rune.name, detail, "×%d" % sim.runes[focus_rune], -1, true)
+
+
+func extra_runes(first: int) -> void:
+	var c := _head("More runes", "Paused • These bonuses are active")
+	for id in sim.runes.keys().slice(first):
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		line.add_child(Icon.make("rune", id, 48))
+		var card := _rune_card(id)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(card)
+		c.add_child(line)
+	_back("resume")
+	_footer.text = "Keep going"
+
+
 func inventory(direct := false, focus_rune := "", focus_stat := -1) -> void:
 	var c := _head("Run stats" if direct else "What I carry", "Paused • Your current build" if direct else _live_stats())
 	if direct:
 		if sim.runes.has(focus_rune):
-			var rune: Dictionary = DB.rune[focus_rune]
-			var detail := _rune_detail(focus_rune)
-			if sim.rune_gems.has(focus_rune): detail += "\nGem · " + rune.gem_text
-			for id in sim.evolved:
-				if focus_rune in DB.evolve[id].needs: detail += "\n" + DB.evolve[id].name + " · " + DB.evolve[id].text
-			c.add_child(_row(rune.name, detail, "×%d" % sim.runes[focus_rune], -1, true))
+			c.add_child(_rune_card(focus_rune))
 		var first := c.get_child_count()
 		var stats: Array[PanelContainer] = []
 		var volley := sim.volley_stats()

@@ -738,12 +738,15 @@ func _input(e: InputEvent) -> void:
 			_down.erase(e.index)
 			var rune := hud.rune_at(e.position)
 			var stat := hud.stat_at(e.position)
-			if field or rune != "" or stat >= 0:
+			var more := hud.more_runes_at(e.position)
+			if field or rune != "" or stat >= 0 or more:
 				if drag < 0: drag = e.index
 				if stat >= 0:
 					_down[e.index] = {"at": e.position, "ms": Time.get_ticks_msec(), "stat": stat}
 				elif rune != "":
 					_down[e.index] = {"at": e.position, "ms": Time.get_ticks_msec(), "rune": rune}
+				elif more:
+					_down[e.index] = {"at": e.position, "ms": Time.get_ticks_msec(), "more": true}
 				elif sim.bell >= 1.0:
 					_down[e.index] = {"at": e.position, "ms": Time.get_ticks_msec(), "beat": audio.pressed_beat()}
 		else:
@@ -760,6 +763,10 @@ func _input(e: InputEvent) -> void:
 				elif tap.has("rune"):
 					if sim.runes.has(tap.rune) and sim.phase in ["walk", "rush"]:
 						_inspect_stats(tap.rune)
+				elif tap.has("more"):
+					if hud.more_runes_at(tap.at):
+						_on_pause()
+						screens.extra_runes(hud.visible_runes())
 				elif field: _ring(tap.beat)
 	elif e is InputEventScreenDrag:
 		var dx: float = e.relative.x

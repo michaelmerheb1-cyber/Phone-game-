@@ -6,7 +6,10 @@ var low := 0.0:             ## space for the home bar
 	set(value):
 		low = value
 		_position_stats()
-var top := 10.0            ## space for the notch
+var top := 10.0:            ## space for the notch
+	set(value):
+		top = value
+		_badges.queue_redraw()
 var show_fps := false
 var note := ""             ## big words in the middle
 var note_small := ""
@@ -38,15 +41,19 @@ var _dark := GradientTexture2D.new()
 
 # Keep the geometry of the four icons between frames. Redrawing it
 # with every beat makes the compatibility renderer rebuild its buffers.
+var _badges := Node2D.new()
 var _stat_plate := Node2D.new()
 var _stat_numbers := Node2D.new()
 
 
 func _position_stats() -> void:
 	_stat_plate.position = stats_rect().position
+	_badges.queue_redraw()
 
 
 func _ready() -> void:
+	add_child(_badges)
+	_badges.draw.connect(_draw_badges)
 	add_child(_stat_plate)
 	_stat_plate.add_child(_stat_numbers)
 	_stat_plate.draw.connect(_draw_stat_plate)
@@ -88,10 +95,12 @@ func watch(run: Sim) -> void:
 	_rang = false
 	_again = 0
 	_had.clear()
+	_badge_stats = {}
 	_last_stats = sim.S
 	_last_values = _live_values()
 	_changes = Vector4.ZERO
 	_stat_numbers.queue_redraw()
+	_sync_badges()
 	_stat_plate.visible = sim.phase in ["walk", "rush", "boss"]
 	count_in = 0.0
 	_hp = sim.hp / sim.S.hp
@@ -123,6 +132,7 @@ func tick(dt: float) -> void:
 			if sim.S.get(key, 0.0) != _last_stats.get(key, 0.0) or (i == 1 and sim.S.get("side", 0) != _last_stats.get("side", 0)):
 				_changes[i] = signf(values[i] - _last_values[i]) * 1.25
 		_last_stats = sim.S
+	_sync_badges()
 	_stat_plate.visible = sim.phase in ["walk", "rush", "boss"]
 	if fading or _changes != Vector4.ZERO or values != _last_values:
 		_stat_numbers.queue_redraw()
@@ -261,7 +271,6 @@ func _draw() -> void:
 		_boss_readout(r, w, foot)
 	_omen(w, top)
 	if sim.phase in ["walk", "rush"]:
-		_build(w, top)
 		_road(Rect2(17, top + 122, 13, foot - 190.0 - top - 122.0))
 	if sim.cap_i >= 0 and sim.boss < 0:
 		var r := Rect2(w * 0.5 - 96, top + 74, 192, 16)
@@ -881,43 +890,73 @@ func _rank_stride() -> float:
 	return clampf((stats_rect().position.y - top - 156.0) / 8.0, 33.0, 39.0)
 
 
+func visible_runes() -> int:
+	var room := stats_rect().position.y - 82.0 - (top + 74.0)
+	return clampi(1 + floori(room / _rank_stride()), 0, mini(9, sim.runes.size()))
+
+
 func rune_at(p: Vector2) -> String:
 	if sim.phase not in ["walk", "rush"] or p.x < size.x - 48.0: return ""
 	var stride := _rank_stride()
 	var index := floori((p.y - top - 86.5) / stride + 0.5)
-	if index < 0 or index >= mini(9, sim.runes.size()): return ""
-	if top + 74.0 + index * stride > stats_rect().position.y - 82.0: return ""
+	if index < 0 or index >= visible_runes(): return ""
 	return sim.runes.keys()[index]
 
 
-func _build(w: float, top: float) -> void:
+func more_runes_at(p: Vector2) -> bool:
+	if sim.phase not in ["walk", "rush"] or p.x < size.x - 48.0: return false
+	var count := visible_runes()
+	return count < sim.runes.size() and absf(p.y - (top + 86.5 + count * _rank_stride())) <= 16.0
+
+
+# Keep the badge draw commands until a build change, resize or pickup pulse.
+var _badge_stats := {}
+var _pulse_until := -1.0
+
+
+func _sync_badges() -> void:
+	_badges.visible = sim.phase in ["walk", "rush"] and not sim.runes.is_empty()
+	if not _badges.visible: return
+	if not is_same(_badge_stats, sim.S):
+		_badge_stats = sim.S
+		for id in sim.runes:
+			if sim.runes[id] > _had.get(id, 0):
+				_had[id] = sim.runes[id]
+				_had[id + "!"] = clock
+				_pulse_until = clock + 0.7
+		_badges.queue_redraw()
+	if _pulse_until >= 0.0:
+		_badges.queue_redraw()
+		if clock >= _pulse_until: _pulse_until = -1.0
+
+
+func _draw_badges() -> void:
+	if sim == null: return
+	var w := size.x
 	var y := top + 74.0
-	# Leave room for the overflow count and bell feedback on short screens.
-	var limit := stats_rect().position.y - 82.0
 	var stride := _rank_stride()
-	var k := 0
-	var past := 0
-	for id in sim.runes:
+	var count := visible_runes()
+	var keys := sim.runes.keys()
+	for k in count:
+		var id: String = keys[k]
 		var many: int = sim.runes[id]
-		if many > _had.get(id, 0): _had[id] = many + 0.0; _had[id + "!"] = clock
 		var new_ := clampf(1.0 - (clock - _had.get(id + "!", -9.0)) / 0.7, 0.0, 1.0)
-		if k >= 9 or y > limit:
-			past += 1
-			continue
 		var r := Rect2(w - 41, y, 25, 25).grow(2.0 * new_)
-		Kit.disc(self, r.get_center(), r.size.x * 0.5 + 2.0, Color(0.08, 0.03, 0.03, 0.72))
-		Icon.paint(self, r, DB.rune[id], HallView.rune_color(id), DB.rune[id].name.left(1))
+		Kit.disc(_badges, r.get_center(), r.size.x * 0.5 + 2.0, Color(0.08, 0.03, 0.03, 0.72))
+		Icon.paint(_badges, r, DB.rune[id], HallView.rune_color(id), DB.rune[id].name.left(1))
 		var grown := false
 		for e in sim.evolved: grown = grown or id in DB.evolve[e].needs
-		if grown: draw_arc(r.get_center(), r.size.x * 0.5 + 1.5, 0, TAU, 28, Kit.GOLD, 2.5, true)
-		if new_ > 0.0: draw_arc(r.get_center(), r.size.x * 0.5 + 1.5, 0, TAU, 28, Color("#fff0b3", new_), 2.5, true)
+		if grown: _badges.draw_arc(r.get_center(), r.size.x * 0.5 + 1.5, 0, TAU, 28, Kit.GOLD, 2.5, true)
+		if new_ > 0.0: _badges.draw_arc(r.get_center(), r.size.x * 0.5 + 1.5, 0, TAU, 28, Color("#fff0b3", new_), 2.5, true)
 		if many > 1:
 			var badge := Rect2(w - (30 if many >= 10 else 23), y + 10, 24 if many >= 10 else 17, 19)
-			draw_style_box(Kit.box(Color("#1c0e10"), Kit.BRONZE, 6, 1, 0), badge)
-			_text(Vector2(badge.get_center().x, badge.end.y - 4), str(many), 14, Color("#fff3df"), 1, Kit.TITLE, 0)
+			_badges.draw_style_box(Kit.box(Color("#1c0e10"), Kit.BRONZE, 6, 1, 0), badge)
+			_badges.draw_string(Kit.TITLE, badge.position + Vector2(0, 15), str(many), HORIZONTAL_ALIGNMENT_CENTER, badge.size.x, 14, Color("#fff3df"))
 		y += stride
-		k += 1
-	if past > 0: _text(Vector2(w - 27, y + 14), "+%d" % past, 14, Color("#ffd9b0"), 1, Kit.TEXT, 4)
+	if keys.size() > count:
+		var more := Rect2(w - 45, y, 36, 25)
+		_badges.draw_style_box(Kit.box(Color("#1c0e10"), Kit.BRONZE, 9, 1, 0), more)
+		_badges.draw_string(Kit.TITLE, more.position + Vector2(0, 18), "+%d" % (keys.size() - count), HORIZONTAL_ALIGNMENT_CENTER, more.size.x, 16, Kit.GOLD)
 
 
 func _omen(w: float, top: float) -> void:
