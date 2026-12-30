@@ -519,6 +519,7 @@ func inventory(direct := false) -> void:
 			pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			line.add_child(pic)
 			var details: String = entry.text
+			if group[3] == "rune" and id == "side": details = "One spread rank per copy. Keep at most one between halls."
 			if group[3] == "rune" and sim.rune_gems.has(id): details += "\nGem · " + entry.gem_text
 			var row := _row(entry.name, details, "×%d" % group[1][id])
 			row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -530,7 +531,10 @@ func inventory(direct := false) -> void:
 		c.add_child(Kit.label("Bonuses", 24, Kit.GOLD, true))
 		for id in sim.gems:
 			var gem: Dictionary = DB.gem[id]
-			c.add_child(_row(gem.name, gem.get("but", ""), "×%d" % sim.gems[id]))
+			if id == "spread":
+				c.add_child(_row("Spread", "All ranks stay. After six pairs, extra ranks boost side damage.", "×%d" % sim.gems[id]))
+			else:
+				c.add_child(_row(gem.name, gem.get("but", ""), "×%d" % sim.gems[id]))
 	_back("resume" if direct else "inventory_done")
 	if direct: _footer.text = "Keep going"
 
@@ -756,8 +760,25 @@ func keep() -> void:
 	c.add_child(Kit.label("Keep one copy. Stat bonuses, spread, items and evolutions stay. Rune gems need their rune.", 18, Kit.SOFT))
 	for id in sim.runes:
 		var bonus := "Gem • " + str(DB.rune[id].gem_text) if sim.rune_gems.has(id) else ""
-		c.add_child(_card("rune", "keep", id, DB.rune[id].name, DB.rune[id].text, "", false, "", bonus))
+		var effect: String = DB.rune[id].text
+		if id == "side":
+			var ranks := int(sim.stat("side")) - int(sim.runes[id]) + 1
+			effect = "Keep one spread rank • %d side shots total" % (2 * mini(ranks, Sim.MAX_PAIRS))
+		c.add_child(_card("rune", "keep", id, DB.rune[id].name, effect, "", false, "", bonus))
 	if sim.runes.is_empty(): c.add_child(_b("Go on", "keep", ""))
+
+
+func _price_effect(o: Dictionary) -> String:
+	var after := sim.purchase_stats(o)
+	var changes: PackedStringArray = []
+	for pair in [["hp", "Max HP"], ["damage", "Damage"], ["armor_now", "Armor"], ["firerate", "Shots/s"],
+			["regen_now", "HP/s"], ["steer", "Move"], ["bell_time_now", "Recharge (s)"], ["bell_len", "Ring (s)"],
+			["flare_len", "Flare (s)"], ["flare_kills", "Flare kills"]]:
+		var key: String = pair[0]
+		var before_text := str(snappedf(sim.S[key], 0.01)).trim_suffix(".0")
+		var after_text := str(snappedf(after[key], 0.01)).trim_suffix(".0")
+		if before_text != after_text: changes.append("%s %s → %s" % [pair[1], before_text, after_text])
+	return "\n".join(changes)
 
 
 func shop() -> void:
@@ -790,7 +811,10 @@ func shop() -> void:
 	if sim.seals > 0 or sim.offers.any(func(o): return o.seals):
 		wallet += "   •   " + _many(sim.seals, "seal")
 	c.add_child(Kit.label(wallet, 21, Kit.GOLD, true))
-	c.add_child(Kit.label("Health %d of %d" % [ceili(sim.hp), ceili(sim.S.hp)], 17, Kit.INK))
+	var health := "Health %d of %d" % [ceili(sim.hp), ceili(sim.S.hp)]
+	if sim.S.has("rich_armor") or sim.S.has("rich_dmg") or sim.S.has("rich_rate") or sim.S.has("rich_regen"):
+		health += "\nSpending gold can lower bonuses earned per 500 gold. Preview includes the cost."
+	c.add_child(Kit.label(health, 17, Kit.INK))
 	for q in c.get_children():
 		q.add_theme_constant_override("outline_size", 10)
 		q.add_theme_color_override("font_outline_color", Color("#1d0805"))
@@ -798,8 +822,16 @@ func shop() -> void:
 		var o: Dictionary = sim.offers[i]
 		var poor: bool = (sim.seals if o.seals else sim.gold) < o.price
 		var cost := "Sold" if o.sold else (_many(o.price, "seal") if o.seals else ("Free" if o.price == 0 else str(int(o.price))))
-		if o.kind == "gem": c.add_child(_card("gem", "buy", str(i), DB.rune[o.id].name + " gem", "Only works with %s. %s" % [DB.rune[o.id].name, DB.rune[o.id].gem_text], cost, o.sold or poor, o.id))
-		else: c.add_child(_card("item", "buy", str(i), DB.item[o.id].name, DB.item[o.id].text, cost, o.sold or poor, o.id))
+		var capped: bool = o.kind == "item" and not sim.can_stack(o.id)
+		if capped and not o.sold: cost = "Max"
+		var off: bool = o.sold or poor or capped
+		var effect := "" if off else _price_effect(o)
+		if o.kind == "gem":
+			var rune: Dictionary = DB.rune[o.id]
+			c.add_child(_card("gem", "buy", str(i), rune.name + " gem", "Only works with %s. %s" % [rune.name, rune.gem_text], cost, off, o.id, effect))
+		else:
+			var item: Dictionary = DB.item[o.id]
+			c.add_child(_card("item", "buy", str(i), item.name, item.text, cost, off, o.id, effect))
 	var r := _b("New goods: 1 die, you have %d" % sim.dice, "restock", "", false, 20)
 	r.disabled = sim.dice <= 0
 	c.add_child(r)

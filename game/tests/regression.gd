@@ -348,7 +348,43 @@ func check_compact_saves() -> void:
 	assert(s.checkpoint() == resumed.checkpoint())
 
 
+func check_offers() -> void:
+	var s := Sim.new(99)
+	for entry in DB.items + DB.runes:
+		var stone: bool = entry.has("gem_mods")
+		s.items = {"rich_rounds": 1, "rich_armor": 1, "broken": 1}
+		s.runes = {entry.id: 1} if stone else {}
+		s.rune_gems.clear()
+		s.gold = 2040
+		s.seals = 10
+		s.calc()
+		s.hp = s.S.hp - 40.0
+		var previous_hp: float = s.S.hp
+		var seal: bool = entry.get("shop", "") == "seal"
+		var o := {"kind": "gem" if stone else "item", "id": entry.id, "price": 5 if seal else 570, "seals": seal, "sold": false}
+		s.offers = [o]
+		var snapshot := var_to_bytes(s.checkpoint())
+		var preview := s.purchase_stats(o)
+		assert(var_to_bytes(s.checkpoint()) == snapshot)
+		assert(s.buy(0) and s.S == preview)
+		if preview.hp > previous_hp: assert(s.hp == preview.hp - 40.0)
+		if entry.id in Sim.UNIQUE_ITEMS:
+			o.sold = false
+			assert(not s.buy(0))
+	s.items = {"clean": 1, "trade_skin": 2, "fuse": 3}
+	s.calc()
+	for id in ["strong_back", "trade_skin", "fuse"]: assert(not s.can_stack(id))
+	for hall in DB.hall:
+		s.hall_id = hall
+		for id in Sim.UNIQUE_ITEMS: s.items[id] = 1
+		s.calc()
+		for roll in 30:
+			s.stock()
+			for o in s.offers: assert(o.kind != "item" or s.can_stack(o.id))
+
+
 func _init() -> void:
+	check_offers()
 	check_compact_saves()
 	check_impacts()
 	for seed_no in [1, 3, 11, 27]:
@@ -489,6 +525,7 @@ func _init() -> void:
 				assert(trial.reroll())
 				assert(offer.l != offer.r and offer.l not in previous and offer.r not in previous)
 			assert(trial.rune_gates == (1 if kind == "rune" else 0))
+	s = Sim.new(5) # Start the discount test without the Lucky Seal used above.
 	s.seals = 20
 	s.offers = []
 	for id in ["broken", "lucky", "clean"]:

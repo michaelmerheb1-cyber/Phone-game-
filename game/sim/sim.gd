@@ -240,46 +240,50 @@ static func weight_factor(weight: float) -> float:
 
 
 func calc() -> void:
+	S = _stats_for(items, rune_gems, gold)
+
+
+func _stats_for(gear: Dictionary, stones: Dictionary, balance: float) -> Dictionary:
 	var m := {}
 	for id in runes:
 		_add(m, DB.rune[id].mods, runes[id])
-	for id in rune_gems:
+	for id in stones:
 		if not runes.has(id): continue
 		_add(m, DB.rune[id].gem_mods, 1)
 	for id in gems:
 		_add(m, DB.gem[id].mods, gems[id])
-	for id in items:
-		_add(m, DB.item[id].mods, items[id])
+	for id in gear:
+		_add(m, DB.item[id].mods, gear[id])
 	for id in evolved:
 		_add(m, DB.evolve[id].mods, 1)
 	for id in perks:
 		_add(m, perks[id], 1)
 	var g := func(k: String) -> float: return m.get(k, 0.0)
-	var rich := floorf(gold / 500.0)
+	var rich := floorf(balance / 500.0)
 	var weight := maxf(0.0, g.call("weight"))
 	var slow := weight_factor(weight)
 	var armor: float = g.call("armor") + g.call("rich_armor") * rich
 	var trade: float = armor * minf(1.0, g.call("trade_skin"))
 	armor -= trade
-	S = m
-	S.weight_now = weight
-	S.armor_now = armor
-	S.hp = maxf(60.0, roundf((1000.0 + g.call("hp") + seals_ever * (10.0 + g.call("seal_hp"))) * maxf(0.2, 1.0 + g.call("hp_mul"))))
-	S.regen_now = (3.0 + g.call("regen") + g.call("rich_regen") * rich) * (1.0 + g.call("regen_mul"))
-	S.damage = (BASE_DMG + g.call("dmg") + g.call("rich_dmg") * rich + weight * g.call("weight_dmg") + trade) * (1.0 + g.call("dmg_mul"))
-	S.firerate = BASE_RATE * (1.0 + oil() + g.call("rate") + g.call("rich_rate") * rich) * (1.0 + g.call("rate_mul")) * slow
-	S.steer = 11.8 * (1.0 + g.call("move")) * (1.0 if g.call("strong_back") > 0.0 or g.call("no_slow") > 0.0 else slow)
-	S.body = 0.55 * (1.0 + 0.8 * g.call("size"))
-	S.shot_r = 0.16 * (1.0 + g.call("radius"))
-	S.shot_v = SHOT_SPEED * (1.0 + g.call("shot_speed")) * (0.55 if g.call("halo") > 0.0 else 1.0)
-	S.scatter = maxf(0.0, g.call("noise"))
-	S.bell_time_now = (3.9 if not ("still" in vows) else 7.8) / (1.0 + g.call("bell_cd"))
-	S.bell_len = 2.5 + g.call("bell_time")
-	S.bell_hit = (10.0 + 1.5 * S.damage) * (1.0 + g.call("bell_dmg")) * (1.0 + g.call("toll"))
-	S.bell_far = 11.0 + 25.0 * minf(1.0, g.call("toll"))
-	S.flare_len = 6.0 + g.call("flare_time")
-	S.flare_kills = maxf(4.0, 14.0 * (1.0 - minf(0.7, g.call("flare_need"))))
-	S.goldx = maxf(0.1, 1.0 + g.call("gold"))
+	m.weight_now = weight
+	m.armor_now = armor
+	m.hp = maxf(60.0, roundf((1000.0 + g.call("hp") + seals_ever * (10.0 + g.call("seal_hp"))) * maxf(0.2, 1.0 + g.call("hp_mul"))))
+	m.regen_now = (3.0 + g.call("regen") + g.call("rich_regen") * rich) * (1.0 + g.call("regen_mul"))
+	m.damage = (BASE_DMG + g.call("dmg") + g.call("rich_dmg") * rich + weight * g.call("weight_dmg") + trade) * (1.0 + g.call("dmg_mul"))
+	m.firerate = BASE_RATE * (1.0 + oil() + g.call("rate") + g.call("rich_rate") * rich) * (1.0 + g.call("rate_mul")) * slow
+	m.steer = 11.8 * (1.0 + g.call("move")) * (1.0 if g.call("strong_back") > 0.0 or g.call("no_slow") > 0.0 else slow)
+	m.body = 0.55 * (1.0 + 0.8 * g.call("size"))
+	m.shot_r = 0.16 * (1.0 + g.call("radius"))
+	m.shot_v = SHOT_SPEED * (1.0 + g.call("shot_speed")) * (0.55 if g.call("halo") > 0.0 else 1.0)
+	m.scatter = maxf(0.0, g.call("noise"))
+	m.bell_time_now = (3.9 if not ("still" in vows) else 7.8) / (1.0 + g.call("bell_cd"))
+	m.bell_len = 2.5 + g.call("bell_time")
+	m.bell_hit = (10.0 + 1.5 * m.damage) * (1.0 + g.call("bell_dmg")) * (1.0 + g.call("toll"))
+	m.bell_far = 11.0 + 25.0 * minf(1.0, g.call("toll"))
+	m.flare_len = 6.0 + g.call("flare_time")
+	m.flare_kills = maxf(4.0, 14.0 * (1.0 - minf(0.7, g.call("flare_need"))))
+	m.goldx = maxf(0.1, 1.0 + g.call("gold"))
+	return m
 
 
 var seals_ever := 0
@@ -1774,10 +1778,25 @@ func keep(id: String) -> void:
 	ev("shop")
 
 
+# Only offer another copy if it can still change the build.
+const UNIQUE_ITEMS := ["match", "clapper", "plugs", "hot_boots", "mask", "strong_back",
+	"clean", "greedy", "safe", "loud", "poor", "hungry", "lucky"]
+
+
+func can_stack(id: String) -> bool:
+	if id in UNIQUE_ITEMS and items.has(id): return false
+	match id:
+		"strong_back": return stat("no_slow") == 0.0
+		"clean": return stat("no_stun") == 0.0 or stat("strong_back") == 0.0
+		"trade_skin": return stat("trade_skin") < 1.0
+		"fuse": return stat("flare_need") < 0.7
+	return true
+
+
 func stock() -> void:
 	offers.clear()
 	var shop: String = DB.hall[hall_id].shop
-	var pool: Array = DB.items.filter(func(i): return (i.shop == shop or i.shop == "tallow") and not (i.id == "match" and items.has("match")))
+	var pool: Array = DB.items.filter(func(i): return (i.shop == shop or i.shop == "tallow") and can_stack(i.id))
 	while offers.size() < 3 and not pool.is_empty():
 		var it: Dictionary = pool.pop_at(rng.randi() % pool.size())
 		offers.append({"kind": "item", "id": it.id, "price": price(it.price, it.shop == "seal"), "seals": it.shop == "seal", "sold": false})
@@ -1792,20 +1811,39 @@ func price(p: float, in_seals: bool) -> int:
 	return ceili(posted * 0.5) if stat("half_once") > 0.0 else posted
 
 
+func purchase_stats(o: Dictionary) -> Dictionary:
+	var gear := items.duplicate()
+	var stones := rune_gems.duplicate()
+	var balance := _apply_offer(o, gear, stones)
+	return _stats_for(gear, stones, balance)
+
+
+func _apply_offer(o: Dictionary, gear: Dictionary, stones: Dictionary) -> float:
+	var balance := gold - (0.0 if o.seals else float(o.price))
+	if o.price > 0 and stat("half_once") > 0.0:
+		gear.broken -= 1
+		if gear.broken == 0: gear.erase("broken")
+	if o.kind == "gem":
+		stones[o.id] = true
+	else:
+		gear[o.id] = gear.get(o.id, 0) + 1
+		balance += DB.item[o.id].mods.get("gold_now", 0.0)
+	return balance
+
+
 func buy(i: int) -> bool:
 	var o: Dictionary = offers[i]
 	if o.sold or (seals if o.seals else gold) < o.price: return false
+	if o.kind == "item" and not can_stack(o.id): return false
 	if o.seals: seals -= o.price
-	else: gold -= o.price
 	o.sold = true
-	if o.price > 0 and stat("half_once") > 0.0:
-		items.broken -= 1
-		if items.broken == 0: items.erase("broken")
-	if o.kind == "gem":
-		rune_gems[o.id] = true
-	else:
-		items[o.id] = items.get(o.id, 0) + 1
-		gold += DB.item[o.id].mods.get("gold_now", 0.0)
+	# Crossing a wealth threshold recalculates stats. Settle the wallet
+	# before equipping the item so its increase to max HP also heals.
+	var gear := items.duplicate()
+	var stones := rune_gems.duplicate()
+	gold = _apply_offer(o, gear, stones)
+	items = gear
+	rune_gems = stones
 	_recalc_keep()
 	for offer in offers:
 		if not offer.sold:
