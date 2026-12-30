@@ -39,6 +39,7 @@ var _pretend_safe := Vector2.ZERO      ## tests: how much the phone covers, top 
 
 
 func _ready() -> void:
+	_restore_web()
 	_load()
 	add_child(audio)
 	add_child(view)
@@ -823,17 +824,23 @@ func _load() -> void:
 		if not FileAccess.file_exists(path): continue
 		var json := JSON.new()
 		if json.parse(FileAccess.get_file_as_string(path)) != OK: continue
-		var profile = json.data
-		if not profile is Dictionary or not DB.keeper.has(profile.get("keeper", "")): continue
-		var valid := true
-		for key in save:
-			if not profile.has(key): continue  # older profiles lack newer settings
-			if typeof(save[key]) == TYPE_INT:
-				if typeof(profile[key]) not in [TYPE_INT, TYPE_FLOAT]: valid = false
-			elif typeof(profile[key]) != typeof(save[key]): valid = false
-		if valid:
-			save.merge(profile, true)
+		if _valid_profile(json.data):
+			save.merge(json.data, true)
 			return
+
+
+func _valid_profile(profile: Variant) -> bool:
+	if not profile is Dictionary or not DB.keeper.has(profile.get("keeper", "")): return false
+	for key in save:
+		if not profile.has(key): continue  # older profiles lack newer settings
+		if typeof(save[key]) == TYPE_INT:
+			if typeof(profile[key]) not in [TYPE_INT, TYPE_FLOAT]: return false
+			if profile[key] < 0 or profile[key] != int(profile[key]): return false
+		elif typeof(profile[key]) != typeof(save[key]): return false
+	if profile.get("floors", 0) > DB.tower.size(): return false
+	for level in profile.get("ranks", {}).values():
+		if typeof(level) not in [TYPE_INT, TYPE_FLOAT] or level < 0 or level > 3 or level != int(level): return false
+	return true
 
 
 # Never truncate the last good file. Mirror the committed bytes so recovery
@@ -852,17 +859,48 @@ func _replace_file(path: String, bytes: PackedByteArray) -> bool:
 # Renaming a file commits it to Godot's virtual filesystem. Ask the browser
 # to persist the whole action together, including both mirrors and deletions.
 var _sync_pending := false
+var _recovery: JavaScriptObject
+
+
+func _restore_web() -> void:
+	if not OS.has_feature("web"): return
+	_recovery = JavaScriptBridge.get_interface("hordeRecovery")
+	if not _recovery: return
+	var record = _recovery.read()
+	if not record is String or record.is_empty(): return
+	var json := JSON.new()
+	if json.parse(record) != OK or not json.data is Dictionary: return
+	var profile = json.data.get("profile")
+	var encoded = json.data.get("run")
+	if not _valid_profile(profile) or not encoded is String: return
+	var bytes := PackedByteArray()
+	if not encoded.is_empty():
+		bytes = Marshalls.base64_to_raw(encoded)
+		if bytes.size() < 8 or bytes.decode_u32(0) != bytes.size() - 4: return
+		var data = bytes_to_var(bytes.slice(4))
+		if not _valid_run(data) or not Sim.new().restore(data.sim): return
+	var saved := JSON.stringify(profile).to_utf8_buffer()
+	for suffix in ["", ".bak"]:
+		_replace_file(SAVE + suffix, saved)
+		if not bytes.is_empty(): _replace_file(RUN_FILE + suffix, bytes)
+	if bytes.is_empty(): _discard_run()
+	_sync_web()
 
 
 func _sync_web() -> void:
-	if not OS.has_feature("web") or _sync_pending or not OS.is_userfs_persistent(): return
+	if not OS.has_feature("web") or _sync_pending: return
 	_sync_pending = true
 	_flush_web.call_deferred()
 
 
 func _flush_web() -> void:
 	_sync_pending = false
-	JavaScriptBridge.force_fs_sync()
+	if _recovery:
+		var run := ""
+		if FileAccess.file_exists(RUN_FILE):
+			run = Marshalls.raw_to_base64(FileAccess.get_file_as_bytes(RUN_FILE))
+		_recovery.write(JSON.stringify({"profile": save, "run": run}))
+	if OS.is_userfs_persistent(): JavaScriptBridge.force_fs_sync()
 
 
 func _store() -> void:
@@ -903,18 +941,23 @@ func _recover() -> bool:
 	return false
 
 
-func _resume_file(path: String) -> bool:
-	var f := FileAccess.open(path, FileAccess.READ)
-	if not f or f.get_length() < 8 or f.get_32() != f.get_length() - 4: return false
-	f.seek(0)
-	var data = f.get_var(false)
-	f.close()
+func _valid_run(data: Variant) -> bool:
 	if not data is Dictionary or not data.get("sim") is Dictionary: return false
 	for key in ["bank", "exiled", "runs"]:
 		if not data.get(key) is int or data[key] < 0: return false
 	if not data.get("deeds") is Array: return false
 	for deed in data.deeds:
 		if not deed is Dictionary or not deed.has("embers"): return false
+	return data.sim.get("phase") != "dead"
+
+
+func _resume_file(path: String) -> bool:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if not f or f.get_length() < 8 or f.get_32() != f.get_length() - 4: return false
+	f.seek(0)
+	var data = f.get_var(false)
+	f.close()
+	if not _valid_run(data): return false
 	var resumed := Sim.new()
 	if not resumed.restore(data.sim) or resumed.phase == "dead": return false
 	sim = resumed

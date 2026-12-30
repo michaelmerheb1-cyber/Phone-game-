@@ -97,3 +97,24 @@ await flush();
 assert.equal(playing.length, menuCount);
 assert.equal(retries.length, 0);
 console.log('PASS late music layer joins on beat without restarting drums or leaking into menus');
+
+// A denied write must remove the old recovery copy or it could replay a payout.
+const recoveryStart = html.indexOf('window.hordeRecovery =');
+const source = html.slice(recoveryStart, html.indexOf('})();', recoveryStart) + 5);
+const storage = new Map();
+const recovery = { window: {}, localStorage: {
+  getItem: key => storage.get(key) ?? null,
+  setItem: (key, value) => storage.set(key, value),
+  removeItem: key => storage.delete(key)
+} };
+vm.runInNewContext(source, recovery);
+const journal = recovery.window.hordeRecovery;
+assert.equal(journal.read(), null);
+assert.equal(journal.write('active'), true);
+assert.equal(journal.read(), 'active');
+recovery.localStorage.setItem = () => { throw Error('quota') };
+assert.equal(journal.write('paid'), false);
+assert.equal(journal.read(), null);
+delete recovery.localStorage;
+assert.equal(journal.read(), null);
+assert.equal(journal.write('ignored'), false);

@@ -21,6 +21,27 @@ let started = false;
 const fail = e => { if (!started) say('Hordehall could not start. Reload or report this error:\n' + (e && (e.message || e.reason?.message || e.reason) || e)) };
 addEventListener('error', fail); addEventListener('unhandledrejection', fail);
 
+// One atomic recovery record covers the time between a visible action
+// and Godot finishing its asynchronous IndexedDB transaction.
+window.hordeRecovery = (() => {
+	const key = 'hordehall.recovery.v1';
+	return {
+		read() {
+			try { return localStorage.getItem(key) } catch { return null }
+		},
+		write(record) {
+			try {
+				localStorage.setItem(key, record);
+				return true;
+			} catch {
+				// An old record must never take priority after a failed update.
+				try { localStorage.removeItem(key) } catch {}
+				return false;
+			}
+		}
+	};
+})();
+
 // ---------- sounds: the game asks, the page plays
 const hordeAudio = window.hordeAudio = (() => {
 	const defs = /*SOUNDS*/{}, music = /*MUSIC*/{ cues: {}, pre: 1, beats: 64, bpm: 120 };

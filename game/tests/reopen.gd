@@ -14,6 +14,13 @@ func run() -> void:
 	root.add_child(m)
 	for i in 8: await process_frame
 	m.set_process(false)
+	# A malformed recovery copy must never replace both good profile files.
+	assert(m._valid_profile({"keeper": "bell"}))
+	for bad in [{"floors": -1}, {"floors": DB.tower.size() + 1}, {"embers": 0.5}, {"ranks": {"bell": "bad"}}]:
+		var profile: Dictionary = m.save.duplicate(true)
+		profile.merge(bad, true)
+		assert(not m._valid_profile(profile))
+	assert(not m._valid_run({"sim": {}, "deeds": []}))
 	m._start()
 	banner_layout(m)
 	m._process(1.0 / 60.0)

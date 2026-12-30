@@ -53,3 +53,12 @@ godot4 --headless --path game -s ../tools/ios_icons.gd -- "$PWD/build/Hordehall/
 ### Return to combat
 
 Pause during the first hint, wait five seconds, then continue. Check that the 1.5 second countdown gives way to the unfinished hint. Repeat with a page reload or by closing and reopening the app. During the countdown, verify that a horizontal drag steers immediately and a charged bell can interrupt an unguarded attack. Repeat during a guarded attack and check that the shield and floor markings remain visible. The countdown holds the simulation still and adds no invulnerability after play resumes.
+
+### Browser storage
+
+Use a disposable browser profile. A run and its tower progress share one localStorage record named `hordehall.recovery.v1`. This protects recent actions while the browser commits the game files to IndexedDB. Both are local to the site. Clearing site data removes both. Use a single tab when testing.
+
+1. Start a run and reroll. Reload as soon as the offers change. Check that both offers and the die count are preserved.
+2. Play beyond the first quarter of the Crypt, end the run and note the balance. Reload from the results. Check that the tower shows the same balance and the finished run stays closed.
+3. Repeat in a test profile with IndexedDB unavailable and localStorage enabled. Then test with localStorage blocked and IndexedDB enabled, allowing time for the database write. Disabling both removes persistence.
+4. Check for a hitch at each five-second checkpoint during a crowded rush and after the first save on a new installation.
