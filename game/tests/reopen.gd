@@ -21,6 +21,7 @@ func run() -> void:
 		profile.merge(bad, true)
 		assert(not m._valid_profile(profile))
 	assert(not m._valid_run({"sim": {}, "deeds": []}))
+	comfort(m)
 	market(m)
 	carrier_labels(m)
 	full_crowd(m)
@@ -407,3 +408,44 @@ func banner_layout(m) -> void:
 			assert(m.drag == -1 and m._down.is_empty())
 	m.die_b.visible = false
 	m.exile_b.visible = false
+
+
+func comfort(m: Node) -> void:
+	assert(not m.view.calm and not m.view.hide_damage)
+	m._picked("sound", "")
+	m._picked("mix", "calm")
+	assert(m.view.calm and not m.view.hide_damage)
+	m._picked("mix", "hide_damage")
+	m._picked("mix_done", "")
+	m.save.calm = false
+	m.save.hide_damage = false
+	m._load()
+	m._apply_settings()
+	assert(m.view.calm and not m.view.pops.visible)
+	m.tower._new = 0.6
+	m.view.draw(1.0 / 60, 0.5)
+	assert(is_zero_approx(m.view.cam.position.x) and is_equal_approx(m.view.cam.position.y, 2.7))
+	m._start()
+	assert(not m.view.pops.visible)
+	m._checkpoint()
+	assert(m._recover() and not m.view.pops.visible)
+	m._picked("resume", "")
+	m.view._camera(0.0)
+	var still: Transform3D = m.view.cam.transform
+	var fov: float = m.view.cam.fov
+	m.view._jolt = 0.1
+	m.view.shake = 1.0
+	m.view._lean = 1.0
+	m.view.party = 1.0
+	m.view.beat = 1.5
+	m.view._camera(0.0)
+	assert(m.view.cam.transform.is_equal_approx(still) and m.view.cam.fov == fov)
+	m._on_pause()
+	m._picked("sound", "")
+	m._picked("mix", "calm")
+	assert(not m.view.calm and not m.view.pops.visible)
+	m._picked("mix", "hide_damage")
+	m._picked("mix_done", "")
+	assert(m.state == "pause" and m.view.pops.visible)
+	m.view._camera(0.0)
+	assert(not m.view.cam.transform.is_equal_approx(still) and m.view.cam.fov > fov)

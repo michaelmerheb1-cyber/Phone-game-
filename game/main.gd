@@ -17,7 +17,7 @@ var pause_b := Button.new()
 var exile_b := Button.new()
 var _exiled_in := 0           ## the hall after which he was last asked
 var state := "title"            ## title, play, pause, menu, test
-var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "music_level": 100, "effects_level": 80, "vibration": true, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0, "paid_stage": 0, "marks": {}, "found": [], "ranks": {}, "light": false, "known": {}}
+var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "music_level": 100, "effects_level": 80, "vibration": true, "calm": false, "hide_damage": false, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0, "paid_stage": 0, "marks": {}, "found": [], "ranks": {}, "light": false, "known": {}}
 var tower := Tower.new()
 var gain := 0                  ## embers the last run brought home
 var _down := {}                ## tap candidates, keyed by touch index
@@ -75,7 +75,7 @@ func _ready() -> void:
 	layer.add_child(screens)
 	screens.picked.connect(_picked)
 	view.heard.connect(_heard)
-	_apply_mix()
+	_apply_settings()
 	get_viewport().size_changed.connect(_fit)
 	# very sharp phone screens draw the hall a little smaller; words and buttons stay sharp
 	_picture()
@@ -366,7 +366,9 @@ func _bank() -> void:
 var _run_of: Sim
 
 
-func _apply_mix() -> void:
+func _apply_settings() -> void:
+	view.calm = save.calm
+	view.hide_damage = save.hide_damage
 	audio.on = save.sound
 	audio.set_mix(float(save.music_level) / 100.0, float(save.effects_level) / 100.0)
 
@@ -438,12 +440,12 @@ func _picked(what: String, id: String) -> void:
 			screens.pause(save.auto, save.sound, save.light)
 		"sound": screens.mixer(save)
 		"mix":
-			if id in ["sound", "vibration"]: save[id] = not save[id]
+			if id in ["sound", "vibration", "calm", "hide_damage"]: save[id] = not save[id]
 			else:
 				var parts := id.split("/")
 				if parts[0] not in ["music_level", "effects_level"]: return
 				save[parts[0]] = clampi(int(save[parts[0]]) + int(parts[1]), 0, 100)
-			_apply_mix()
+			_apply_settings()
 			_store()
 			screens.mixer(save)
 			if id.begins_with("effects"): audio.play("shot")

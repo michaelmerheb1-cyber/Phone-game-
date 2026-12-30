@@ -116,7 +116,7 @@ func height() -> float:
 	return BASE + built * FLOOR
 
 
-func draw(dt: float, beat: float, cam: Camera3D, fov: float) -> void:
+func draw(dt: float, beat: float, cam: Camera3D, fov: float, calm := false) -> void:
 	_t += dt
 	var was := _new
 	_new += dt
@@ -153,7 +153,7 @@ func draw(dt: float, beat: float, cam: Camera3D, fov: float) -> void:
 	_high = lerpf(_high, height() + (12.0 if done else 10.0), minf(1.0, dt * 1.5) if dt < 0.5 else 1.0)
 	var d := clampf((_high - 2.6) / 0.40, 17.0, 108.0)
 	var pitch := maxf(0.0, atan((_high - 2.6) / d) - 0.42)
-	var shake := maxf(0.0, 0.35 - absf(_new - 0.62)) * 0.5
+	var shake := 0.0 if calm else maxf(0.0, 0.35 - absf(_new - 0.62)) * 0.5
 	cam.fov = fov
 	cam.position = Vector3(sin(_t * 90.0) * shake * 0.3, 2.7 + sin(_t * 77.0) * shake * 0.4, d)
 	cam.rotation = Vector3(pitch - 0.17, 0, 0)

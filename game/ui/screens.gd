@@ -217,7 +217,7 @@ func title(save: Dictionary, news := "") -> void:
 		b.autowrap_mode = TextServer.AUTOWRAP_OFF
 		r.add_child(b)
 	c.add_child(r)
-	var snd := _b("Sound on" if save.sound else "Sound off", "sound", "", false, 14)
+	var snd := _b("Settings", "sound", "", false, 14)
 	snd.custom_minimum_size = Vector2(92, 38)
 	snd.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	snd.offset_left = -102; snd.offset_right = -10; snd.offset_top = top; snd.offset_bottom = top + 38
@@ -376,9 +376,10 @@ func deeds(save: Dictionary) -> void:
 
 
 func mixer(save: Dictionary) -> void:
+	var keep_at := _scroll.scroll_vertical if _name == "mixer" and is_instance_valid(_scroll) else 0
 	var c := _sheet("mixer", 0.72)
 	_framed()
-	c.add_child(Kit.label("Audio", 42, Kit.INK, true))
+	c.add_child(Kit.label("Settings", 38, Kit.INK, true))
 	c.add_child(_b("Mute all" if save.sound else "Unmute all", "mix", "sound", false, 20))
 	for pair in [["Music", "music_level"], ["Effects", "effects_level"]]:
 		var row := HBoxContainer.new()
@@ -396,7 +397,10 @@ func mixer(save: Dictionary) -> void:
 		c.add_child(row)
 	if OS.has_feature("mobile"):
 		c.add_child(_b("Vibration on" if save.vibration else "Vibration off", "mix", "vibration", false, 18))
+	c.add_child(_b("Camera motion: reduced" if save.calm else "Camera motion: full", "mix", "calm", false, 18))
+	c.add_child(_b("Damage dealt: hidden" if save.hide_damage else "Damage dealt: shown", "mix", "hide_damage", false, 18))
 	c.add_child(_b("Done", "mix_done"))
+	if keep_at > 0: _scroll.set_deferred("scroll_vertical", keep_at)
 
 
 func pause(auto: bool, sound: bool, light := false) -> void:
@@ -410,7 +414,7 @@ func pause(auto: bool, sound: bool, light := false) -> void:
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 10)
 	r.add_child(_b("Bell: %s" % ("by itself" if auto else "you tap"), "auto", "", false, 19))
-	r.add_child(_b("Sound: %s" % ("on" if sound else "off"), "sound", "", false, 19))
+	r.add_child(_b("Settings" if sound else "Settings · muted", "sound", "", false, 19))
 	c.add_child(r)
 	var last := HBoxContainer.new()
 	last.add_theme_constant_override("separation", 10)

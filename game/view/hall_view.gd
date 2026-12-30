@@ -55,6 +55,10 @@ var bend := Vector4.ZERO
 var gun_kind := "chain"
 var gun_size := 1.0
 var calm := false                  ## setting: no shaking
+var hide_damage := false:
+	set(value):
+		hide_damage = value
+		pops.visible = not value and _home == null
 var _home: Tower
 signal heard(what: String, amount: float)
 
@@ -513,6 +517,7 @@ func home(t: Tower) -> void:
 	_home = t
 	for c in get_children():
 		if c is Tower: c.visible = t != null
+		elif c == pops: c.visible = t == null and not hide_damage
 		elif c is GeometryInstance3D or c is MultiMeshInstance3D: c.visible = t == null or c == sky
 	if t == null: boss.visible = false
 
@@ -708,7 +713,7 @@ func _at_home(dt: float) -> void:
 	var g := RenderingServer
 	lit = 0.10 + 0.55 * _home.built / float(Tower.FLOORS)
 	for q in [["clock", clock], ["scroll", 1000.0], ["beat", beat], ["dance", 0.8], ["lit", lit], ["party", 0.0], ["bend", Vector4.ZERO], ["lamp_a", Vector4.ZERO], ["lamp_b", Vector4.ZERO], ["lamp_c", Vector4.ZERO]]: g.global_shader_parameter_set(q[0], q[1])
-	_home.draw(dt, beat, cam, _fov)
+	_home.draw(dt, beat, cam, _fov, calm)
 
 
 var _cam_x := 0.0
@@ -725,7 +730,7 @@ func _camera(dt: float) -> void:
 	_cam_mode = lerpf(_cam_mode, mode, minf(1.0, dt * 1.3))
 	shake = maxf(0.0, shake - dt * 2.8)
 	_jolt = lerpf(_jolt, shake * shake * (0.0 if calm else 0.18), 1.0 - exp(-dt * 26.0))      # it swells in over three pictures, never from nothing to full in one
-	var s := _jolt
+	var s := 0.0 if calm else _jolt
 	_cam_x = lerpf(_cam_x, sim.x, 1.0 - exp(-dt * 11.0))      # it glides after him, however fast the thumb is
 	var jolt := Vector3(sin(clock * 47.0), sin(clock * 39.0 + 1.0), 0.0) * s
 	var r := clampf(_cam_mode, 0.0, 1.0)
@@ -733,10 +738,10 @@ func _camera(dt: float) -> void:
 	var back := lerpf(lerpf(6.4, 6.9, r), 7.6, b)
 	var up := lerpf(lerpf(5.6, 6.1, r), 4.9, b)
 	var aim := lerpf(lerpf(0.35, 0.15, r), 2.2, b)
-	cam.fov = _fov + 3.0 * party + 2.0 * r + 3.0 * b
-	cam.position = Vector3(_cam_x * 0.62, up + 0.03 * sin(beat * PI), back) + jolt
+	cam.fov = _fov + (0.0 if calm else 3.0 * party) + 2.0 * r + 3.0 * b
+	cam.position = Vector3(_cam_x * 0.62, up + (0.0 if calm else 0.03 * sin(beat * PI)), back) + jolt
 	cam.look_at(Vector3(_cam_x * 0.50, aim, -7.0) + jolt * 0.6)
-	cam.rotate_object_local(Vector3.FORWARD, _lean * 0.012)
+	if not calm: cam.rotate_object_local(Vector3.FORWARD, _lean * 0.012)
 
 
 var _gun_on := 0.0
