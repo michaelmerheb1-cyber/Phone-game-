@@ -379,6 +379,7 @@ func _picked(what: String, id: String) -> void:
 		"play": _start()
 		"home": _demo()
 		"build":
+			if screens._name != "title" or int(save.floors) >= DB.tower.size(): return
 			var f: Dictionary = DB.tower[int(save.floors)]
 			if int(save.embers) >= int(f.cost):
 				save.embers = int(save.embers) - int(f.cost)
@@ -394,6 +395,7 @@ func _picked(what: String, id: String) -> void:
 			_dress()
 			screens.title(save)
 		"vow":
+			if screens._name != "Vows" or id not in opened("vow", int(save.floors)): return
 			if id in save.vows: save.vows.erase(id)
 			else: save.vows.append(id)
 			_store()
@@ -403,11 +405,13 @@ func _picked(what: String, id: String) -> void:
 		"book": screens.book(save)
 		"keepers": screens.keepers(save, opened("keeper", int(save.floors)))
 		"wear":
+			if screens._name != "Keepers" or id not in opened("keeper", int(save.floors)): return
 			save.keeper = id
 			_store()
 			_dress()
 			screens.keepers(save, opened("keeper", int(save.floors)))
 		"rank":
+			if screens._name != "Keepers" or id not in opened("keeper", int(save.floors)): return
 			var r := int(save.ranks.get(id, 0))
 			if r < 3 and int(save.embers) >= RANK_COST[r]:
 				save.embers = int(save.embers) - RANK_COST[r]

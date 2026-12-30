@@ -7,6 +7,7 @@ var top := 10.0
 var low := 0.0
 var _col: VBoxContainer
 var _name := ""
+var _generation := 0
 var _scroll: ScrollContainer
 var _top_nodes: Array[Control] = []
 var _footer: Button
@@ -39,6 +40,7 @@ func _ready() -> void:
 
 
 func close() -> void:
+	_generation += 1
 	_top_nodes.clear()
 	_footer = null
 	_name = ""
@@ -121,7 +123,14 @@ func _framed() -> void:
 
 
 func _b(t: String, what: String, id := "", main := true, sz := 26) -> Button:
-	return Kit.button(t, func(): picked.emit(what, id), main, sz)
+	return Kit.button(t, _action(what, id), main, sz)
+
+
+# Detached buttons can still emit until Godot frees the previous sheet.
+func _action(what: String, id: String) -> Callable:
+	var generation := _generation
+	return func():
+		if generation == _generation: picked.emit(what, id)
 
 
 ## A wide card: picture, name, one line, and what it costs.
@@ -159,7 +168,7 @@ func _card(kind: String, what: String, id: String, name_: String, text: String, 
 		r.autowrap_mode = TextServer.AUTOWRAP_OFF
 		h.add_child(r)
 	if off: h.modulate = Color(1, 1, 1, 0.5)
-	b.pressed.connect(func(): picked.emit(what, id))
+	b.pressed.connect(_action(what, id))
 	return b
 
 
@@ -312,6 +321,7 @@ func _fill(q: float) -> ProgressBar:
 
 ## Everyone who can walk the hall, and what they have learned.
 func keepers(save: Dictionary, own: Array) -> void:
+	var keep_at := _scroll.scroll_vertical if _name == "Keepers" else 0
 	var c := _head("Keepers", "You have %d embers" % int(save.embers))
 	for k in DB.keepers:
 		if not (k.id in own):
@@ -337,6 +347,7 @@ func keepers(save: Dictionary, own: Array) -> void:
 		p.get_child(0).add_child(h)
 		c.add_child(p)
 	_back()
+	if keep_at > 0: _scroll.set_deferred("scroll_vertical", keep_at)
 
 
 ## Every pair of runes that turns into something new. Unknown ones only show what goes in once you hold it.

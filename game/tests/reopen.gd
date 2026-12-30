@@ -164,6 +164,7 @@ func run() -> void:
 	assert(m.gain == 3 and m.save.embers == balance + 7)
 	m._picked("quit", "")
 	assert(m.save.embers == balance + 7)
+	tower_spending(m)
 	m.queue_free()
 	await create_timer(0.6).timeout
 	print("PASS reopen, focus, interrupted writes, revive, single payout and six visible bosses")
@@ -472,3 +473,33 @@ func insets(m: Node) -> void:
 		assert(sheet.offset_bottom == exit_button.offset_top - 16)
 	m._pretend_safe = Vector2.ZERO
 	m._fit()
+
+
+func tower_spending(m: Node) -> void:
+	m._demo()
+	m.save.embers = 2000
+	m.screens.title(m.save)
+	var balance := 2000
+	for floor_no in DB.tower.size():
+		var build: Button = m.screens._col.get_child(0)
+		for i in 2: build.pressed.emit()
+		balance -= int(DB.tower[floor_no].cost)
+		m._load()
+		assert(m.save.floors == floor_no + 1 and m.save.embers == balance)
+		if floor_no == 0:
+			m._picked("keepers", "")
+			m._picked("wear", "glazier")
+			m._picked("rank", "glazier")
+			assert(m.save.keeper == "bell" and m.save.embers == balance)
+			m._picked("home", "")
+	m._picked("build", "")
+	m._picked("keepers", "")
+	for n in DB.keepers.size():
+		var id: String = DB.keepers[n].id
+		for rank in 3:
+			var card: Control = m.screens._col.get_child(2 + n)
+			var learn: Button = card.get_child(0).get_child(-1).get_child(-1)
+			for i in 2: learn.pressed.emit()
+			balance -= m.RANK_COST[rank]
+			m._load()
+			assert(m.save.ranks[id] == rank + 1 and m.save.embers == balance)
