@@ -37,6 +37,7 @@ func run() -> void:
 	carrier_labels(m)
 	shot_density(m)
 	boss_aim(m)
+	late_floor(m)
 	lessons_and_lanes(m)
 	offer_feedback(m)
 	full_crowd(m)
@@ -993,3 +994,24 @@ func offer_feedback(m: Node) -> void:
 	s.add_gem("spread")
 	hud.tick(0.01)
 	assert(hud._changes.w == 0 and s.side_shots() == 12)
+
+
+func late_floor(m) -> void:
+	m._start()
+	var s: Sim = m.sim
+	var v: HallView = m.view
+	s.hall_no = 6
+	s.start_hall("belfry")
+	for distance in [608.0, 724.0]:
+		s.dist = distance
+		var state := s.rng.state
+		v.enter_hall()
+		v._draw_hall(0.0)
+		var placed := v.litter._used + v.crumbs._used
+		assert(placed >= 500 and v._pile.size() <= 428)
+		if distance == 724.0:
+			assert(placed <= 856 and v._pile.is_empty())
+			assert(v._littered == Sim.BOSS_K)
+		for frame in 120: v._draw_hall(0.0)
+		assert(v._pile.is_empty() and s.rng.state == state)
+		if distance == 724.0: assert(placed == v.litter._used + v.crumbs._used)

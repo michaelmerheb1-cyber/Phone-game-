@@ -957,16 +957,27 @@ func _draw_hall(dt: float) -> void:
 		far_pieces[p].visible = nf[p] > 0
 	portal.multimesh.visible_instance_count = doors
 	portal.visible = doors > 0
-	while _littered < mini(k0 + 7, Sim.BOSS_K):
+	# On resume, start one section behind the player (the camera trails them).
+	# Fill the near floor immediately. Keep the far end within the debris rings
+	# even in the dense final rush, so it cannot evict the floor underfoot.
+	_littered = maxi(_littered, k0 - 1)
+	while _littered < mini(k0 + 2, Sim.BOSS_K):
 		_littered += 1
 		_strew(_littered)
-	# laid out a few at a time, far away, so no picture has to wait for it
-	for q in (mini(_pile.size(), 24) if sim.dist > 1.0 else _pile.size()):
+		_place_debris(_pile.size())
+	if _pile.is_empty() and _littered < mini(k0 + 4, Sim.BOSS_K):
+		_littered += 1
+		_strew(_littered)
+	_place_debris(mini(_pile.size(), 24))
+	if k0 != _k0 or absf(lamps_on - _halo_for) > 0.08: _halos(k0)
+
+
+func _place_debris(count: int) -> void:
+	for q in count:
 		var one: Array = _pile.pop_back()
 		one[2].y = scroll
 		one[3].z += sim.dist - one[4]
 		if eased < 2 or one[0].y > 0.52: (litter if one[0].y > 0.52 else crumbs).add(one[0], one[1], one[2], one[3])      # the small ones have fewer sides
-	if k0 != _k0 or absf(lamps_on - _halo_for) > 0.08: _halos(k0)
 
 
 ## Old bones, chips and dust of the fights before his.

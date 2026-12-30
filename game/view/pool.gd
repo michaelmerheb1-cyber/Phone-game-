@@ -30,7 +30,7 @@ func clear() -> void:
 	_at = 0
 	_used = 0
 	multimesh.visible_instance_count = 0
-	for i in _size: multimesh.set_instance_transform(i, Transform3D(Basis(Vector3(-99, 0.01, 0), Vector3.ZERO, Vector3.ZERO), Vector3(0, -50, 0)))
+	# add() overwrites each hidden slot before making it visible again.
 
 
 func add(a: Vector3, b: Vector3, c: Vector3, at: Vector3, custom := Color.BLACK) -> void:
