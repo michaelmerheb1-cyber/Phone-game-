@@ -617,6 +617,35 @@ static func _gain(value: float) -> String:
 
 static func rune_terms(id: String, card: Dictionary, fallback: String) -> String:
 	var detail := fallback
+	if card.has("rate") and card.has("pair"):
+		var hit := _gain(card.damage) + " damage"
+		var pierce := "+%d pierce" % roundi(card.pierce)
+		var jump := "+1 jump" if card.arc == 1 else "+%d jumps" % roundi(card.arc)
+		var burst := "+1 volley" if card.burst == 1 else "+%d volleys" % card.burst
+		var aim := _gain(card.ahead) + " on aim"
+		var armor := _gain(card.armor) + " armor"
+		var hp := _gain(card.hp) + " max HP"
+		var fan := "%d side shots" % Sim.spread_count(card.spread)
+		match card.pair:
+			"grinder": return fan + "\n%.1f%% each" % (100 * Sim.spread_share(card.spread))
+			"carillon": return hit + "\n" + burst + "\n" + fan
+			"storm": return jump + "\nStronger arcs" + ("\n" + fan if card.spread else "")
+			"cannon2": return hit + "\n" + pierce + "\nKnockback"
+			"hammer": return hit + "\n4th volley blasts"
+			"bolt": return hit + "\n" + pierce
+			"glass2": return "Front beam" + ("\n" + aim if card.ahead else "")
+			"candles": return hit + "\n" + jump + "\nBurn on hit"
+			"wicks": return burst + "\nWider shots\nBurn on hit"
+			"hook": return pierce + "\n" + jump + ("\n" + hit if card.damage else "")
+			"tower2": return hit + ("\n" + hp if card.hp else "") + ("\n" + armor if card.armor else "") + "\n45% less dmg"
+			"needle": return aim + "\n" + pierce + ("\n" + hit if card.damage else "")
+		match id:
+			"drill": return hit + "\n" + pierce
+			"bore": return hit + "\n+%d%% radius" % roundi(100 * card.radius)
+			"cannon": return hit + "\nWider shots"
+			"crank": return "Faster fire" + ("\n" + hit if card.damage else "")
+			"wild": return "Faster fire\nWild aim"
+			"glass": return "Faster fire\n" + (hp if card.hp else "HP unchanged")
 	if card.has("rate"):
 		var rate := "Base %.1f/s" % card.rate
 		var hp := _gain(card.hp) + " max HP" if card.hp else "HP unchanged"
@@ -709,6 +738,8 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 	var cost := false
 	var detail: String = i.text
 	var marks := {}
+	var pace := ""
+	var slower := false
 	var barrels := Vector2i.ZERO
 	if g.kind == "gem":
 		var gain: Dictionary = g.gem_values[side] if g.has("gem_values") else sim.gem_values(o)
@@ -737,12 +768,20 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 		barrels = card.get("barrels", Vector2i.ZERO)
 		extra = card.evolution
 		evolves = extra != ""
-		if not evolves and card.penalty > 0:
+		if card.has("prior") and card.has("rate"):
+			var speeds := "%s to %s/s" % [str(snappedf(card.prior, 0.01)).trim_suffix(".0"), str(snappedf(card.rate, 0.01)).trim_suffix(".0")]
+			pace = "Fire " + speeds
+			if Kit.TEXT.get_string_size(pace, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > half - 6:
+				pace = speeds
+			slower = card.rate < card.prior
+		elif not evolves and card.penalty > 0:
 			cost = true
 			extra = "-%d%% fire rate" % card.penalty
 		if card.copies > 1: title += " ×%d" % card.copies
 		detail = rune_terms(o, card, detail)
 	var ts := _card_size(Kit.TITLE, title, half - 10, 18 if g.kind == "rune" else 22)
+	if g.kind == "rune" and Kit.TITLE.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > half - 10:
+		title = title.replace("Shoulder Ring", "Shoulder").replace("Twin Shadow", "Shadow").replace("Wild Fire Rate", "Wild Fire").replace("Flare Barrels", "Flare Guns")
 	var fs := 19 if g.kind == "gem" else 15
 	var lines := _wrap(detail, fs, half - 10)
 	var room := tall - 30.0 - (20.0 if extra != "" else 0.0) - (24.0 if not marks.is_empty() else 0.0)
@@ -750,16 +789,18 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 		fs -= 1
 		lines = _wrap(detail, fs, half - 10)
 	var line_h := minf(fs + 2.0, room / maxi(1, lines.size()))
-	var xs := _card_size(Kit.TEXT, extra, half - (22 if evolves else 8), 18 if compares else 15) if extra != "" else 0
+	var star := evolves and Kit.TEXT.get_string_size(extra, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x <= half - 22
+	var xs := _card_size(Kit.TEXT, extra, half - (22 if star else 8), 18 if compares else 15) if extra != "" else 0
 	var tint: Color = i.color
 	var strip := Kit.box(tint.darkened(0.26), Color.TRANSPARENT, 9, 0, 0)
 	strip.corner_radius_bottom_left = 2
 	strip.corner_radius_bottom_right = 2
 	var panel := Kit.box(tint.darkened(0.74), Kit.BRONZE, 11, 1, 0)
 	var split := "" if barrels == Vector2i.ZERO else "Barrels %d to %d" % [barrels.x, barrels.y]
-	var layout := {"split": split, "loses": barrels.x > barrels.y, "split_size": _card_size(Kit.TEXT, split, half - 6, 16), "marks": marks, "panel": panel, "strip": strip, "cost": cost, "gate": g, "stats": sim.S, "option": o, "width": half, "height": tall, "used": g.used,
+	var layout := {"pace": pace, "pace_size": _card_size(Kit.TEXT, pace, half - 6, 15), "slower": slower,
+		"split": split, "loses": barrels.x > barrels.y, "split_size": _card_size(Kit.TEXT, split, half - 6, 16), "marks": marks, "panel": panel, "strip": strip, "cost": cost, "gate": g, "stats": sim.S, "option": o, "width": half, "height": tall, "used": g.used,
 		"color": i.color, "title": title, "ts": ts, "lines": lines, "fs": fs, "room": room,
-		"line_h": line_h, "extra": extra, "xs": xs, "evolves": evolves}
+		"line_h": line_h, "extra": extra, "xs": xs, "star": star}
 	_layouts[side] = layout
 	return layout
 
@@ -806,6 +847,11 @@ func _offer(w: float, foot: float) -> void:
 			panel.set_border_width_all(3 if took or lined_up else 1)
 			draw_style_box(panel, t)
 			var top_edge := y
+			if i.pace != "":
+				top_edge -= 21
+				var ink := Color("#ffab90" if i.slower else "#96ffce", a)
+				draw_rect(Rect2(t.position.x, top_edge, half, 21), Color("#1c100e", a))
+				_text(Vector2(x, top_edge + 16), i.pace, i.pace_size, ink, 1, Kit.TEXT, 0)
 			if i.split != "":
 				top_edge -= 21
 				var ink := Color("#ffab90" if i.loses else "#96ffce", a)
@@ -827,7 +873,6 @@ func _offer(w: float, foot: float) -> void:
 			var room: float = i.room
 			var line_h: float = i.line_h
 			var extra: String = i.extra
-			var evolves: bool = i.evolves
 			if not i.marks.is_empty():
 				var origin := Vector2(x, y + 68)
 				draw_set_transform(origin)
@@ -839,7 +884,7 @@ func _offer(w: float, foot: float) -> void:
 			var baseline := y + 30 + (room - lines.size() * line_h) * 0.5 + line_h * 0.5 + fs * 0.34
 			for line in lines:
 				var ink := Color(1, 0.95, 0.88, a)
-				if line.begins_with("+"): ink = Color("#96ffce", a)
+				if line.begins_with("+") or line == "45% less dmg": ink = Color("#96ffce", a)
 				if line.begins_with("-"): ink = Color("#ffab90", a)
 				_text(Vector2(x, baseline), line, fs, ink, 1, Kit.TEXT, 0)
 				baseline += line_h
@@ -847,7 +892,7 @@ func _offer(w: float, foot: float) -> void:
 				var xs: int = i.xs
 				var ink := Color(Color("#ffab90") if i.cost else Color("#ffe27a"), a)
 				var at := Vector2(x, t.end.y - 7)
-				if evolves:
+				if i.star:
 					at.x += 7
 					var center := at - Vector2(9 + Kit.TEXT.get_string_size(extra, HORIZONTAL_ALIGNMENT_LEFT, -1, xs).x * 0.5, 5)
 					var star := PackedVector2Array()
@@ -1003,7 +1048,12 @@ func _road(r: Rect2) -> void:
 	Kit.disc(self, c, 5.0, col)
 	var left := int(ceilf(sim.to_boss()))
 	# Near the entrance the distance can sit under the left choice arrow.
-	var label_y := minf(c.y + 7, r.end.y - 7)
+	var bottom := r.end.y - 7.0
+	for gate in sim.gates:
+		if gate.kind == "rune" and Sim.offer_alpha(gate) > 0.0:
+			bottom -= 26.0
+			break
+	var label_y := minf(c.y + 7, bottom)
 	_text(Vector2(c.x + 17, label_y), "%d m" % left, 23 if near else 20, Color("#ff9a80") if near else Color("#fff0d8"), 0, Kit.TITLE, 7)
 
 

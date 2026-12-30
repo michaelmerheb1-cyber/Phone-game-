@@ -1359,6 +1359,27 @@ func compare_banners(m: Node) -> void:
 	var s: Sim = m.sim
 	var hud: Hud = m.hud
 	var w := Hud.card_width(320)
+	var example := Sim.new(87)
+	hud.watch(example)
+	example.banners = 14
+	example.rune_gems.heavy = true
+	example.add_rune("crank", 4)
+	var pair := {"kind": "rune", "l": "heavy", "r": "glass", "used": false}
+	var heavy := hud._card_layout(pair, 0, w, 104)
+	assert(not heavy.slower and heavy.extra == "" and heavy.pace.contains("11.04 to 11.08/s"))
+	example = Sim.new(88)
+	hud.watch(example)
+	example.add_rune("heavy")
+	pair.l = "bore"
+	pair.r = "drill"
+	var bore := hud._card_layout(pair, 0, w, 104)
+	var drill := hud._card_layout(pair, 1, w, 104)
+	assert(bore.extra == "Bell Cannon" and "+29 damage" in bore.lines and "+2 pierce" in bore.lines)
+	assert(drill.extra == "Steeple Bolt" and "+19 damage" in drill.lines and "+11 pierce" in drill.lines)
+	example._take(pair)
+	pair.used = true
+	assert(hud._card_layout(pair, 1, w, 104).pace == drill.pace)
+	hud.watch(s)
 	s.gates.clear()
 	s._gate("gem", s.dist)
 	var gate: Dictionary = s.gates[0]

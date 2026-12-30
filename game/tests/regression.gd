@@ -654,7 +654,9 @@ func check_rune_values() -> void:
 			assert(is_equal_approx(s.S.hp - before.hp, card.hp))
 			assert(is_equal_approx(s.S.armor_now - before.armor_now, card.armor))
 			assert(is_equal_approx(s.S.damage - before.damage, card.damage))
-			assert(is_equal_approx(s.S.firerate, card.rate))
+			assert(is_equal_approx(s.S.firerate, card.rate) and card.prior == before.firerate)
+			for key in ["pierce", "arc", "ahead", "radius"]:
+				assert(is_equal_approx(card[key], s.stat(key) - before.get(key, 0.0)))
 			assert(int(s.stat("burst")) - int(before.get("burst", 0)) == card.burst)
 			if copies == 2 and rune.id == "glass": assert(card.hp == 0)
 			if copies == 2 and rune.id == "big":
@@ -944,12 +946,17 @@ func _init() -> void:
 			s.add_rune(pair.needs[first])
 			var id: String = pair.needs[1-first]
 			var preview := s.rune_preview(id)
-			assert(preview.evolution == pair.name)
+			assert(preview.evolution == pair.name and preview.pair == pair.id)
+			var prior := s.S
 			var barrels := s.strands()
 			var pair_gate := {"kind":"rune", "l":id, "r":id}
 			s._take(pair_gate)
 			assert(preview.get("barrels", Vector2i.ZERO) == (Vector2i.ZERO if barrels == s.strands() else Vector2i(barrels, s.strands())))
 			assert(s.evolved.has(pair.id) and pair_gate.rune_preview[0] == preview)
+			assert(preview.prior == prior.firerate and is_equal_approx(preview.rate, s.S.firerate))
+			assert(is_equal_approx(preview.damage, s.S.damage - prior.damage))
+			for key in ["pierce", "arc", "ahead", "radius"]:
+				assert(is_equal_approx(preview[key], s.stat(key) - prior.get(key, 0.0)))
 			if preview.spread > 0: assert(preview.spread == s.side_pairs())
 			if pair.id == "tower2": assert(s.S.hp == 1060 and is_equal_approx(s.stat("tough"), 0.45))
 	# Crossing can immediately unlock a different evolution on the same rune.
@@ -976,6 +983,9 @@ func _init() -> void:
 	var incomplete := s.checkpoint().duplicate(true)
 	incomplete.gates[0].rune_preview[0].erase("armor")
 	assert(not restored.restore(incomplete))
+	var bogus := s.checkpoint().duplicate(true)
+	bogus.gates[0].rune_preview[0].prior = NAN
+	assert(not restored.restore(bogus))
 	var broken_card := s.checkpoint()
 	broken_card.gates[0].rune_preview = []
 	assert(not restored.restore(broken_card))

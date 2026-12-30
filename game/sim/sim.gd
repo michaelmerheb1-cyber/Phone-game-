@@ -269,8 +269,8 @@ func calc() -> void:
 func _stats_for(gear: Dictionary, stones: Dictionary, balance: float, extra_gem := "", extra_rune := "", evolution := {}) -> Dictionary:
 	var m := {}
 	for id in runes:
-		_add(m, DB.rune[id].mods, runes[id])
-	if extra_rune != "": _add(m, DB.rune[extra_rune].mods, 1)
+		_add(m, DB.rune[id].mods, runes[id] + int(id == extra_rune))
+	if extra_rune != "" and not runes.has(extra_rune): _add(m, DB.rune[extra_rune].mods, 1)
 	for id in stones:
 		if not runes.has(id) and id != extra_rune: continue
 		_add(m, DB.rune[id].gem_mods, 1)
@@ -1005,6 +1005,12 @@ func rune_preview(id: String) -> Dictionary:
 		"hp": after.hp - S.hp, "damage": after.damage - S.damage,
 		"armor": after.armor_now - S.armor_now, "rate": after.firerate,
 		"burst": int(after.get("burst", 0)) - int(stat("burst"))}
+	# Retain the actual build deltas through the crossing fade. Include a
+	# reactivated socket, evolution and banner oil in the same calculation.
+	card.prior = S.firerate
+	card.pair = evolution.get("id", "")
+	for key in ["pierce", "arc", "ahead", "radius"]:
+		card[key] = float(after.get(key, 0)) - float(S.get(key, 0))
 	_preview_barrels(card, not evolution.is_empty())
 	_rune_values[id] = card
 	return card
@@ -2924,6 +2930,10 @@ func _valid_build(data: Dictionary) -> bool:
 			for card in gate.rune_preview:
 				if not card is Dictionary or not card.get("evolution") is String: return false
 				if card.has("barrels") and not card.barrels is Vector2i: return false
+				if card.has("pair"):
+					if not card.get("pair") is String or (card.pair != "" and not DB.evolve.has(card.pair)): return false
+					for key in ["prior", "pierce", "arc", "ahead", "radius"]:
+						if not card.get(key) is float or not is_finite(card[key]): return false
 				# Older checkpoints stored only the rank and evolution.
 				if card.has("rate"):
 					for key in ["rate", "hp", "armor", "damage"]:
