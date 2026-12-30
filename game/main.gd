@@ -36,6 +36,9 @@ var _test := {}
 var _previous_run: Sim
 var _test_lesson := {}
 var _test_frame := 0
+var _test_quality_us := 0
+var _test_update_us := 0
+var _test_scene_us := 0
 var _kick := 0
 var _stomp_b := 0
 var _pretend_safe := Vector2.ZERO      ## tests: how much the phone covers, top and bottom
@@ -267,7 +270,9 @@ func _process(dt: float) -> void:
 		var now := Time.get_ticks_usec()
 		if _test_frame > 0: _sample_frame((now - _test_frame) * 0.000001)
 		_test_frame = now
+	var quality_start := Time.get_ticks_usec() if state == "test" else 0
 	_watch_speed(dt)
+	if state == "test": _test_quality_us = Time.get_ticks_usec() - quality_start
 	dt = minf(dt, 0.1)
 	# Allow a thumb to get back to the field. Never advance a partial tick
 	# during the count, even on the frame which clears its last number.
@@ -285,6 +290,7 @@ func _process(dt: float) -> void:
 			sim.beat_now = audio.beat
 			sim.step(STEP)
 			if state == "test": _test_step()
+	if state == "test": _test_update_us = Time.get_ticks_usec() - _test_frame - _test_quality_us
 	if state == "title": audio.cue("menu")
 	elif state == "menu" and sim.phase in ["keep", "shop", "door", "spare"]: audio.cue("shop")
 	elif state in ["play", "pause", "test"]:
@@ -322,6 +328,7 @@ func _process(dt: float) -> void:
 	die_b.text = "Reroll (%d)" % sim.dice
 	exile_b.visible = state == "play" and sim.exiles > 0 and offer == "rune"
 	exile_b.text = "Exile (%d)" % sim.exiles
+	if state == "test": _test_scene_us = Time.get_ticks_usec() - _test_frame - _test_quality_us - _test_update_us
 	if state == "play":
 		_between()
 		_until_save -= dt
@@ -763,9 +770,12 @@ func _watch_speed(dt: float) -> void:
 	_frames = 0
 	if avg <= 0.020: return
 	# two seconds too slow: one step. First a slightly coarser picture, then what only decorates the floor, last the finer edges
-	var step := "picture %d%%" % roundi(maxf(50.0, _scale * 100.0 - 10.0))
+	# A resize primes a new render target. Below 30 fps, skip the
+	# intermediate target so the device pays for fewer redraws.
+	var next_scale := maxf(0.5, _scale - (0.2 if avg > 0.034 else 0.1))
+	var step := "picture %d%%" % roundi(next_scale * 100.0)
 	if _scale > 0.501 and (view.eased >= _eased.size() - view.eased or view.eased >= HallView.EASE.size()):
-		_scale = maxf(0.5, _scale - 0.1)
+		_scale = next_scale
 		if _scale < 0.65: HallView.Crowd.closer = 5.0
 		get_viewport().scaling_3d_scale = _scale
 	elif view.eased < HallView.EASE.size():
@@ -807,7 +817,7 @@ func _start_test() -> void:
 	sim.hot = 1.0
 	sim.phase = "rush"
 	sim.safe = 60.0
-	_test = {"t": 0.0, "part": 0, "times": [], "out": [], "shots": 0, "peak": 0, "scale": _scale, "prior": _eased.size()}
+	_test = {"t": 0.0, "part": 0, "times": [], "out": [], "shots": 0, "peak": 0, "scale": _scale, "prior": _eased.size(), "longest": 0.0, "quality_ms": 0.0, "update_ms": 0.0, "scene_ms": 0.0}
 	_test_step()
 	hud.say("300 monsters", "20 seconds • Tap × to stop")
 	_buttons()
@@ -862,6 +872,14 @@ static func frame_stats(times: Array) -> Array:
 func _sample_frame(dt: float) -> void:
 	if dt <= 0.0: return
 	if _test.t >= 1.0:
+		# The elapsed interval belongs to the preceding frame. Measure
+		# game work and scene preparation for that exact interval only.
+		# The remaining time includes presentation and frame pacing.
+		if dt > _test.longest:
+			_test.longest = dt
+			_test.quality_ms = _test_quality_us * 0.001
+			_test.update_ms = _test_update_us * 0.001
+			_test.scene_ms = _test_scene_us * 0.001
 		_test.times.append(dt)
 		_test.shots += view._drawn
 		_test.peak = maxi(_test.peak, view._drawn)
@@ -869,10 +887,12 @@ func _sample_frame(dt: float) -> void:
 	if _test.t < 10.0 or _test.times.is_empty(): return
 	var result := frame_stats(_test.times)
 	_test.out.append({
+		"quality_ms": _test.quality_ms, "update_ms": _test.update_ms, "scene_ms": _test.scene_ms,
 		"fps": result[0], "p95": result[1], "stalls": result[2], "worst": result[3],
 		"frames": _test.times.size(), "average": roundi(float(_test.shots) / _test.times.size()),
 		"peak": _test.peak, "before": roundi(_test.scale * 100), "after": roundi(_scale * 100)
 	})
+	_test.longest = 0.0
 	_test.shots = 0
 	_test.peak = 0
 	_test.scale = _scale

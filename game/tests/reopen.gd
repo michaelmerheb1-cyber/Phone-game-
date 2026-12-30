@@ -732,7 +732,17 @@ func picture_reset(m: Node) -> void:
 	var prior: int = m._eased.size()
 	assert(m._test.prior == prior)
 	for j in 1260:
-		if m.state == "test": m._sample_frame(1.0 / 60.0)
+		if m.state == "test":
+			m._test_quality_us = 31000 if j == 178 else 100
+			m._test_update_us = 4500 if j == 178 else 2500
+			m._test_scene_us = 9200 if j == 178 else 3200
+			m._sample_frame(0.072 if j == 178 else 1.0 / 60.0)
+			if j == 640: assert(m._test.longest == 0.0 and m._test.times.is_empty())
+			if j == 700:
+				var row: Dictionary = m._test.out[0]
+				assert(row.stalls == 1 and is_equal_approx(row.worst, 72.0) and is_equal_approx(row.quality_ms, 31.0))
+				assert(is_equal_approx(row.update_ms, 4.5) and is_equal_approx(row.scene_ms, 9.2))
+				assert(is_equal_approx(m._test.longest, 1.0 / 60.0) and is_equal_approx(m._test.update_ms, 2.5))
 	assert(m.state == "menu" and m._eased.size() == prior)
 	var label: Label = m.screens._col.get_child(-1)
 	assert(label.text.ends_with("during test · 0"))

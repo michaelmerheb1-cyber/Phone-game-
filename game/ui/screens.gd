@@ -925,6 +925,8 @@ func speed_result(rows: Array, reductions: int, light: bool) -> void:
 		slow = slow or r.fps < 55.0
 		spikes = spikes or r.stalls > 0
 		var detail := "95%% within %.1f ms  •  Worst %.1f ms\n" % [r.p95, r.worst]
+		detail += "Worst frame · %.1f ms game, %.1f ms scene\n" % [r.update_ms, r.scene_ms]
+		if r.quality_ms >= 1.0: detail += "Quality adjustment · %.1f ms\n" % r.quality_ms
 		detail += "%d of %d frames over 50 ms\n" % [r.stalls, r.frames]
 		detail += "3D scale %d%% to %d%%" % [r.before, r.after]
 		if i == 1: detail += "\nShots on screen • %d avg, %d peak" % [r.average, r.peak]
