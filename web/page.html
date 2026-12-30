@@ -260,7 +260,21 @@ const hordeAudio = window.hordeAudio = (() => {
 		soon(c) { if (soon === c && files(c).every(n => buf[n] || decoding[n])) return; soon = c; if (ctx) ready(c) },
 		layer(i, db) { want[i] = db; if (playing?.cue !== cue) return; playing.gains[i]?.gain.setTargetAtTime(lin(db), ctx.currentTime, .3) },
 		fresh() { want = {} },
-		duck() { if (song) { const t = ctx.currentTime; song.gain.cancelScheduledValues(t); song.gain.setTargetAtTime(.62, t, .015); song.gain.setTargetAtTime(1, t + .5, .35) } },
+		duck() {
+			if (!song || ctx.state !== 'running' || muted || !fxGain) return;
+			const t = ctx.currentTime;
+			// Each web voice has its own gain. Cap existing blast tails once
+			// so overlapping warnings never compound the attenuation.
+			for (const v of voices) {
+				if (v.name !== 'boom' || v.quiet) continue;
+				v.quiet = true;
+				const level = v.g.gain;
+				level.setTargetAtTime(Math.min(level.value, lin(defs.boom.db - 8)), t, .008);
+			}
+			song.gain.cancelScheduledValues(t);
+			song.gain.setTargetAtTime(.62, t, .015);
+			song.gain.setTargetAtTime(1, t + .5, .35);
+		},
 		at() { return start < 0 || ctx.state !== 'running' || ctx.currentTime < start ? -1 : origin + ctx.currentTime - start - (ctx.outputLatency || ctx.baseLatency || 0) }
 	};
 	let soon = '', home = '', retryCue = '';

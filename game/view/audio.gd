@@ -168,9 +168,6 @@ func play(k: String, amount := 1.0) -> void:
 	if not _def.has(k): return
 	var pitch := 0.72 if guarded else 1.0
 	if k == "lamp": pitch = [1.0, 1.125, 1.333, 1.5, 1.778, 2.0][int(amount) % 6]
-	if k in ["bell_perfect", "bell", "snort", "windup", "slam"] and _effects_db > -99.0:
-		_duck_until = _t + 0.5
-		if _js: _js.duck()
 	_one(k, minf(5.0, log(maxf(1.0, amount)) * 2.0) if k != "lamp" else 0.0, pitch)
 
 
@@ -182,16 +179,29 @@ const RAPID_DB := {"shot": 8.0, "hit": 7.0, "die": 7.0, "heavy": 4.0, "laser": 4
 func _one(k: String, louder: float, pitch := 1.0) -> void:
 	var d: Dictionary = _def[k]
 	if _t - _last.get(k, -9.0) < d.gap: return
+	# A suppressed duplicate must not prolong the dip. Lower any blast
+	# already ringing, including one triggered earlier in the same frame.
+	if k in ["bell_perfect", "bell", "snort", "windup", "slam"] and _effects_db > -99.0 and on:
+		_duck_until = _t + 0.5
+		if _js:
+			_js.duck()
+		elif _players.boom.playing:
+			var ceiling: float = _def.boom.db + _effects_db - 8.0
+			_players.boom.volume_db = minf(_players.boom.volume_db, ceiling)
 	# Leave room for the riff while keeping warnings and bell feedback prominent.
 	if k in ["shot", "hit", "die", "heavy", "zap", "laser", "masskill"] or k.begins_with("kill"):
 		louder -= 4.0
 	# Keep rapid volleys under the music without thinning the opening shots.
-	if RAPID_DB.has(k):
+	# Blast tails last 740 ms. A rapid Hammer Hour volley can start
+	# four more explosions before the first one finishes.
+	if k == "boom":
+		louder -= 10.0 * (1.0 - smoothstep(0.14, 0.55, _t - _last.get(k, -9.0)))
+	elif RAPID_DB.has(k):
 		var density := 1.0 - smoothstep(0.07, 0.24, _t - _last.get(k, -9.0))
 		louder = minf(louder, 1.0) - density * RAPID_DB[k]
 	# Leave the pulse intact and clear space around the warning or bell.
 	# New volleys fade back up over the next half beat on both platforms.
-	if _t < _duck_until + 0.25 and (RAPID_DB.has(k) or k.begins_with("kill") or k == "masskill"):
+	if _t < _duck_until + 0.25 and (RAPID_DB.has(k) or k.begins_with("kill") or k in ["masskill", "boom"]):
 		louder -= 8.0 * (1.0 - smoothstep(0.0, 0.25, _t - _duck_until))
 	_last[k] = _t
 	pitch *= 1.0 + randf_range(-d.jitter, d.jitter)

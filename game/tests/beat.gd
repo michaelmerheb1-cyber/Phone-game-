@@ -107,6 +107,28 @@ func check_handoff(audio: Audio) -> void:
 
 
 func check_warning_mix(audio: Audio) -> void:
+	audio.clear_combat()
+	audio.play("boom")
+	var blast: AudioStreamPlayer = audio._players.boom
+	var first: float = audio._def.boom.db
+	assert(is_equal_approx(blast.volume_db, first))
+	audio.play("windup", 0)
+	assert(is_equal_approx(blast.volume_db, first - 8.0))
+	var until: float = audio._duck_until
+	audio._t += 0.12
+	audio.play("windup", 0)
+	assert(audio._duck_until == until)
+	audio.play("boom")
+	assert(is_equal_approx(blast.volume_db, first - 18.0))
+	audio._t += 1.0
+	audio.play("boom")
+	assert(is_equal_approx(blast.volume_db, first))
+	audio._t += 0.12
+	audio.play("boom")
+	assert(is_equal_approx(blast.volume_db, first - 10.0))
+	audio.play("bell_perfect")
+	assert(is_equal_approx(blast.volume_db, first - 10.0))
+	audio.clear_combat()
 	for key in ["shot", "hit", "heavy", "kill1", "masskill"]:
 		audio._t += 1.0
 		audio._one(key, 0.0)

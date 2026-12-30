@@ -247,3 +247,19 @@ assert.equal(pulse.to.to.to.gain.value, .45);
 page.ctx.currentTime = pulse.at + .5;
 assert.ok(Math.abs(audio.at() - .5) < .001);
 console.log('PASS new run fades scheduled tracks and starts a fresh bar');
+
+// Already playing explosions leave space when the boss starts winding up.
+audio.clearCombat();
+audio.play('boom', -2, 1, false);
+const blast = playing.at(-1);
+audio.play('boom', -18, 1, false);
+const distant = playing.at(-1);
+audio.play('windup', -5, 1, true);
+const warning = playing.at(-1);
+audio.duck();
+audio.duck();
+assert.equal(blast.to.gain.value, 10 ** (-10 / 20));
+assert.equal(distant.to.gain.value, 10 ** (-18 / 20));
+assert.equal(warning.to.gain.value, 10 ** (-5 / 20));
+assert.equal(audio.at(), .5);
+console.log('PASS boss warning caps active explosions without changing the beat');
