@@ -134,6 +134,7 @@ var beam_t := 0.0
 var trail_t := 0.0
 var dark_t := 0.0
 var moth_t := 0.0
+var fired_pairs := 0       ## widest volley since the last rendered flash
 var fired := 0             ## shots made this step, for sound and flash
 
 # ---- monsters
@@ -404,6 +405,7 @@ func start_hall(id: String) -> void:
 	# temporary boon belongs to the fight that granted it.
 	cool = 0.0
 	fired = 0
+	fired_pairs = 0
 	_leads = 0
 	boss_wind = 0.0
 	boss_guard = 0
@@ -1586,6 +1588,7 @@ func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 		elif density > 1.0 and _leads > 1:
 			seen = 2.0 if density <= 2.0 and volley % 4 == 2 else 0.0
 	fired += 1
+	fired_pairs = maxi(fired_pairs, pairs)
 	var d := shot_damage() * pack
 	var r: float = S.shot_r * (1.0 + 0.12 * minf(8.0, pack - 1.0))
 	if stat("random_big") > 0.0 and rng.randf() < 0.25: r *= 2.0
@@ -2786,7 +2789,7 @@ func checkpoint() -> Dictionary:
 	var data := {"random_state": rng.state}
 	for p in get_property_list():
 		if not (p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE): continue
-		if p.name in ["rng", "events", "shot_slot", "shot_serial", "_next_shot", "_head", "_nxt", "_val", "_impact", "_gem_values", "_rune_values"]: continue
+		if p.name in ["rng", "events", "fired_pairs", "shot_slot", "shot_serial", "_next_shot", "_head", "_nxt", "_val", "_impact", "_gem_values", "_rune_values"]: continue
 		data[p.name] = get(p.name)
 	return data
 
@@ -2909,6 +2912,7 @@ func restore(data: Dictionary) -> bool:
 	for key in fields:
 		if key != "random_state": set(key, data[key])
 	rng.state = data.random_state
+	fired_pairs = 0
 	# Cosmetic identities are local to this session, including legacy runs.
 	for i in sn:
 		_next_shot += 1

@@ -161,6 +161,11 @@ func play(k: String, amount := 1.0) -> void:
 			"fire_rapid": _one("shot", -1.0, 1.17)
 			_: _one("shot", 0.0)
 		return
+	if k == "spread":
+		# A widening volley lowers the side ports without multiplying voices.
+		var width := clampf((amount - 1.0) / 5.0, 0.0, 1.0)
+		_one(k, -2.0 * (1.0 - width), lerpf(1.10, 0.78, width))
+		return
 	if k == "die":
 		_kills(int(amount))
 		return
@@ -175,7 +180,7 @@ func play(k: String, amount := 1.0) -> void:
 
 # Repeated sounds compete for the same space as the beat. Keep isolated
 # hits at their original level, especially the first shots of a new run.
-const RAPID_DB := {"shot": 8.0, "hit": 7.0, "die": 7.0, "heavy": 4.0, "laser": 4.0, "zap": 9.0, "block": 5.0, "lamp": 3.0}
+const RAPID_DB := {"spread": 11.0, "shot": 8.0, "hit": 7.0, "die": 7.0, "heavy": 4.0, "laser": 4.0, "zap": 9.0, "block": 5.0, "lamp": 3.0}
 
 
 func _one(k: String, louder: float, pitch := 1.0) -> void:

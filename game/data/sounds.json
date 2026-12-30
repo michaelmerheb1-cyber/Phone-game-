@@ -1,5 +1,6 @@
 {
   "shot": {"db": -5.0, "gap": 0.055, "jitter": 0.06, "need": "chain gun shot, short and punchy, must not tire the ear"},
+  "spread": {"db": -14, "gap": 0.075, "jitter": 0.035, "need": "paired side ports and brass return"},
   "heavy": {"db": -2, "gap": 0.12, "jitter": 0.05, "need": "big shot"},
   "laser": {"db": -7, "gap": 0.06, "jitter": 0.06, "need": "short beam"},
   "flame": {"db": -7, "gap": 0.12, "jitter": 0.12, "need": "fire whoosh"},

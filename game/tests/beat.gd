@@ -199,7 +199,21 @@ func check_warning_mix(audio: Audio) -> void:
 	audio.play("bell_perfect")
 	assert(is_equal_approx(blast.volume_db, first - 10.0))
 	audio.clear_combat()
-	for key in ["shot", "hit", "heavy", "kill1", "masskill"]:
+	var ports: AudioStreamPlayer = audio._players.spread
+	audio._t += 1.0
+	audio.play("spread", 1)
+	var narrow := ports.volume_db
+	assert(ports.pitch_scale > 1.0)
+	audio._t += 0.04
+	audio.play("spread", 6)
+	assert(ports.pitch_scale > 1.0)
+	audio._t += 0.04
+	audio.play("spread", 6)
+	assert(ports.pitch_scale < 0.85 and ports.volume_db < narrow - 8.0)
+	audio._t += 1.0
+	audio.play("spread", 20)
+	assert(is_equal_approx(ports.volume_db, narrow + 2.0))
+	for key in ["spread", "shot", "hit", "heavy", "kill1", "masskill"]:
 		audio._t += 1.0
 		audio._one(key, 0.0)
 		var base: float = audio._players[key].volume_db

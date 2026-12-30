@@ -2563,4 +2563,6 @@ func _events() -> void:
 		var m := muzzle()
 		flash.add(Vector3(clock, 0.07, 6), Vector3(0.40 * gun_size + 0.10 * randf(), 0, 0), Vector3(0 if randf() < 0.5 else 1, scroll, randf()), m)
 		heard.emit("fire_" + gun_kind, float(sim.fired))
+		if sim.fired_pairs > 0: heard.emit("spread", float(sim.fired_pairs))
 	sim.fired = 0
+	sim.fired_pairs = 0

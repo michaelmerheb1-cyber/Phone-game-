@@ -58,6 +58,20 @@ def hammer(d, key, low, tail):
 def shot():
     return hammer(.105, "shot", 163, .018)
 
+@sound(.12)
+def spread():
+    # Two side ports open just after the main hammer, then a brass latch
+    # closes. Keep the middle clear for the weapon's own transient.
+    d = .12
+    parts = []
+    for i, at in enumerate((.009, .024)):
+        air = norm(bp(nz(d, "port", i), 440, 2700) * ex(d, .012, .002))
+        pop = np.tanh(2 * sweep(d, 880 - 145*i, 245 - 35*i, .005)) * ex(d, .016)
+        parts.extend([(air, at, .79), (pop, at, .54)])
+    latch = norm(bp(nz(d, "bolt"), 1350, 3800) * ex(d, .004))
+    parts.extend([(latch, .046, .32), (latch, .054, .19)])
+    return np.tanh(1.45 * mix(d, *parts))
+
 @sound(.35)
 def heavy():
     return room(mix(.35, (hammer(.35, "cannon", 93, .045), 0, .86),
