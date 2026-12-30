@@ -118,9 +118,11 @@ func _warm() -> void:
 	view.watch(sim)
 	_fit()
 	state = "warm"
-	hud.visible = false
 	_buttons()
 	view.show_everything()
+	# Draw the counters and choice cards once beneath the opaque loading cover.
+	hud.watch(sim)
+	hud.visible = true
 	for i in 3: await get_tree().process_frame
 	view.end_show()
 	sim = null
@@ -1014,7 +1016,7 @@ func _discard_run() -> void:
 func _checkpoint() -> void:
 	if sim == null or sim.phase == "dead" or state in ["test", "title", "warm"] or bot_plays: return
 	_until_save = 5.0
-	var bytes := var_to_bytes({"sim": sim.checkpoint(), "lesson": hud.lesson_state(),
+	var bytes := var_to_bytes({"sim": sim.compact_checkpoint(), "lesson": hud.lesson_state(),
 		"shop_runes": sim.phase == "shop" and screens._name == "runes",
 		"bank": _banked if _run_of == sim else 0,
 		"deeds": _new_deeds if _run_of == sim else [], "exiled": _exiled_in, "runs": int(save.runs)})

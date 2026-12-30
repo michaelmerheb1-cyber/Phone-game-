@@ -73,7 +73,7 @@ func run() -> void:
 	for i in 600:
 		m.sim.step(1.0 / 60)
 		old.step(1.0 / 60)
-	assert(m.sim.mx == old.mx and m.sim.hp == old.hp)
+	assert(m.sim.compact_checkpoint() == old.compact_checkpoint())
 	m._checkpoint()
 	var stale := FileAccess.get_file_as_bytes(m.RUN_FILE)
 	m.sim.phase = "dead"

@@ -320,7 +320,36 @@ func check_impacts() -> void:
 	assert(dark.phase == "dead" and dark.hp == 0.0 and not dark.gems.has("g_health"))
 
 
+func check_compact_saves() -> void:
+	var s := Sim.new(1000)
+	for i in 150: s.step(1.0 / 60.0)
+	var full := s.checkpoint()
+	var compact := s.compact_checkpoint()
+	assert(var_to_bytes(compact).size() < var_to_bytes(full).size() / 2)
+	var resumed := Sim.new(2)
+	assert(resumed.restore(bytes_to_var(var_to_bytes(compact))))
+	var legacy := Sim.new(3)
+	assert(legacy.restore(bytes_to_var(var_to_bytes(full))))
+	for i in 60:
+		for run in [s, resumed, legacy]: run.step(1.0 / 60.0)
+	assert(resumed.compact_checkpoint() == s.compact_checkpoint())
+	assert(legacy.compact_checkpoint() == s.compact_checkpoint())
+	for bad in [{"n": -1}, {"sn": Sim.MAX_S + 1}, {"mx": PackedFloat32Array()}, {"sx": 2}]:
+		var broken := compact.duplicate()
+		broken.merge(bad, true)
+		assert(not resumed.restore(broken))
+	s.n = 0
+	s.sn = 0
+	assert(resumed.restore(s.compact_checkpoint()))
+	for i in Sim.MAX_M: resumed.spawn(0, 0, -10)
+	for i in Sim.MAX_S: resumed._shot(0, 0, 1, 0.1, 0, 0)
+	assert(resumed.n == Sim.MAX_M and resumed.sn == Sim.MAX_S)
+	assert(s.restore(resumed.compact_checkpoint()))
+	assert(s.checkpoint() == resumed.checkpoint())
+
+
 func _init() -> void:
+	check_compact_saves()
 	check_impacts()
 	for seed_no in [1, 3, 11, 27]:
 		var first := Sim.new(seed_no)

@@ -209,14 +209,6 @@ func _init(seed_no := 0, starting_vows: Array = []) -> void:
 	vows = starting_vows.duplicate()
 	if seed_no: rng.seed = seed_no
 	else: rng.randomize()
-	for a in [mx, mz, mhp, mmax, mr, mv, mt, mhit, mseed, mburn, mburnt, mrot, mrott, mecho, mechot, mpop, mpopt, mpush, mshield]:
-		a.resize(MAX_M)
-	for a in [mk, ms, mmarks, mpopk, mid]:
-		a.resize(MAX_M)
-	for a in [sx, sz, svx, sd, sr]:
-		a.resize(MAX_S)
-	for a in [sp, sl, sk]:
-		a.resize(MAX_S)
 	_resize_all()
 	calc()
 	hp = S.hp
@@ -2522,6 +2514,22 @@ func _things(dt: float) -> void:
 
 
 # Checkpoints contain only simulation data. Scratch grids rebuild on the next step.
+# Slots beyond n and sn are overwritten on spawn. Keep the full in-memory
+# snapshot for diagnostics and legacy saves, but omit idle slots on disk.
+const MONSTER_FIELDS := ["mx", "mz", "mhp", "mmax", "mr", "mv", "mk", "ms", "mt", "mhit",
+	"mseed", "mburn", "mburnt", "mrot", "mrott", "mmarks", "mecho", "mechot", "mpop",
+	"mpopt", "mpopk", "mpush", "mshield", "mid", "mstun", "mage"]
+const SHOT_FIELDS := ["sx", "sz", "svx", "sd", "sr", "sp", "sl", "sw", "sln", "slx", "sk"]
+
+
+func compact_checkpoint() -> Dictionary:
+	var data := checkpoint()
+	data.active_only = true
+	for key in MONSTER_FIELDS: data[key] = data[key].slice(0, n)
+	for key in SHOT_FIELDS: data[key] = data[key].slice(0, sn)
+	return data
+
+
 func checkpoint() -> Dictionary:
 	var data := {"random_state": rng.state}
 	for p in get_property_list():
@@ -2595,6 +2603,16 @@ func restore(data: Dictionary) -> bool:
 		# Legacy saves cannot prove which extensions were spent.
 		data._flare_extensions = 1 if data.get("flare_on", 0.0) is float and data.get("flare_on", 0.0) > 0.0 else 0
 	var fields := checkpoint()
+	if data.has("active_only"):
+		if not data.active_only is bool or not data.active_only: return false
+		if not data.get("n") is int or not data.get("sn") is int: return false
+		if data.n < 0 or data.n > MAX_M or data.sn < 0 or data.sn > MAX_S: return false
+		data = data.duplicate()
+		for group in [MONSTER_FIELDS, SHOT_FIELDS]:
+			var count: int = data.n if group == MONSTER_FIELDS else data.sn
+			for key in group:
+				if typeof(data.get(key)) != typeof(fields[key]) or data[key].size() != count: return false
+				data[key].resize(fields[key].size())
 	for key in fields:
 		if not data.has(key) or typeof(data[key]) != typeof(fields[key]): return false
 		if typeof(fields[key]) in [TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_FLOAT32_ARRAY] and fields[key].size() != data[key].size(): return false

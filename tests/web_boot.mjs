@@ -48,17 +48,23 @@ process.on('unhandledRejection', e => { console.log('REJECTED', e?.stack?.slice(
 vm.createContext(w);
 w.console.trace = console.trace; vm.runInContext("addEventListener('unhandledrejection',e=>console.log(e))", w);
 vm.runInContext(scripts.join('\n;\n'), w, { filename: 'page.js' });
-let n = 0; const t0 = Date.now(); let busy = 0, worst = 0;
+let n = 0; const t0 = Date.now(); let busy = 0, worst = 0, worstFrame = 0, tapTime = 0, firstFrame = 0;
 const tap = (x, y) => { for (const t of ['touchstart', 'touchend']) canvas.fire(t, { touches: [], changedTouches: [{ identifier: 1, clientX: x, clientY: y, pageX: x, pageY: y }] }); w.fire('pointerdown', {}) };
 const spin = setInterval(() => {
 	const q = queue.splice(0); if (!q.length) { if (Date.now() - t0 > 9000) { console.log('no frames asked for'); process.exit(1) } return }
-	const a = performance.now(); q.forEach(f => f(a)); const d = performance.now() - a; if (n > 60) { busy += d; worst = Math.max(worst, d) }
+	const a = performance.now(); q.forEach(f => f(a)); const d = performance.now() - a; if (n === 60) firstFrame = d;
+	if (n > 60) {
+		busy += d;
+		if (d > worst) { worst = d; worstFrame = n + 1 }
+	}
 	// Asset progress also requests frames. Only count frames after the loader closes.
 	if (els.load.style.display !== "none") {
 		if (Date.now() - t0 > 30000) { console.error("loader stayed open"); process.exit(1) }
 		return
 	}
 	n++;
-	if (n === 60) { const at = (process.argv[3] || '195,672').split(',').map(Number); console.log('tapping', at); tap(...at) }
-	if (n >= frames) { console.log(`ran ${n} frames, ${draws} draws, ${sounds} sounds, ${(busy / (n - 61)).toFixed(2)} ms a frame, worst ${worst.toFixed(1)}`); process.exit(0) }
+	if (n === 60) { const at = (process.argv[3] || '195,672').split(',').map(Number); console.log('tapping', at); const start = performance.now(); tap(...at); tapTime = performance.now() - start }
+	if (n >= frames) {
+		console.log(`tap handler ${tapTime.toFixed(1)} ms, first frame after tap ${firstFrame.toFixed(1)} ms, longest later frame #${worstFrame}`);
+		console.log(`ran ${n} frames, ${draws} draws, ${sounds} sounds, ${(busy / (n - 61)).toFixed(2)} ms a frame, worst ${worst.toFixed(1)}`); process.exit(0) }
 }, 16);
