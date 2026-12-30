@@ -1139,6 +1139,16 @@ func compare_banners(m: Node) -> void:
 	s.items.trade_skin = 2
 	s.calc()
 	assert(hud._comparison("armor", s.gem_values("armor"), w) == "23 to 38")
+	for n in [0, 11, 12, 13]:
+		s.banners = n
+		var bonus := "+6% either way" if n < 12 else "+2% either way"
+		assert(hud._lane_bonus(false) == bonus)
+		s.banners += 1
+		assert(hud._lane_bonus(true) == bonus)
+		var label := hud._card_size(Kit.TEXT, "Base fire rate", w, 15)
+		assert(Kit.TEXT.get_string_size("Base fire rate", HORIZONTAL_ALIGNMENT_LEFT, -1, label).x <= w)
+		var fs := hud._card_size(Kit.TEXT, bonus, w, 16)
+		assert(Kit.TEXT.get_string_size(bonus, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w)
 
 
 func offer_feedback(m: Node) -> void:

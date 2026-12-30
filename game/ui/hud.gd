@@ -691,6 +691,13 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 	return layout
 
 
+# Crossings 1–12 add more than later ones. Keep the previous step
+# during the fade, even if crossing just changed the bonus tier.
+func _lane_bonus(used: bool) -> String:
+	var offset := -1 if used else 0
+	return "+%d%% either way" % roundi(100 * (sim.oil(offset + 1) - sim.oil(offset)))
+
+
 ## The arrow follows the keeper until the choice locks in.
 ## Keep the chosen card bright as the pair fades.
 func _offer(w: float, foot: float) -> void:
@@ -702,6 +709,12 @@ func _offer(w: float, foot: float) -> void:
 		var half := card_width(w)
 		var risk: bool = g.kind == "gem" and (DB.gem[g.l].has("risky") or DB.gem[g.r].has("risky"))
 		var tall := 104.0 if g.kind == "rune" or risk else 78.0
+		# The second button slot is reserved for exile on rune offers.
+		if g.kind == "gem":
+			var center := 12.0 + half * 1.5 + CARD_GAP
+			var bonus := _lane_bonus(g.used)
+			_text(Vector2(center, foot - 47), "Base fire rate", _card_size(Kit.TEXT, "Base fire rate", half, 15), Color("#fff1ca", show), 1, Kit.TEXT, 4)
+			_text(Vector2(center, foot - 27), bonus, _card_size(Kit.TEXT, bonus, half, 16), Color("#96ffce", show), 1, Kit.TEXT, 4)
 		for side in 2:
 			var i := _card_layout(g, side, half, tall)
 			var took: bool = g.used and g.get("took", 0) == side
