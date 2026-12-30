@@ -1674,7 +1674,11 @@ func _boss_think(dt: float) -> void:
 			zones.back()["theft"] = true
 		"swing":      # fire rolls across the floor. One lane stays safe: run through behind it
 			var s := -1.0 if rng.randf() < 0.5 else 1.0
-			for q in 4: _zone(s * (-2.7 + q * 1.8), 1.8, warn, "lane", q * 0.5)
+			# Leave a full beat to react and another to cross behind the fire.
+			for q in 4:
+				_zone(s * (-2.7 + q * 1.8), 1.8, warn, "lane", [0.0, 0.5, 1.5, 2.0][q])
+				zones.back()["sweep_side"] = s if q < 2 else -s
+			boss_t = warn + 2.4
 		"crowd":
 			# Give a perfect bell the entire warning to cancel the incoming row.
 			boss_crowd = boss_wind

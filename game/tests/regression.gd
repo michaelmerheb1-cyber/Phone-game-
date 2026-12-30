@@ -116,6 +116,47 @@ func check_boss_revive() -> void:
 		assert(s.boss_wind > 0.0 and s.boss_step != step)
 
 
+# The fire travels through both halves. A heavy keeper needs time to cross
+# after the second strike. The next attack must not hide the final warning.
+func check_rolling_fire() -> void:
+	for hall in ["crypt", "treasury"]:
+		for fps in [20, 60]:
+			var dt: float = 1.0 / fps
+			for dodge in [false, true]:
+				var s := Sim.new(37)
+				s.start_hall(hall)
+				s.plan.clear()
+				s._start_boss()
+				s.boss_t = 0.0
+				s.boss_mad = true
+				s.boss_step = s.boss_def.angry.find("swing")
+				s.boss_crowd = 10.0
+				s.safe = 0.0
+				s.S.steer = 4.0
+				s.beat_now = 10.25
+				var strikes := 0
+				var reaction := 0.2
+				var hp := s.hp
+				for tick in 4 * fps:
+					s.events.clear()
+					s._hero(dt)
+					s._boss_think(dt)
+					s._things(dt)
+					assert(s.boss_move == "swing")
+					if s.events.any(func(e): return e[0] == "slam"):
+						strikes += 1
+						if strikes == 2: reaction = 0.2
+						if strikes == 4: break
+					reaction -= dt
+					if dodge and reaction <= 0:
+						for z in s.zones:
+							if z.t > 0:
+								s.tx = z.sweep_side * 1.05 - Sim.BODY
+								break
+				assert(strikes == 4)
+				assert((s.hp == hp) == dodge)
+
+
 func check_warnings() -> void:
 	const DT := 1.0 / 60.0
 	for hall in DB.hall:
@@ -240,6 +281,7 @@ func _init() -> void:
 				assert(earned == roundi((3.0 + 15.0 * percent / 100.0) * (1.0 + 0.4 * vows.size())))
 			last = earned
 	check_warnings()
+	check_rolling_fire()
 	check_boss_revive()
 	check_clapper()
 	check_flare()

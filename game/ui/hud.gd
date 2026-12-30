@@ -356,7 +356,7 @@ func rise(t: String, c: Color, sz := 24) -> void:
 ## His gun in two numbers, small, over the bell: so every pick can be seen to count.
 const ATTACK := {
 	"pour": "Leave the wax lane", "march": "Move wide", "pour2": "Two strikes",
-	"sweep": "Find the gap", "swing": "Follow the sweep", "keys": "Switch lanes",
+	"sweep": "Find the gap", "swing": "Cross behind the fire", "keys": "Switch lanes",
 	"flood": "Hold the center", "drop": "Dodge the circles", "rain": "Keep moving",
 	"charge": "Avoid the thorns", "roots": "Slip between roots", "cage": "Dodge inside the ice",
 	"clapper": "Swing • watch the walls", "hush": "Find the lit gap", "steal": "Dodge to keep your gold",
@@ -409,6 +409,15 @@ func _boss_readout(r: Rect2, w: float, foot: float) -> void:
 	draw_circle(pos, 8, Color.BLACK)
 	draw_circle(pos, 5.5, Color.WHITE)
 	var callout: String = ATTACK.get(sim.boss_move, "")
+	if sim.boss_move == "swing":
+		for z in sim.zones:
+			if z.t <= 0 or not z.has("sweep_side"): continue
+			var side: float = z.sweep_side
+			var dest := mid + side * 1.05 * scale_x
+			var here := (sim.x + Sim.BODY) * side > 0.15
+			callout = ("Hold " if here else "Move ") + ("right" if side > 0 else "left")
+			draw_line(Vector2(dest - 12, band.end.y + 7), Vector2(dest + 12, band.end.y + 7), Color("#72ffd5"), 4)
+			break
 	# Keep the dodge instruction even when the bell is ready.
 	_text(Vector2(mid, band.position.y - 12), callout, 18, Color("#fff1ca"), 1, Kit.TITLE, 5)
 	if sim.boss_wind > 0 and (sim.boss_guard > 0 or sim.bell >= 1.0):
