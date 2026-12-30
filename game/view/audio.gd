@@ -262,6 +262,14 @@ func pressed_beat() -> float:
 	return grade_beat(beat, beat + wrapf(heard - beat, -half, half), bpm)
 
 
+func _follow_mixer(drive: AudioStreamPlayer, previous: float, blend: float) -> void:
+	var position := mixer_position(drive)
+	var heard: float = _track_origin + (position - _music.pre - _output_latency) * bpm / 60.0
+	var half: float = _music.beats * 0.5
+	var delta := wrapf(heard - beat, -half, half)
+	beat = maxf(previous, beat + delta * (1.0 if absf(delta) > 0.065 else blend))
+
+
 ## level 0..1 decides how many layers of the music play. quiet turns it down behind menus.
 func tick(dt: float, level: float, quiet: bool) -> void:
 	_t += dt
@@ -273,6 +281,8 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 			var off := at * bpm / 60.0 - beat
 			beat += off if absf(off) > 0.25 else off * minf(1.0, dt * 12.0)
 	if _cue == "": return
+	var drive: AudioStreamPlayer
+	var sampled_at := 0
 	if not _js:
 		# Follow the mixer through stalls and slow motion. Unwrap the track
 		# around our predicted beat so crossing a loop never resets the dance.
@@ -281,12 +291,10 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 			if _outgoing.volume_db <= -60.0 or not _outgoing.playing:
 				_outgoing.stop()
 				_outgoing = null
-		var drive: AudioStreamPlayer = _songs[_cue]
+		drive = _songs[_cue]
 		if drive.playing:
-			var position := mixer_position(drive)
-			var heard: float = _track_origin + (position - _music.pre - _output_latency) * bpm / 60.0
-			var delta := wrapf(heard - beat, -_music.beats * 0.5, _music.beats * 0.5)
-			beat = maxf(previous, beat + delta * (1.0 if absf(delta) > 0.065 else minf(1.0, dt * 20.0)))
+			sampled_at = Time.get_ticks_usec()
+			_follow_mixer(drive, previous, minf(1.0, dt * 20.0))
 	var layers: Array = _music.cues[_cue].layers
 	for i in layers.size():
 		var l: Dictionary = layers[i]
@@ -326,3 +334,7 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 		elif current != target:
 			mix.set_sync_stream_volume(i, move_toward(current, target, dt * (120.0 if target > current else 80.0)))
 	_entering = false
+	# Mixer locks and layer changes can consume a whole frame. Refresh once
+	# before drawing the bell, without applying dt or the fades a second time.
+	if sampled_at > 0 and Time.get_ticks_usec() - sampled_at >= 16000 and drive.playing:
+		_follow_mixer(drive, previous, 1.0)

@@ -11,6 +11,34 @@ class ClockProbe extends Audio:
 		return sampled
 
 
+# Emulate a frame blocked immediately after sampling the mixer, across
+# the last beat of the loop. Only the second read sees the new buffer.
+class SlowRead extends Audio:
+	var reads := 0
+
+	func mixer_position(_track: AudioStreamPlayer) -> float:
+		reads += 1
+		if reads == 1:
+			OS.delay_msec(112)
+			return _music.pre + _output_latency + 31.95
+		return _music.pre + _output_latency + 0.062
+
+
+func check_slow_read() -> void:
+	var audio := SlowRead.new()
+	root.add_child(audio)
+	audio.begin()
+	audio.cue("hall")
+	audio.beat = 63.86
+	audio.tick(0.02, 1.0, false)
+	assert(audio.reads == 2)
+	assert(is_equal_approx(audio.beat, 64.124))
+	assert(is_equal_approx(audio._t, 0.02))
+	assert(is_equal_approx(audio.pressed_beat(), audio.beat))
+	audio.restart()
+	audio.queue_free()
+
+
 func _init() -> void:
 	run.call_deferred()
 
@@ -177,6 +205,7 @@ func run() -> void:
 	assert(Audio.grade_beat(10.15, 10.40, 120) == 10.40)
 	assert(Audio.grade_beat(9.90, -1.0, 120) == 9.90)
 	assert(Audio.grade_beat(63.81, 63.88, 120) == 63.88)
+	check_slow_read()
 	var audio := ClockProbe.new()
 	root.add_child(audio)
 	audio.begin()
