@@ -12,7 +12,8 @@ const gain = () => ({ value: 1, setTargetAtTime(v) { this.target = v; this.value
 class AudioContext {
   currentTime = 0;
   state = 'running';
-  async resume() { page.ctx = this }
+  async resume() { page.ctx = this; this.state = 'running' }
+  async suspend() { this.state = 'suspended' }
   createDynamicsCompressor() { return { threshold: {}, ratio: {}, knee: {}, attack: {}, release: {}, connect() {} } }
   createGain() {
     const bus = { gain: gain(), connect(to) { this.to = to }, disconnect() {} };
@@ -25,7 +26,7 @@ class AudioContext {
   async decodeAudioData(data) { return { duration: 34, name: data.toString() } }
 }
 let failures = 0;
-const page = { window: { AudioContext }, navigator: {}, document: { addEventListener() {} },
+const page = { window: { AudioContext }, navigator: {}, document: { addEventListener(name, fn) { events[name] = fn } },
   addEventListener: (name, fn) => events[name] = fn,
   setTimeout: (fn, ms) => { if (ms < 4000) retries.push(fn) },
   fetch: async name => ({ ok: !name.endsWith('m_rush_drive.mp3') || failures++ > 0,
@@ -166,3 +167,45 @@ assert.equal(journal.read(), null);
 delete recovery.localStorage;
 assert.equal(journal.read(), null);
 assert.equal(journal.write('ignored'), false);
+
+// Hidden tabs cannot queue a burst of stale warnings. A suspended graph
+// resumes in place, while a closed one needs replacement on the next tap.
+page.document.hidden = true;
+events.visibilitychange();
+const hidden = playing.length;
+audio.play('windup', 0, 1, true);
+await events.pointerdown();
+assert.equal(playing.length, hidden);
+assert.equal(audio.at(), -1);
+const priorContext = page.ctx;
+page.document.hidden = false;
+events.visibilitychange();
+assert.equal(page.ctx, priorContext);
+assert.equal(audio.at(), oldCue);
+audio.mix(.45, .65);
+audio.layer(0, -8);
+page.ctx.currentTime = 34.31;
+page.ctx.state = 'closed';
+assert.equal(audio.at(), -1);
+events.visibilitychange();
+assert.equal(page.ctx.state, 'closed');
+await events.pointerdown();
+await flush();
+assert.notEqual(page.ctx, priorContext);
+const restarted = playing.slice(hidden);
+assert.ok(restarted.length > 0 && restarted.every(x => x.loop));
+assert.equal(restarted[0].buffer.name, playing.slice(0, hidden).filter(x => x.loop && !x.stopped)[0].buffer.name);
+assert.equal(restarted[0].to.gain.value, 10 ** (-8 / 20));
+assert.equal(restarted[0].to.to.to.gain.value, .45);
+const previousMenu = playing.slice(0, hidden).filter(x => x.loop && !x.stopped)[0];
+const expectedOffset = 1 + (34.62 - previousMenu.at + previousMenu.offset - 1) % 32;
+assert.ok(Math.abs(restarted[0].offset - expectedOffset) < .001);
+page.ctx.currentTime = 1.12;
+assert.ok(Math.abs(audio.at() - 35.5) < .001);
+audio.play('bell', -5, 1, true);
+assert.equal(playing.at(-1).to.to.gain.value, .65);
+const afterReset = playing.length;
+await events.pointerup();
+await flush();
+assert.equal(playing.length, afterReset);
+console.log('PASS hidden, suspended and closed audio sessions, beat position and retained mix');
