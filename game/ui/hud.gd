@@ -13,7 +13,6 @@ var toast := ""
 var toast_t := 0.0
 var toast_icon: Array = []
 var _gold := 0.0
-var _surge_max := 1.0
 var _hp := 1.0
 var _hurt := 0.0
 var clock := 0.0
@@ -68,7 +67,6 @@ func watch(run: Sim) -> void:
 	_hurt = 0.0
 	_ow_t = -9.0
 	_ring_t = 0.0
-	_surge_max = maxf(1.0, sim.surge_t)
 	note_t = 0.0
 	toast_t = 0.0
 	omen_t = 0.0
@@ -84,7 +82,6 @@ func tick(dt: float) -> void:
 	note_t -= dt
 	toast_t -= dt
 	_ring_t -= dt
-	_surge_max = maxf(_surge_max, sim.surge_t) if sim != null and sim.surge_t > 0.0 else 0.0
 	_teach()
 	_hurt = maxf(0.0, _hurt - dt * 2.5)
 	_gold = sim.gold if sim.phase == "won" else lerpf(_gold, sim.gold, minf(1.0, dt * 10.0))
@@ -247,13 +244,14 @@ func _draw() -> void:
 	# surge
 	# one line of news at a time, always in the same place under the bars
 	var slot := top + 128.0
-	if sim.surge_t > 0.0 and note_t <= 0.0:
+	if sim.surge_t > 0.0 and note_t <= 0.0 and count_in <= 0.0:
 		var p := 1.0 + 0.08 * sin(clock * 22.0)
 		var small_ := sim.boss >= 0      # at the boss it steps aside, off his face
 		var at_s := Vector2(w * 0.5, slot + 14.0) if not small_ else Vector2(52.0, slot + 62.0)
 		_text(at_s, "x%d" % int(sim.surge), int((54 if not small_ else 36) * p), Kit.BLUE, 1, Kit.TITLE, 14 if not small_ else 10)
 		var wide_ := 100.0 if not small_ else 70.0
-		_bar(Rect2(at_s.x - wide_ * 0.5, at_s.y + 10.0, wide_, 11), sim.surge_t / maxf(1.0, _surge_max), Kit.BLUE)
+		_bar(Rect2(at_s.x - wide_ * 0.5, at_s.y + 10.0, wide_, 11), sim.surge_fraction(), Kit.BLUE)
+		_text(at_s + Vector2(0, 43), "%.1f s" % maxf(0.1, sim.surge_t), 19, Color.WHITE, 1, Kit.TEXT, 7)
 	# words
 	if count_in > 0:
 		_return_to_play(Vector2(w * 0.5, slot))

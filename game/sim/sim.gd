@@ -121,6 +121,7 @@ var toll := 0              ## bells in a row rung right on the beat
 var rung := ""             ## how well the last ring was timed: weak, good, perfect
 var flare_on := 0.0
 var _flare_extensions := 0
+const SURGE_SECONDS := {5: 9.0, 10: 5.0, 20: 5.0, 50: 2.4}
 var surge := 1.0
 var surge_t := 0.0
 var fire_t := 0.0
@@ -781,10 +782,15 @@ static func _spread_deadline() -> float:
 	return deadline
 
 
+func surge_fraction() -> float:
+	return clampf(surge_t / float(SURGE_SECONDS.get(int(surge), 1.0)), 0.0, 1.0)
+
+
 func _fill_gate(g: Dictionary, previous: Array = []) -> void:
 	if g.kind == "surge":
-		# long and gentle against short and huge, or something the bell and the lamps do
-		var pair := [{"m": 5.0, "s": 9.0}, {"m": 10.0, "s": 5.0}] if g.at < STRETCH else [{"m": 20.0, "s": 5.0}, {"m": 50.0, "s": 2.4}]
+		var pair := []
+		for power in ([5, 10] if g.at < STRETCH else [20, 50]):
+			pair.append({"m": float(power), "s": SURGE_SECONDS[power]})
 		if rng.randf() < 0.5: pair.reverse()
 		g.l = pair[0]
 		g.r = pair[1]

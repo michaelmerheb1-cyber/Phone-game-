@@ -724,7 +724,10 @@ func deed_rewards(m: Node) -> void:
 
 
 func picture_reset(m: Node) -> void:
+	m.left_over = 0.007
 	m._on_pause()
+	var saved := FileAccess.get_file_as_bytes(m.RUN_FILE)
+	assert(not saved.is_empty())
 	for i in 2: m.view.ease_off()
 	m._eased.append_array(["half the rubble", "small pieces"])
 	assert(not m.view.crumbs.visible)
@@ -744,11 +747,14 @@ func picture_reset(m: Node) -> void:
 				assert(is_equal_approx(row.update_ms, 4.5) and is_equal_approx(row.scene_ms, 9.2))
 				assert(is_equal_approx(m._test.longest, 1.0 / 60.0) and is_equal_approx(m._test.update_ms, 2.5))
 	assert(m.state == "menu" and m._eased.size() == prior)
+	m._checkpoint()
+	assert(FileAccess.get_file_as_bytes(m.RUN_FILE) == saved)
 	var label: Label = m.screens._col.get_child(-1)
 	assert(label.text.ends_with("during test · 0"))
 	assert(m.screens._footer.text == "Back to run")
 	m.screens._footer.pressed.emit()
 	assert(m.state == "pause" and m._previous_run == null)
+	assert(is_equal_approx(m.left_over, 0.007))
 	m._picked("light", "")
 	m._picked("light", "")
 	assert(m.view.crumbs.visible and m.view.eased == 0 and m._eased.is_empty())

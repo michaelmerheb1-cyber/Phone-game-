@@ -34,6 +34,7 @@ var _ms := 16.0
 var _eased: Array = []      ## every step taken because the phone was too slow, in order. The speed test shows them
 var _test := {}
 var _previous_run: Sim
+var _previous_fraction := 0.0
 var _test_lesson := {}
 var _test_frame := 0
 var _test_quality_us := 0
@@ -297,7 +298,7 @@ func _process(dt: float) -> void:
 		audio.cue({"rush": "rush", "boss": "boss", "won": "boss"}.get(sim.phase, "hall" if sim.hall_id == "crypt" else "hall_" + sim.hall_id), sim.hall_no)
 		if sim.phase == "walk" and sim.dist > 220.0: audio.soon("rush")
 		if sim.dist > Sim.STRETCH: audio.soon("boss")
-	audio.tick(dt, _loud(), state == "pause" or (state == "menu" and sim.phase == "dead"))
+	audio.tick(dt, _loud(), state == "pause" or (state == "menu" and (sim.phase == "dead" or _previous_run != null)))
 	view.titled = hud.note_t > 0.2 and not hud.note.is_empty()
 	if _fall_left > 0.0:
 		view.fall_step = minf(dt, _fall_left) / FALL_TIME
@@ -798,6 +799,8 @@ func _watch_speed(dt: float) -> void:
 func _start_test() -> void:
 	if state != "pause" or _previous_run != null: return
 	_test_lesson = hud.lesson_state()
+	audio.clear_combat()
+	_previous_fraction = left_over
 	_previous_run = sim
 	_test_frame = 0
 	_frames = 0
@@ -842,6 +845,7 @@ func _test_step() -> void:
 
 func _return_from_test() -> void:
 	if _previous_run == null: return
+	audio.clear_combat()
 	sim = _previous_run
 	_previous_run = null
 	_slow = 0.0
@@ -849,6 +853,7 @@ func _return_from_test() -> void:
 	_test = {}
 	hud.show_fps = false
 	_attach()
+	left_over = _previous_fraction
 	hud.restore_lesson(_test_lesson)
 	state = "pause"
 	screens.pause(save.auto, save.sound, save.light)
@@ -909,6 +914,7 @@ func _sample_frame(dt: float) -> void:
 	else:
 		state = "menu"
 		hud.show_fps = false
+		audio.clear_combat()
 		screens.speed_result(_test.out, _eased.size() - int(_test.prior), save.light)
 		_test = {}
 		_buttons()
@@ -1048,6 +1054,7 @@ func _discard_run() -> void:
 
 
 func _checkpoint() -> void:
+	if _previous_run != null: return # Includes the benchmark results screen.
 	if sim == null or sim.phase == "dead" or state in ["test", "title", "warm"] or bot_plays: return
 	_until_save = 5.0
 	var bytes := var_to_bytes({"sim": sim.compact_checkpoint(), "lesson": hud.lesson_state(),

@@ -33,6 +33,24 @@ func payout(path: String, part: String, modifiers: Dictionary) -> float:
 	return s.gold
 
 
+func check_surge() -> void:
+	var seen := {}
+	for distance in [0.0, Sim.STRETCH]:
+		for lane in [-2.0, 2.0]:
+			var s := Sim.new(82)
+			var gate := {"kind": "surge", "at": distance}
+			s._fill_gate(gate)
+			s.x = lane
+			s._take(gate)
+			seen[int(s.surge)] = s.surge_t
+			assert(is_equal_approx(s.surge_fraction(), 1.0))
+			s.surge_t /= 3.0
+			var resumed := Sim.new(1)
+			assert(resumed.restore(s.compact_checkpoint()))
+			assert(is_equal_approx(resumed.surge_fraction(), 1.0 / 3.0))
+	assert(seen == {5: 9.0, 10: 5.0, 20: 5.0, 50: 2.4})
+
+
 func check_clapper() -> void:
 	var s := Sim.new(62)
 	s.items.clapper = 1
@@ -532,6 +550,7 @@ func _init() -> void:
 	check_wall_spread()
 	check_rolling_fire()
 	check_boss_revive()
+	check_surge()
 	check_clapper()
 	check_flare()
 	for path in ["block", "miss", "entrance", "shot"]:
