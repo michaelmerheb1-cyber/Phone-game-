@@ -166,6 +166,7 @@ func run() -> void:
 	assert(m.save.embers == balance + 7)
 	tower_spending(m)
 	await fall_and_revive(m)
+	deed_rewards(m)
 	m.queue_free()
 	await create_timer(0.6).timeout
 	print("PASS reopen, focus, interrupted writes, revive, single payout and six visible bosses")
@@ -547,3 +548,30 @@ func fall_and_revive(m: Node) -> void:
 		m._process(1.0 / 60)
 		assert(m.state == "play" and m.sim.revived and m.view.hero._full == "")
 		assert(m.save.embers == paid)
+
+
+func deed_rewards(m: Node) -> void:
+	m.save.deeds = []
+	m._start()
+	var initial := int(m.save.embers)
+	for beat in [0.0, 0.24, 0.0, 0.23, 0.0]:
+		m.sim.bell = 1.0
+		m.sim.ring(false, beat)
+	assert(m.sim.toll == 3)
+	m.sim.bell = 1.0
+	m.sim.ring(false, 0.5)
+	assert(m.sim.toll == 0 and m.sim.tally.toll == 3)
+	m._bank()
+	assert(m.save.deeds == ["ring3"])
+	var total := 0
+	for d in DB.deeds:
+		m.sim.tally[d.count] = int(d.need)
+		total += int(d.embers)
+	m.sim.kills = int(m.sim.tally.kills)
+	m.sim.wins = int(m.sim.tally.wins)
+	for i in 2:
+		m._bank()
+		assert(m._store())
+		m._load()
+		assert(m.save.deeds.size() == DB.deeds.size())
+		assert(int(m.save.embers) == initial + m.sim.earned() + total)

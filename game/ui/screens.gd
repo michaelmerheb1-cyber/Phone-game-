@@ -418,11 +418,14 @@ func vows(save: Dictionary) -> void:
 
 
 func deeds(save: Dictionary) -> void:
-	var c := _head("Deeds", "Each one pays embers for the tower, once.")
+	var c := _head("Deeds", "%d of %d complete. Each reward pays once." % [save.deeds.size(), DB.deeds.size()])
 	for d in DB.deeds:
 		var on: bool = d.id in save.deeds
 		var best := minf(float(save.marks.get(d.count, 0)), float(d.need))
-		c.add_child(_row(d.text, "", "Done" if on else "%d / %d" % [int(best), int(d.need)], 1.0 if on else best / d.need, on))
+		var detail := "%d embers collected" % int(d.embers) if on else "+%d embers" % int(d.embers)
+		if d.count == "toll" and not on:
+			detail += " • On the beat adds one. Good keeps the chain. Off the beat breaks it."
+		c.add_child(_row(d.text, detail, "Done" if on else "%d / %d" % [int(best), int(d.need)], 1.0 if on else best / d.need, on))
 	_back()
 
 
@@ -834,7 +837,7 @@ func dead(new_best: bool, gain: int, fresh: Array, save: Dictionary) -> void:
 		var f: Dictionary = DB.tower[int(save.floors)]
 		var near: bool = int(save.embers) >= int(f.cost)
 		c.add_child(_row("Floor %d: %s" % [int(save.floors) + 1, f.name], f.text, "Ready to build" if near else "%d / %d" % [int(save.embers), int(f.cost)], float(save.embers) / f.cost, near))
-	for d in fresh: c.add_child(Kit.label("Deed done: %s" % d.text, 16, Color("#ffd98a")))
+	for d in fresh: c.add_child(Kit.label("Deed • +%d embers • %s" % [int(d.embers), d.text], 16, Color("#ffd98a")))
 	var more := _build()      # what the run was made of waits behind a tap
 	more.visible = false
 	var peek := Kit.button("What I carried", func(): more.visible = not more.visible, false, 18)
