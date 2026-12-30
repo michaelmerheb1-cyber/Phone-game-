@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../web/page.html', import.meta.url), 'utf8');
 const start = html.indexOf('const hordeAudio');
 const script = html.slice(start, html.indexOf('})();', start) + 5)
-  .replace('/*SOUNDS*/{}', '{"shot":1}')
+  .replace('/*SOUNDS*/{}', readFileSync(new URL('../game/data/sounds.json', import.meta.url), 'utf8').trim())
   .replace(/\/\*MUSIC\*\/[^;]+;/, readFileSync(new URL('../game/data/music.json', import.meta.url), 'utf8').trim() + ';');
 const gains = [], playing = [], retries = [], events = {};
 const gain = () => ({ value: 1, setTargetAtTime(v) { this.target = v; this.value = v }, cancelScheduledValues() {} });
@@ -97,6 +97,31 @@ await flush();
 assert.equal(playing.length, menuCount);
 assert.equal(retries.length, 0);
 console.log('PASS late music layer joins on beat without restarting drums or leaking into menus');
+
+// A crowded volley must not erase attack timing or the bell response.
+audio.mix(1, 1);
+playing[0].onended();
+const volley = playing.length;
+for (let i = 0; i < 13; ++i) audio.play('shot', -12, 1, false);
+assert.equal(playing.length - volley, 12);
+for (const key of ['rush', 'rune', 'surge', 'click', 'windup', 'bell_perfect', 'slam', 'dead']) {
+  audio.play(key, -6, 1, true);
+  assert.equal(playing.at(-1).buffer.name, 'sounds/' + key + '.wav');
+}
+const burst = playing.slice(volley);
+assert.equal(burst.length, 20);
+assert.equal(burst.filter(s => !s.stopped).length, 16);
+for (const s of burst.slice(0, 4)) {
+  assert.ok(s.stopped);
+  assert.equal(s.to.gain.target, 0);
+  s.onended();
+}
+audio.play('shot', -6, 1, false);
+assert.equal(playing.length - volley, 20);
+for (const s of burst.slice(4)) s.onended();
+audio.play('shot', -6, 1, false);
+assert.equal(playing.length - volley, 21);
+console.log('PASS warnings and bell replace old shots at the voice limit');
 
 // A denied write must remove the old recovery copy or it could replay a payout.
 const recoveryStart = html.indexOf('window.hordeRecovery =');

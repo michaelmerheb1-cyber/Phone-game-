@@ -47,7 +47,26 @@ const hordeAudio = window.hordeAudio = (() => {
 	const defs = /*SOUNDS*/{}, music = /*MUSIC*/{ cues: {}, pre: 1, beats: 64, bpm: 120 };
 	const AC = window.AudioContext || window.webkitAudioContext, bar = 240 / music.bpm, long = music.beats * 60 / music.bpm;
 	let musicGain = 1, fxGain = 1, musicBus, fxBus, request = 0;
-	let ctx, master, song, start = -1, muted = false, cue = '', playing = null, want = {}, voices = 0;
+	let ctx, master, song, start = -1, muted = false, cue = '', playing = null, want = {};
+	const voices = new Set();
+	const vital = new Set(['windup', 'slam', 'bell', 'bell_perfect', 'hurt', 'dead', 'won']);
+	function reserve(priority) {
+		if (voices.size < (priority ? 16 : 12)) return true;
+		if (!priority) return false;
+		// Replace the oldest voice in the lowest priority group. Fade
+		// its tail over a few milliseconds to avoid a cut at a peak.
+		let victim;
+		for (const v of voices) {
+			if (v.priority < priority && (!victim || v.priority < victim.priority)) victim = v;
+			if (victim?.priority === 0) break;
+		}
+		if (!victim) return false;
+		voices.delete(victim);
+		const now = ctx.currentTime;
+		victim.g.gain.setTargetAtTime(0, now, .002);
+		victim.s.stop(now + .012);
+		return true;
+	}
 	const buf = {}, packed = {}, decoding = {};
 	const lin = db => db <= -59 ? 0 : 10 ** (db / 20);
 	const grab = (n, ext) => packed[n] ??= fetch('sounds/' + n + ext).then(r => {
@@ -87,11 +106,16 @@ const hordeAudio = window.hordeAudio = (() => {
 		},
 		mute(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .03) },
 		play(n, db, rate, first) {
-			if (ctx && !muted && fxGain && defs[n] && !buf[n]) { load(n, '.wav'); return }
-			if (!ctx || muted || !fxGain || voices >= (first ? 16 : 12)) return;
+			if (!ctx || muted || !fxGain || !defs[n]) return;
+			if (!buf[n]) { load(n, '.wav'); return }
+			const priority = vital.has(n) ? 2 : first ? 1 : 0;
+			if (!reserve(priority)) return;
 			const s = ctx.createBufferSource(), g = ctx.createGain();
 			s.buffer = buf[n]; s.playbackRate.value = rate; g.gain.value = lin(db);
-			s.connect(g); g.connect(fxBus); voices++; s.onended = () => { voices--; g.disconnect() }; s.start();
+			const voice = { s, g, priority };
+			s.connect(g); g.connect(fxBus); voices.add(voice);
+			s.onended = () => { voices.delete(voice); g.disconnect() };
+			s.start();
 		},
 		// Enter combat on the next beat, keeping the same downbeat as the feet.
 		cue(c) {
