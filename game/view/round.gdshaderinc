@@ -1,5 +1,10 @@
 uniform float dim = 1.0;
 uniform float few = 1.0;
+// Extend the tapered tail and its jet together.
+float nozzle_z(float lane, float heavy_flag) {
+	return lane != 0.0 && heavy_flag < 0.5 ? 0.325 : 0.25;
+}
+
 // Shared by the shell, exhaust and light on the stones. Use travelled
 // distance for motion so pausing also freezes the plume.
 void round_frame(vec4 data, mat4 model, out vec3 origin, out vec2 axis,
@@ -31,6 +36,12 @@ void round_frame(vec4 data, mat4 model, out vec3 origin, out vec2 axis,
 	if (gap > 0.0 && data.x < 0.5) {
 		wide = min(wide, max(0.095, gap*0.155));
 		len = min(len, gap*0.65);
+	}
+	// Leave a clear sight line through the outer ranks. Preserve length
+	// so the side rounds read as darts as they leave the barrel.
+	if (lane != 0.0 && data.x < 0.5) {
+		wide *= mix(0.77,0.94,few);
+		if (gap <= 0.0) len *= 1.18;
 	}
 	// Rotate rigid rounds along the tangent as they peel off from
 	// the barrel. Once the fan opens each side lane is parallel.

@@ -34,7 +34,15 @@ void vertex() {
 		power *= lane == 0.0 ? 0.74 : mix(0.44,0.61,few);
 		float trail = t * len * (1.14 + 0.27*sin(phase));
 		if (MODEL_MATRIX[1].z > 0.0) trail *= 0.45;
-		vec3 local = vec3(VERTEX.xy*radius,len*0.25 + trail);
+		float nozzle = nozzle_z(lane, INSTANCE_CUSTOM.x);
+		if (nozzle > 0.25) {
+			radius *= 1.35;
+			power *= 1.4;
+			trail *= 1.6;
+			// A grouped burst needs daylight before the next nose.
+			if (MODEL_MATRIX[1].z > 0.0) trail = min(trail, t * MODEL_MATRIX[1].z * 0.32);
+		}
+		vec3 local = vec3(VERTEX.xy*radius,len*nozzle + trail);
 		local = orient_round(local, axis, MODEL_MATRIX[0].z);
 		// Follow the earlier fan position as the projectile straightens.
 		float now = max(0.0,1.0-travel/2.8);

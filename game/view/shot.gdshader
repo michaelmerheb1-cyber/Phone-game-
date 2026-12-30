@@ -40,6 +40,11 @@ void vertex() {
 	} else if (shape == 5 || shape == 6 || shape == 7) {
 		radius *= 0.83+0.17*cos((shape == 7 ? 3.0 : 5.0)*atan(VERTEX.y,VERTEX.x));
 	}
+	float nozzle = nozzle_z(MODEL_MATRIX[0].y, giant);
+	if (nozzle > 0.25) {
+		if (r > 4.5) radius *= 0.76;
+		if (r > 5.5) z += nozzle - 0.25;
+	}
 	if (giant > 0.5) {
 		// Heavy shell with a raised rotating belt and a recessed nozzle.
 		if (r == 4.0 || r == 5.0) radius = 1.06;
