@@ -207,7 +207,36 @@ func check_full_volleys() -> void:
 		assert(absf(s._leads - (91 * initial + 209 * s.volley_rate()) * dt) <= 1.1)
 
 
+func check_direct_damage() -> void:
+	# A mirror uses armor after the pick. Door rounds ignore surge and
+	# the armor contribution is flat even on the fourth volley.
+	for id in ["armor", "wild_bell", "damage", "rate", "spread"]:
+		for power in [1, 50]:
+			var s := Sim.new(31)
+			s.banners = 10
+			s.gems = {"spread": 6, "armor": 2}
+			s.runes = {"triple": 1, "doors": 1, "shadow": 1, "fourth": 1}
+			s.rune_gems = {"shadow": true, "doors": true, "fourth": true}
+			s.calc()
+			if power > 1:
+				s.surge = power
+				s.surge_t = 3.0
+			var preview := s.volley_stats(0, id)
+			s._take({"kind": "gem", "l": id, "r": id})
+			assert(preview == s.volley_stats())
+			var total := 0.0
+			for j in 4:
+				s.sn = 0
+				s._volley(preview.pack, preview.fans, s.side_pairs())
+				var damage := 0.0
+				for i in s.sn: damage += s.sd[i]
+				assert(is_equal_approx(damage, preview.giant if j == 3 else preview.regular))
+				total += damage
+			assert(is_equal_approx(preview.dps, total * 0.25 * s.volley_rate() * 3.0))
+
+
 func check_volley_stats() -> void:
+	check_direct_damage()
 	for id in Sim.KIN:
 		for fraction in [0.49, 0.979, 0.99]:
 			var trial := Sim.new(71)

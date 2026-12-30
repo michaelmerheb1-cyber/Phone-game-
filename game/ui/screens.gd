@@ -635,22 +635,26 @@ func _visible_gem() -> Dictionary:
 	return {}
 
 
+static func _gun_amount(value: float) -> String:
+	if value >= 1000000: return "%.2fM" % (value / 1000000.0)
+	if value >= 10000: return "%.1fK" % (value / 1000.0)
+	return "%.1f" % value
+
+
 func _gun_table(current: Dictionary, focus: int, gate: Dictionary) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 4)
 	grid.add_theme_constant_override("v_separation", 2)
 	var live := not gate.is_empty()
-	var rows := [["Lane" if live else "Example", "Rate/s", "Main shots", "DPS"]]
+	var rows := [["Lane" if live else "Example", "Triggers/s" if sim.stat("burst") > 0 else "Volleys/s", "Main shots", "DPS"]]
 	var names := ["Now", "Left", "Right"] if live else ["Now", "Damage", "Rate"]
 	var choices := ["", gate.l, gate.r] if live else ["", "damage", "rate"]
 	var colors := [Kit.SOFT, Kit.INK, Color("#ff976e"), Kit.GOLD]
 	for id in choices:
 		var v := current if id == "" else sim.volley_stats(0, id)
-		var total: float = v.main * v.fans + v.side * v.sides
-		var dps: float = total * v.rate * (1 + int(sim.stat("burst")))
 		rows.append([names[rows.size() - 1], "%.2f" % v.rate,
-				"%d × %.1f" % [v.fans, v.main], ("%.1fK" % (dps / 1000.0)) if dps >= 10000 else "%.1f" % dps])
+				"%d × %s" % [v.fans, _gun_amount(v.main)], _gun_amount(v.dps)])
 	for i in rows.size():
 		for value in rows[i]:
 			var label := Kit.label(value, 16, colors[i], not live and i == focus + 2)
@@ -693,8 +697,11 @@ func inventory(direct := false, focus_rune := "", focus_stat := -1) -> void:
 		var main := "%d main shots at %.1f each" % [volley.fans, volley.main] if volley.fans > 1 else "One main shot at %.1f" % volley.main
 		if sim.surge_t > 0: main += " • x%d surge for %.1fs" % [int(sim.surge), sim.surge_t]
 		if focus_stat == 0:
-			var total: float = volley.fans * volley.main + sim.side_shots() * volley.side
-			main += "\n%.1f per volley if all main and side shots hit before defenses." % total
+			if volley.sides > 0: main += "\n%d side shots at %s each" % [volley.sides, _gun_amount(volley.side)]
+			if volley.shadow > 0: main += "\nTwin Shadow adds " + _gun_amount(volley.shadow)
+			if volley.door > 0: main += "\nSix Doors adds " + _gun_amount(volley.door)
+			main += "\n%s per volley" % _gun_amount(volley.regular)
+			if sim.stat("fourth") > 0: main += " • %s every fourth" % _gun_amount(volley.giant)
 		stats.append(_row("Base damage", main, "%.1f" % sim.shot_damage(), -1, focus_stat == 0))
 		c.add_child(stats.back())
 		var rate := "Volleys per second"
@@ -739,6 +746,9 @@ func inventory(direct := false, focus_rune := "", focus_stat := -1) -> void:
 			protection += "\nNext armor banner"
 			if armor_gain.armor > 0.0: protection += " +%s armor" % _stat_number(armor_gain.armor)
 			if armor_gain.damage > 0.0: protection += " +%s damage" % _stat_number(armor_gain.damage)
+			if sim.stat("shadow_armor") > 0:
+				var shadow := sim.volley_stats(0, "armor")
+				protection += "\nTwin Shadow per volley\n%s now   •   %s after pickup" % [_gun_amount(volley.shadow), _gun_amount(shadow.shadow)]
 			var hit := _stat_number(sim.after_armor(100.0))
 			var upgraded := _stat_number(sim.after_armor(100.0, armor_gain.armor))
 			protection += "\n100 damage before armor\n%s taken now   •   %s after pickup" % [hit, upgraded]
@@ -772,7 +782,10 @@ func inventory(direct := false, focus_rune := "", focus_stat := -1) -> void:
 					gun.add_child(Kit.label(line, 16, Color("#ff976e") if lane == 0 else Kit.GOLD, false, false))
 			if volley.pack > 1.0:
 				gun.add_child(Kit.label("Extra speed adds damage when volleys combine.", 16, Kit.GOLD, false, false))
-			gun.add_child(Kit.label("DPS estimates main and side damage per second. Includes bursts at current buffs, before misses or defenses.", 16, Kit.SOFT, false, false))
+			var detail := "DPS is damage per second if every shot hits once, before defenses."
+			if sim.stat("burst") > 0: detail += " Includes bursts."
+			if sim.stat("fourth") > 0: detail += " Averages three regular volleys and one giant."
+			gun.add_child(Kit.label(detail, 16, Kit.SOFT, false, false))
 		if focus_stat == 3:
 			_spread_panel(stats[3].get_child(0), stacks, volley)
 		var healing := "Regen %.2f HP/s" % (sim.S.regen_now * sim.healing_factor())

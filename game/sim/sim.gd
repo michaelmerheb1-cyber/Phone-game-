@@ -1295,8 +1295,8 @@ func heal(v: float) -> void:
 	hp = minf(S.hp, hp + v * healing_factor())
 
 
-func armor() -> float:
-	var a: float = S.armor_now
+func armor(base: float = S.armor_now) -> float:
+	var a := base
 	if flare_on > 0.0: a += stat("flare_armor")
 	if bell < 1.0: a += stat("quiet")
 	return a
@@ -1558,7 +1558,16 @@ func volley_rate() -> float:
 	return rate / volley_pack(rate, main_shots(), side_pairs(), int(stat("burst")))
 
 
-## Standard volleys before special hits, echoes and enemy defenses.
+func _shadow_damage(damage: float, defense: float, power: float) -> float:
+	return (damage * 0.33 + maxf(0.0, defense) * stat("shadow_armor") * 0.25) * stat("shadow") * power
+
+
+func _door_damage(damage: float) -> float:
+	return damage * 0.22 * stat("doors")
+
+
+## Direct projectiles only. Average the four-volley cycle before impact
+## effects and defenses. The armor part of a mirror shot never goes giant.
 func volley_stats(extra_spread := 0, banner := "") -> Dictionary:
 	assert(banner == "" or banner in KIN)
 	var base := S if banner == "" else _stats_for(items, rune_gems, gold, banner)
@@ -1570,8 +1579,19 @@ func volley_stats(extra_spread := 0, banner := "") -> Dictionary:
 	var pack := volley_pack(rate, fans, pairs, int(stat("burst")))
 	var power := surge if surge_t > 0.0 else 1.0
 	var damage := shot_damage(base.damage, health, base.hp) * pack
-	return {"sides": spread_count(pairs), "fans": fans, "main": damage * power / fans, "side": damage * spread_share(pairs) * sqrt(power),
-		"rate": rate / pack, "pack": pack}
+	var sides := spread_count(pairs)
+	var main := damage * power / fans
+	var side := damage * spread_share(pairs) * sqrt(power)
+	var defense := armor(base.armor_now)
+	var doors := 6 * (1 + int(stat("doors_extra"))) if stat("doors") > 0.0 else 0
+	var shadow := _shadow_damage(damage, defense, power)
+	var door := _door_damage(damage) * doors
+	var regular := main * fans + side * sides + door + shadow
+	var mult := fourth_multiplier()
+	var giant := (regular - shadow) * mult + _shadow_damage(damage * mult, defense, power)
+	var dps := (3.0 * regular + giant) * 0.25 * rate / pack * (1 + int(stat("burst")))
+	return {"sides": sides, "fans": fans, "main": main, "side": side, "shadow": shadow,
+		"door": door, "regular": regular, "giant": giant, "dps": dps, "rate": rate / pack, "pack": pack}
 
 
 func _gun(dt: float) -> void:
@@ -1740,14 +1760,14 @@ func _volley(pack: float, fans: int, pairs: int, lead := true, timed := false, r
 				_shot(px, drift, d * share * sqrt(many), r * 0.85, p, k, seen * pairs / lanes, 0.0, px - x, -0.9 + 0.6 * slot / slots)
 	if stat("shadow") > 0.0:
 		var mirror := clampf(-x, -2.4, 2.4)
-		var copy := (d * 0.33 + maxf(0.0, armor()) * stat("shadow_armor") * 0.25) * stat("shadow") * many / fans
+		var copy := _shadow_damage(d, armor(), many) / fans
 		for f in fans:
 			var offset := (f - (fans - 1) * 0.5) * 0.36
 			_shot(mirror + offset, _sway(20, sc), copy, r, p, k, seen, 0.0, 0.0, -0.9, offset)
 	if stat("doors") > 0.0:
 		for q in 6:
 			for e in 1 + int(stat("doors_extra")):
-				_shot((q - 2.5) * 1.25, e * 0.6, d * 0.22 * stat("doors"), S.shot_r, p, HIT_SHOT, seen if e == 0 else 0.0)
+				_shot((q - 2.5) * 1.25, e * 0.6, _door_damage(d), S.shot_r, p, HIT_SHOT, seen if e == 0 else 0.0)
 
 
 # ------------------------------------------------------------------ boss
