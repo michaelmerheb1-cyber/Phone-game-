@@ -33,6 +33,7 @@ void vertex() {
 		// Both sides of the transparent jet contribute additive light.
 		power *= lane == 0.0 ? 0.74 : mix(0.44,0.61,few);
 		float trail = t * len * (1.14 + 0.27*sin(phase));
+		if (MODEL_MATRIX[1].z > 0.0) trail *= 0.45;
 		vec3 local = vec3(VERTEX.xy*radius,len*0.25 + trail);
 		local = orient_round(local, axis, MODEL_MATRIX[0].z);
 		// Follow the earlier fan position as the projectile straightens.

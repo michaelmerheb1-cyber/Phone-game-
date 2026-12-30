@@ -579,14 +579,20 @@ func inventory(direct := false, focus_rune := "", focus_stat := -1) -> void:
 		if sim.surge_t > 0: main += " • x%d surge for %.1fs" % [int(sim.surge), sim.surge_t]
 		if focus_stat == 0:
 			var total: float = volley.fans * volley.main + sim.side_shots() * volley.side
-			main += "\n%.1f total if all main and side shots hit before defenses." % total
+			main += "\n%.1f per volley if all main and side shots hit before defenses." % total
 		stats.append(_row("Base damage", main, "%.1f" % sim.shot_damage(), -1, focus_stat == 0))
 		c.add_child(stats.back())
-		var rate := "Volleys/s before bursts"
+		var rate := "Volleys per second"
 		if volley.pack > 1.0: rate = "Dense volleys combine into stronger shots"
 		if sim.stat("burst") > 0.0:
-			rate = "%.1f volleys/s including bursts" % (volley.rate * (1 + int(sim.stat("burst"))))
-			if volley.pack > 1.0: rate += ". Dense shots combine."
+			var repeats := 1 + int(sim.stat("burst"))
+			var rounds := sim.volley_size(volley.fans, sim.side_pairs())
+			rate = "Triggers/s • %.1f volleys/s" % (volley.rate * repeats)
+			if focus_stat == 1:
+				rate += "\n%d volleys × %s = %d shots per trigger." % [repeats, _many(rounds, "shot"), repeats * rounds]
+				if volley.rate * repeats > Sim.tracer_limit(sim.side_pairs()):
+					rate += " Close bursts share a trail."
+			if volley.pack > 1.0: rate += " Dense shots combine."
 		if sim.flare_on > 0.0: rate += " • Flare %.1fs" % sim.flare_on
 		if sim.stun > 0.0: rate = "Stunned for %.2fs" % sim.stun
 		if focus_stat == 1:

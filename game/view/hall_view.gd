@@ -79,7 +79,7 @@ var _sbuf := PackedFloat32Array()
 var _launch_id := PackedInt64Array()
 # Per-slot muzzle height, muzzle depth and remaining room for a curved launch.
 var _launch := PackedVector3Array()
-var _finish := PackedVector2Array()
+var _finish := PackedVector3Array()
 var _shbuf := PackedFloat32Array()
 const NOBODY := []
 var _stood := {}      ## how each near monster stood in the last picture: [when, how far into the dance, -, size, move, picture, picture it comes from, when the move changed]
@@ -1624,6 +1624,8 @@ func _draw_shots(dt: float) -> void:
 	_wake.set_shader_parameter("few", few)      # a single shot is a fat bright bolt, a stream of them is made of slim dashes
 	var covered := 0.0
 	var rate_ := maxf(1.0, sim.fire_rate())
+	var bursts := 1 + int(sim.stat("burst"))
+	var grouped := bursts > 1 and sim.volley_rate() * bursts <= Sim.tracer_limit(sim.side_pairs())
 	var apart: float = lerpf(0.36, 0.48, few) * speed / (rate_ / ceilf(rate_ / Sim.LINES))      # more dark between two dashes than they are long
 	var out := 0
 	for i in m:
@@ -1645,7 +1647,8 @@ func _draw_shots(dt: float) -> void:
 			var profile := 2 if giant and _shape_a != 3 else (_shape_a if lane == 0.0 else _shape_b)
 			if lane != 0.0 and profile == 0: profile = 11
 			var paint := style + 8.0 * (dye_a if lane == 0.0 else dye_b) + 64.0 * profile
-			_finish[slot] = Vector2(paint, 1.0 if boosted else 0.0)
+			# Two ticks between burst rounds. Keep each shell shorter than the gap.
+			_finish[slot] = Vector3(paint, 1.0 if boosted else 0.0, speed / 30.0 if grouped else 0.0)
 		var finish := _finish[slot]
 		var shape := int(finish.x / 64.0)
 		if shape > 0:
@@ -1680,6 +1683,7 @@ func _draw_shots(dt: float) -> void:
 			slope = lerpf(slope, rise / distance if travel < distance else 0.0, lift)
 		_sbuf[b + 7] = height
 		_sbuf[b + 8] = slope
+		_sbuf[b + 9] = finish.z
 		_sbuf[b + 10] = 1.0
 		_sbuf[b + 11] = minf(depth, from.z)
 		_sbuf[b + 12] = 1.0 if giant else 0.0

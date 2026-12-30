@@ -35,6 +35,7 @@ func run() -> void:
 	inspect_stats(m)
 	market(m)
 	carrier_labels(m)
+	burst_visibility(m)
 	shot_density(m)
 	m._start()
 	var ports: Array = []
@@ -970,6 +971,41 @@ func shot_launch(m: Node) -> void:
 	assert(s.restore(record))
 	v._draw_shots(0)
 	assert(is_equal_approx(v._sbuf[15], -1.8 - s.sz[0]))
+
+
+func burst_visibility(m: Node) -> void:
+	for pairs in [0, 2, 6]:
+		m._start()
+		var s: Sim = m.sim
+		var v: HallView = m.view
+		s.add_rune("triple")
+		if pairs: s.add_rune("side", pairs)
+		s.n = 0
+		s.sn = 0
+		s.cool = 0
+		s._grid()
+		var width: int = 1 + pairs * 2
+		for tick in 5:
+			s._gun(1.0 / 60)
+			s._shots(1.0 / 60)
+			v._draw_shots(1.0 / 60)
+			assert(s.sn == width * (1 + tick / 2) and v._drawn == s.sn)
+		var gap: float = s.S.shot_v / 30.0
+		for i in s.sn:
+			assert(is_equal_approx(v._sbuf[i * 16 + 9], gap))
+			if i >= width: assert(is_equal_approx(s.sz[i] - s.sz[i - width], gap))
+		m.screens.inventory(true, "", 1)
+		var text: String = m.screens._col.get_child(2).get_child(0).get_child(1).text
+		assert(text.contains("= %d shots per trigger" % s.sn))
+		assert(not text.contains("share a trail"))
+		# A later acceleration must not stretch rounds already in flight.
+		s.S.firerate = 35.0
+		v._draw_shots(0.0)
+		assert(is_equal_approx(v._sbuf[9], gap))
+		m.screens.inventory(true, "", 1)
+		text = m.screens._col.get_child(2).get_child(0).get_child(1).text
+		assert(text.contains("share a trail"))
+		m.screens.close()
 
 
 func shot_density(m: Node) -> void:

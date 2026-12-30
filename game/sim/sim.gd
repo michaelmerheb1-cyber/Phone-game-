@@ -1579,6 +1579,10 @@ func fourth_multiplier() -> float:
 	return 1.0 + 2.5 * stat("fourth") * (1.0 + stat("fourth_big"))
 
 
+static func tracer_limit(pairs: int) -> float:
+	return minf(LINES, 135.0 / (1 + spread_count(pairs)))
+
+
 func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 	volley += 1
 	var fourth := stat("fourth") > 0.0
@@ -1592,10 +1596,14 @@ func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 	if lead:
 		if _leads % each == 0: seen = each * bursts
 		_leads += 1
+	# Give each follow-up its own shell while the lanes have room.
+	# Faster builds keep a steady lead rhythm, including during flares.
+	if bursts > 1 and rate * bursts <= tracer_limit(pairs):
+		seen = 1.0
 	if fourth:
 		# Always show the opening lead. Thin ordinary rounds first and
 		# leave space for the giant shell even if it falls inside a burst.
-		var limit := minf(LINES, 135.0 / (1 + spread_count(pairs)))
+		var limit := tracer_limit(pairs)
 		var density := rate * bursts / limit
 		if giant:
 			var stride := maxi(1, ceili(density / 4.0))

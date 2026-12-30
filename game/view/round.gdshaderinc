@@ -26,6 +26,12 @@ void round_frame(vec4 data, mat4 model, out vec3 origin, out vec2 axis,
 	len = clamp(model[1].x * 0.8,wide*4.2,wide*6.6);
 	float yaw = model[2].x;
 	if (shape == 2 || shape == 3 || shape == 9) len = wide*2.8;
+	// Leave daylight between the closely spaced shells of a burst.
+	float gap = model[1].z;
+	if (gap > 0.0 && data.x < 0.5) {
+		wide = min(wide, max(0.095, gap*0.155));
+		len = min(len, gap*0.65);
+	}
 	// Rotate rigid rounds along the tangent as they peel off from
 	// the barrel. Once the fan opens each side lane is parallel.
 	if (lane != 0.0) {
