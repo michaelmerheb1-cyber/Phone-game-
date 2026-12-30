@@ -117,6 +117,7 @@ var last_perfect := -9.0
 var toll := 0              ## bells in a row rung right on the beat
 var rung := ""             ## how well the last ring was timed: weak, good, perfect
 var flare_on := 0.0
+var _flare_extensions := 0
 var surge := 1.0
 var surge_t := 0.0
 var fire_t := 0.0
@@ -858,6 +859,7 @@ func _take(g: Dictionary) -> void:
 		match o.get("do", ""):
 			"blaze":
 				light = 1.0
+				if flare_on <= 0.0: _flare_extensions = 0
 				flare_on = maxf(flare_on, o.s)
 				cool = 0.0
 				count("blaze")
@@ -1065,11 +1067,14 @@ static var RUNNERS := 0.13     ## share of the crowd that runs, late in a hall
 ## Kills relight the hall. When all of it burns, the crowd goes wild and so does the gun.
 func _brighten(v: float) -> void:
 	if gust_t > 0.0: return      # only the bell helps now
-	if flare_on > 0.0 and stat("flare_stack") <= 0.0: return
+	if flare_on > 0.0 and _flare_extensions >= int(stat("flare_stack")): return
 	if boss >= 0 and boss_def.id == "silence": v *= 7.0      # here light is the weapon
 	light = minf(1.0, light + v * GLOW * 14.0 / S.flare_kills)
 	if light >= 1.0:
-		flare_on = minf(flare_on + S.flare_len, S.flare_len * (1.0 + stat("flare_stack")))
+		# Full light persists during a flare. Limit extensions per ignition,
+		# otherwise every kill refills the timer and resets the gun.
+		_flare_extensions = _flare_extensions + 1 if flare_on > 0.0 else 0
+		flare_on += S.flare_len
 		cool = 0.0
 		count("blaze")
 		ev("flare")
@@ -2418,6 +2423,10 @@ func restore(data: Dictionary) -> bool:
 	if not data.has("_boss_extra"):
 		data = data.duplicate()
 		data._boss_extra = 0.0
+	if not data.has("_flare_extensions"):
+		data = data.duplicate()
+		# Legacy saves cannot prove which extensions were spent.
+		data._flare_extensions = 1 if data.get("flare_on", 0.0) is float and data.get("flare_on", 0.0) > 0.0 else 0
 	var fields := checkpoint()
 	for key in fields:
 		if not data.has(key) or typeof(data[key]) != typeof(fields[key]): return false

@@ -33,7 +33,40 @@ func payout(path: String, part: String, modifiers: Dictionary) -> float:
 	return s.gold
 
 
+func check_flare() -> void:
+	var s := Sim.new(555)
+	s.add_rune("hot")
+	var normal := s.fire_rate()
+	s.light = 0.999
+	s._brighten(1)
+	assert(is_equal_approx(s.fire_rate(), 3 * normal))
+	s._brighten(1)
+	assert(s.tally.blaze == 1)
+	s.rune_gems.hot = true
+	s.calc()
+	s.flare_on -= 0.25
+	s._brighten(1)
+	assert(s.flare_on == 11.75 and s.tally.blaze == 2)
+	s.flare_on = 3.0
+	s.cool = 0.1
+	var data := s.checkpoint()
+	var restored := Sim.new(556)
+	assert(restored.restore(data))
+	for i in 120: restored._brighten(1)
+	assert(restored.flare_on == 3 and restored.tally.blaze == 2 and restored.cool == 0.1)
+	restored.flare_on = 0
+	restored.light = 0.999
+	for i in 10: restored._brighten(1)
+	assert(restored.flare_on == 12 and restored.tally.blaze == 4)
+	data.erase("_flare_extensions")
+	var legacy := Sim.new(557)
+	assert(legacy.restore(data))
+	legacy._brighten(1)
+	assert(legacy.flare_on == 3 and legacy.tally.blaze == 2)
+
+
 func _init() -> void:
+	check_flare()
 	for path in ["block", "miss", "entrance", "shot"]:
 		for part in ["crowd", "bonus"]:
 			var base := payout(path, part, {})
