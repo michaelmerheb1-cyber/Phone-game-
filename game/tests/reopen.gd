@@ -209,6 +209,27 @@ func inspect_stats(m: Node) -> void:
 	assert(HallView.gate_info("gem", "spread", m.sim.spread_full()).sign[1] == "spread rank")
 	m.screens._footer.pressed.emit()
 	assert(m.state == "play" and m.hud.count_in == 1.5)
+	m.sim.add_rune("crank", 2)
+	var icon := InputEventScreenTouch.new()
+	icon.position = Vector2(m.hud.size.x - 25, m.hud.top + 86)
+	assert(m.hud.rune_at(icon.position) == "crank")
+	var slide := InputEventScreenDrag.new()
+	slide.relative = Vector2(-24, 0)
+	slide.position = icon.position + slide.relative
+	m.sim.tx = 0.0
+	icon.pressed = true
+	m._input(icon)
+	m._input(slide)
+	icon.pressed = false
+	m._input(icon)
+	assert(m.state == "play" and m.sim.tx < 0 and m.sim.bell == 1.0)
+	for pressed in [true, false]:
+		icon.pressed = pressed
+		m._input(icon)
+	assert(m.state == "pause" and m.screens._name == "Run stats")
+	assert(m.sim.bell == 1.0 and m.drag == -1)
+	m.screens._footer.pressed.emit()
+	assert(m.state == "play")
 
 
 func market(m: Node) -> void:

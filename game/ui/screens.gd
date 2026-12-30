@@ -482,9 +482,21 @@ func _live_stats() -> String:
 	return "%s base damage    %.1f volleys/s" % [DB.short(sim.shot_damage()), sim.volley_rate()]
 
 
-func inventory(direct := false) -> void:
+func inventory(direct := false, focus_rune := "") -> void:
 	var c := _head("Run stats" if direct else "What I carry", "Paused • Your current build" if direct else _live_stats())
 	if direct:
+		if sim.runes.has(focus_rune):
+			var rune: Dictionary = DB.rune[focus_rune]
+			var count: int = sim.runes[focus_rune]
+			var detail: String = rune.text
+			if focus_rune == "crank": detail = "+%d%% of base fire rate before gear weight." % (roundi(rune.mods.rate * 100) * count)
+			if focus_rune == "heavy": detail = "+%d base damage before multipliers." % (int(rune.mods.dmg) * count)
+			if focus_rune == "side":
+				detail = "%d side shots per volley at %.1f damage each." % [sim.side_shots(), sim.volley_stats().side]
+			if sim.rune_gems.has(focus_rune): detail += "\nGem · " + rune.gem_text
+			for id in sim.evolved:
+				if focus_rune in DB.evolve[id].needs: detail += "\n" + DB.evolve[id].name + " · " + DB.evolve[id].text
+			c.add_child(_row(rune.name, detail, "×%d" % sim.runes[focus_rune], -1, true))
 		var volley := sim.volley_stats()
 		var main := "%d main shots at %.1f each" % [volley.fans, volley.main] if volley.fans > 1 else "One main shot at %.1f" % volley.main
 		if sim.surge_t > 0: main += " • x%d surge for %.1fs" % [int(sim.surge), sim.surge_t]

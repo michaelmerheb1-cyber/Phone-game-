@@ -632,10 +632,10 @@ func _resume() -> void:
 		hud.count_in = 3.0 * 60.0 / Sim.BPM
 
 
-func _inspect_stats() -> void:
+func _inspect_stats(rune := "") -> void:
 	if state != "play" or sim.phase not in ["walk", "rush", "boss"]: return
 	_on_pause()
-	screens.inventory(true)
+	screens.inventory(true, rune)
 
 
 func _on_pause() -> void:
@@ -670,9 +670,12 @@ func _input(e: InputEvent) -> void:
 		var field: bool = e.position.y > 170.0 and not bell_b.get_global_rect().has_point(e.position) and not _on_button(e.position)
 		if e.pressed and not e.canceled:
 			_down.erase(e.index)
-			if field:
+			var rune := hud.rune_at(e.position)
+			if field or rune != "":
 				if drag < 0: drag = e.index
-				if sim.bell >= 1.0:
+				if rune != "":
+					_down[e.index] = {"at": e.position, "ms": Time.get_ticks_msec(), "rune": rune}
+				elif sim.bell >= 1.0:
 					_down[e.index] = {"at": e.position, "ms": Time.get_ticks_msec(), "beat": audio.pressed_beat()}
 		else:
 			if e.index == drag: drag = -1
@@ -680,8 +683,11 @@ func _input(e: InputEvent) -> void:
 			_down.erase(e.index)
 			# Wait for release to distinguish a tap from steering, but grade
 			# the beat the player touched, just like the dedicated bell button.
-			if field and not e.canceled and tap and Time.get_ticks_msec() - tap.ms < TAP_MS and e.position.distance_to(tap.at) < TAP_SLOP:
-				_ring(tap.beat)
+			if not e.canceled and tap and Time.get_ticks_msec() - tap.ms < TAP_MS and e.position.distance_to(tap.at) < TAP_SLOP:
+				if tap.has("rune"):
+					if sim.runes.has(tap.rune) and sim.phase in ["walk", "rush"]:
+						_inspect_stats(tap.rune)
+				elif field: _ring(tap.beat)
 	elif e is InputEventScreenDrag:
 		var dx: float = e.relative.x
 		if _down.has(e.index):
