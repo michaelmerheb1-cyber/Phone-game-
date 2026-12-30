@@ -15,6 +15,7 @@ save_dir=$(mktemp -d) || exit 1
 o=$(XDG_DATA_HOME="$save_dir" timeout 30 godot4 --headless --path game -s tests/reopen.gd 2>&1)
 echo "$o" | grep -q "^PASS reopen" && ! grep -q "ERROR:" <<<"$o"; say "interrupted saves and revive payout" $?
 if [[ "$o" != *"PASS reopen"* || "$o" == *"ERROR:"* ]]; then echo "$o"; fi
+o=$(timeout 45 godot4 --headless --path game -s tests/settle.gd 2>&1); echo "$o" | grep -q "^PASS keeper" && ! grep -q "ERROR:" <<<"$o"; say "keeper motion at 10 to 60 fps" $?; if [[ "$o" != *"PASS keeper"* ]]; then echo "$o"; fi
 node tests/web_audio.mjs > /tmp/hh_audio.txt; say "audio playback and recovery" $?
 timeout 20 godot4 --headless --path game -s tests/beat.gd > /tmp/hh_beat.txt 2>&1; say "native audio timing" $?; tail -2 /tmp/hh_beat.txt
 exit $bad

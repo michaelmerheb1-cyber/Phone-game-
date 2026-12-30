@@ -31,7 +31,7 @@ var _steer := 0.0
 var _steer_v := 0.0
 var _wl := 0.0               ## how much he is leaning into a run to the left, to the right
 var _wr := 0.0
-var _side_x := 9999.0
+var _side_x := INF
 var _side_v := 0.0           ## how fast he really moves across the hall
 var _cad := 1.5              ## steps, in loops a second
 var _over := {}              ## overlays: name -> seconds in
@@ -187,10 +187,17 @@ var _load := 1.0
 func tick(dt: float, speed: float, steer: float) -> void:
 	# steering is a weight on a spring, so he leans in and rolls out of it. How fast he really slides sideways sets his step
 	var x := global_position.x
-	_side_v = lerpf(_side_v, clampf((x - _side_x) / maxf(dt, 0.001), -14.0, 14.0) if _side_x < 1000.0 else 0.0, 1.0 - exp(-dt * 14.0))
+	_side_v = lerpf(_side_v, clampf((x - _side_x) / maxf(dt, 0.001), -14.0, 14.0) if is_finite(_side_x) else 0.0, 1.0 - exp(-dt * 14.0))
 	_side_x = x
-	_steer_v += ((steer - _steer) * 150.0 - _steer_v * 21.0) * dt
-	_steer = clampf(_steer + _steer_v * dt, -1.25, 1.25)
+	# Large frame times destabilize these springs. Substep the dynamics,
+	# then sample and upload the skeleton just once per rendered frame.
+	var steps := maxi(1, ceili(dt * 60.0))
+	var h := dt / steps
+	for i in steps:
+		_steer_v += ((steer - _steer) * 150.0 - _steer_v * 21.0) * h
+		_steer = clampf(_steer + _steer_v * h, -1.25, 1.25)
+		_sway.y += ((_side_v * 0.030 - _sway.x) * 190.0 - _sway.y * 17.0) * h
+		_sway.x = clampf(_sway.x + _sway.y * h, -0.24, 0.24)
 	var ease_ := 1.0 - exp(-dt * 11.0)
 	var want := maxf(absf(_steer), minf(1.0, absf(_side_v) / 2.5)) * signf(_steer if absf(_steer) > 0.08 else _side_v)
 	_wl = lerpf(_wl, smoothstep(0.05, 0.9, -want), ease_)
@@ -229,9 +236,9 @@ func tick(dt: float, speed: float, steer: float) -> void:
 	if _full_w > 0.0 and _full != "": _mix(_full, _full_t / _clip[_full][3], smoothstep(0.0, 1.0, _full_w))
 	# recoil: a stiff spring through the gun, the arm and the chest
 	var k := _kick
-	for i in 3:
-		k.y += (-k.x * 900.0 - k.y * 46.0) * dt / 3.0
-		k.x += k.y * dt / 3.0
+	for i in 3 * steps:
+		k.y += (-k.x * 900.0 - k.y * 46.0) * h / 3.0
+		k.x += k.y * h / 3.0
 	_kick = Vector2(clampf(k.x, -0.04, 0.16), k.y)
 	var kx := _kick.x
 	for b in _n:
@@ -242,8 +249,6 @@ func tick(dt: float, speed: float, steer: float) -> void:
 	skel.rotation.y = 2.72 * smoothstep(LEAP.x - 0.05, LEAP.x + LEAP.y + 0.05, _about)
 	_loose(dt)
 	# his chest comes a little after his feet, and his head stays level
-	_sway.y += ((_side_v * 0.030 - _sway.x) * 190.0 - _sway.y * 17.0) * dt
-	_sway.x = clampf(_sway.x + _sway.y * dt, -0.24, 0.24)
 	if absf(_sway.x) > 0.002:
 		_turn("chest", Vector3.BACK, _sway.x)
 		_turn("head", Vector3.BACK, -_sway.x * 0.7)
@@ -264,11 +269,12 @@ func _swing(id: String, axis: Vector3, by: float) -> void:
 
 ## Everything on him that has a weight of its own: knees, shoulders, the hem of the coat, what he carries on his back.
 func _loose(dt: float) -> void:
-	var h := minf(dt, 0.034) / 2.0
+	var steps := maxi(2, ceili(dt * 60.0))
+	var h := dt / steps
 	var side := -_side_v      # his own left and right, he looks up the hall
 	var jerk := clampf((side - _was_v) / maxf(dt, 0.004), -60.0, 60.0)
 	_was_v = side
-	for i in 2:
+	for i in steps:
 		_dip.y += (-_dip.x * 210.0 - _dip.y * 17.0) * h
 		_dip.x = clampf(_dip.x + _dip.y * h, -0.03, 0.12)
 		_hunch.y += (-_hunch.x * 170.0 - _hunch.y * 17.0) * h
@@ -351,10 +357,13 @@ func _weapon(dt: float) -> void:
 	var x := global_position.x
 	var ax := clampf((x - _last_x) / maxf(dt, 0.001), -12.0, 12.0)
 	_last_x = x
-	_belt.z += (-_belt.x * 130.0 - _belt.z * 9.0 + ax * 9.0) * dt
-	_belt.w += (-_belt.y * 130.0 - _belt.w * 9.0 - _kick.y * 5.0 + sin(_phase * TAU * 2.0) * 14.0 * _go) * dt
-	_belt.x = clampf(_belt.x + _belt.z * dt, -0.7, 0.7)
-	_belt.y = clampf(_belt.y + _belt.w * dt, -0.5, 0.5)
+	var steps := maxi(1, ceili(dt * 60.0))
+	var h := dt / steps
+	for i in steps:
+		_belt.z += (-_belt.x * 130.0 - _belt.z * 9.0 + ax * 9.0) * h
+		_belt.w += (-_belt.y * 130.0 - _belt.w * 9.0 - _kick.y * 5.0 + sin(_phase * TAU * 2.0) * 14.0 * _go) * h
+		_belt.x = clampf(_belt.x + _belt.z * h, -0.7, 0.7)
+		_belt.y = clampf(_belt.y + _belt.w * h, -0.5, 0.5)
 	for i in 3:
 		b = _gs.find_bone("belt%d" % (i + 1))
 		if b >= 0: _gs.set_bone_pose_rotation(b, Quaternion(Vector3.BACK, _belt.x * (0.5 + 0.2 * i)) * Quaternion(Vector3.RIGHT, _belt.y * 0.6))
