@@ -385,10 +385,9 @@ func _card_size(font: Font, text: String, room: float, start: int) -> int:
 func _offer(w: float, foot: float) -> void:
 	for g in sim.gates:
 		# Both choices must be readable whenever the reroll button can be used.
-		if g.z > 3.0 or g.z < -38.0: continue
-		var show := smoothstep(-38.0, -36.0, g.z)
+		var show := Sim.offer_alpha(g)
+		if show <= 0.0: continue
 		if g.used and g.has("took"): known[_name_of(g.kind, g.l if g.took == 0 else g.r)] = true
-		if g.used: show = 1.0 - smoothstep(1.4, 3.0, g.z)
 		var half := card_width(w)
 		var tall := 104.0 if g.kind == "rune" else 78.0
 		for side in 2:

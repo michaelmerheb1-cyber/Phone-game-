@@ -278,10 +278,10 @@ func _process(dt: float) -> void:
 	hud.hero_px = view.cam.unproject_position(Vector3(sim.x, 2.7, 0.0))
 	sim.events.clear()
 	hud.tick(dt)
-	var g := sim.gates.filter(func(q): return not q.used and q.kind != "surge" and q.z > -36.0 and q.z < -3.0)
-	die_b.visible = state == "play" and sim.dice > 0 and not g.is_empty()
+	var offer := sim.banner_actions()
+	die_b.visible = state == "play" and sim.dice > 0 and not offer.is_empty()
 	die_b.text = "Reroll (%d)" % sim.dice
-	exile_b.visible = state == "play" and sim.exiles > 0 and g.any(func(q): return q.kind == "rune")
+	exile_b.visible = state == "play" and sim.exiles > 0 and offer == "rune"
 	exile_b.text = "Exile (%d)" % sim.exiles
 	if state == "play":
 		_between()
@@ -670,6 +670,10 @@ func _watch_speed(dt: float) -> void:
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	else:
 		return
+	# On WebGL the first draw after a resize can lose the hall lighting.
+	# Prime the replacement render target before presenting the frame.
+	if OS.has_feature("web") and (step.begins_with("picture") or step == "smooth edges"):
+		RenderingServer.force_draw(false)
 	_eased.append(step)
 	print("too slow, left out: ", step)
 

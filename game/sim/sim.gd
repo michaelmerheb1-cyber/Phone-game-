@@ -834,6 +834,23 @@ func favor(id: String) -> void:
 	favorite = "" if favorite == id or id in exiled else id
 
 
+# The opening gate is already on screen when play starts. Other gates
+# fade in as the previous choice clears the player.
+static func offer_alpha(g: Dictionary) -> float:
+	if g.z > 3.0: return 0.0
+	if g.used: return 1.0 - smoothstep(1.4, 3.0, g.z)
+	if g.at == GATES[0][0] * PIECE + 4.0: return 1.0
+	return smoothstep(-38.0, -36.0, g.z)
+
+
+func banner_actions() -> String:
+	for gate in gates:
+		if offer_alpha(gate) <= 0.0: continue
+		if gate.used or gate.z >= -3.0 or gate.kind == "surge" or offer_alpha(gate) < 1.0: return ""
+		return gate.kind
+	return ""
+
+
 func reroll() -> bool:
 	if dice <= 0: return false
 	for g in gates:

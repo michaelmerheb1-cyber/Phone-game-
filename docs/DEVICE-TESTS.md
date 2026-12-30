@@ -27,6 +27,12 @@ Export the iOS project into an empty directory under build. Select the developme
 4. Play through the two rushes, keep the bell on beat and verify that boss warnings remain audible. Check safe areas and readability during a dense volley.
 5. Background and reopen at a gate, in the shop and in each arena. Check that purchases, rewards and revives apply once. Exercise both endings and Endless.
 
+### First gate and automatic quality changes
+
+Repeat in the browser and the native app. Start a fresh run. Both choices and Reroll should appear together before the bell fills. Tap Reroll as soon as the bell fills. Check that one die is spent, both choices change and the bell stays ready. Drag in the hall to steer before crossing.
+
+If automatic quality changes during play or the speed test, watch the walls and floor for a black flash. Check a recording frame by frame at each change. WebGL uses one extra draw when switching resolution or anti-aliasing. Record any visible hitch and the affected device, browser and quality setting.
+
 ### Verify packaged assets
 
 The Android gameplay vibration setting needs the VIBRATE permission. Check the manifest and the adaptive launcher resource with the SDK build tools after exporting.

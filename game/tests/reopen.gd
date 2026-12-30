@@ -16,7 +16,25 @@ func run() -> void:
 	m.set_process(false)
 	m._start()
 	banner_layout(m)
+	m._process(1.0 / 60.0)
+	var first: Dictionary = m.sim.gates[0]
+	assert(first.z < -38 and Sim.offer_alpha(first) == 1.0)
+	assert(m.die_b.visible and not m.exile_b.visible)
+	var dice: int = m.sim.dice
+	m.sim.bell = 1.0
+	for pressed in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.position = m.die_b.get_global_rect().get_center()
+		e.pressed = pressed
+		root.push_input(e, true)
+	assert(m.sim.dice == dice - 1 and m.sim.bell == 1.0 and m.drag == -1)
 	bell_input(m)
+	m.view.ease_off()
+	for pool in [m.view.litter, m.view.crumbs]:
+		assert(pool._size > 0 and pool._size == pool.multimesh.instance_count)
+		pool.clear()
+		pool.add(Vector3.RIGHT, Vector3.UP, Vector3.BACK, Vector3.ZERO)
+		assert(pool.multimesh.visible_instance_count == 1)
 	m._start()
 	for i in 600: m.sim.step(1.0 / 60)
 	m._on_exile()

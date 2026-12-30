@@ -42,7 +42,11 @@ func add(a: Vector3, b: Vector3, c: Vector3, at: Vector3, custom := Color.BLACK)
 
 ## Half as many, for a phone that can't keep up: every second one goes, so the floor only looks a little cleaner.
 func halve() -> void:
+	if _size < 2: return
 	var b := multimesh.buffer
+	# The dummy renderer has no readable instance buffer. Leave a working
+	# pool intact when the renderer cannot return a complete copy.
+	if b.size() < _size or b.size() % _size != 0: return
 	var each := b.size() / _size
 	var half := PackedFloat32Array()
 	for i in range(0, _size - 1, 2): half.append_array(b.slice(i * each, (i + 1) * each))
