@@ -1437,7 +1437,6 @@ func _heads() -> void:
 		add_child(tags)
 		_tbuf.resize(TAGS * 16)
 		_tbuf.fill(0.0)
-	var first := PackedInt32Array([-1, -1, -1, -1, -1, -1, -1, -1, -1])
 	var pick := []
 	var depths := sim.mz
 	var positions := sim.mx
@@ -1447,55 +1446,68 @@ func _heads() -> void:
 	var ages := sim.mage
 	var boss_index := sim.boss
 	var captain := sim.cap_i
-	var limit := -34.0 if sim.n < 45 else -17.0
+	var sparse := boss_index < 0 and sim.n < 16
+	var limit := -40.0 if sparse else (-34.0 if sim.n < 45 else -17.0)
+	var front := -0.8 if sparse else -1.6
+	var first := PackedInt32Array()
+	if not sparse:
+		first.resize(9)
+		first.fill(-1)
 	for i in sim.n:
 		var z := depths[i]
-		if z < limit or z > -1.6 or i == boss_index or i == captain or states[i] == Sim.S_SHIELD or healths[i] <= 0.0 or ages[i] < 0.6: continue
-		if kinds[types[i]][2] > 1.6: pick.append(i)
+		if z < limit or z > front or i == boss_index or i == captain or states[i] == Sim.S_SHIELD or healths[i] <= 0.0 or ages[i] < 0.6: continue
+		if sparse:
+			if z > limit and z < front: pick.append(i)
+		elif kinds[types[i]][2] > 1.6: pick.append(i)
 		else:
 			var l := clampi(roundi(positions[i] / Sim.COL) + 4, 0, 8)
 			if first[l] < 0 or z > depths[first[l]]: first[l] = i
-	if sim.boss >= 0:
-		# Keep the boss silhouette clear. Only label the nearest threats
-		# in front of it, even as reinforcements cross the crowd threshold.
+	if boss_index >= 0:
+		# Keep the boss silhouette clear. Only label nearby threats and the thin gardener.
 		for i in first:
 			if i >= 0: pick.append(i)
-		pick = pick.filter(func(i): return sim.mz[i] > -12.0 or sim.mk[i] == DB.kind["thin"])
-		pick.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
-	elif sim.n < 16:      # few enough to choose from: every one of them shows what it still has
-		pick = range(sim.n).filter(func(q): return q != sim.boss and q != sim.cap_i and sim.ms[q] != Sim.S_SHIELD and sim.mz[q] < -0.8 and sim.mz[q] > -40.0 and sim.mhp[q] > 0.0 and sim.mage[q] >= 0.6)
-	else:
-		pick.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
+		var thin: int = DB.kind["thin"]
+		pick = pick.filter(func(i): return depths[i] > -12.0 or types[i] == thin)
+		pick.sort_custom(func(a, b): return depths[a] > depths[b])
+	elif not sparse:
+		pick.sort_custom(func(a, b): return depths[a] > depths[b])
 		pick = pick.slice(0, 5)
 		var near_ := []
 		for i in first:
-			if i >= 0 and sim.mz[i] > -24.0: near_.append(i)
-		near_.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
-		pick.append_array(near_.slice(0, 8 - mini(5, pick.size())))
-	pick = pick.filter(func(i): return not _on_words(_tag_height(i), sim.mz[i]))
-	var clear := []      # two numbers never lie on top of each other
+			if i >= 0 and depths[i] > -24.0: near_.append(i)
+		near_.sort_custom(func(a, b): return depths[a] > depths[b])
+		pick.append_array(near_.slice(0, 8 - pick.size()))
+	# Compare against positions already written. Only visible labels can
+	# occlude a later one, and the boss has room for just three.
+	var cap := 3 if boss_index >= 0 else TAGS
+	var m := 0
 	for i in pick:
-		if not clear.any(func(j): return absf(sim.mx[i] - sim.mx[j]) < 0.7 + 0.02 * absf(sim.mz[i]) and absf(sim.mz[i] - sim.mz[j]) < 0.9 + 0.05 * absf(sim.mz[i])): clear.append(i)
-	pick = clear
-	var m := mini(3 if sim.boss >= 0 else TAGS, pick.size())
-	for q in m:
-		var i: int = pick[q]
-		var o := q * 16
-		var big: bool = kinds[sim.mk[i]][2] > 1.6
+		var z := depths[i]
+		var x := positions[i]
+		var h: float = kinds[types[i]][2]
+		var y := h * (0.92 if h > 3.0 else 1.05) + 0.42
+		if _on_words(y, z): continue
+		var width := 0.7 + 0.02 * absf(z)
+		var depth := 0.9 + 0.05 * absf(z)
+		var overlaps := false
+		for j in m:
+			if absf(x - _tbuf[j * 16 + 3]) < width and absf(z - _tbuf[j * 16 + 11]) < depth:
+				overlaps = true
+				break
+		if overlaps: continue
+		var o := m * 16
+		var big := h > 1.6
 		var s := 0.50 if big else 0.36
-		_tbuf[o] = s; _tbuf[o + 3] = sim.mx[i]
-		_tbuf[o + 5] = s; _tbuf[o + 7] = _tag_height(i)
-		_tbuf[o + 10] = 1.0; _tbuf[o + 11] = sim.mz[i]
-		_letters(_tbuf, o + 12, maxf(1.0, ceilf(sim.mhp[i])), 6 if not big else 7)
+		_tbuf[o] = s; _tbuf[o + 3] = x
+		_tbuf[o + 5] = s; _tbuf[o + 7] = y
+		_tbuf[o + 10] = 1.0; _tbuf[o + 11] = z
+		_letters(_tbuf, o + 12, maxf(1.0, ceilf(healths[i])), 6 if not big else 7)
+		m += 1
+		if m == cap: break
 	tags.visible = m > 0 and sim.phase != "dead"
 	if m > 0:
 		tags.multimesh.buffer = _tbuf
 		tags.multimesh.visible_instance_count = m
-
-
-func _tag_height(i: int) -> float:
-	var h: float = kinds[sim.mk[i]][2]
-	return h * (0.92 if h > 3.0 else 1.05) + 0.42
 
 
 # Update before consuming hits, including the first frame after a reload.
