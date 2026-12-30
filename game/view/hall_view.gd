@@ -1961,6 +1961,12 @@ func _draw_things(_dt: float) -> void:
 			n.set_meta("aim", aim)
 			for side in 2:
 				n.get_meta("cloth")[side].set_shader_parameter("aimed", 1.0 if side == aim else 0.0)
+		# A gate first drawn used while frozen came from a checkpoint.
+		# Its pickup already happened before the game was closed.
+		if g.used and _dt == 0.0 and not n.has_meta("used"):
+			n.set_meta("used", true)
+			n.set_meta("gone0", 1.0)
+			n.set_meta("gone1", 1.0)
 		for s in 2:
 			var m: ShaderMaterial = n.get_meta("cloth")[s]
 			# The chosen lane flashes while the other fades.

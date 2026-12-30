@@ -276,6 +276,7 @@ func _process(dt: float) -> void:
 	# during the count, even on the frame which clears its last number.
 	var waiting := state == "play" and hud.count_in > 0.0
 	if waiting: hud.count_in = 0.0 if hud.count_in <= dt + 0.000001 else hud.count_in - dt
+	var banners_before := sim.banners
 	var running := state in ["play", "test"] and not waiting
 	if running:
 		if state == "play" and sim.phase == "won" and sim.won_t < 0.5: dt *= 0.3      # the blow that ends it
@@ -355,7 +356,10 @@ func _process(dt: float) -> void:
 	if state == "play":
 		_between()
 		_until_save -= dt
-		if sim.phase != "dead" and (_until_save <= 0.0 or state == "menu"): _checkpoint()
+		# Save the pick and its used flag together after all ticks in this
+		# frame. A forced close can skip the focus-out and pause callbacks.
+		if _until_save <= 0.0 or state == "menu" or sim.banners != banners_before:
+			_checkpoint()
 
 
 ## The music fills up as the hall lights up and the boss gets angry.

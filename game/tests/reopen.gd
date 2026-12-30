@@ -75,6 +75,7 @@ func run() -> void:
 	full_crowd(m)
 	crowd_order(m)
 	interrupted_steering(m)
+	crossing_recovery(m)
 	m._start()
 	banner_layout(m)
 	m._process(1.0 / 60.0)
@@ -1370,3 +1371,48 @@ func late_floor(m) -> void:
 		for frame in 120: v._draw_hall(0.0)
 		assert(v._pile.is_empty() and s.rng.state == state)
 		if distance == 724.0: assert(placed == v.litter._used + v.crumbs._used)
+
+
+func crossing_recovery(m: Node) -> void:
+	for kind in ["gem", "rune", "surge"]:
+		for side in 2:
+			m._start()
+			var s: Sim = m.sim
+			s.n = 0
+			s.plan.clear()
+			s.gates.clear()
+			s._gate(kind, s.dist + 0.32)
+			var g: Dictionary = s.gates[0]
+			match kind:
+				"gem":
+					g.l = "healing"
+					g.r = "spread"
+				"rune":
+					g.l = "triple"
+					g.r = "side"
+				"surge":
+					g.l = {"m": 5.0, "s": 9.0}
+					g.r = {"m": 10.0, "s": 5.0}
+			s.x = -1.0 if side == 0 else 1.0
+			s.tx = s.x
+			m._checkpoint()
+			m._process(1.0 / 60.0 if side == 0 else 0.067)
+			assert(s.banners == 1 and m.view.flash._used >= 12)
+			if side == 1:
+				# Simulate losing the primary immediately after a pick.
+				var file := FileAccess.open(m.RUN_FILE, FileAccess.WRITE)
+				file.store_var({})
+				file.close()
+			assert(m._recover())
+			var resumed: Sim = m.sim
+			assert(resumed.banners == 1 and resumed.gates[0].used and resumed.gates[0].took == side)
+			assert(resumed.hp == s.hp and resumed.S == s.S and resumed.runes == s.runes)
+			assert(resumed.surge == s.surge and resumed.surge_t == s.surge_t)
+			assert(resumed.dist == s.dist and resumed.rng.state == s.rng.state)
+			m._process(0.0)
+			assert(m.view.flash._used == 0)
+			m._picked("resume", "")
+			m.hud.count_in = 0.0
+			m._process(0.05)
+			assert(resumed.dist > s.dist and resumed.banners == 1 and resumed.hp == s.hp)
+			assert(resumed.S == s.S and m._until_save < 5.0)
