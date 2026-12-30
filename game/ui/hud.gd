@@ -466,8 +466,14 @@ func _offer(w: float, foot: float) -> void:
 			var x := t.get_center().x
 			var y := t.position.y
 			var tint: Color = i.color
-			var rim := Color("#fff2b0") if took else tint.lightened(0.35)
-			draw_style_box(Kit.box(Color(tint.darkened(0.74), 0.96 * a), Color(rim, a), 11, 3 if took else 1, 0), t)
+			# Follow the keeper's collision centre, which sits left of the muzzle.
+			var lined_up: bool = not g.used and side == sim.side()
+			var rim := Color("#fff2b0") if took else (Color("#ffce64") if lined_up else tint.lightened(0.35))
+			draw_style_box(Kit.box(Color(tint.darkened(0.74), 0.96 * a), Color(rim, a), 11, 3 if took or lined_up else 1, 0), t)
+			if lined_up:
+				var tip := Vector2(x, y - 1)
+				draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-12, -13), tip + Vector2(12, -13)]), Color("#26120e", a))
+				draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-9, -11), tip + Vector2(9, -11)]), Color(rim, a))
 			var head := Rect2(t.position + Vector2(2, 2), Vector2(half - 4, 27))
 			var strip := Kit.box(Color(tint.darkened(0.26), a), Color.TRANSPARENT, 9, 0, 0)
 			strip.corner_radius_bottom_left = 2
