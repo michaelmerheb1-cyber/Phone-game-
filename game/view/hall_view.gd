@@ -40,6 +40,8 @@ func restore_detail() -> void:
 
 var flash := Pool.new()
 var shots: MultiMeshInstance3D
+var _shell: ShaderMaterial
+var _wake: ShaderMaterial
 var halo: MultiMeshInstance3D
 var hero: Keeper
 var _pace := 0.0
@@ -537,6 +539,31 @@ func _round_mesh() -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_shell = ShaderMaterial.new()
+	_shell.shader = preload("res://view/shot.gdshader")
+	mesh.surface_set_material(0, _shell)
+
+	# An open hexagonal jet and its footprint share the same instance buffer.
+	points.clear()
+	indices.clear()
+	for ring in 3:
+		for j in 6:
+			var angle := TAU * j / 6
+			points.append(Vector3(cos(angle), sin(angle), ring))
+			if ring == 0: continue
+			var a := (ring - 1) * 6 + j
+			var b := (ring - 1) * 6 + (j + 1) % 6
+			indices.append_array(PackedInt32Array([a, b, a + 6, b, b + 6, a + 6]))
+	for y in [-1, 1]:
+		for x in [-1, 1]: points.append(Vector3(x, y, 3))
+	indices.append_array(PackedInt32Array([18, 19, 20, 19, 21, 20]))
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_wake = ShaderMaterial.new()
+	_wake.shader = preload("res://view/wake.gdshader")
+	_wake.render_priority = 1
+	mesh.surface_set_material(1, _wake)
 	return mesh
 
 
@@ -548,10 +575,6 @@ func _make_shots() -> void:
 	mm.mesh = _round_mesh()
 	mm.instance_count = Sim.MAX_S
 	shots.multimesh = mm
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://view/shot.gdshader")
-	mat.render_priority = 2
-	shots.material_override = mat
 	shots.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
 	add_child(shots)
 	_sbuf.resize(Sim.MAX_S * 16)
@@ -1531,7 +1554,8 @@ func _draw_shots(dt: float) -> void:
 	_few = lerpf(_few, 1.0 - smoothstep(6.0, 26.0, float(_drawn)), blend)
 	var few := _few
 	var lone := lerpf(0.50, 1.75, few) * (1.0 - 0.28 * smoothstep(4.0, 12.0, float(_drawn)) if fighting else 1.0)
-	shots.material_override.set_shader_parameter("few", few)      # a single shot is a fat bright bolt, a stream of them is made of slim dashes
+	_shell.set_shader_parameter("few", few)
+	_wake.set_shader_parameter("few", few)      # a single shot is a fat bright bolt, a stream of them is made of slim dashes
 	var covered := 0.0
 	var aim_y := SAFE_Y - 0.6 if _safe_open() else 2.3
 	var rate_ := maxf(1.0, sim.fire_rate())
@@ -1582,7 +1606,9 @@ func _draw_shots(dt: float) -> void:
 		_sbuf[b + 1] = clampf(_sbuf[b + 1], 0.5, maxf(0.6, apart))
 		area += _sbuf[b] * _sbuf[b + 1]
 	_thick = lerpf(_thick, smoothstep(50.0, 260.0, area), blend)
-	shots.material_override.set_shader_parameter("dim", lerpf(1.0, 0.18, _thick) * (0.38 if _show > 0.0 else 1.0))
+	var brightness := lerpf(1.0, 0.18, _thick) * (0.38 if _show > 0.0 else 1.0)
+	_shell.set_shader_parameter("dim", brightness)
+	_wake.set_shader_parameter("dim", brightness)
 	if out > 0:
 		shots.multimesh.buffer = _sbuf
 		shots.multimesh.visible_instance_count = out

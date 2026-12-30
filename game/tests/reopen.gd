@@ -836,6 +836,9 @@ func shot_density(m: Node) -> void:
 		v.enter_hall()
 		assert(v._few == 1.0 and v._drawn == 0)
 		for tick in int(fps / 5): v._draw_shots(1.0 / fps)
+		assert(v.shots.multimesh.mesh.get_surface_count() == 2)
+		for param in ["few", "dim"]:
+			assert(v._shell.get_shader_parameter(param) == v._wake.get_shader_parameter(param))
 		assert(v._drawn > 26 and is_equal_approx(v._few, pow(0.9, 12)))
 		var total := 0.0
 		for i in v._drawn: total += v._sbuf[i * 16]

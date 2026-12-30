@@ -1,0 +1,41 @@
+uniform float dim = 1.0;
+uniform float few = 1.0;
+// Shared by the shell, exhaust and light on the stones. Use travelled
+// distance for motion so pausing also freezes the plume.
+void round_frame(vec4 data, mat4 model, out vec3 origin, out vec2 axis,
+		out float wide, out float len, out float profile, out vec3 glow) {
+	int shape = int(data.z / 64.0);
+	profile = float(shape);
+	int dye = int(mod(data.z,64.0) / 8.0);
+	vec3 hot = vec3(1.0,0.46,0.075);
+	if (shape == 1 || shape == 8) hot = vec3(0.18,0.94,0.93);
+	if (shape == 6) hot = vec3(0.34,0.70,1.0);
+	if (shape == 10 || shape == 4) hot = vec3(1.0,0.72,0.12);
+	if (dye == 1) hot = vec3(1.0,0.19,0.035);
+	if (dye == 2) hot = vec3(0.44,1.0,0.16);
+	if (dye == 3) hot = vec3(0.22,0.62,1.0);
+	if (dye == 4) hot = vec3(0.84,0.30,1.0);
+	if (dye == 5) hot = vec3(0.15,1.0,0.86);
+	glow = mix(hot,vec3(0.65,0.48,1.0),data.y*0.75);
+	origin = model[3].xyz;
+	float travel = data.w;
+	wide = clamp(model[0].x * 0.54, 0.105, mix(0.155,0.24,few));
+	float lane = model[0].y;
+	if (lane != 0.0) wide *= mix(0.68,0.83,1.0-few);
+	wide *= 1.0 + 0.35*data.x;
+	len = clamp(model[1].x * 0.8,wide*4.2,wide*6.6);
+	float yaw = model[2].x;
+	if (shape == 2 || shape == 3 || shape == 9) len = wide*2.8;
+	// Rotate rigid rounds along the tangent as they peel off from
+	// the barrel. Once the fan opens each side lane is parallel.
+	if (lane != 0.0) {
+		float remaining = max(0.0,1.0-travel/2.8);
+		lane *= model[2].y;
+		origin.x -= lane*remaining*remaining;
+		yaw += (2.0/2.8)*lane*remaining;
+		float scale = mix(1.0,0.48,remaining*model[2].y);
+		wide *= scale;
+		len *= scale;
+	}
+	axis = normalize(vec2(1.0,yaw));
+}
