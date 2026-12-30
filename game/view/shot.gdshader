@@ -25,8 +25,8 @@ void vertex() {
 	float travel = flight;
 	float r = VERTEX.z;
 	band = r;
-	float radius = r < 0.5 ? 0.0 : r < 1.5 ? 0.66 : r < 2.5 ? 0.92 : r < 3.5 ? 0.94 : r < 4.5 ? 1.0 : r < 5.5 ? 1.0 : r < 6.5 ? 0.66 : r < 7.5 ? 0.52 : 0.0;
-	float z = r < 0.5 ? -0.61 : r < 1.5 ? -0.49 : r < 2.5 ? -0.32 : r < 3.5 ? 0.03 : r < 4.5 ? 0.07 : r < 5.5 ? 0.19 : r < 6.5 ? 0.22 : r < 7.5 ? 0.25 : 0.26;
+	float radius = r < 0.5 ? 0.0 : r < 1.5 ? 0.66 : r < 2.5 ? 0.92 : r < 3.5 ? 0.94 : r < 4.5 ? 1.0 : r < 5.5 ? 1.0 : r < 6.5 ? 0.66 : r < 7.5 ? 0.43 : 0.0;
+	float z = r < 0.5 ? -0.61 : r < 1.5 ? -0.49 : r < 2.5 ? -0.32 : r < 3.5 ? 0.03 : r < 4.5 ? 0.07 : r < 5.5 ? 0.19 : r < 6.5 ? 0.22 : r < 7.5 ? 0.25 : 0.21;
 	float spin = travel*0.65 + MODEL_MATRIX[0].y*2.7;
 	if (shape == 1 || shape == 8 || shape == 11) {
 		if (r < 2.5) { radius *= 0.82; z -= (3.0-r)*0.1; }
@@ -65,8 +65,10 @@ void fragment() {
 	if (band > 3.7 && band < 5.1) color = tint*0.94+vec3(flash*0.63);
 	if (band > 5.1 && band < 5.85) color = metal*0.36;
 	if (band >= 5.85) {
-		float core = smoothstep(6.3,7.0,band);
-		color = mix(tint*0.66,vec3(1.0,0.98,0.88),core);
+		// A bevel catches light above the recessed hot bore.
+		float core = smoothstep(6.76,7.18,band);
+		vec3 lip = metal*(0.79+side*0.59)+vec3(flash*0.71);
+		color = mix(lip,mix(tint,vec3(1.0,0.98,0.88),0.74),core);
 		color *= 0.94+0.06*cos(flight*1.2);
 	}
 	if (giant > 0.5) {

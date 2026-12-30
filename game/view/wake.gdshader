@@ -28,9 +28,11 @@ void vertex() {
 		power *= (0.065+0.27*few)*(1.0-smoothstep(1.2,3.0,origin.y));
 	} else {
 		float t = VERTEX.z * 0.5;
-		float radius = wide * (t < 0.25 ? 0.51 : t < 0.75 ? 0.32 : 0.0);
-		if (lane != 0.0) power *= 0.75;
-		float trail = t * len * (1.24 + 0.22*sin(phase));
+		float radius = wide * (t < 0.25 ? 0.38 : t < 0.75 ? 0.19 : 0.035);
+		// Keep the nozzle and metal rim visible even with a full fan.
+		// Both sides of the transparent jet contribute additive light.
+		power *= lane == 0.0 ? 0.74 : mix(0.44,0.61,few);
+		float trail = t * len * (1.14 + 0.27*sin(phase));
 		vec3 local = vec3(VERTEX.xy*radius,len*0.25 + trail);
 		local = orient_round(local, axis, MODEL_MATRIX[0].z);
 		// Follow the earlier fan position as the projectile straightens.
@@ -51,7 +53,7 @@ void fragment() {
 		ALBEDO = tint * falloff * falloff * falloff;
 	} else {
 		float t = uv_wake.x;
-		ALBEDO = mix(vec3(1.0,0.94,0.79),tint,smoothstep(0.0,0.4,t)) * (1.0-t)*0.68;
+		ALBEDO = mix(vec3(1.0,0.94,0.79),tint,smoothstep(0.0,0.4,t)) * (1.0-t)*(1.0-0.55*t)*0.68;
 	}
 	ALPHA = power;
 }
