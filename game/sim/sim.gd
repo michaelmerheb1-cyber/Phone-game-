@@ -719,6 +719,7 @@ func _remove(i: int) -> void:
 	mecho[i] = mecho[j]; mechot[i] = mechot[j]; mpop[i] = mpop[j]; mpopt[i] = mpopt[j]; mpopk[i] = mpopk[j]
 	mpush[i] = mpush[j]; mstun[i] = mstun[j]; mage[i] = mage[j]; mshield[i] = mshield[j]; mid[i] = mid[j]
 	if boss == j: boss = i
+	if cap_i == j: cap_i = i
 
 
 # ------------------------------------------------------------------ gates
@@ -1117,14 +1118,17 @@ func armor() -> float:
 
 
 func hurt(raw: float, why := "") -> void:
-	if safe > 0.0 or phase == "won": return
+	if safe > 0.0 or phase in ["won", "dead"]: return
 	raw *= 1.0 - stat("tough")
 	raw *= [FIRST_HURT, 0.78, 0.92, 1.0][mini(hall_no, 4) - 1]      # the first halls forgive more
 	var a := armor()
 	var d := maxf(raw * 0.1, raw - a)
+	# A whole simulation step is one impact, even when several lanes hit
+	# together. Keep the longer crowd damage limit between steps.
+	d = minf(d, minf(S.hp / 3.0 - _impact, maxf(S.hp * 0.03, S.hp * MOST_AT_ONCE - _taken)))
+	if d <= 0.0: return
+	_impact += d
 	if stat("debt") > 0.0: debt += minf(raw, a) * 0.4 * stat("debt") * 4.0
-	# however hard the hall is: no more than half of all his health within about a second. He tanks, he is not switched off
-	d = minf(minf(d, S.hp / 3.0), maxf(S.hp * 0.03, S.hp * MOST_AT_ONCE - _taken))
 	_taken += d
 	hp -= d
 	clean = 0.0
@@ -1781,6 +1785,7 @@ func step(dt: float) -> void:
 	if phase in ["dead", "spare", "keep", "shop", "door"]: return
 	time += dt
 	_tick += 1
+	_impact = 0.0
 	safe = maxf(0.0, safe - dt)
 	stun = maxf(0.0, stun - dt)
 	clean += dt
@@ -1817,6 +1822,7 @@ func step(dt: float) -> void:
 	_best = maxf(_flow, _best * (1.0 - 0.03 * dt))
 	_hero(dt)
 	_timers(dt)
+	if phase == "dead": return
 	_rows(dt)
 	_grid()
 	_gun(dt)
@@ -2272,17 +2278,19 @@ func _act(i: int, v: float, dt: float) -> float:
 
 
 static var MOST_AT_ONCE := 0.45
+var _impact := 0.0         ## damage this step, reset before simulation resumes
 var _taken := 0.0          ## what he lost just now
 var _crush := 0.0          ## how many ran into him just now
 func _touch(i: int) -> void:
-	if i == cap_i:
-		hurt(S.hp * 0.25 + 90.0 * (1.0 + MEAN * (hall_no - 1)), "captain")
+	var captain_hit := i == cap_i
+	if captain_hit:
 		cap = 0
 		cap_i = -1
 		mr[i] = 0.6
 	var d: Dictionary = DB.monsters[mk[i]]
 	# whoever he blocks costs him exactly the health it has left, less his armor
 	var dmg := minf(mhp[i] + mshield[i] * 0.2, S.hp * MOST) * HURT / (1.0 + 0.6 * _crush)
+	if captain_hit: dmg += S.hp * 0.25 + 90.0 * (1.0 + MEAN * (hall_no - 1))
 	_crush += 1.0      # a whole group at once hurts, but never ends a healthy run in two seconds
 	if d.has("gift"): _gift(d.gift, mx[i], -1.0)
 	ev("die", mx[i], mz[i], mr[i], mk[i], mid[i])
@@ -2298,7 +2306,7 @@ func _touch(i: int) -> void:
 	mpop[i] = 0.0
 	_close_kill(mx[i], mz[i])
 	_remove(i)
-	hurt(dmg, d.id)
+	hurt(dmg, "captain" if captain_hit else d.id)
 
 
 func _pass(i: int) -> void:
@@ -2435,7 +2443,7 @@ func checkpoint() -> Dictionary:
 	var data := {"random_state": rng.state}
 	for p in get_property_list():
 		if not (p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE): continue
-		if p.name in ["rng", "events", "_head", "_nxt", "_val"]: continue
+		if p.name in ["rng", "events", "_head", "_nxt", "_val", "_impact"]: continue
 		data[p.name] = get(p.name)
 	return data
 

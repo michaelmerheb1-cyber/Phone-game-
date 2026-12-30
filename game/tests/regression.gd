@@ -114,7 +114,48 @@ func check_warnings() -> void:
 					assert((s.boss_side > row) == guarded)
 
 
+func check_impacts() -> void:
+	var hall_no := 0
+	for hall in DB.hall:
+		hall_no += 1
+		for lethal in [false, true]:
+			var s := Sim.new(6)
+			s.hall_no = hall_no
+			s.start_hall(hall)
+			s._send_captain()
+			s._lead_captain(0.0)
+			var i := s.cap_i
+			assert(i >= 0)
+			s.mz[i] = -0.3
+			s.mx[i] = s.x + Sim.BODY
+			s.mage[i] = 2.0
+			s.cap_left = 0.0
+			if lethal: s.hp = 1.0
+			s.events.clear()
+			s.step(1.0 / 60)
+			assert(s.events.filter(func(e): return e[0] == "hurt").size() == 1)
+			assert(s.events.filter(func(e): return e[0] == "dead").size() == int(lethal))
+			if not lethal: assert(s.hp >= s.S.hp * 0.6666)
+	var crowd := Sim.new(6)
+	for i in 10: crowd.hurt(1e6)
+	assert(is_equal_approx(crowd.hp, crowd.S.hp * 2.0 / 3.0))
+	var before := crowd.hp
+	crowd.step(1.0 / 60)
+	crowd.hurt(1e6)
+	assert(crowd.hp < before)
+	# A lethal darkness tick must end play before a carrier can heal him.
+	var dark := Sim.new(7)
+	dark.vows.append("dark")
+	dark.hp = 1.0
+	dark.light = 0.0
+	dark.dark_t = 0.0
+	dark.spawn(DB.kind.mender, dark.x + Sim.BODY, -0.3)
+	dark.step(1.0 / 60)
+	assert(dark.phase == "dead" and dark.hp == 0.0 and not dark.gems.has("g_health"))
+
+
 func _init() -> void:
+	check_impacts()
 	var opening := Sim.new(1)
 	for vows in [[], ["dark"], ["dark", "full", "still"]]:
 		opening.vows = vows
