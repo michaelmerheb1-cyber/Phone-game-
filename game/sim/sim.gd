@@ -905,6 +905,17 @@ func side() -> int:
 	return 0 if x + BODY < 0.0 else 1
 
 
+func rune_preview(id: String) -> Dictionary:
+	var evolution := evolution_with(id)
+	var bonus: Dictionary = evolution.get("mods", {})
+	var mods: Dictionary = DB.rune[id].mods
+	var ranks := int(mods.get("side", 0)) + int(bonus.get("side", 0))
+	var weight := stat("weight") + float(mods.get("weight", 0.0))
+	var penalty := roundi(100.0 * (1.0 - weight_factor(weight) / weight_factor(S.weight_now)))
+	return {"copies": int(runes.get(id, 0)) + 1, "evolution": evolution.get("name", ""),
+		"penalty": penalty, "spread": int(stat("side")) + ranks if ranks else 0}
+
+
 func _take(g: Dictionary) -> void:
 	banners += 1
 	var o = g.l if side() == 0 else g.r
@@ -928,6 +939,9 @@ func _take(g: Dictionary) -> void:
 		add_gem(o)
 		ev("gem", x, 0.0, 0.0, o)
 	else:
+		# The cards remain visible briefly after crossing. Keep the original
+		# choices even when the pickup unlocks a different evolution.
+		g.rune_preview = [rune_preview(g.l), rune_preview(g.r)]
 		var e := evolution_with(o)
 		if not e.is_empty(): evolved[e.id] = true
 		add_rune(o)
@@ -1324,8 +1338,16 @@ func spread_full() -> bool:
 	return stat("side") >= MAX_PAIRS
 
 
+static func spread_count(ranks: int) -> int:
+	return 2 * mini(ranks, MAX_PAIRS)
+
+
+static func spread_share(ranks: int) -> float:
+	return float(ranks) / maxi(1, spread_count(ranks))
+
+
 func side_shots() -> int:
-	return 2 * mini(side_pairs(), MAX_PAIRS)
+	return spread_count(side_pairs())
 
 
 func _gun(dt: float) -> void:
@@ -1411,7 +1433,7 @@ func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 		_shot(x + a * (0.40 if surge_t <= 0.0 else 0.36), 0.4 * _sway(0, sc), d * many / fans, r, p, k, seen * fans / float(lines_) if show_ else 0.0, at_ - a * 0.4, 0.0, -0.9 + absf(a) * 0.42 + (f % 2) * 0.12)      # they fly like a flock, not in a flat line
 	var lanes := mini(MAX_PAIRS, pairs)
 	var m := 1 + 2 * lanes
-	var share := 0.5 * pairs / maxi(1, lanes)
+	var share := spread_share(pairs)
 	var w: float = FAN_W[mini(pairs, FAN_W.size() - 1)] * (0.6 if stat("side_tight") > 0.0 else 1.0)
 	for q in m:
 		var a := q / maxf(1.0, m - 1.0) * 2.0 - 1.0
@@ -2604,6 +2626,12 @@ func _valid_build(data: Dictionary) -> bool:
 	if not data.S.has_all(["weight_now", "armor_now", "hp", "regen_now", "damage", "firerate", "steer", "body", "shot_r", "shot_v", "scatter", "bell_time_now", "bell_len", "bell_hit", "bell_far", "flare_len", "flare_kills", "goldx"]) or data.S.hp <= 0 or data.S.bell_time_now <= 0: return false
 	for gate in data.gates:
 		if not gate is Dictionary or not gate.has_all(["kind", "at", "z", "used", "l", "r"]): return false
+		if gate.has("rune_preview"):
+			if not gate.rune_preview is Array or gate.rune_preview.size() != 2: return false
+			for card in gate.rune_preview:
+				if not card is Dictionary or not card.get("evolution") is String: return false
+				for key in ["copies", "penalty", "spread"]:
+					if not card.get(key) is int: return false
 		for option in [gate.l, gate.r]:
 			match gate.kind:
 				"rune":
@@ -2665,7 +2693,7 @@ func restore(data: Dictionary) -> bool:
 	rng.state = data.random_state
 	# Runs saved before the health rebalance have cached stats. Preserve
 	# the health fraction without rounding a wounded keeper down to zero.
-	if items.has("heart") or runes.has("big") or runes.has("wall"):
+	if items.has("heart") or runes.has("big") or runes.has("wall") or evolved.has("tower2"):
 		var old_max: float = S.hp
 		calc()
 		if old_max != S.hp: hp = minf(S.hp, hp * S.hp / old_max)

@@ -565,8 +565,38 @@ func _init() -> void:
 		for first in 2:
 			s = Sim.new(9)
 			s.add_rune(pair.needs[first])
-			s._take({"kind":"rune", "l":pair.needs[1-first], "r":pair.needs[1-first]})
-			assert(s.evolved.has(pair.id))
+			var id: String = pair.needs[1-first]
+			var preview := s.rune_preview(id)
+			assert(preview.evolution == pair.name)
+			var pair_gate := {"kind":"rune", "l":id, "r":id}
+			s._take(pair_gate)
+			assert(s.evolved.has(pair.id) and pair_gate.rune_preview[0] == preview)
+			if preview.spread > 0: assert(preview.spread == s.side_pairs())
+			if pair.id == "tower2": assert(s.S.hp == 1060 and is_equal_approx(s.stat("tough"), 0.45))
+	# Crossing can immediately unlock a different evolution on the same rune.
+	s = Sim.new(7)
+	s.add_rune("side", 5)
+	s.add_rune("crank")
+	s.add_rune("triple")
+	s._gate("rune", s.dist)
+	s.gates[0].l = "side"
+	s.gates[0].r = "debt"
+	var original := s.rune_preview("side")
+	assert(original.copies == 6 and original.spread == 8 and original.evolution == "Organ Grinder")
+	s._things(0.0)
+	assert(s.rune_preview("side").evolution == "Carillon")
+	assert(s.gates[0].rune_preview[0] == original)
+	var restored := Sim.new(8)
+	assert(restored.restore(s.checkpoint()) and restored.gates[0].rune_preview[0] == original)
+	s._gun(1.0 / 60.0)
+	assert(s.side_shots() == 12 and is_equal_approx(s.sd[s.strands()], s.shot_damage() * Sim.spread_share(original.spread)))
+	var broken_card := s.checkpoint()
+	broken_card.gates[0].rune_preview = []
+	assert(not restored.restore(broken_card))
+	s = Sim.new(7)
+	s.items.light_bones = 1
+	s.calc()
+	assert(s.rune_preview("side").penalty == 0)
 	# Danger is evaluated at the keeper's feet, not the barrel.
 	s = Sim.new(4)
 	s._zone(0, 1, 1)

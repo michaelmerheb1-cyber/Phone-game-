@@ -516,21 +516,22 @@ func _offer(w: float, foot: float) -> void:
 				detail = i.sign[1]
 				extra = i.text if i.text != "" else "All run"
 			elif g.kind == "rune":
-				var e := sim.evolution_with(o)
-				if not e.is_empty():
-					evolves = true
-					extra = e.name
-				else:
-					var weight: float = DB.rune[o].mods.get("weight", 0.0)
-					if weight > 0:
-						var factor := Sim.weight_factor(sim.S.weight_now + weight) / Sim.weight_factor(sim.S.weight_now)
-						extra = "Weight −%d%% rate" % roundi((1.0 - factor) * 100.0)
-				if sim.runes.has(o): title += " ×%d" % (sim.runes[o] + 1)
+				var card: Dictionary = g.rune_preview[side] if g.has("rune_preview") else sim.rune_preview(o)
+				extra = card.evolution
+				evolves = extra != ""
+				if not evolves and card.penalty > 0: extra = "Weight -%d%% rate" % card.penalty
+				if card.copies > 1: title += " ×%d" % card.copies
+				if card.spread > 0:
+					detail = "%d side shots at %.1f%% each" % [Sim.spread_count(card.spread), 100.0 * Sim.spread_share(card.spread)]
+					if o != "side": detail = i.text + ". " + detail
 			var ts := _card_size(Kit.TITLE, title, half - 10, 18 if g.kind == "rune" else 22)
 			_text(Vector2(x, y + 15 + ts * 0.35), title, ts, Color(1, 1, 1, a), 1, Kit.TITLE, 4)
 			var fs := 19 if g.kind == "gem" else 15
 			var lines := _wrap(detail, fs, half - 10)
 			var room := tall - 30.0 - (20.0 if extra != "" else 0.0)
+			while fs > 12 and lines.size() * fs > room:
+				fs -= 1
+				lines = _wrap(detail, fs, half - 10)
 			var line_h := minf(fs + 2.0, room / maxi(1, lines.size()))
 			var baseline := y + 30 + (room - lines.size() * line_h) * 0.5 + line_h * 0.5 + fs * 0.34
 			for line in lines:

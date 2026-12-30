@@ -490,8 +490,10 @@ func inventory(direct := false) -> void:
 		c.add_child(_row("Armor", "Blocks damage per hit, up to 90%", DB.short(sim.armor())))
 		var stacks := sim.side_pairs()
 		var spread := "Each spread adds two half-power shots"
-		if stacks > Sim.MAX_PAIRS:
-			spread = "%d stacks • Each shot hits for %.1f%% of base damage" % [stacks, 100.0 * stacks / sim.side_shots()]
+		if stacks > 0:
+			spread = "%d ranks • %.1f%% base damage each" % [stacks, 100.0 * Sim.spread_share(stacks)]
+			if stacks >= Sim.MAX_PAIRS: spread += ". More ranks add damage."
+			if stacks > int(sim.stat("side")): spread += " Includes %d temporary flare ranks." % (stacks - int(sim.stat("side")))
 		c.add_child(_row("Side shots", spread, str(sim.side_shots())))
 		c.add_child(_row("Health", "Regain %.1f per second outside boss fights" % sim.S.regen_now, "%s / %s" % [DB.short(ceilf(sim.hp)), DB.short(sim.S.hp)]))
 		c.add_child(_row("Bell", "Time to recharge", "%.2fs" % sim.S.bell_time_now))
@@ -763,7 +765,7 @@ func keep() -> void:
 		var effect: String = DB.rune[id].text
 		if id == "side":
 			var ranks := int(sim.stat("side")) - int(sim.runes[id]) + 1
-			effect = "Keep one spread rank • %d side shots total" % (2 * mini(ranks, Sim.MAX_PAIRS))
+			effect = "Keep one rank • %d side shots at %.1f%% each" % [Sim.spread_count(ranks), 100.0 * Sim.spread_share(ranks)]
 		c.add_child(_card("rune", "keep", id, DB.rune[id].name, effect, "", false, "", bonus))
 	if sim.runes.is_empty(): c.add_child(_b("Go on", "keep", ""))
 
