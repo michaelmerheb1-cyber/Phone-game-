@@ -81,7 +81,7 @@ func check_arrangements(audio: Audio) -> void:
 		audio.cue(c)
 		audio._songs[c].stop()
 		audio.tick(0, 0.04, false)
-		assert((audio._want[3] > -59) == (c != "hall"))
+		assert(audio._want[3] > -59)
 		audio.beat = 17
 		audio.tick(0, 0.04, false)
 		assert(audio._want[3] > -59)
@@ -130,7 +130,7 @@ func check_arrangements(audio: Audio) -> void:
 			assert(mix.get_sync_stream(i).resource_path.ends_with(layers[i].file + ".mp3"))
 	audio.cue("hall")
 	audio.tick(0, 0.04, false)
-	assert(audio._from == 0 and audio._want[3] == -60 and audio._want[1] == -14)
+	assert(audio._from == 0 and audio._want[3] == -17 and audio._want[1] == -14)
 	audio.restart()
 
 

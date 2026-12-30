@@ -304,7 +304,7 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 		# Four bars for the opening groove, then trade lead phrases with
 		# the alternate bass. The first rush can arrive without a flare.
 		var elapsed := beat - _from
-		if l.file.begins_with("m_tune_") or l.file == "m_hall_tune2" or (l.file == "m_hall_tune" and elapsed >= 16.0):
+		if l.file.begins_with("m_tune_") or l.file in ["m_hall_tune", "m_hall_tune2"]:
 			want = l.db + 3.0 - 6.0 * (1.0 - smoothstep(0.12, 0.32, level))
 		# The lead rests in section five. Let the choir take its place,
 		# with a rising backbeat across the last eight bars of the build.
