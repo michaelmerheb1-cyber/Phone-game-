@@ -10,12 +10,21 @@ float nozzle_z(float lane, float heavy_flag) {
 void round_frame(vec4 data, mat4 model, out vec3 origin, out vec2 axis,
 		out float wide, out float len, out float profile, out vec3 glow) {
 	int shape = int(data.z / 64.0);
+	// Rune profiles take priority over the keeper's ordinary ammunition.
+	int gun = int(mod(data.z,8.0));
+	if (shape == 0 && gun > 0) shape = 11 + gun;
 	profile = float(shape);
 	int dye = int(mod(data.z,64.0) / 8.0);
 	vec3 hot = vec3(1.0,0.46,0.075);
 	if (shape == 1 || shape == 8) hot = vec3(0.18,0.94,0.93);
 	if (shape == 6) hot = vec3(0.34,0.70,1.0);
 	if (shape == 10 || shape == 4) hot = vec3(1.0,0.72,0.12);
+	if (shape >= 11) {
+		if (gun == 1) hot = vec3(1.0,0.27,0.055);
+		if (gun == 2) hot = vec3(0.12,1.0,0.74);
+		if (gun == 3) hot = vec3(1.0,0.12,0.035);
+		if (gun == 4) hot = vec3(0.32,0.78,1.0);
+	}
 	if (dye == 1) hot = vec3(1.0,0.19,0.035);
 	if (dye == 2) hot = vec3(0.44,1.0,0.16);
 	if (dye == 3) hot = vec3(0.22,0.62,1.0);
@@ -31,6 +40,9 @@ void round_frame(vec4 data, mat4 model, out vec3 origin, out vec2 axis,
 	len = clamp(model[1].x * 0.8,wide*4.2,wide*6.6);
 	float yaw = model[2].x;
 	if (shape == 2 || shape == 3 || shape == 9) len = wide*2.8;
+	if (shape == 12) wide *= 0.73;
+	if (shape == 14) { wide *= 1.27; len = wide*4.2; }
+	if (shape == 15) len *= 1.23;
 	// Leave daylight between the closely spaced shells of a burst.
 	float gap = model[1].z;
 	if (gap > 0.0 && data.x < 0.5) {

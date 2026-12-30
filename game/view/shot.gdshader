@@ -29,7 +29,29 @@ void vertex() {
 	float radius = r < 0.5 ? 0.0 : r < 1.5 ? 0.66 : r < 2.5 ? 0.92 : r < 3.5 ? 0.94 : r < 4.5 ? 1.0 : r < 5.5 ? 1.0 : r < 6.5 ? 0.66 : r < 7.5 ? 0.43 : 0.0;
 	float z = r < 0.5 ? -0.61 : r < 1.5 ? -0.49 : r < 2.5 ? -0.32 : r < 3.5 ? 0.03 : r < 4.5 ? 0.07 : r < 5.5 ? 0.19 : r < 6.5 ? 0.22 : r < 7.5 ? 0.25 : 0.21;
 	float spin = travel*0.65 + MODEL_MATRIX[0].y*2.7;
-	if (shape == 1 || shape == 8 || shape == 11) {
+	// Reuse the same nine rings and closed ends at both mesh resolutions.
+	if (shape == 12) {
+		// Copper spindle with a flared ferrule.
+		if (r <= 3.0) radius *= 0.68;
+		if (r == 6.0) radius = 0.87;
+		spin *= 1.7;
+	} else if (shape == 13) {
+		// Two swept vanes on the cantor's centre round.
+		if (r >= 2.0 && r <= 5.0) radius *= 0.56 + VERTEX.x*VERTEX.x;
+		spin *= 0.52;
+	} else if (shape == 14) {
+		// Blunt iron slug with a wide driving band and sunken port.
+		if (r == 1.0) radius = 0.86;
+		if (r == 4.0 || r == 5.0) radius = 1.12;
+		if (r == 6.0) radius = 0.79;
+		if (r == 7.0) radius = 0.46;
+		spin *= 0.38;
+	} else if (shape == 15) {
+		// Long faceted crystal tapering back to a silver socket.
+		if (r <= 2.0) radius *= 0.53;
+		if (r == 3.0) { radius = 1.36; z = -0.09; }
+		if (r >= 4.0) radius *= 0.74;
+	} else if (shape == 1 || shape == 8 || shape == 11) {
 		if (r < 2.5) { radius *= 0.82; z -= (3.0-r)*0.1; }
 		if (shape == 1) spin += r*0.65;
 		if (shape == 8) radius *= 0.76 + 0.24*cos(5.0*atan(VERTEX.y,VERTEX.x));
@@ -59,6 +81,10 @@ void vertex() {
 	metal = mix(vec3(0.56,0.22,0.055),vec3(1.0,0.72,0.32),0.56+p.y*0.36);
 	if (shape == 3) metal = vec3(0.19,0.165,0.20);
 	if (shape == 8 || shape == 1 || shape == 6) metal = vec3(0.58,0.79,0.89);
+	if (shape == 12) metal = vec3(0.94,0.34,0.14);
+	if (shape == 13) metal = vec3(0.37,0.81,0.68);
+	if (shape == 14) metal = r >= 6.0 ? vec3(0.97,0.45,0.16) : vec3(0.28,0.25,0.31);
+	if (shape == 15) metal = mix(vec3(0.21,0.47,0.84),vec3(0.83,1.0,1.0),abs(VERTEX.x));
 	// Match the eight-metre spacing of the wall lamps in world.gdshader.
 	// The casing catches the nearer wall while the bore stays incandescent.
 	float dz = abs(mod(origin.z - scroll + 5.0, 8.0) - 4.0);
@@ -75,7 +101,7 @@ void fragment() {
 	vec3 color = metal*(0.61+side*0.41)+vec3(flash*0.68);
 	if (band < 1.85) color = mix(tint,vec3(1.0,0.98,0.8),0.58+side*0.34);
 	if (kind == 1.0 && band < 3.5) color *= 0.78+0.22*cos(15.0*band+atan(p.y,p.x)*2.0);
-	if (band > 2.75 && band < 3.7) color *= 0.32;
+	if (band > 2.75 && band < 3.7) color *= kind == 15.0 ? 1.4 : 0.32;
 	if (band > 3.7 && band < 5.1) color = tint*0.94+vec3(flash*0.63);
 	if (band > 5.1 && band < 5.85) color = metal*0.36;
 	if (band >= 5.85) {

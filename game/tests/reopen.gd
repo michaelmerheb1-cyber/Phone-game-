@@ -1112,6 +1112,7 @@ func shot_launch(m: Node) -> void:
 	s.surge_t = 1.0
 	s.add_rune("burn")
 	v.look_at_build()
+	v.set_gun("lens")
 	v._barrel = Vector3(-2, 0.6, -1.8)
 	v._draw_shots(0)
 	assert(v._sbuf == first)
@@ -1125,6 +1126,7 @@ func shot_launch(m: Node) -> void:
 	assert(v._sbuf[7] > 1.1 and v._sbuf[8] < 0.0)
 	assert(v._sbuf[13] == 0.0 and v._sbuf[29] == 1.0)
 	assert(v._sbuf[14] == first[30] and int(v._sbuf[30] / 64) == 5)
+	assert(int(v._sbuf[30]) % 8 == 4)
 	assert(is_equal_approx(v._sbuf[31], 0.2) and v._sbuf[23] < 0.61)
 	var record := s.compact_checkpoint()
 	assert(not record.has("shot_slot") and not record.has("shot_serial"))
