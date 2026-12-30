@@ -32,6 +32,7 @@ func run() -> void:
 		assert(not Sim.new().restore(record))
 	comfort(m)
 	insets(m)
+	inspect_stats(m)
 	market(m)
 	carrier_labels(m)
 	full_crowd(m)
@@ -183,6 +184,24 @@ func run() -> void:
 	await create_timer(0.6).timeout
 	print("PASS reopen, focus, interrupted writes, revive, single payout and six visible bosses")
 	quit()
+
+
+func inspect_stats(m: Node) -> void:
+	m._start()
+	m.sim.add_gem("spread")
+	m.sim.add_gem("spread")
+	m.sim.bell = 1.0
+	m._fit()
+	assert(m.stats_b.get_global_rect() == m.hud.stats_rect())
+	for pressed in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.position = m.stats_b.get_global_rect().get_center()
+		e.pressed = pressed
+		root.push_input(e, true)
+	assert(m.state == "pause" and m.screens._name == "Run stats")
+	assert(m.sim.bell == 1.0 and m.drag == -1 and m.sim.side_pairs() == 2)
+	m.screens._footer.pressed.emit()
+	assert(m.state == "play" and m.hud.count_in == 1.5)
 
 
 func market(m: Node) -> void:

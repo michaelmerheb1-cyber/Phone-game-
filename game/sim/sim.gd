@@ -1319,13 +1319,17 @@ func shot_damage() -> float:
 	return d
 
 
+func side_pairs() -> int:
+	return int(stat("side")) + (int(stat("flare_side")) if flare_on > 0.0 else 0)
+
+
 func _gun(dt: float) -> void:
 	cool -= dt
 	var rate := fire_rate()
 	if rate <= 0.0:
 		cool = maxf(cool, 0.0)
 		return
-	var pairs := int(stat("side")) + (int(stat("flare_side")) if flare_on > 0.0 else 0)
+	var pairs := side_pairs()
 	var burst := int(stat("burst"))
 	var fans := strands() if surge_t <= 0.0 else mini(9, strands() + 2 + int(log(surge) / log(2.0)))
 	var per := (fans + 2 * mini(pairs, MAX_PAIRS)) * (1 + burst) * (2 if stat("shadow") > 0.0 else 1) + (6 * (1 + int(stat("doors_extra"))) if stat("doors") > 0.0 else 0)

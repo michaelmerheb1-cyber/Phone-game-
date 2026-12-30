@@ -1958,7 +1958,7 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		cloths.append(mat)
 		var many: Array = []      # [words, size, height]
 		if g.kind == "gem":
-			var but: String = info.text
+			var but: String = info.text if DB.gem[o].get("risky", false) else ""
 			many = [[info.sign[0], 200 if info.sign[0].length() < 4 else 168, 2.06], [info.sign[1], 104, 1.12 if but != "" else 0.78]]
 			if but != "": many.append([but, 100 if but.length() < 13 else (88 if but.length() < 16 else 78), 0.50])      # the catch, on a line of its own, in yellow
 		elif g.kind == "surge" and not o.has("do"): many = [[info.title, 230, 1.95], ["gun power", 88, 0.95], ["for %s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), 74, 0.48]]

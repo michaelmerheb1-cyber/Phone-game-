@@ -482,9 +482,20 @@ func _live_stats() -> String:
 	return "%s damage    %.1f shots/s" % [DB.short(roundf(sim.shot_damage())), sim.fire_rate()]
 
 
-func inventory() -> void:
-	var c := _head("What I carry", _live_stats())
-	c.add_child(Kit.label("%s / %s health    %s armor" % [DB.short(sim.hp), DB.short(sim.S.hp), DB.short(sim.armor())], 18, Kit.GOLD, true))
+func inventory(direct := false) -> void:
+	var c := _head("Run stats" if direct else "What I carry", "Paused • Your current build" if direct else _live_stats())
+	if direct:
+		c.add_child(_row("Damage", "Per main shot before enemy defenses", DB.short(roundf(sim.shot_damage()))))
+		c.add_child(_row("Fire rate", "Volleys per second before extra bursts", "%.1f/s" % sim.fire_rate()))
+		c.add_child(_row("Armor", "Blocks damage per hit, up to 90%", DB.short(sim.armor())))
+		c.add_child(_row("Side shots", "Two per spread bonus at half damage each", str(sim.side_pairs() * 2)))
+		c.add_child(_row("Health", "Regain %.1f per second outside boss fights" % sim.S.regen_now, "%s / %s" % [DB.short(ceilf(sim.hp)), DB.short(sim.S.hp)]))
+		c.add_child(_row("Bell", "Time to recharge", "%.2fs" % sim.S.bell_time_now))
+		c.add_child(_row("Pierce", "Extra enemies a shot passes through", str(int(sim.stat("pierce")))))
+		c.add_child(_row("Burst", "Extra volleys per trigger", str(int(sim.stat("burst")))))
+		c.add_child(_row("Movement", "Maximum sideways speed", "%.1f m/s" % (sim.S.steer * (1.35 if sim.speed_t > 0 else 1.0))))
+	else:
+		c.add_child(Kit.label("%s / %s health    %s armor" % [DB.short(sim.hp), DB.short(sim.S.hp), DB.short(sim.armor())], 18, Kit.GOLD, true))
 	if sim.S.weight_now >= 3.0:
 		c.add_child(Kit.label("Gear slows firing by %d%%" % roundi(100.0 - 100.0 * Sim.weight_factor(sim.S.weight_now)), 16, Kit.SOFT))
 	if not sim.evolved.is_empty():
@@ -516,7 +527,8 @@ func inventory() -> void:
 		for id in sim.gems:
 			var gem: Dictionary = DB.gem[id]
 			c.add_child(_row(gem.name, gem.get("but", ""), "×%d" % sim.gems[id]))
-	_back("inventory_done")
+	_back("resume" if direct else "inventory_done")
+	if direct: _footer.text = "Keep going"
 
 
 func confirm_quit() -> void:
@@ -737,7 +749,7 @@ func ending() -> void:
 func keep() -> void:
 	var c := _sheet("keep", 0.72)
 	c.add_child(Kit.label("Keep one rune", 42, Kit.INK, true))
-	c.add_child(Kit.label("Keep one copy. Items and evolutions stay. Rune gems work while you carry their rune.", 18, Kit.SOFT))
+	c.add_child(Kit.label("Keep one copy. Stat bonuses, spread, items and evolutions stay. Rune gems need their rune.", 18, Kit.SOFT))
 	for id in sim.runes:
 		var bonus := "Gem • " + str(DB.rune[id].gem_text) if sim.rune_gems.has(id) else ""
 		c.add_child(_card("rune", "keep", id, DB.rune[id].name, DB.rune[id].text, "", false, "", bonus))

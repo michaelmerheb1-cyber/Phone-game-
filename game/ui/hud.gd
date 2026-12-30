@@ -180,12 +180,6 @@ func _draw() -> void:
 	# The gold rim drains in real combat time, including after a restore.
 	if sim.safe > 0.0:
 		draw_arc(c, 39, -PI * 0.5, -PI * 0.5 + TAU * minf(1.0, sim.safe / 3.0), 48, Color("#fff5ae"), 4, true)
-	var ar := sim.armor()
-	if ar > 0.0:
-		draw_style_box(Kit.box(Color("#1d0d0bdd"), Color("#9aa3b5"), 9, 2, 0), Rect2(c.x - 27, top + 72, 54, 20))
-		var sc_ := Vector2(c.x - 15, top + 82)
-		draw_colored_polygon(PackedVector2Array([sc_ + Vector2(-6, -6), sc_ + Vector2(0, -8), sc_ + Vector2(6, -6), sc_ + Vector2(5, 2), sc_ + Vector2(0, 7), sc_ + Vector2(-5, 2)]), Color("#b9c4d8"))
-		_text(Vector2(c.x + 8, top + 88), "%d" % int(ar), 15, Color("#dfe6f2"), 1, Kit.TITLE, 0)
 	# gold and seals, left of the pause button
 	if sim.boss < 0: _text(Vector2(w - 66, top + 32), DB.short(_gold), 25, Kit.GOLD, 2)
 	if sim.boss < 0: draw_circle(Vector2(w - 66 - Kit.TITLE.get_string_size(DB.short(_gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x - 14, top + 24), 8, Kit.GOLD)
@@ -242,14 +236,14 @@ func _draw() -> void:
 			var right_ := hero_px.x < w * 0.52
 			at_ = Vector2(clampf(hero_px.x + (half_ + 52.0) * (1.0 if right_ else -1.0), 26.0 + half_, w - 12.0 - half_), hero_px.y + 92.0)
 		_text(at_ + Vector2(0, -26.0 - up_ - fl_[4]), fl_[0], fl_[3], Color(fl_[1], a_), 1, Kit.TITLE, int(9 * a_))
-	if sim.phase in ["walk", "rush"] and _ring_t <= 0.0: _stats(w, foot)
+	if sim.phase in ["walk", "rush", "boss"]: _stats(w, foot)
 	if _ring_t > 0.0:
 		var a := clampf(_ring_t * 4.0, 0.0, 1.0)
 		var up := (0.9 - _ring_t) * 26.0
 		# how well it was rung stands over the bell itself
 		var guarded := sim.boss >= 0 and sim.boss_wind > 0 and sim.boss_guard > 0
-		var fs: int = _card_size(Kit.TITLE, _ring_word, 112, 18) if guarded else [18, 21, 26][_ring_good]
-		_text(Vector2(w - 12.0, foot - 160.0 - up * 0.5), _ring_word, fs, Color([Color("#b8a8b8"), Color("#ffd98a"), Color("#fff2a0")][_ring_good], a), 2, Kit.TITLE, int(9 * a))
+		var fs: int = _card_size(Kit.TITLE, _ring_word, 145, 18 if guarded else 21)
+		_text(Vector2(w - 12.0, stats_rect().position.y - 7.0 - up * 0.5), _ring_word, fs, Color([Color("#b8a8b8"), Color("#ffd98a"), Color("#fff2a0")][_ring_good], a), 2, Kit.TITLE, int(9 * a))
 	# surge
 	# one line of news at a time, always in the same place under the bars
 	var slot := top + 128.0
@@ -434,13 +428,38 @@ func _boss_readout(r: Rect2, w: float, foot: float) -> void:
 		_text(Vector2(mid + 11, tag.end.y - 8), cue, 16, rim, 1, Kit.TITLE, 0)
 
 
-func _stats(w: float, foot: float) -> void:
-	var x := w - 12.0
-	var y := foot - 176.0
-	_text(Vector2(x, y), "%s damage" % DB.short(roundf(sim.shot_damage())), 15, Color("#ffd9b0"), 2, Kit.TEXT, 4)
+func stats_rect() -> Rect2:
+	return Rect2(size.x - 90, size.y - low - 261, 82, 110)
+
+
+func _stats(_w: float, _foot: float) -> void:
+	var box := stats_rect()
+	draw_style_box(Kit.box(Color("#190f19ed"), Kit.BRONZE, 12, 2, 0), box)
 	var rate := sim.fire_rate()
-	var ink := Color("#ffb02a") if rate > sim.S.firerate * 1.05 else Color("#ffd9b0")
-	_text(Vector2(x, y + 18.0), "%s shots/s" % DB.short(rate) if rate >= 100.0 else "%.1f shots/s" % rate, 15, ink, 2, Kit.TEXT, 4)
+	var values := [DB.short(roundf(sim.shot_damage())), DB.short(rate) if rate >= 100.0 else "%.1f" % rate, DB.short(sim.armor()), str(sim.side_pairs() * 2)]
+	for i in 4:
+		var at := box.position + Vector2(16, 16 + 26 * i)
+		var ink: Color = [Color("#ff8651"), Kit.GOLD, Color("#bcd9ff"), Color("#68efdb")][i]
+		if i > 0: draw_line(at + Vector2(-9,-13), at + Vector2(58,-13), Color("#604337"))
+		match i:
+			0:
+				draw_circle(at, 7, ink, false, 2, true)
+				draw_circle(at, 2.6, ink)
+				for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+					draw_line(at + d * 5, at + d * 10, ink, 2, true)
+			1:
+				for j in 2:
+					var v := at + Vector2(j * 7 - 6, 0)
+					draw_polyline(PackedVector2Array([v + Vector2(0,-7), v + Vector2(6,0), v + Vector2(0,7)]), ink, 3, true)
+			2:
+				draw_colored_polygon(PackedVector2Array([at+Vector2(-7,-6), at+Vector2(0,-9), at+Vector2(7,-6), at+Vector2(6,3), at+Vector2(0,9), at+Vector2(-6,3)]), ink)
+				draw_line(at+Vector2(0,-5), at+Vector2(0,4), Color("#617b98"), 2)
+			3:
+				for j in [-1,0,1]:
+					draw_line(at+Vector2(j*3,7), at+Vector2(j*7,-6), ink, 2, true)
+					draw_circle(at+Vector2(j*7,-6), 2, ink)
+		var fs := _card_size(Kit.TITLE, values[i], 48, 17)
+		_text(at + Vector2(56, 6), values[i], fs, Color.WHITE, 2, Kit.TITLE, 0)
 
 
 const CARD_GAP := 8.0
@@ -495,7 +514,7 @@ func _offer(w: float, foot: float) -> void:
 			if g.kind == "gem":
 				title = i.sign[0]
 				detail = i.sign[1]
-				extra = i.text
+				extra = i.text if i.text != "" else "All run"
 			elif g.kind == "rune":
 				var e := sim.evolution_with(o)
 				if not e.is_empty():
@@ -567,7 +586,7 @@ func _build(w: float, top: float) -> void:
 		var many: int = sim.runes[id]
 		if many > _had.get(id, 0): _had[id] = many + 0.0; _had[id + "!"] = clock
 		var new_ := clampf(1.0 - (clock - _had.get(id + "!", -9.0)) / 0.7, 0.0, 1.0)
-		if k >= 9:
+		if k >= 9 or y + 82 > stats_rect().position.y:
 			past += 1
 			continue
 		var r := Rect2(w - 36, y, 23, 23).grow(9.0 * new_)

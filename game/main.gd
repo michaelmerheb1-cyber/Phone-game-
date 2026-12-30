@@ -14,6 +14,7 @@ var layer := CanvasLayer.new()
 var bell_b := Button.new()
 var die_b := Button.new()
 var pause_b := Button.new()
+var stats_b := Button.new()
 var exile_b := Button.new()
 var _exiled_in := 0           ## the hall after which he was last asked
 var state := "title"            ## title, play, pause, menu, test
@@ -57,6 +58,10 @@ func _ready() -> void:
 		q.focus_mode = Control.FOCUS_NONE
 		q.button_down.connect(b[1])
 		layer.add_child(q)
+	stats_b.flat = true
+	stats_b.focus_mode = Control.FOCUS_NONE
+	stats_b.pressed.connect(_inspect_stats)
+	layer.add_child(stats_b)
 	pause_b.flat = false
 	pause_b.text = "II"
 	pause_b.add_theme_font_override("font", Kit.TITLE)
@@ -157,6 +162,8 @@ func _fit() -> void:
 	exile_b.size = die_b.size
 	pause_b.position = Vector2(s.x - 56, top)
 	pause_b.size = Vector2(48, 48)
+	stats_b.position = hud.stats_rect().position
+	stats_b.size = hud.stats_rect().size
 
 
 # ------------------------------------------------------------------ runs
@@ -236,6 +243,7 @@ func _buttons() -> void:
 	hud.visible = on or state in ["test"]
 	bell_b.visible = on
 	pause_b.visible = on
+	stats_b.visible = on
 
 
 # The run is already banked. Only the keeper moves during this beat.
@@ -604,6 +612,12 @@ func _resume() -> void:
 		hud.count_in = 3.0 * 60.0 / Sim.BPM
 
 
+func _inspect_stats() -> void:
+	if state != "play" or sim.phase not in ["walk", "rush", "boss"]: return
+	_on_pause()
+	screens.inventory(true)
+
+
 func _on_pause() -> void:
 	if state != "play": return
 	_from = "pause"
@@ -667,7 +681,7 @@ func _input(e: InputEvent) -> void:
 
 
 func _on_button(p: Vector2) -> bool:
-	return die_b.visible and die_b.get_global_rect().has_point(p) or exile_b.visible and exile_b.get_global_rect().has_point(p)
+	return stats_b.visible and stats_b.get_global_rect().has_point(p) or die_b.visible and die_b.get_global_rect().has_point(p) or exile_b.visible and exile_b.get_global_rect().has_point(p)
 
 
 func _heard(what: String, amount: float) -> void:
