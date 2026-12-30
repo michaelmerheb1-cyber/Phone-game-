@@ -274,6 +274,17 @@ func _init() -> void:
 		s.offers.append({"kind":"item","id":id,"sold":false,"seals":id != "clean","price":DB.item[id].price})
 	assert(s.buy(0) and s.offers[1].price == 4)
 	assert(s.buy(1) and s.offers[2].price == s.price(400, false) and s.stat("half_once") == 0)
+	# A free Loan preserves the seal. One paid purchase spends it.
+	var shop := Sim.new(47)
+	shop.items.broken = 1
+	shop.calc()
+	assert(shop.price(5, true) == 3)
+	shop.gold = 0
+	for id in ["loan", "die", "clean"]:
+		shop.offers.append({"kind":"item", "id":id, "sold":false, "seals":false, "price":shop.price(DB.item[id].price, false)})
+	assert(not shop.buy(1) and shop.buy(0))
+	assert(shop.offers[1].price == 315 and shop.buy(1) and shop.gold == 485)
+	assert(shop.offers[2].price == 560 and shop.stat("half_once") == 0)
 	# All twelve pairs must trigger regardless of which banner came first.
 	for pair in DB.evolves:
 		for first in 2:

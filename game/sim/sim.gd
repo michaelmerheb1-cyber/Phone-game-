@@ -1712,9 +1712,9 @@ func stock() -> void:
 
 
 func price(p: float, in_seals: bool) -> int:
-	if stat("half_once") > 0.0: p = ceilf(p * 0.5)
-	if in_seals: return int(p)
-	return int(roundf(p * 1.4 * (1.0 + MEAN * (hall_no - 1)) / 10.0) * 10.0)
+	# Halve the posted price, after the shop rounds gold to tens.
+	var posted := int(p) if in_seals else roundi(p * 1.4 * (1.0 + MEAN * (hall_no - 1)) / 10.0) * 10
+	return ceili(posted * 0.5) if stat("half_once") > 0.0 else posted
 
 
 func buy(i: int) -> bool:
@@ -1723,7 +1723,7 @@ func buy(i: int) -> bool:
 	if o.seals: seals -= o.price
 	else: gold -= o.price
 	o.sold = true
-	if stat("half_once") > 0.0:
+	if o.price > 0 and stat("half_once") > 0.0:
 		items.broken -= 1
 		if items.broken == 0: items.erase("broken")
 	if o.kind == "gem":
