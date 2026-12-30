@@ -156,6 +156,15 @@ func check_impacts() -> void:
 
 func _init() -> void:
 	check_impacts()
+	for seed_no in [1, 3, 11, 27]:
+		var first := Sim.new(seed_no)
+		var carriers := first._carry.size()
+		for frame in 3600:
+			if frame % 6 == 0: Bot.steer(first)
+			first.step(1.0 / 60)
+			first.events.clear()
+			assert(first.n <= 6 and first.dance() == 0)
+		assert(first._carry.size() <= carriers - 7)
 	var opening := Sim.new(1)
 	for vows in [[], ["dark"], ["dark", "full", "still"]]:
 		opening.vows = vows

@@ -581,7 +581,7 @@ func _queue_wave() -> void:
 		total += 2
 	elif v > 7.0 and rng.randf() < 0.07: text.append("....h....")
 	rows.append_array(text)
-	for i in clampi(roundi(total / each * rng.randf_range(0.75, 1.25)) - text.size(), 1, 26 if hall_no == 1 and _laid < 250.0 else 12): rows.append(".........")
+	for i in clampi(roundi(total / each * rng.randf_range(0.75, 1.25)) - text.size(), 1, 21 if hall_no == 1 and _laid < 250.0 else 12): rows.append(".........")
 
 
 const LETTER := {"c": "cinderling", "g": "gilt", "l": "lead", "p": "censer", "r": "ramhorn", "b": "powderback", "d": "doorman", "z": "raiser"}
@@ -613,7 +613,12 @@ func _spawn_row(z: float) -> void:
 	_odd = not _odd
 	_row_no += 1
 	_laid = dist - z * WALK / (WALK + 1.3)      # where he will be when this row reaches him
-	if _reading(z): return
+	var opening := hall_no == 1 and _laid < 250.0
+	if _reading(z):
+		# The clear stretch before a banner also counts as a break between groups.
+		if opening and not rows.is_empty() and rows.front() == ".........":
+			rows.pop_front()
+		return
 	if not _walls.is_empty() and _laid >= _walls[0]:      # shoulder to shoulder from wall to wall: shoot a hole or take the blow
 		_walls.pop_front()
 		for q in 2: rows.push_front(".........")
@@ -624,13 +629,17 @@ func _spawn_row(z: float) -> void:
 	elif _laid > STRETCH: tough = maxf(STAND, _match(MATCH + (0.12 if hall_no == 2 else (0.05 if hall_no == 1 else 0.33 * (hall_no - 2))))) * HASTY * (0.84 if hall_no == 1 else 1.0)      # a strong gun meets a strong crowd here
 	elif _laid > RUSH[1] + 40.0: tough = maxf(clampf(sqrt(power() / (crowd_hp() * PRESS)), 1.0, 2.8), minf(8.0, _match(WALK_MATCH if hall_no > 1 else 0.45)))      # they come closer, however strong the gun is
 	elif hall_no > 1: tough = clampf(_match(WALK_MATCH), 1.0, 8.0)
-	var r: String = rows.pop_front()
+	var r: String = rows.front()
 	var c := crowding(_laid)
 	if not _carry.is_empty() and _laid >= _carry[0][0]:
+		if opening and n >= 6: return
 		var lane := 1 + rng.randi() % 7
 		var who: String = _carry.pop_front()[1]
 		if spawn(DB.kind[who], (lane - 4) * COL, z) >= 0:
 			for q in [lane - 1, lane, lane + 1]: _wide[q + 1] = _row_no + 2
+	# Let the carrier through first, then wait for room for the whole rank.
+	if opening and n + r.length() - r.count(".") > 6: return
+	rows.pop_front()
 	var ranks := (_laid > RUSH[0] - 4.0 and _laid < RUSH[1] + 20.0) or _laid > STRETCH      # in the rush and in the last stretch they march in ranks
 	var loose := 0.12 if ranks else 1.1      # on the way there everyone walks at his own pace
 	var brute := -1      # now and then a small one that never stopped growing: it takes the room of three
