@@ -10,9 +10,9 @@
     {"file": "m_hall_choir2", "db": -20, "from": 0.7, "pan": 0, "turn": 1, "plays": "00110011"}]},
   "rush": {"layers": [
     {"file": "m_rush_drive", "db": -4, "from": 0.0, "pan": 0},
-    {"file": "m_rush_riff", "db": -9, "from": 0.0, "pan": 0, "turn": 0},
-    {"file": "m_rush_high", "db": -15, "from": 0.5, "pan": 0},
-    {"file": "m_rush_riff2", "db": -9, "from": 0.0, "pan": 0, "turn": 1}]},
+    {"file": "m_rush_riff", "db": -11, "from": 0.0, "pan": 0, "turn": 0},
+    {"file": "m_rush_high", "db": -8, "from": 0.5, "pan": 0},
+    {"file": "m_rush_riff2", "db": -11, "from": 0.0, "pan": 0, "turn": 1}]},
   "boss": {"layers": [
     {"file": "m_boss_drums", "db": -5, "from": 0.0, "pan": 0},
     {"file": "m_boss_low", "db": -13, "from": 0.0, "pan": 0, "turn": 0},

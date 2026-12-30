@@ -66,7 +66,7 @@ func begin() -> void:
 
 
 ## Which piece of music plays: menu, hall, rush, boss or shop.
-func cue(c: String, hall_no := 1) -> void:
+func cue(c: String, hall_no := 1, final_rush := false) -> void:
 	if c == _cue or not _started: return
 	var previous := _cue
 	_cue = c
@@ -74,6 +74,8 @@ func cue(c: String, hall_no := 1) -> void:
 	# encounter number so even short fights get both across a run.
 	var combat := c in ["rush", "boss"]
 	_first_turn = (hall_no - 1) % 2 if combat else 0
+	# The last stretch answers the earlier rush, even in a short hall.
+	if c == "rush" and final_rush: _first_turn = 1 - _first_turn
 	# Combat enters partway through the current bar, already in phase.
 	_from = (floorf(beat / 4.0) if combat or not _js else ceilf(beat / 4.0)) * 4.0
 	_want.clear()

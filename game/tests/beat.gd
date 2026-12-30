@@ -34,7 +34,17 @@ func check_arrangements(audio: Audio) -> void:
 					if cue == "boss":
 						assert((audio._want[3] > -59) == (turn == 0 and not quiet))
 						assert((audio._want[6] > -59) == (turn == 1 and not quiet))
-	audio.cue("shop")
+		audio.cue("rush", hall_no, true)
+		audio._songs.rush.stop()
+		audio.tick(0, 1.0, false)
+		assert((audio._want[1] > -59) == (hall_no % 2 == 0))
+		assert((audio._want[3] > -59) == (hall_no % 2 == 1))
+		assert(audio._want[2] == -8)
+		audio.tick(0, 0.4, false)
+		assert(audio._want[2] == -60)
+		audio.tick(0, 1.0, true)
+		assert(audio._want[2] == -60)
+		audio.cue("shop")
 	audio.tick(0, 0.04, false)
 	assert(is_equal_approx(audio._want[0], -11.0))
 	for hall in DB.halls:
