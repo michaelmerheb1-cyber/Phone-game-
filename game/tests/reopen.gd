@@ -193,8 +193,10 @@ func market(m: Node) -> void:
 	m.sim.gold = 5000
 	m._between()
 	for i in 2: m._picked("spare", "1")
+	assert(m.state == "menu" and not m.bell_b.visible)
 	assert(m.sim.wicks == 1 and m._recover() and m.screens._name == "keep")
 	m._picked("keep", "drill")
+	assert(m.state == "menu" and not m.bell_b.visible)
 	var rng_state: int = m.sim.rng.state
 	m._picked("keep", "drill")
 	assert(m.sim.rng.state == rng_state)
@@ -228,11 +230,19 @@ func market(m: Node) -> void:
 	var stock: Array = m.sim.offers.duplicate(true)
 	assert(m._recover() and m.sim.dice == dice - 1 and m.sim.offers == stock)
 	m._picked("leave", "")
+	assert(m.state == "menu" and not m.bell_b.visible)
 	assert(m._recover() and m.screens._name == "door")
 	m._picked("door", "belfry")
 	assert(m.sim.hall_no == 1)
 	var door: String = m.sim.doors[0]
+	m.sim.ev("won")
+	m.hud.tell("Left over")
 	for i in 2: m._picked("door", door)
+	m.sim.bell = 1.0
+	m._ring(0.0)
+	m._process(1.0 / 60)
+	assert(m.view._wave.y > 0.0 and m.view._boss_t < 0.0)
+	assert(m.hud.toast_t <= 0.0 and m.hud.note == "Hall 2")
 	assert(m._recover() and m.sim.hall_no == 2 and m.sim.hall_id == door)
 
 	# The story has ended. Even a repeat Belfry now offers a real choice.
@@ -524,6 +534,23 @@ func tower_spending(m: Node) -> void:
 
 
 func fall_and_revive(m: Node) -> void:
+	m._start()
+	m.sim.x = 2.9
+	m.sim.tx = m.sim.x
+	m._process(1.0 / 60)
+	m.sim.bell = 1.0
+	m._ring(0.0)
+	m.sim.hp = 1
+	m.sim.hurt(500.0)
+	m._process(1.0 / 60)
+	assert(m.view._hurt > 0.0 and m.view._wave.y > 0.0)
+	m._end_fall()
+	m._picked("play", "")
+	m._process(1.0 / 60)
+	assert(m.view._hurt == 0.0 and m.view._wave.y == 0.0)
+	assert(m.view.shake == 0.0 and m.view._jolt == 0.0)
+	assert(m.view.hero._side_v == 0.0 and m.view.hero._air < 0.0)
+
 	for mode in ["skip", "watch", "calm"]:
 		m.save.calm = mode == "calm"
 		m._start()

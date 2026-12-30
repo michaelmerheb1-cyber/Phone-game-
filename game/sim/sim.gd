@@ -364,6 +364,21 @@ func start_hall(id: String) -> void:
 	boss = -1
 	x = 0.0
 	tx = 0.0
+	_vx = 0.0
+	# Combat timers freeze during victory and shopping. A delayed strike or
+	# temporary boon belongs to the fight that granted it.
+	cool = 0.0
+	fired = 0
+	bell_again = 0.0
+	tolls = 0
+	_toll_b = -1
+	rung = ""
+	fire_t = 0.0
+	speed_t = 0.0
+	dark_t = 0.0
+	_crush = 0.0
+	_taken = 0.0
+	_impact = 0.0
 	gates.clear(); drops.clear(); zones.clear(); pools.clear(); rows.clear(); burst_q.clear()
 	bell = 0.7
 	light = (0.16 + 0.18 * minf(1.0, hall_no - 1) if not ("dark" in vows) else 0.06) + stat("start_light")

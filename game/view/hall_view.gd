@@ -563,7 +563,18 @@ func end_show() -> void:
 
 func watch(s: Sim) -> void:
 	sim = s
+	_consume_entry()
 	enter_hall()
+
+
+# Discard queued effects only through the last door. Keep, for example,
+# the opening rune or a bell rung on the first frame of the new hall.
+func _consume_entry() -> bool:
+	for i in range(sim.events.size() - 1, -1, -1):
+		if sim.events[i][0] == "hall":
+			sim.events = sim.events.slice(i + 1)
+			return true
+	return false
 
 
 func enter_hall() -> void:
@@ -613,6 +624,35 @@ func enter_hall() -> void:
 	lamps_on = lit * 9.0
 	scroll = floorf(scroll) + 1000.0 if scroll > 0.0 else 1000.0      # a jump clears what still lies about
 	look_at_build()
+	_side = 0.8
+	hero.spawn_at(sim.x - _side)
+	_was_dist = sim.dist
+	_pace = 0.0
+	_lean = 0.0
+	fall_step = 0.0
+	shake = 0.0
+	_jolt = 0.0
+	_hurt = 0.0
+	_ring_t = 9.0
+	_wave = Vector4.ZERO
+	party = 1.0 if won or sim.flare_on > 0.0 else 0.0
+	_show = 0.0
+	_land = 0.0
+	_toll = 0
+	_thick = 0.0
+	_slim = 1.0
+	_boom_t = -1.0
+	_boss_spark = -1.0
+	_kick = 0.0
+	_fire = 0.0
+	_since = 9.0
+	_gun_on = 0.0
+	_lamp.fill(Vector4.ZERO)
+	_next_lamp = 1
+	_spots.clear()
+	_gifts.clear()
+	if bits._used: bits.clear()
+	if flash._used: flash.clear()
 
 
 var _hall_now := ""
@@ -659,6 +699,7 @@ func draw(dt: float, beats: float) -> void:
 	if _home:
 		_at_home(dt)
 		return
+	if not sim.events.is_empty() and _consume_entry(): enter_hall()
 	var was := scroll
 	scroll = 1000.0 + sim.dist
 	if absf(scroll - was) > 3.0: scroll = 1000.0 + sim.dist
@@ -2194,7 +2235,6 @@ func _events() -> void:
 				look_at_build()
 				burst(Vector3(sim.x + 0.4, 1.4, -0.6), 2.2, 1, 0.4)
 				heard.emit("rune", 1.0)
-			"hall": enter_hall()
 			"gift":
 				var at := Vector3(e[1], 1.5, minf(e[2], -1.0))
 				_gifts.append([at, e[4], 0.0])

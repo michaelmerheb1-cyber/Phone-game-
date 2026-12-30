@@ -33,6 +33,30 @@ func payout(path: String, part: String, modifiers: Dictionary) -> float:
 	return s.gold
 
 
+func check_clapper() -> void:
+	var s := Sim.new(62)
+	s.items.clapper = 1
+	s.calc()
+	s._start_boss()
+	s.bell = 1.0
+	s.ring(false, 0.0)
+	assert(s.bell_again > 0.0)
+	s._boss_down()
+	for i in 205: s.step(1.0 / 60)
+	s.spare(true)
+	s.keep("")
+	s.leave_shop()
+	s.enter(s.doors[0])
+	s.events.clear()
+	for i in 36: s.step(1.0 / 60)
+	assert(s.bell_on == 0.0 and not s.events.any(func(e): return e[0] == "bell"))
+	# It is still equipped. The first deliberate ring must sound twice.
+	s.bell = 1.0
+	s.ring(false, 0.0)
+	for i in 36: s.step(1.0 / 60)
+	assert(s.events.filter(func(e): return e[0] == "bell").size() == 2)
+
+
 func check_flare() -> void:
 	var s := Sim.new(555)
 	s.add_rune("hot")
@@ -189,6 +213,7 @@ func _init() -> void:
 				assert(earned == roundi((3.0 + 15.0 * percent / 100.0) * (1.0 + 0.4 * vows.size())))
 			last = earned
 	check_warnings()
+	check_clapper()
 	check_flare()
 	for path in ["block", "miss", "entrance", "shot"]:
 		for part in ["crowd", "bonus"]:

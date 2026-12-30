@@ -169,6 +169,36 @@ func home(on: bool) -> void: _play("home" if on else "")
 func stand() -> void:
 	_full = ""; _full_w = 0.0; _over.clear()
 	_transition = 1.0
+
+## The next position is a spawn, not a step across the hall.
+func spawn_at(x: float) -> void:
+	stand()
+	_full_t = 0.0
+	_side_x = INF
+	_last_x = x
+	_side_v = 0.0
+	_was_v = 0.0
+	_phase = 0.0
+	_idle = 0.0
+	_go = 0.0
+	_cad = 1.5
+	_steer = 0.0
+	_steer_v = 0.0
+	_wl = 0.0
+	_wr = 0.0
+	_air = -1.0
+	_about = 0.0
+	_kick = Vector2.ZERO
+	_sway = Vector2.ZERO
+	_dip = Vector2.ZERO
+	_hunch = Vector2.ZERO
+	_cloth = Vector4.ZERO
+	_pack = Vector4.ZERO
+	_spin = 0.0
+	_spin_v = 0.0
+	_belt = Vector4.ZERO
+
+
 func _play(id: String) -> void:
 	if id == _full: return
 	# At the tower both clips have full weight. Start from the last

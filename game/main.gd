@@ -501,7 +501,7 @@ func _picked(what: String, id: String) -> void:
 		"spare":
 			if sim.phase != "spare" or id not in ["0", "1"]: return
 			sim.spare(id == "1")
-			state = "play"
+			_between()
 		"finish", "endless":
 			if sim.wins != 6 or sim.phase != "keep" or sim.tally.has("ending"): return
 			sim.count("ending")
@@ -522,7 +522,7 @@ func _picked(what: String, id: String) -> void:
 			if sim.phase != "keep" or screens._name != "keep": return
 			if not sim.runes.has(id) and not (id == "" and sim.runes.is_empty()): return
 			sim.keep(id)
-			state = "play"
+			_between()
 		"buy":
 			if sim.phase != "shop" or screens._name != "shop": return
 			if not id.is_valid_int() or int(id) < 0 or int(id) >= sim.offers.size(): return
@@ -536,10 +536,11 @@ func _picked(what: String, id: String) -> void:
 			if sim.phase != "shop" or screens._name != "shop": return
 			sim.leave_shop()
 			_store()
-			state = "play"
+			_between()
 		"door":
 			if sim.phase != "door" or id not in sim.doors: return
 			sim.enter(id)
+			hud.watch(sim)
 			state = "play"
 			screens.close()
 			hud.say("Hall %d" % sim.hall_no, DB.hall[id].name)
