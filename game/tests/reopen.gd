@@ -21,6 +21,7 @@ func run() -> void:
 		profile.merge(bad, true)
 		assert(not m._valid_profile(profile))
 	assert(not m._valid_run({"sim": {}, "deeds": []}))
+	carrier_labels(m)
 	full_crowd(m)
 	m._start()
 	banner_layout(m)
@@ -153,6 +154,37 @@ func run() -> void:
 	await create_timer(0.6).timeout
 	print("PASS reopen, focus, interrupted writes, revive, single payout and six visible bosses")
 	quit()
+
+
+func carrier_labels(m: Node) -> void:
+	m._start()
+	var sim: Sim = m.sim
+	sim.gates.clear()
+	sim.plan.clear()
+	m.hud.say("", "Drag to steer", 8.0)
+	for kind in [DB.kind.mender, DB.kind.plater, DB.kind.smith, DB.kind.crankman, DB.kind.ringer]:
+		sim.n = 0
+		sim.spawn(kind, -1.6, -15.0)
+		m._process(1.0 / 60)
+		var icon: Sprite3D = m.view._box[0]
+		var gift: String = DB.monsters[kind].gift
+		assert(icon.visible and icon.frame == HallView.SIGNS[gift])
+		assert(icon.get_child(0).visible and icon.get_child(0).text == DB.gem[gift].name)
+	for side in [-1.0, 1.0]:
+		sim.n = 0
+		sim.spawn(DB.kind.crankman, -1.6 * side, -20.0)
+		sim.spawn(DB.kind.ringer, 0.8 * side, -20.1)
+		m._process(1.0 / 60)
+		var rects: Array[Rect2] = []
+		for i in 2:
+			var icon: Sprite3D = m.view._box[i]
+			var label: Label3D = icon.get_child(0)
+			assert(icon.visible and label.visible)
+			var center: Vector2 = m.view.cam.unproject_position(label.global_position)
+			var unit: float = m.view.cam.unproject_position(label.global_position + Vector3.RIGHT).x - center.x
+			var width: float = label.get_meta("width") * label.pixel_size * icon.scale.x * unit
+			rects.append(Rect2(center.x - width / 2, 0, width, 1))
+		assert(not rects[0].intersects(rects[1]))
 
 
 func full_crowd(m: Node) -> void:

@@ -1133,6 +1133,8 @@ func _boxes(dt: float) -> void:
 		s.add_child(t)
 		add_child(s)
 		_box.append(s)
+	var first := Rect2()
+	var first_unit := 1.0
 	for i in _box.size():
 		var s: Sprite3D = _box[i]
 		s.visible = i < need.size() and not titled and sim.phase != "dead" and (i < 1 or need[i][2] < 1.0 or i == 1 and (need[0][0].z - need[1][0].z > 15.0 or absf(need[0][0].x - need[1][0].x) > 2.2))      # the next two are enough to choose between
@@ -1145,15 +1147,39 @@ func _boxes(dt: float) -> void:
 		s.frame = SIGNS[need[i][1]]
 		var t: Label3D = s.get_child(0)
 		var g: Dictionary = DB.gem[need[i][1]]
-		t.text = g.name
-		t.modulate = Color(g.color).lightened(0.45)
-		t.position = Vector3(0, -0.74, 0)      # he holds the box in front of him, what is in it stands under it
-		var px := cam.unproject_position(s.position).x      # near a wall the words slide in, so they are never cut off
-		var wide := cam.unproject_position(s.position + Vector3(1, 0, 0)).x - px
-		var screen := get_viewport().get_visible_rect().size.x
-		var room := maxf(1.0, wide) * 1.05 * s.scale.x
-		t.position.x = (clampf(px, room + 56.0 * screen / 390.0, maxf(room + 57.0, screen - room)) - px) / maxf(1.0, wide) / s.scale.x
 		t.visible = need[i][2] >= 1.0 and at.z > -22.0
+		if not t.visible: continue
+		if t.text != g.name:
+			t.text = g.name
+			t.set_meta("width", t.font.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, t.font_size).x)
+		t.modulate = Color(g.color).lightened(0.45)
+		# Keep the reward legible at range. Work in viewport pixels, then
+		# convert back to the local coordinates of the moving icon.
+		var pos := cam.unproject_position(s.position)
+		var wide := cam.unproject_position(s.position + Vector3.RIGHT).x - pos.x
+		var unit := maxf(1.0, wide * s.scale.x)
+		var screen := get_viewport().get_visible_rect().size.x
+		var font_px := clampf(14.0 * screen / 390.0, 12.0, 26.0)
+		t.pixel_size = font_px / (unit * t.font_size)
+		var room := float(t.get_meta("width")) * t.pixel_size * unit * 0.5 + 4.0
+		var left := 36.0 * screen / 390.0
+		var right := screen - 4.0
+		var center := clampf(pos.x, left + room, right - room)
+		var drop := 0.70 * unit + font_px * 0.55
+		var bounds := Rect2(center - room, pos.y + drop - font_px * 0.6, 2.0 * room, font_px * 1.2)
+		if i == 0:
+			first = bounds
+			first_unit = unit
+		elif first.intersects(bounds):
+			# Share the gap between two neighboring carriers, respecting both walls.
+			var a := first.size.x * 0.5
+			var direction := 1.0 if center >= first.get_center().x else -1.0
+			var seam := (first.get_center().x + center + direction * (a - room)) * 0.5
+			seam = clampf(seam, left + (first.size.x if direction > 0 else bounds.size.x), right - (bounds.size.x if direction > 0 else first.size.x))
+			var other: Label3D = _box[0].get_child(0)
+			other.position.x += (seam - direction * a - first.get_center().x) / first_unit
+			center = seam + direction * room
+		t.position = Vector3((center - pos.x) / unit, -drop / unit, 0)
 
 
 var tags: MultiMeshInstance3D

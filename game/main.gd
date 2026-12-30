@@ -264,7 +264,7 @@ func _process(dt: float) -> void:
 		if sim.phase == "walk" and sim.dist > 220.0: audio.soon("rush")
 		if sim.dist > Sim.STRETCH: audio.soon("boss")
 	audio.tick(dt, _loud(), state == "pause" or (state == "menu" and sim.phase == "dead"))
-	view.titled = hud.note_t > 0.2
+	view.titled = hud.note_t > 0.2 and not hud.note.is_empty()
 	view.draw(dt if running or state == "title" else 0.0, audio.beat)
 	# The bell rim and its moving ring must describe the same rendered beat.
 	sim.beat_now = audio.beat
