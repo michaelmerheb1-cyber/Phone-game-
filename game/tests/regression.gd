@@ -157,6 +157,35 @@ func check_rolling_fire() -> void:
 				assert((s.hp == hp) == dodge)
 
 
+func check_side_barrels() -> void:
+	var last := 0.0
+	for rank in 21:
+		var s := Sim.new(7)
+		if rank > 0: s.add_rune("side", rank)
+		s._gun(1.0 / 60.0)
+		assert(s.sn == 1 + 2 * mini(rank, Sim.MAX_PAIRS))
+		var total := 0.0
+		var visible := 0
+		for i in s.sn:
+			total += s.sd[i]
+			if s.sw[i] > 0: visible += 1
+			if i > 0:
+				assert(is_equal_approx(s.sx[i], -s.sx[s.sn - i]))
+				assert(s.svx[i] == 0.0)
+		assert(visible == 1 + 2 * mini(rank, 2))
+		assert(is_equal_approx(total, s.shot_damage() * (1 + rank)))
+		assert(total * s.fire_rate() > last)
+		last = total * s.fire_rate()
+		s.sn = 0
+		s.cool = 0
+		s.add_rune("fbarrels")
+		s.flare_on = 2.0
+		s._gun(1.0 / 60.0)
+		total = 0
+		for i in s.sn: total += s.sd[i]
+		assert(is_equal_approx(total, s.shot_damage() * (3 + rank)))
+
+
 func check_warnings() -> void:
 	const DT := 1.0 / 60.0
 	for hall in DB.hall:
@@ -281,6 +310,7 @@ func _init() -> void:
 				assert(earned == roundi((3.0 + 15.0 * percent / 100.0) * (1.0 + 0.4 * vows.size())))
 			last = earned
 	check_warnings()
+	check_side_barrels()
 	check_rolling_fire()
 	check_boss_revive()
 	check_clapper()

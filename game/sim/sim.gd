@@ -1321,10 +1321,10 @@ func _gun(dt: float) -> void:
 	if rate <= 0.0:
 		cool = maxf(cool, 0.0)
 		return
-	var pairs := mini(10, int(stat("side")) + (int(stat("flare_side")) if flare_on > 0.0 else 0))
+	var pairs := int(stat("side")) + (int(stat("flare_side")) if flare_on > 0.0 else 0)
 	var burst := int(stat("burst"))
 	var fans := strands() if surge_t <= 0.0 else mini(9, strands() + 2 + int(log(surge) / log(2.0)))
-	var per := (fans + FAN[pairs] - 1) * (1 + burst) * (2 if stat("shadow") > 0.0 else 1) + (6 * (1 + int(stat("doors_extra"))) if stat("doors") > 0.0 else 0)
+	var per := (fans + 2 * mini(pairs, MAX_PAIRS)) * (1 + burst) * (2 if stat("shadow") > 0.0 else 1) + (6 * (1 + int(stat("doors_extra"))) if stat("doors") > 0.0 else 0)
 	# A phone can only draw so many shots. Past that, shots get stronger instead of more.
 	var life: float = -REACH / S.shot_v
 	var room := mini(shot_cap, MAX_S) * 0.92 / life
@@ -1352,7 +1352,8 @@ func strands() -> int:
 	return mini(5, 1 + evolved.size() + int(r > 6.5) + int(r > 10.0) + int(r > 16.0))
 
 
-const FAN: Array[int] = [1, 3, 4, 5, 7, 9, 9, 10, 11, 12, 13]          ## shots in one volley by how many side barrels
+# Additional pairs share the same projectiles instead of consuming more slots.
+const MAX_PAIRS := 6
 const FAN_W: Array[float] = [0.0, 0.62, 0.95, 1.15, 1.3, 1.45, 1.6, 1.75, 1.9, 2.05, 2.2]    ## how far beside the gun the outermost lane runs. All of them run straight up the hall
 
 
@@ -1390,13 +1391,16 @@ func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 		var show_ := f == fans / 2 if lines_ == 1 else (line != 0 or lines_ == 3 and f == fans / 2)
 		var at_ := 0.0 if lines_ == 1 else line * (0.20 if lines_ == 2 else 0.52)
 		_shot(x + a * (0.40 if surge_t <= 0.0 else 0.36), 0.4 * _sway(0, sc), d * many / fans, r, p, k, seen * fans / float(lines_) if show_ else 0.0, at_ - a * 0.4, 0.0, -0.9 + absf(a) * 0.42 + (f % 2) * 0.12)      # they fly like a flock, not in a flat line
-	var m: int = FAN[pairs]
-	var w: float = FAN_W[pairs] * (0.6 if stat("side_tight") > 0.0 else 1.0)
+	var lanes := mini(MAX_PAIRS, pairs)
+	var m := 1 + 2 * lanes
+	var share := 0.5 * pairs / maxi(1, lanes)
+	var w: float = FAN_W[mini(pairs, FAN_W.size() - 1)] * (0.6 if stat("side_tight") > 0.0 else 1.0)
 	for q in m:
 		var a := q / maxf(1.0, m - 1.0) * 2.0 - 1.0
-		if m % 2 == 1 and q == m / 2: continue
-		var ray := q == 0 or q == m - 1 or m >= 9 and (q == m / 4 or q == m - 1 - m / 4)
-		_shot(clampf(x + a * w, -HALF, HALF), 0.4 * _sway(0, sc), d * 0.5 * sqrt(many), r * 0.85, p, k, seen * (m / 4.0 if m >= 9 else m / 2.0) if ray else 0.0, 0.0, a * w, -0.9 + absf(a) * 0.6)      # a wedge, its point in front
+		if q == lanes: continue
+		var offset := absi(q - lanes)
+		var ray := offset == lanes or (lanes >= 2 and offset == ceili(lanes * 0.5))
+		_shot(clampf(x + a * w, -HALF, HALF), 0.4 * _sway(0, sc), d * share * sqrt(many), r * 0.85, p, k, seen * pairs / (2.0 if lanes >= 2 else 1.0) if ray else 0.0, 0.0, a * w, -0.9 + absf(a) * 0.6)      # a wedge, its point in front
 	if stat("shadow") > 0.0:
 		for f in fans:
 			_shot(clampf(-x, -2.4, 2.4) + (f - (fans - 1) * 0.5) * 0.36, _sway(20, sc), (d * 0.33 + armor() * stat("shadow_armor") * 0.25) * stat("shadow") * many / fans, r, p, k, seen * fans if f == fans / 2 else 0.0, -(f - (fans - 1) * 0.5) * 0.36)
@@ -1549,7 +1553,7 @@ func boss_power() -> float:
 
 ## Pressure estimate for the whole crowd, including lane coverage.
 func power() -> float:
-	return S.damage * S.firerate * strands() * (1.0 + 0.35 * (FAN[mini(10, int(stat("side")))] - 1)) * (1.0 + 0.8 * stat("burst")) * (1.0 + 0.6 * stat("fourth"))
+	return S.damage * S.firerate * strands() * (1.0 + 0.7 * stat("side")) * (1.0 + 0.8 * stat("burst")) * (1.0 + 0.6 * stat("fourth"))
 
 
 ## A marked place on the floor. It hits when the mark is full. stay: how long it goes on hurting after that.
