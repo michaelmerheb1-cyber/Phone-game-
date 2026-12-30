@@ -175,11 +175,17 @@ class Crowd:
 	## one monster: place, size, turn, pose
 	func add(px: float, py: float, pz: float, size: float, yaw: float, f0: float, f1: float, t: float, state: float, tint: Color, run := 0.0) -> void:
 		if (pz > -0.3 or state > 7.5) and gn < GHOSTS and absf(px - hero_x) < 0.8 + 0.46 * tall * size:
+			# Same packed transform, tint and pose as the opaque batches.
+			# Avoid allocating 21 temporary arrays per overlapping monster.
 			var g := gn * 20
 			gn += 1
 			var gc := cos(yaw) * size
 			var gs := sin(yaw) * size
-			for q in [[0, gc], [1, 0.0], [2, gs], [3, px], [4, run], [5, size], [6, 0.0], [7, py], [8, -gs], [9, 0.0], [10, gc], [11, pz], [12, tint.r], [13, tint.g], [14, tint.b], [15, tint.a], [16, f0], [17, f1], [18, state], [19, t]]: gb[g + q[0]] = q[1]
+			gb[g] = gc; gb[g + 1] = 0.0; gb[g + 2] = gs; gb[g + 3] = px
+			gb[g + 4] = run; gb[g + 5] = size; gb[g + 6] = 0.0; gb[g + 7] = py
+			gb[g + 8] = -gs; gb[g + 9] = 0.0; gb[g + 10] = gc; gb[g + 11] = pz
+			gb[g + 12] = tint.r; gb[g + 13] = tint.g; gb[g + 14] = tint.b; gb[g + 15] = tint.a
+			gb[g + 16] = f0; gb[g + 17] = f1; gb[g + 18] = state; gb[g + 19] = t
 			return
 		if state > 7.5: state -= 8.0
 		var is_far := pz < split + (maxf(closer, full) if split > -16.0 else maxf(closer, full * 0.75))
@@ -1038,19 +1044,35 @@ func _draw_crowd(dt: float) -> void:
 	_boxes(dt)
 	Crowd.hero_x = sim.x - _side * 0.5
 	Crowd.full = 9.0 * smoothstep(55.0, 150.0, float(sim.n)) + 2.0 * smoothstep(150.0, 260.0, float(sim.n))
+	# These packed arrays stay read-only until the next simulation step.
+	# Read them once per frame instead of looking them up for each body.
+	var positions := sim.mx
+	var depths := sim.mz
+	var radii := sim.mr
+	var seeds := sim.mseed
+	var types := sim.mk
+	var captain := sim.cap_i
+	var boss_index := sim.boss
+	var distance := sim.dist
+	var player_x := sim.x
+	var hit_light := lerpf(0.98, 0.55, _thick)
 	for i in sim.n:
-		var pz := sim.mz[i]
-		var px := sim.mx[i]
-		if pz < 0.0: front = maxf(front, pz + sim.mr[i])
-		if eased < 3 or kinds[sim.mk[i]][2] > 1.6 or i == sim.boss:
-			_shadow(dark, px, pz, sim.mr[i] * 2.7 if i != sim.boss else 7.4 + 2.5 * sim.mr[i])
+		var kind := types[i]
+		var kd: Array = kinds[kind]
+		var tall: float = kd[2]
+		var radius := radii[i]
+		var seed_ := seeds[i]
+		var pz := depths[i]
+		var px := positions[i]
+		if pz < 0.0: front = maxf(front, pz + radius)
+		if eased < 3 or tall > 1.6 or i == boss_index:
+			_shadow(dark, px, pz, radius * 2.7 if i != boss_index else 7.4 + 2.5 * radius)
 			dark += 1
-		if i == sim.boss: continue
-		var leave := smoothstep(0.9, 1.9, pz) if kinds[sim.mk[i]][2] > 1.6 else smoothstep(0.9, 2.1, pz)      # what got past him sinks away, so nothing big covers the buttons
-		if kinds[sim.mk[i]][2] <= 1.6 and pz > -0.2: leave = maxf(leave, smoothstep(-0.2, 0.9, pz) * smoothstep(1.7, 1.1, absf(px - sim.x)))      # right beside him they go under at once, so they never cover him
+		if i == boss_index: continue
+		var leave := smoothstep(0.9, 1.9, pz) if tall > 1.6 else smoothstep(0.9, 2.1, pz)      # what got past him sinks away, so nothing big covers the buttons
+		if tall <= 1.6 and pz > -0.2: leave = maxf(leave, smoothstep(-0.2, 0.9, pz) * smoothstep(1.7, 1.1, absf(px - player_x)))      # right beside him they go under at once, so they never cover him
 		if leave > 0.95: continue
-		var kd: Array = kinds[sim.mk[i]]
-		var c: Crowd = kd[0] if kd[0] != null else _crowd(sim.mk[i])
+		var c: Crowd = kd[0] if kd[0] != null else _crowd(kind)
 		var clips: Dictionary = c.model.clip
 		var st := sim.ms[i]
 		var id := "walk"
@@ -1058,23 +1080,22 @@ func _draw_crowd(dt: float) -> void:
 		var one := false
 		var legs_ := 0.0
 		var into := 0.0      # how far it has gone from walking to dancing. Not all at once: it spreads through the crowd
-		var tall: float = kd[2]
-		var big := _size(i)
-		if i == sim.cap_i and sim.cap_wind > 0.0:      # it winds up and comes down with the mark
+		var big := 2.1 if i == captain else _body_scale(kind, tall, radius, seed_)
+		if i == captain and sim.cap_wind > 0.0:      # it winds up and comes down with the mark
 			id = "lunge"; q = 1.0 - sim.cap_wind; one = true
-		elif i == sim.cap_i and sim.mage[i] < 1.3:
+		elif i == captain and sim.mage[i] < 1.3:
 			id = "stun" if sim.mage[i] < 0.62 else "lunge"; q = clampf(1.3 - sim.mage[i], 0.0, 0.68) * 1.2; one = true
 		elif sim.mage[i] < 0.6:
 			id = "rise"; q = sim.mage[i] / 0.6; one = true
 		elif sim.mstun[i] > 0.0: id = "stun"
 		elif st == Sim.S_CHARGE and sim.mt[i] > 0.0:
 			id = "lunge"; q = 0.42 * (1.0 - sim.mt[i] / 0.55); one = true
-		elif st == Sim.S_WALK and pz > -sim.mr[i] - 3.1 and pz < 0.4 and absf(px - sim.x) < sim.mr[i] + 0.9:
+		elif st == Sim.S_WALK and pz > -radius - 3.1 and pz < 0.4 and absf(px - player_x) < radius + 0.9:
 			# the blow lands in the picture in which it reaches him and he is hurt, not before
-			var gap := -sim.mr[i] - 0.45 - pz
+			var gap := -radius - 0.45 - pz
 			id = "lunge"; q = BLOW * (1.0 - gap / 2.65) if gap > 0.0 else minf(1.0, BLOW - gap * 0.32); one = true
 		elif st == Sim.S_HIDE and clips.has("hide"): id = "hide"
-		elif c.can_run and (st == Sim.S_CHARGE or sim.mt[i] > 0.6 and DB.monsters[sim.mk[i]].get("act", "") == "dash"): id = "run"
+		elif c.can_run and (st == Sim.S_CHARGE or sim.mt[i] > 0.6 and DB.monsters[kind].get("act", "") == "dash"): id = "run"
 		var move := group_move
 		if not one and id == "walk" and st == Sim.S_WALK:
 			# Only nearby walkers join the flourish. Neither the next row nor
@@ -1083,7 +1104,7 @@ func _draw_crowd(dt: float) -> void:
 				move = "star"
 				into = 1.0
 			else:
-				into = smoothstep(0.0, 0.35, dn - 0.65 * sim.mseed[i])
+				into = smoothstep(0.0, 0.35, dn - 0.65 * seed_)
 			if into >= 1.0: id = move
 		if c.healer and id not in ["stun", "rise", "die"]:
 			id = "mend"
@@ -1100,7 +1121,7 @@ func _draw_crowd(dt: float) -> void:
 		else:
 			# feet follow the floor, dances follow the music
 			var step_length := c.run_stride if id == "run" else c.stride
-			var b := (sim.dist - pz) / (step_length * tall * big) + sim.mseed[i] * 7.0
+			var b := (distance - pz) / (step_length * tall * big) + seed_ * 7.0
 			var walking := id == "walk" or id == "run"
 			if into > 0.0 and not walking:      # his legs run on while the rest of him dances, in longer strides the faster he comes
 				var wl: Array = clips.walk
@@ -1135,17 +1156,17 @@ func _draw_crowd(dt: float) -> void:
 					t = smoothstep(0.0, 1.0, over)
 		var status := 2.0 if sim.mrott[i] > 0.0 else (1.0 if sim.mburnt[i] > 0.0 else 0.0)
 		var up := 0.0
-		if i == sim.cap_i and sim.mage[i] < 0.62:      # it falls out of the dark
+		if i == captain and sim.mage[i] < 0.62:      # it falls out of the dark
 			up = 15.0 * (1.0 - pow(sim.mage[i] / 0.62, 2.0))
 		up -= leave * tall * big * 1.1      # he sinks through the floor, he does not shrink
-		c.add(px, up, pz, big, 0.0, f0, f1, t, clampf(sim.mhit[i], 0.0, 1.0) * lerpf(0.98, 0.55, _thick) + status * 2.0, kd[1], legs_)
+		c.add(px, up, pz, big, 0.0, f0, f1, t, clampf(sim.mhit[i], 0.0, 1.0) * hit_light + status * 2.0, kd[1], legs_)
 		# doors wear a bar until they are broken open
-		if kd[2] >= 1.7 and hn < 5 and pz > -14.0 and pz < -1.5 and sim.mhp[i] > 0.0 and st == Sim.S_SHIELD and i != sim.cap_i:
+		if tall >= 1.7 and hn < 5 and pz > -14.0 and pz < -1.5 and sim.mhp[i] > 0.0 and st == Sim.S_SHIELD and i != captain:
 			var h := hn * 16
 			hn += 1
 			_hbuf[h] = 0.46
 			_hbuf[h + 3] = px
-			_hbuf[h + 7] = kd[2] * (0.88 if kd[2] > 3.0 else 1.08) + 0.25
+			_hbuf[h + 7] = tall * (0.88 if tall > 3.0 else 1.08) + 0.25
 			_hbuf[h + 11] = pz
 			_hbuf[h + 5] = 1.0; _hbuf[h + 10] = 1.0
 			_hbuf[h + 12] = clampf(sim.mshield[i] / 60.0, 0.05, 1.0) if st == Sim.S_SHIELD else clampf(sim.mhp[i] / sim.mmax[i], 0.0, 1.0)
@@ -1203,11 +1224,14 @@ func _held() -> float:
 
 func _size(i: int) -> float:
 	if i == sim.cap_i: return 2.1
-	var d: Dictionary = DB.monsters[sim.mk[i]]
-	if d.id == "thin": return 1.2
-	var own: float = d.radius
-	var h: float = kinds[sim.mk[i]][2]
-	return (1.34 if h < 1.6 else (0.8 if h > 3.0 else 1.0)) * (0.90 + 0.17 * fposmod(sim.mseed[i] * 7.3, 1.0)) * (0.7 if sim.mr[i] < own * 0.8 else (1.5 if sim.mr[i] > own * 1.3 else 1.0))
+	var k := sim.mk[i]
+	return _body_scale(k, kinds[k][2], sim.mr[i], sim.mseed[i])
+
+
+func _body_scale(kind: int, h: float, radius: float, seed_: float) -> float:
+	if kind == DB.kind.thin: return 1.2
+	var own: float = DB.monsters[kind].radius
+	return (1.34 if h < 1.6 else (0.8 if h > 3.0 else 1.0)) * (0.90 + 0.17 * fposmod(seed_ * 7.3, 1.0)) * (0.7 if radius < own * 0.8 else (1.5 if radius > own * 1.3 else 1.0))
 
 
 ## Every one at the head of its lane, and every big one, wears what is left of its health over its head.
@@ -1493,45 +1517,57 @@ func _draw_shots(dt: float) -> void:
 	# Adapt to this volley in elapsed game time. A pause redraw must not
 	# change the size or brightness of the frozen projectiles.
 	var blend := 1.0 - pow(0.9, dt * 60.0)
+	var weights := sim.sw
+	var lanes := sim.sln
+	var depths := sim.sz
+	var speed: float = sim.S.shot_v
+	var boosted := sim.surge_t > 0.0
+	var fighting := sim.boss >= 0
+	var boss_x := sim.mx[sim.boss] if fighting else 0.0
+	var boss_width := sim.mr[sim.boss] + 0.7 if fighting else 0.0
 	_drawn = 0
 	for i in m:
-		if sim.sw[i] > 0.0: _drawn += 1
+		if weights[i] > 0.0: _drawn += 1
 	_few = lerpf(_few, 1.0 - smoothstep(6.0, 26.0, float(_drawn)), blend)
 	var few := _few
-	var lone := lerpf(0.50, 1.75, few) * (1.0 - 0.28 * smoothstep(4.0, 12.0, float(_drawn)) if sim.boss >= 0 else 1.0)
+	var lone := lerpf(0.50, 1.75, few) * (1.0 - 0.28 * smoothstep(4.0, 12.0, float(_drawn)) if fighting else 1.0)
 	shots.material_override.set_shader_parameter("few", few)      # a single shot is a fat bright bolt, a stream of them is made of slim dashes
 	var covered := 0.0
 	var aim_y := SAFE_Y - 0.6 if _safe_open() else 2.3
 	var rate_ := maxf(1.0, sim.fire_rate())
-	var apart: float = lerpf(0.36, 0.48, few) * sim.S.shot_v / (rate_ / ceilf(rate_ / Sim.LINES))      # more dark between two dashes than they are long
+	var apart: float = lerpf(0.36, 0.48, few) * speed / (rate_ / ceilf(rate_ / Sim.LINES))      # more dark between two dashes than they are long
 	var out := 0
 	for i in m:
-		var many := sim.sw[i]
+		var many := weights[i]
 		if many <= 0.0: continue
 		var b := out * 16
 		out += 1
+		var px := sim.sx[i]
+		var depth := depths[i]
+		var lane := lanes[i]
+		var giant := sim.sk[i] == Sim.HIT_GIANT
 		var r := sim.sr[i]
-		_sbuf[b] = (0.30 + r * 1.15) * lone * minf(1.75 - 0.5 * few, 1.0 + 0.22 * log(many) / log(2.0)) * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, sim.sz[i] + (8.0 if sim.boss >= 0 else 0.0))                 # width
+		_sbuf[b] = (0.30 + r * 1.15) * lone * minf(1.75 - 0.5 * few, 1.0 + 0.22 * log(many) / log(2.0)) * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, depth + (8.0 if fighting else 0.0))                 # width
 		_sbuf[b + 1] = 2.7 + r * 1.6               # length
-		var shape := 2 if sim.sk[i] == Sim.HIT_GIANT and _shape_a != 3 else (_shape_a if sim.sln[i] == 0.0 else _shape_b)
-		if sim.sln[i] != 0.0 and shape == 0: shape = 11
+		var shape := 2 if giant and _shape_a != 3 else (_shape_a if lane == 0.0 else _shape_b)
+		if lane != 0.0 and shape == 0: shape = 11
 		if shape > 0:
 			_sbuf[b] *= WIDER[shape]
 			_sbuf[b + 1] *= LONGER[shape]
 			covered += minf(1.35, _sbuf[b]) * _sbuf[b + 1]
-		if sim.sln[i] != 0.0: _sbuf[b] *= 0.85 * smoothstep(-0.5, -1.7, sim.sz[i])
-		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
-		_sbuf[b + 3] = sim.sx[i] + sim.slx[i]      # out of the barrel and straight up the hall
-		_sbuf[b + 4] = sim.sln[i]      # signed distance from the firing lane at launch
+		if lane != 0.0: _sbuf[b] *= 0.85 * smoothstep(-0.5, -1.7, depth)
+		_sbuf[b + 2] = sim.svx[i] / speed
+		_sbuf[b + 3] = px + sim.slx[i]      # out of the barrel and straight up the hall
+		_sbuf[b + 4] = lane      # signed distance from the firing lane at launch
 		_sbuf[b + 5] = 1.0
 		_sbuf[b + 6] = _fan_space
-		_sbuf[b + 7] = lerpf(from.y, 0.85, smoothstep(from.z, -16.0, sim.sz[i])) + (aim_y * smoothstep(-3.0, -13.0, sim.sz[i]) if sim.boss >= 0 and absf(sim.sx[i] - sim.mx[sim.boss]) < sim.mr[sim.boss] + 0.7 else 0.0)      # at the boss he aims for the chest
+		_sbuf[b + 7] = lerpf(from.y, 0.85, smoothstep(from.z, -16.0, depth)) + (aim_y * smoothstep(-3.0, -13.0, depth) if fighting and absf(px - boss_x) < boss_width else 0.0)      # at the boss he aims for the chest
 		_sbuf[b + 10] = 1.0
-		_sbuf[b + 11] = minf(sim.sz[i], from.z)
-		_sbuf[b + 12] = 1.0 if sim.sk[i] == Sim.HIT_GIANT else 0.0
-		_sbuf[b + 13] = 1.0 if sim.surge_t > 0.0 else 0.0
-		_sbuf[b + 14] = style + 8.0 * (dye_a if sim.sln[i] == 0.0 else dye_b) + 64.0 * shape
-		_sbuf[b + 15] = maxf(0.0, from.z - sim.sz[i])
+		_sbuf[b + 11] = minf(depth, from.z)
+		_sbuf[b + 12] = 1.0 if giant else 0.0
+		_sbuf[b + 13] = 1.0 if boosted else 0.0
+		_sbuf[b + 14] = style + 8.0 * (dye_a if lane == 0.0 else dye_b) + 64.0 * shape
+		_sbuf[b + 15] = maxf(0.0, from.z - depth)
 	_slim = lerpf(_slim, clampf(sqrt(85.0 / maxf(1.0, covered)), 0.50, 1.0), 1.0 - pow(0.88, dt * 60.0))
 	shots.visible = out > 0
 	var area := 0.0

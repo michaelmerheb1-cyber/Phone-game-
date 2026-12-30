@@ -373,6 +373,17 @@ func crowd_order(m: Node) -> void:
 				assert((batch[1][offset + 4] > 0) == (rank == 0 or rank == 3))
 				seen[rank] = true
 		assert(seen.size() == 4)
+		# Once the translucent pool fills, the next overlapping body uses
+		# the opaque mesh with exactly the same pose, tint and transform.
+		for i in HallView.Crowd.GHOSTS + 1:
+			crowd.add(HallView.Crowd.hero_x, 0.7, 0.1, 1.12, 0.32, 7, 8, 0.34, 0.33, Color(0.1, 0.6, 0.8), 1.4)
+		assert(crowd.nn == 1 and crowd.gn == HallView.Crowd.GHOSTS)
+		for i in crowd.gn:
+			assert(crowd.gb.slice(i * 20, i * 20 + 20) == crowd.nb.slice(0, 20))
+		crowd.done()
+		assert(crowd.ghost.visible and crowd.near.visible)
+		crowd.done()
+		assert(not crowd.ghost.visible and not crowd.near.visible)
 
 
 func full_crowd(m: Node) -> void:
