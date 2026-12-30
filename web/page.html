@@ -97,10 +97,18 @@ const hordeAudio = window.hordeAudio = (() => {
 	}
 	const buf = {}, packed = {}, decoding = {};
 	const lin = db => db <= -59 ? 0 : 10 ** (db / 20);
-	const grab = (n, ext) => packed[n] ??= fetch('sounds/' + n + ext).then(r => {
-		if (!r.ok) throw Error('Audio HTTP ' + r.status);
-		return r.arrayBuffer();
-	}).catch(e => { delete packed[n]; throw e });
+	async function readSound(n, ext) {
+		const control = new AbortController();
+		const timer = setTimeout(() => control.abort(), 8000);
+		try {
+			const r = await fetch('sounds/' + n + ext, { signal: control.signal });
+			if (!r.ok) throw Error('Audio HTTP ' + r.status);
+			return await r.arrayBuffer();
+		} finally {
+			clearTimeout(timer);
+		}
+	}
+	const grab = (n, ext) => packed[n] ??= readSound(n, ext).catch(e => { delete packed[n]; throw e });
 	const load = (n, ext) => buf[n] ? Promise.resolve(buf[n]) : decoding[n] ??= grab(n, ext).then(b => ctx.decodeAudioData(b.slice(0))).then(b => buf[n] = b).catch(e => { delete packed[n]; console.warn('sound', n, e) }).finally(() => delete decoding[n]);
 	const files = c => (music.cues[c]?.layers || []).map(l => l.file);
 	// Sources hold their buffers until the scheduled fade ends. The cache
@@ -109,7 +117,8 @@ const hordeAudio = window.hordeAudio = (() => {
 		const keep = new Set([...files(cue), ...files(home), ...files(soon), ...files(retryCue)]);
 		for (const k in music.cues) for (const n of files(k)) if (!keep.has(n)) delete buf[n];
 	}
-	const ready = c => Promise.all(files(c).map(n => load(n, '.mp3'))).then(trimMusic);
+	// Start all downloads together, but only the pulse gates a transition.
+	const prepare = c => files(c).map(n => load(n, '.mp3').then(trimMusic));
 	async function begin() {
 		try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
 		if (document.hidden) return;
@@ -184,7 +193,8 @@ const hordeAudio = window.hordeAudio = (() => {
 			trimMusic();
 			if (!ctx) return;
 			const token = ++request;
-			const enter = attempt => ready(c).then(() => {
+			const layers = prepare(c);
+			const enter = attempt => (attempt ? load(files(c)[0], '.mp3').then(trimMusic) : layers[0]).then(() => {
 				if (cue !== c || token !== request || ctx.state === 'closed') return;
 				// Retain the previous music until the new downbeat is available.
 				if (!buf[files(c)[0]]) {
@@ -220,17 +230,26 @@ const hordeAudio = window.hordeAudio = (() => {
 					const pre = music.pre + (b.duration > 34.01 && b.duration > long + 2.02 ? .0251 : 0);
 					s.buffer = b; s.loop = true; s.loopStart = pre; s.loopEnd = pre + long;
 					const beat = bar / 4;
-					const delay = attempt ? Math.max(0, Math.ceil((ctx.currentTime + .04 - at) / beat)) * beat : 0;
+					const delay = ctx.currentTime <= at ? 0 : Math.ceil((ctx.currentTime + .02 - at) / beat) * beat;
 					const level = lin(want[i] ?? (l.from > 0 ? -60 : l.db));
-					g.gain.value = attempt ? 0 : level;
-					if (attempt) g.gain.setTargetAtTime(level, at + delay, .035);
+					g.gain.value = delay ? 0 : level;
+					if (delay) g.gain.setTargetAtTime(level, at + delay, .035);
 					s.connect(g); g.connect(song); s.start(at + delay, pre + (offset + delay) % long);
 					tracks.add(s);
 					s.onended = () => { tracks.delete(s); g.disconnect() };
 					mine.gains[i] = g; mine.srcs.push(s);
 				};
-				music.cues[c].layers.forEach((l, i) => attach(i, l, 0));
-				if (old) { for (const g of old.gains) g?.gain.setTargetAtTime(0, at, .05); for (const s of old.srcs) s.stop(at + .5) }
+				music.cues[c].layers.forEach((l, i) => {
+					if (buf[l.file]) attach(i, l, 0);
+					else layers[i].then(() => attach(i, l, 0));
+				});
+				if (old) {
+					for (const g of old.gains) {
+						g?.gain.cancelScheduledValues(at);
+						g?.gain.setTargetAtTime(0, at, .05);
+					}
+					for (const s of old.srcs) s.stop(at + .5);
+				}
 				playing = mine;
 			});
 			enter(0);
@@ -273,9 +292,15 @@ const hordeAudio = window.hordeAudio = (() => {
 			// Only the final rush leads to a boss. No hall reprise follows.
 			if (c === 'boss') home = '';
 			trimMusic();
-			if (ctx) ready(c);
+			if (ctx) prepare(c);
 		},
-		layer(i, db) { want[i] = db; if (playing?.cue !== cue) return; playing.gains[i]?.gain.setTargetAtTime(lin(db), ctx.currentTime, .3) },
+		layer(i, db) {
+			want[i] = db;
+			if (playing?.cue !== cue) return;
+			const gain = playing.gains[i]?.gain;
+			gain?.cancelScheduledValues(ctx.currentTime);
+			gain?.setTargetAtTime(lin(db), ctx.currentTime, .3);
+		},
 		fresh() { want = {} },
 		duck() {
 			if (!song || ctx.state !== 'running' || muted || !fxGain) return;

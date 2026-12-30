@@ -27,9 +27,10 @@ class AudioContext {
   async decodeAudioData(data) { return { duration: 34, name: data.toString() } }
 }
 let failures = 0;
-const page = { window: { AudioContext }, navigator: {}, document: { addEventListener(name, fn) { events[name] = fn } },
+const deadlines = new Set();
+const page = { AbortController, clearTimeout: fn => deadlines.delete(fn), window: { AudioContext }, navigator: {}, document: { addEventListener(name, fn) { events[name] = fn } },
   addEventListener: (name, fn) => events[name] = fn,
-  setTimeout: (fn, ms) => { if (ms < 4000) retries.push(fn) },
+  setTimeout: (fn, ms) => { if (ms < 4000) retries.push(fn); else if (ms === 8000) deadlines.add(fn); return fn },
   fetch: async name => ({ ok: !name.endsWith('m_rush_drive.mp3') || failures++ > 0,
     status: 503, arrayBuffer: async () => name }) };
 // Inspect references in the actual mixer without exposing a diagnostic API in the game.
@@ -298,3 +299,67 @@ await flush();
 assert.equal(cached().length, 8);
 assert.ok(cached().includes('m_tune_choir'));
 console.log('PASS hall reprise reuses buffers and completed fights release decoded layers');
+
+// A pending download is different from an HTTP error. It must not
+// hold the rhythm hostage, even when this layer is not audible yet.
+let release;
+const decodeNow = page.ctx.decodeAudioData.bind(page.ctx);
+page.ctx.decodeAudioData = data => data.toString().endsWith('m_boss_fast2.mp3')
+  ? new Promise(resolve => { release = () => resolve(decodeNow(data)) })
+  : decodeNow(data);
+audio.fresh();
+audio.cue('boss');
+await flush();
+const early = playing.findLast(s => s.buffer.name.endsWith('m_boss_drums.mp3'));
+assert.ok(early && !early.stopped);
+assert.equal(cached().length, 6);
+assert.equal(retries.length, 0);
+audio.layer(6, -10);
+page.ctx.currentTime = early.at + 3.1;
+page.ctx.decodeAudioData = decodeNow;
+release();
+await flush();
+const late = playing.at(-1);
+assert.ok(late.buffer.name.endsWith('m_boss_fast2.mp3'));
+assert.equal(late.at, early.at + 3.5);
+assert.equal(late.offset, early.offset + 3.5);
+assert.equal(late.to.gain.target, 10 ** (-10 / 20));
+assert.equal(cached().length, 7);
+audio.cue('shop');
+await flush();
+audio.cue('boss');
+await flush();
+assert.equal(cached().length, 7); // compressed files are still local
+let abandon;
+page.fetch = name => name.endsWith('m_tune_vault.mp3')
+  ? new Promise(resolve => { abandon = () => resolve(fetchAsset(name)) })
+  : fetchAsset(name);
+audio.cue('hall_vault');
+await flush();
+audio.cue('shop');
+await flush();
+const shopCount = playing.length;
+abandon();
+await flush();
+assert.equal(playing.length, shopCount);
+assert.equal(cached().join(), 'm_shop_room');
+console.log('PASS stalled music downloads join on beat or expire when the scene changes');
+
+// A successful response can still stall during body transfer.
+page.fetch = async (name, { signal }) => name.endsWith('m_tune_treasury.mp3')
+  ? { ok: true, arrayBuffer: () => new Promise((_, reject) =>
+      signal.addEventListener('abort', () => reject(signal.reason))) }
+  : fetchAsset(name);
+audio.cue('hall_treasury');
+await flush();
+assert.equal(deadlines.size, 1);
+for (const expire of deadlines) expire();
+await flush();
+assert.equal(deadlines.size, 0);
+assert.equal(retries.length, 1);
+page.fetch = fetchAsset;
+retries.pop()();
+await flush();
+assert.ok(cached().includes('m_tune_treasury'));
+assert.equal(deadlines.size, 0);
+console.log('PASS a stalled audio response releases its slot and retries');
