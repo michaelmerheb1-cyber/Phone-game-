@@ -275,8 +275,10 @@ func _stats_for(gear: Dictionary, stones: Dictionary, balance: float, extra_gem 
 		if not runes.has(id) and id != extra_rune: continue
 		_add(m, DB.rune[id].gem_mods, 1)
 	for id in gems:
-		_add(m, DB.gem[id].mods, gems[id])
-	if extra_gem != "": _add(m, DB.gem[extra_gem].mods, 1)
+		# Preview a stack in the same order as add_gem followed by calc.
+		# Adding a separate fraction can round across a barrel threshold.
+		_add(m, DB.gem[id].mods, gems[id] + int(id == extra_gem))
+	if extra_gem != "" and not gems.has(extra_gem): _add(m, DB.gem[extra_gem].mods, 1)
 	for id in gear:
 		_add(m, DB.item[id].mods, gear[id])
 	for id in evolved:
@@ -1414,8 +1416,7 @@ func oil(extra := 0) -> float:
 	return 0.06 * mini(count_, 12) + 0.02 * maxi(0, count_ - 12)
 
 
-func fire_rate() -> float:
-	var r: float = S.firerate
+func fire_rate(r: float = S.firerate) -> float:
 	if flare_on > 0.0: r *= 1.6 + stat("flare_rate")
 	if bell_on > 0.0 and stat("fever") > 0.0: r *= 1.0 + 2.0 * stat("fever")
 	if stat("full_rate") > 0.0 and hp >= S.hp * 0.98: r *= 1.0 + stat("full_rate")
@@ -1424,8 +1425,7 @@ func fire_rate() -> float:
 	return maxf(0.0, r)
 
 
-func shot_damage() -> float:
-	var d: float = S.damage
+func shot_damage(d: float = S.damage) -> float:
 	if hp < S.hp * 0.5: d *= 1.0 + stat("low_dmg")
 	if stat("full_dmg") > 0.0 and hp >= S.hp * 0.98: d *= 1.0 + stat("full_dmg")
 	d *= 1.0 + 0.35 * smoothstep(0.3, 1.0, light)
@@ -1481,8 +1481,9 @@ func side_shots() -> int:
 	return spread_count(side_pairs())
 
 
-func main_shots() -> int:
-	return strands() if surge_t <= 0.0 else mini(9, strands() + 2 + int(log(surge) / log(2.0)))
+func main_shots(base_rate: float = S.firerate) -> int:
+	var count_ := strands(base_rate)
+	return count_ if surge_t <= 0.0 else mini(9, count_ + 2 + int(log(surge) / log(2.0)))
 
 
 func _shot_limit() -> float:
@@ -1513,13 +1514,17 @@ func volley_rate() -> float:
 
 
 ## Standard volleys before special hits, echoes and enemy defenses.
-func volley_stats(extra_spread := 0) -> Dictionary:
-	var fans := main_shots()
+func volley_stats(extra_spread := 0, banner := "") -> Dictionary:
+	# Only these two banners leave the barrel layout and buffs intact
+	# except for crossing a fire-rate threshold. Count banner oil once.
+	assert(banner in ["", "damage", "rate"])
+	var base := S if banner == "" else _stats_for(items, rune_gems, gold, banner)
+	var fans := main_shots(base.firerate)
 	var pairs := side_pairs() + extra_spread
-	var rate := fire_rate()
+	var rate := fire_rate(base.firerate)
 	var pack := volley_pack(rate, fans, pairs, int(stat("burst")))
 	var power := surge if surge_t > 0.0 else 1.0
-	var damage := shot_damage() * pack
+	var damage := shot_damage(base.damage) * pack
 	return {"fans": fans, "main": damage * power / fans, "side": damage * spread_share(pairs) * sqrt(power),
 		"rate": rate / pack, "pack": pack}
 
@@ -1573,8 +1578,7 @@ func _bursts(dt: float, slots: int) -> void:
 
 
 ## One straight line of shots at first. A faster gun, an evolved one or a surge lays more lines right beside it.
-func strands() -> int:
-	var r: float = S.firerate
+func strands(r: float = S.firerate) -> int:
 	return mini(5, 1 + evolved.size() + int(r > 6.5) + int(r > 10.0) + int(r > 16.0))
 
 

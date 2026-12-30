@@ -208,6 +208,38 @@ func check_full_volleys() -> void:
 
 
 func check_volley_stats() -> void:
+	var stacked := Sim.new(55)
+	stacked.banners = 20
+	stacked.gems = {"damage": 15, "rate": 5}
+	stacked.add_rune("crank", 9)
+	stacked.flare_on = 2.0
+	var rate_preview := stacked.volley_stats(0, "rate")
+	stacked._take({"kind": "gem", "l": "rate", "r": "rate"})
+	assert(stacked.volley_stats() == rate_preview)
+	# Either banner crosses the second barrel threshold after ten banners.
+	# The faster trigger can also change how many volleys get combined.
+	for id in ["damage", "rate"]:
+		for crowded in [false, true]:
+			var trial := Sim.new(52)
+			trial.banners = 10
+			trial.calc()
+			if crowded:
+				trial.add_rune("side", 6)
+				trial.add_rune("triple", 3)
+				trial.add_rune("crank", 9)
+				trial.flare_on = 2.0
+			var before := trial.volley_stats()
+			var forecast := trial.volley_stats(0, id)
+			assert(before == trial.volley_stats() and trial.banners == 10)
+			if crowded: assert(forecast.pack > 1.0)
+			else: assert(before.fans == 1 and forecast.fans == 2)
+			trial._take({"kind": "gem", "l": id, "r": id})
+			assert(forecast == trial.volley_stats())
+			trial._gun(0.0)
+			assert(is_equal_approx(trial.cool, 1.0 / forecast.rate))
+			for i in trial.sn:
+				assert(is_equal_approx(trial.sd[i], forecast.main if i < forecast.fans else forecast.side))
+
 	for ranks in [0, 1, 5, 6, 9, 10, 13]:
 		for power in [1, 5, 10, 50]:
 			for fast in [false, true]:
