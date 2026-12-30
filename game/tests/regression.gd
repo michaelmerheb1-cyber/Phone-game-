@@ -595,6 +595,31 @@ func check_rune_values() -> void:
 
 
 func check_gem_values() -> void:
+	for gear in [{"light_bones": 1}, {"strong_back": 1}, {}]:
+		var trial := Sim.new(7)
+		trial.items = gear
+		trial.items.heavy_heart = 1
+		trial.add_rune("glass", 3)
+		var gain := trial.gem_values("wild_health")
+		assert(gain.hp == 12)
+		assert(gain.weight == (0 if gear.has("light_bones") else 20))
+		assert(gain.damage == gain.weight * 0.1)
+		assert(gain.steering == (0 if gear.has("light_bones") or gear.has("strong_back") else -7))
+		trial._gate("gem", trial.dist)
+		var gate: Dictionary = trial.gates.back()
+		gate.l = "wild_health"
+		gate.r = "wild_health"
+		trial._things(0.0)
+		var snapshot := trial.checkpoint().duplicate(true)
+		assert(trial.restore(snapshot))
+		var old: Dictionary = snapshot.gates.back().gem_values[0]
+		old.erase("steering")
+		assert(not Sim.new(1).restore(snapshot))
+		old.erase("weight")
+		assert(Sim.new(1).restore(snapshot))
+		assert(trial.S.firerate == gain.rate and trial.S.weight_now == gain.weight)
+		trial._collect_gem("gem", "rate", 0, 0)
+		assert(trial.events.back()[3].rate == trial.S.firerate and trial.banners == 1)
 	for keeper in DB.keepers:
 		for copies in 3:
 			for gem in DB.gems:

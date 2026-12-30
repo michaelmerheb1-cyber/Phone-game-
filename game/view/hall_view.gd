@@ -2104,8 +2104,8 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		else: many = [[info.title, 86, 0.65]]
 		for q in many:
 			var t := _word(q[0], q[1], px, q[2])
-			if g.kind == "rune":
-				# Keep the name between the medallion and the bottom seam.
+			if g.kind == "rune" or g.kind == "gem":
+				# Long trade-offs and fractional gains must stay on their own cloth.
 				t.autowrap_mode = TextServer.AUTOWRAP_OFF
 				var width := _font.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, t.font_size).x
 				t.pixel_size = minf(t.pixel_size, 3.32 / maxf(width, 1.0))
@@ -2182,6 +2182,14 @@ static func gem_info(id: String, values: Dictionary) -> Dictionary:
 	if label != "":
 		info.sign = [_signed(amount), label]
 		info.title = info.sign[0] + " " + label
+	if id == "wild_health" and values.has("weight"):
+		info.terms = "health"
+		if not is_zero_approx(values.damage): info.terms += "\n" + _signed(values.damage) + " damage"
+		info.terms += "\n%.2f/s base" % values.rate
+		info.text = "No slowdown" if values.weight == 0 else _signed(values.weight) + " weight"
+		if values.steering < 0: info.text = "%d%% steering" % values.steering
+	if id == "wild_rate": info.terms = "fire rate\n%.2f/s base" % values.rate
+	if id == "wild_bell": info.terms = "bell speed\n%.2f s refill" % values.recharge
 	return info
 
 

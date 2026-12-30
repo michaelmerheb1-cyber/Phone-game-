@@ -556,7 +556,8 @@ func _offer(w: float, foot: float) -> void:
 		if show <= 0.0: continue
 		if g.used and g.has("took"): known[_name_of(g.kind, g.l if g.took == 0 else g.r)] = true
 		var half := card_width(w)
-		var tall := 104.0 if g.kind == "rune" else 78.0
+		var risk: bool = g.kind == "gem" and (DB.gem[g.l].has("risky") or DB.gem[g.r].has("risky"))
+		var tall := 104.0 if g.kind == "rune" or risk else 78.0
 		for side in 2:
 			var o = g.l if side == 0 else g.r
 			var i := HallView.offer_info(sim, g, side)
@@ -585,7 +586,7 @@ func _offer(w: float, foot: float) -> void:
 			var detail: String = i.text
 			if g.kind == "gem":
 				title = i.sign[0]
-				detail = i.sign[1]
+				detail = i.get("terms", i.sign[1])
 				extra = i.text if i.text != "" else "All run"
 				if o == "spread":
 					var ranks := sim.spread_reward(g)

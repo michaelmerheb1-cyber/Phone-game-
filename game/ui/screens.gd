@@ -608,13 +608,14 @@ func inventory(direct := false, focus_rune := "") -> void:
 	for id in sim.rune_gems:
 		if not sim.runes.has(id): c.add_child(_row(DB.rune[id].name + " gem", "Find this rune to reactivate", ""))
 	if not sim.gems.is_empty():
-		c.add_child(Kit.label("Bonuses", 24, Kit.GOLD, true))
+		c.add_child(Kit.label("Base bonuses", 24, Kit.GOLD, true))
+		c.add_child(Kit.label("Each copy adds the amount shown before gear and runes modify it.", 16, Kit.GOLD))
 		for id in sim.gems:
 			var gem: Dictionary = DB.gem[id]
 			if id == "spread":
 				c.add_child(_row("Spread", "These ranks stay between halls. Each adds two shots up to 12, then increases side damage.", "×%d" % sim.gems[id]))
 			else:
-				c.add_child(_row(gem.name, gem.get("but", ""), "×%d" % sim.gems[id]))
+				c.add_child(_row(gem.name, "+20 weight" if id == "wild_health" else gem.get("but", ""), "×%d" % sim.gems[id]))
 	_back("resume" if direct else "inventory_done")
 	if direct: _footer.text = "Keep going"
 

@@ -317,11 +317,16 @@ func add_rune(id: String, count := 1) -> void:
 	_recalc_keep()
 
 
+static func _gem_delta(before: Dictionary, after: Dictionary) -> Dictionary:
+	return {"hp": after.hp - before.hp, "armor": after.armor_now - before.armor_now,
+		"damage": after.damage - before.damage, "rate": after.firerate, "recharge": after.bell_time_now,
+		"weight": after.weight_now - before.weight_now,
+		"steering": roundi(100.0 * (after.steer / before.steer - 1.0)) if before.steer > 0.0 else 0}
+
+
 func gem_values(id: String) -> Dictionary:
 	if not _gem_values.has(id):
-		var after := _stats_for(items, rune_gems, gold, id)
-		_gem_values[id] = {"hp": after.hp - S.hp, "armor": after.armor_now - S.armor_now, "damage": after.damage - S.damage,
-			"rate": after.firerate, "recharge": after.bell_time_now}
+		_gem_values[id] = _gem_delta(S, _stats_for(items, rune_gems, gold, id))
 	return _gem_values[id]
 
 
@@ -1154,9 +1159,10 @@ func _gift(id: String, px: float, pz: float) -> void:
 
 
 func _collect_gem(kind: String, id: String, px: float, pz: float) -> void:
-	var values := gem_values(id)
+	# Loose gems do not oil the gun. Report the actual gain for both sources.
+	var before := S
 	add_gem(id)
-	ev(kind, px, pz, values, id)
+	ev(kind, px, pz, _gem_delta(before, S), id)
 
 
 var gilts := 0
@@ -2787,6 +2793,10 @@ func _valid_build(data: Dictionary) -> bool:
 				if not values is Dictionary: return false
 				for key in ["hp", "armor", "damage", "rate", "recharge"]:
 					if not values.get(key) is float or not is_finite(values[key]): return false
+				# Older previews lack both fields.
+				if values.has("weight") or values.has("steering"):
+					if not values.get("weight") is float or not is_finite(values.weight): return false
+					if not values.get("steering") is int: return false
 		if gate.has("rune_preview"):
 			if not gate.rune_preview is Array or gate.rune_preview.size() != 2: return false
 			for card in gate.rune_preview:
