@@ -1289,14 +1289,20 @@ func hurt(raw: float, why := "") -> void:
 		ev("dead")
 
 
+# A canceled gesture has no destination. Braking over several frames
+# can still cross a banner seam, so discard the stored velocity too.
+func stop_steering() -> void:
+	tx = x
+	_vx = 0.0
+
+
 func revive() -> void:
 	revived = true
 	hp = S.hp * 0.7
 	safe = 3.0
 	zones.clear()
 	stun = 0.0
-	tx = x
-	_vx = 0.0
+	stop_steering()
 	if boss >= 0:
 		# A cleared attack has nothing left to interrupt. Keep guard and
 		# attack order, and give the next attack its own full warning.

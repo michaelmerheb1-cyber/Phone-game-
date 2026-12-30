@@ -58,6 +58,7 @@ func run() -> void:
 	offer_feedback(m)
 	full_crowd(m)
 	crowd_order(m)
+	interrupted_steering(m)
 	m._start()
 	banner_layout(m)
 	m._process(1.0 / 60.0)
@@ -497,6 +498,51 @@ func touch(m: Node, index: int, pressed: bool, canceled := false) -> void:
 	e.pressed = pressed
 	e.canceled = canceled
 	m._input(e)
+
+
+func interrupted_steering(m: Node) -> void:
+	for mode in ["focus", "hide", "restore", "cancel", "release", "second"]:
+		m._start()
+		var s: Sim = m.sim
+		s.plan.clear()
+		s.n = 0
+		s.gates.clear()
+		s._gate("gem", s.dist + 1.15)
+		s.gates[0].l = "armor"
+		s.gates[0].r = "damage"
+		s.x = -1.6
+		s.tx = s.x
+		touch(m, 1, true)
+		var move := InputEventScreenDrag.new()
+		move.index = 1
+		move.relative = Vector2(190, 0)
+		move.position = Vector2(340, 400)
+		m._input(move)
+		for i in 4: m._process(1.0 / 60)
+		var held := s.x
+		assert(s.side() == 0 and s.tx > 0 and s._vx > 0)
+		match mode:
+			"focus": m._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+			"hide": m._web_hidden([])
+			"restore":
+				m._checkpoint()
+				assert(m._recover())
+				s = m.sim
+			"second":
+				touch(m, 2, true)
+				touch(m, 2, false, true)
+				assert(m.drag == 1)
+				touch(m, 1, false)
+			_: touch(m, 1, false, mode == "cancel")
+		if mode in ["focus", "hide", "restore"]:
+			assert(m.state == "pause" and m.drag == -1)
+			m._picked("resume", "")
+			for i in 90: m._process(1.0 / 60)
+		for i in 15: m._process(1.0 / 60)
+		if mode in ["second", "release"]:
+			assert(s.side() == 1 and s.gems.has("damage"))
+		else:
+			assert(s.x == held and s.tx == held and s.gems.has("armor"))
 
 
 func tap_precision(m: Node) -> void:

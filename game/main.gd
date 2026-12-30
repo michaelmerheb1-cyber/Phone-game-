@@ -655,6 +655,9 @@ func _on_pause() -> void:
 		return
 	if state != "play": return
 	_from = "pause"
+	# A released key or finger can disappear while the app is hidden.
+	# Save the lane the player sees when the countdown starts.
+	sim.stop_steering()
 	_checkpoint()
 	state = "pause"
 	screens.pause(save.auto, save.sound, save.light)
@@ -692,7 +695,9 @@ func _input(e: InputEvent) -> void:
 				elif sim.bell >= 1.0:
 					_down[e.index] = {"at": e.position, "ms": Time.get_ticks_msec(), "beat": audio.pressed_beat()}
 		else:
-			if e.index == drag: drag = -1
+			if e.index == drag:
+				if e.canceled: sim.stop_steering()
+				drag = -1
 			var tap: Dictionary = _down.get(e.index, {})
 			_down.erase(e.index)
 			# Wait for release to distinguish a tap from steering, but grade

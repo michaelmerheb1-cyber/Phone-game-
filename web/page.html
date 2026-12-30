@@ -119,9 +119,10 @@ const hordeAudio = window.hordeAudio = (() => {
 	}
 	// Start all downloads together, but only the pulse gates a transition.
 	const prepare = c => files(c).map(n => load(n, '.mp3').then(trimMusic));
+	let away = false;
 	async function begin() {
 		try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
-		if (document.hidden) return;
+		if (away || document.hidden) return;
 		if (ctx?.state === 'closed') {
 			// A closed graph cannot resume. Continue at the next beat using
 			// decoded buffers, the last requested mix and a fresh output graph.
@@ -157,13 +158,18 @@ const hordeAudio = window.hordeAudio = (() => {
 		for (const n in defs) await load(n, '.wav');       // one after another, so nothing stutters
 	}
 	for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, begin, true);
-	document.addEventListener('visibilitychange', () => {
+	// pagehide can arrive without a visibility change. Wait for both
+	// pageshow and a visible document before reopening the audio graph.
+	function syncPlayback() {
 		if (!ctx || ctx.state === 'closed') return;
-		if (document.hidden) {
+		if (away || document.hidden) {
 			api.clearCombat();
 			ctx.suspend().catch(() => {});
 		} else ctx.resume().catch(() => {});
-	});
+	}
+	document.addEventListener('visibilitychange', syncPlayback);
+	addEventListener('pagehide', () => { away = true; syncPlayback() });
+	addEventListener('pageshow', () => { away = false; syncPlayback() });
 	const api = {
 		mix(music, effects) {
 			musicGain = music; fxGain = effects;
@@ -173,7 +179,7 @@ const hordeAudio = window.hordeAudio = (() => {
 		},
 		mute(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .03) },
 		play(n, db, rate, first) {
-			if (ctx?.state !== 'running' || document.hidden || muted || !fxGain || !defs[n]) return;
+			if (ctx?.state !== 'running' || away || document.hidden || muted || !fxGain || !defs[n]) return;
 			if (!buf[n]) { load(n, '.wav'); return }
 			const priority = vital.has(n) ? 2 : first ? 1 : 0;
 			if (!reserve(priority)) return;
