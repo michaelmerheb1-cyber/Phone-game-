@@ -302,7 +302,9 @@ const hordeAudio = window.hordeAudio = (() => {
 			if (playing?.cue !== cue) return;
 			const gain = playing.gains[i]?.gain;
 			gain?.cancelScheduledValues(ctx.currentTime);
-			gain?.setTargetAtTime(lin(db), ctx.currentTime, .3);
+			// Match the native amplitude blend when the two arrangements trade places.
+			const paired = music.cues[cue]?.layers[i]?.turn != null;
+			gain?.setTargetAtTime(lin(db), ctx.currentTime, paired ? .105 : .3);
 		},
 		fresh() { want = {} },
 		duck() {

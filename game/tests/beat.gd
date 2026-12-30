@@ -134,6 +134,28 @@ func check_arrangements(audio: Audio) -> void:
 	audio.restart()
 
 
+func check_section_gain(audio: Audio) -> void:
+	for cue in ["hall", "rush", "boss"]:
+		for fps in [15, 30, 60, 120]:
+			audio.restart()
+			audio.cue(cue)
+			var player: AudioStreamPlayer = audio._songs[cue]
+			player.stop()
+			var mix: AudioStreamSynchronized = player.stream
+			var other := 5 if cue == "hall" else 3 if cue == "rush" else 4
+			var dt := 1.0 / float(fps)
+			for tick in 3 * fps:
+				audio.beat = 60.0 + tick * dt * 2.0
+				audio.tick(dt, 1.0, false)
+				if tick < fps: continue
+				var a := db_to_linear(mix.get_sync_stream_volume(1))
+				var b := db_to_linear(mix.get_sync_stream_volume(other))
+				var target := db_to_linear(audio._music.cues[cue].layers[1].db)
+				assert(absf(linear_to_db((a + b) / target)) < 0.15)
+				if tick == 2 * fps: assert(b > 0.78 * target and b > a)
+	audio.restart()
+
+
 func check_handoff(audio: Audio) -> void:
 	audio.cue("hall")
 	audio.tick(0.6, 1, false)
@@ -217,6 +239,7 @@ func run() -> void:
 	audio._players.windup.stop()
 	check_warning_mix(audio)
 	check_arrangements(audio)
+	check_section_gain(audio)
 	check_handoff(audio)
 	for key in ["click", "dead", "bell_perfect", "windup"]: audio.play(key)
 	audio.clear_combat()

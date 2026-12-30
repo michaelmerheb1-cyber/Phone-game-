@@ -270,6 +270,16 @@ func _follow_mixer(drive: AudioStreamPlayer, previous: float, blend: float) -> v
 	beat = maxf(previous, beat + delta * (1.0 if absf(delta) > 0.065 else blend))
 
 
+# Paired tracks trade places 175 ms before the downbeat. Fading each
+# in dB left a deep hole right on that beat. Blend amplitudes with
+# the same time constant in both directions, independent of frame rate.
+static func section_gain(current: float, target: float, dt: float) -> float:
+	if dt <= 0.0: return current
+	var gain := lerpf(db_to_linear(current), db_to_linear(target), 1.0 - exp(-dt / 0.105))
+	var db := linear_to_db(gain)
+	return target if absf(target - db) < 0.01 else db
+
+
 ## level 0..1 decides how many layers of the music play. quiet turns it down behind menus.
 func tick(dt: float, level: float, quiet: bool) -> void:
 	_t += dt
@@ -301,7 +311,7 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 		# a layer that plays stays until things get clearly quieter, so it never flickers
 		var had: bool = _want.get(i, -60.0) > -59.0
 		var want: float = l.db if level >= l.from - (0.08 if had else 0.0) else -60.0
-		# Four bars for the opening groove, then trade lead phrases with
+		# Sixteen bars for the opening groove, then trade lead phrases with
 		# the alternate bass. The first rush can arrive without a flare.
 		var elapsed := beat - _from
 		if l.file.begins_with("m_tune_") or l.file in ["m_hall_tune", "m_hall_tune2"]:
@@ -331,6 +341,8 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 		var current := mix.get_sync_stream_volume(i)
 		if _entering:
 			mix.set_sync_stream_volume(i, target)
+		elif current != target and l.has("turn"):
+			mix.set_sync_stream_volume(i, section_gain(current, target, dt))
 		elif current != target:
 			mix.set_sync_stream_volume(i, move_toward(current, target, dt * (120.0 if target > current else 80.0)))
 	_entering = false

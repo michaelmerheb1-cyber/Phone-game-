@@ -9,7 +9,7 @@ const script = html.slice(start, html.indexOf('})();', start) + 5)
   .replace('/*SOUNDS*/{}', readFileSync(new URL('../game/data/sounds.json', import.meta.url), 'utf8').trim())
   .replace(/\/\*MUSIC\*\/[^;]+;/, readFileSync(new URL('../game/data/music.json', import.meta.url), 'utf8').trim() + ';');
 const gains = [], playing = [], retries = [], events = {};
-const gain = () => ({ value: 1, setTargetAtTime(v) { this.target = v; this.value = v }, cancelScheduledValues() {} });
+const gain = () => ({ value: 1, setTargetAtTime(v, at, seconds) { this.seconds = seconds; this.target = v; this.value = v }, cancelScheduledValues() {} });
 class AudioContext {
   currentTime = 0;
   state = 'running';
@@ -407,3 +407,16 @@ assert.equal(room.offset, 2.5);
 page.ctx.currentTime = room.at;
 assert.ok(Math.abs(audio.at() - 33.5) < 1e-6);
 console.log('PASS delayed first track wraps its sample offset without wrapping the bell');
+
+// Keep a fast paired handoff without speeding up the gradual crowd mix.
+audio.fresh();
+audio.cue('hall');
+await flush();
+const hallLayers = playing.slice(-8);
+audio.layer(1, -60);
+audio.layer(5, -14);
+audio.layer(2, -8);
+assert.equal(hallLayers[1].to.gain.seconds, .105);
+assert.equal(hallLayers[5].to.gain.seconds, .105);
+assert.equal(hallLayers[2].to.gain.seconds, .3);
+console.log('PASS paired bass handoff uses matched fades and leaves crowd percussion gradual');
