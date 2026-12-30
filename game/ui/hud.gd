@@ -599,6 +599,35 @@ static func rune_terms(id: String, card: Dictionary, fallback: String) -> String
 var _layouts: Array[Dictionary] = [{}, {}]
 
 
+# Use permanent stats here. Temporary buffs still appear in the live rail.
+func _comparison(id: String, gain: Dictionary, width: float) -> String:
+	if not gain.has("prior"): return ""
+	var before: float = gain.prior
+	var after: float
+	var suffix := ""
+	match id:
+		"damage": after = before + gain.damage
+		"armor":
+			# Keep the second benefit visible on partial armor conversions.
+			if not is_zero_approx(gain.armor) and not is_zero_approx(gain.damage): return ""
+			after = before + (gain.damage if is_zero_approx(gain.armor) else gain.armor)
+		"rate":
+			after = gain.rate
+			suffix = "/s"
+		"charge":
+			after = gain.recharge
+			suffix = " s"
+		"healing": after = before + gain.hp
+		_: return ""
+	var left := str(snappedf(before, 0.01)).trim_suffix(".0")
+	var right := str(snappedf(after, 0.01)).trim_suffix(".0")
+	if left == right: return ""
+	var text := left + " to " + right + suffix
+	if Kit.TEXT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > width:
+		text = "To " + right + suffix
+	return text if Kit.TEXT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x <= width else ""
+
+
 func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Dictionary:
 	var o = g.l if side == 0 else g.r
 	var prev := _layouts[side]
@@ -608,6 +637,7 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 	var i := HallView.offer_info(sim, g, side)
 	var title: String = i.title
 	var extra := ""
+	var compares := false
 	var evolves := false
 	var cost := false
 	var detail: String = i.text
@@ -616,6 +646,16 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 		detail = i.get("terms", i.sign[1])
 		extra = i.text if i.text != "" else "All run"
 		cost = extra.begins_with("-") or o == "wild_rate" or (o == "wild_health" and extra != "No slowdown")
+		if o in ["damage", "armor", "rate", "charge", "healing"]:
+			var gain: Dictionary = g.gem_values[side] if g.has("gem_values") else sim.gem_values(o)
+			var forecast := _comparison(o, gain, half - 8)
+			if forecast != "":
+				compares = true
+				extra = forecast
+				cost = false
+				if o == "healing": detail = "HP & max"
+				if o == "charge": detail = "Bell speed"
+				if o == "rate": detail = "Fire rate"
 		if o == "spread":
 			var ranks := sim.spread_reward(g)
 			title = "Spread %d" % ranks
@@ -638,7 +678,7 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 		fs -= 1
 		lines = _wrap(detail, fs, half - 10)
 	var line_h := minf(fs + 2.0, room / maxi(1, lines.size()))
-	var xs := _card_size(Kit.TEXT, extra, half - (22 if evolves else 8), 15) if extra != "" else 0
+	var xs := _card_size(Kit.TEXT, extra, half - (22 if evolves else 8), 18 if compares else 15) if extra != "" else 0
 	var tint: Color = i.color
 	var strip := Kit.box(tint.darkened(0.26), Color.TRANSPARENT, 9, 0, 0)
 	strip.corner_radius_bottom_left = 2

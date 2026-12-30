@@ -589,6 +589,16 @@ func inventory(direct := false, focus_rune := "", focus_stat := -1) -> void:
 			if volley.pack > 1.0: rate += ". Dense shots combine."
 		if sim.flare_on > 0.0: rate += " • Flare %.1fs" % sim.flare_on
 		if sim.stun > 0.0: rate = "Stunned for %.2fs" % sim.stun
+		if focus_stat == 1:
+			var next := roundi((sim.oil(1) - sim.oil()) * 100)
+			rate += "\nEither lane adds %d%% of base speed." % next
+			if sim.banners > 0:
+				rate += "\n%d%% from crossing %s." % [roundi(sim.oil() * 100), _many(sim.banners, "banner")]
+			var choices := 0.0
+			for id in sim.gems:
+				choices += sim.gems[id] * DB.gem[id].mods.get("rate", 0.0)
+			if choices > 0.0:
+				rate += " +%d%% from rate gems." % roundi(choices * 100)
 		if focus_stat == 1 and sim.S.weight_now >= 3.0:
 			rate += "\nGear slows firing by %d%%." % roundi(100.0 * (1.0 - Sim.weight_factor(sim.S.weight_now)))
 		stats.append(_row("Fire rate", rate, "%.1f/s" % volley.rate, -1, focus_stat == 1))
@@ -599,7 +609,7 @@ func inventory(direct := false, focus_rune := "", focus_stat := -1) -> void:
 			c.add_child(_row("Fourth Shot", hit, "×%.1f damage" % sim.fourth_multiplier()))
 		var protection := "Blocks damage per hit, up to 90%" if sim.armor() >= 0.0 else "Negative armor increases damage taken per hit"
 		if focus_stat == 2:
-			protection += "\n100 incoming damage → %.1f after armor." % sim.after_armor(100.0)
+			protection += "\nArmor changes a 100 damage hit to %.1f." % sim.after_armor(100.0)
 		stats.append(_row("Armor", protection, str(snappedf(sim.armor(), 0.01)).trim_suffix(".0"), -1, focus_stat == 2))
 		c.add_child(stats.back())
 		var stacks := sim.side_pairs()

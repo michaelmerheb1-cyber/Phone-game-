@@ -54,6 +54,7 @@ func run() -> void:
 	boss_aim(m)
 	late_floor(m)
 	lessons_and_lanes(m)
+	compare_banners(m)
 	offer_feedback(m)
 	full_crowd(m)
 	crowd_order(m)
@@ -238,6 +239,13 @@ func inspect_stats(m: Node) -> void:
 		assert(m.state == "pause" and m.sim.bell == 1.0)
 		var row: Node = m.screens._col.get_child(2)
 		assert(row.get_child(0).get_child(0).get_child(0).text == names[i])
+		if i == 1:
+			assert(row.get_child(0).get_child(1).text.contains("6% of base speed"))
+			m.sim.banners = 12
+			for id in ["rate", "wild_rate", "g_rate"]: m.sim.add_gem(id)
+			m.screens.inventory(true, "", 1)
+			var details: String = m.screens._col.get_child(2).get_child(0).get_child(1).text
+			assert(details.contains("2% of base speed") and details.contains("72% from crossing 12 banners") and details.contains("+45% from rate gems"))
 		m.screens._footer.pressed.emit()
 	var start := InputEventScreenTouch.new()
 	start.position = strip.get_center()
@@ -1050,6 +1058,41 @@ func boss_aim(m: Node) -> void:
 				var impact := v._sbuf[7] + v._sbuf[8] * (mid - end)
 				assert(is_equal_approx(impact, v._boss_target_y()))
 				if s.boss_def.id == "paymaster" and door == 1.0: assert(is_equal_approx(impact, HallView.SAFE_Y))
+
+
+func compare_banners(m: Node) -> void:
+	m._start()
+	var s: Sim = m.sim
+	var hud: Hud = m.hud
+	var w := Hud.card_width(320)
+	s.gates.clear()
+	s._gate("gem", s.dist)
+	var gate: Dictionary = s.gates[0]
+	gate.l = "rate"
+	gate.r = "charge"
+	assert(hud._card_layout(gate, 0, w, 78).extra == "4 to 4.72/s")
+	assert(hud._card_layout(gate, 1, w, 78).extra == "3.9 to 3.39 s")
+	gate.l = "healing"
+	gate.r = "armor"
+	s.add_gem("wild_bell")
+	assert(hud._card_layout(gate, 1, w, 78).extra == "-12 to 3")
+	s.add_rune("glass", 2)
+	assert(hud._card_layout(gate, 0, w, 78).extra == "400 to 410")
+	s.x = 2
+	s._things(0)
+	s._gift("g_armor", 0, 0)
+	assert(s.S.armor_now == 13 and hud._card_layout(gate, 1, w, 78).extra == "-12 to 3")
+	var record := s.compact_checkpoint()
+	assert(s.restore(record))
+	assert(hud._card_layout(s.gates[0], 1, w, 78).extra == "-12 to 3")
+	record.gates[0].gem_values[1].prior = NAN
+	assert(not Sim.new().restore(record))
+	record.gates[0].gem_values[1].erase("prior")
+	assert(s.restore(record))
+	assert(hud._card_layout(s.gates[0], 1, w, 78).extra == "All run")
+	s.items.trade_skin = 2
+	s.calc()
+	assert(hud._comparison("armor", s.gem_values("armor"), w) == "23 to 38")
 
 
 func offer_feedback(m: Node) -> void:

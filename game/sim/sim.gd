@@ -336,7 +336,16 @@ static func _gem_delta(before: Dictionary, after: Dictionary) -> Dictionary:
 
 func gem_values(id: String) -> Dictionary:
 	if not _gem_values.has(id):
-		_gem_values[id] = _gem_delta(S, _stats_for(items, rune_gems, gold, id))
+		var gain := _gem_delta(S, _stats_for(items, rune_gems, gold, id))
+		# Captured with the offer so both lanes keep their original comparison
+		# through the fade, even if a carrier drops another upgrade.
+		match id:
+			"damage": gain.prior = S.damage
+			"armor": gain.prior = S.damage if is_zero_approx(gain.armor) else S.armor_now
+			"healing": gain.prior = S.hp
+			"rate": gain.prior = S.firerate
+			"charge": gain.prior = S.bell_time_now
+		_gem_values[id] = gain
 	return _gem_values[id]
 
 
@@ -2831,6 +2840,7 @@ func _valid_build(data: Dictionary) -> bool:
 				if not values is Dictionary: return false
 				for key in ["hp", "armor", "damage", "rate", "recharge"]:
 					if not values.get(key) is float or not is_finite(values[key]): return false
+				if values.has("prior") and (not values.prior is float or not is_finite(values.prior)): return false
 				# Older previews lack both fields.
 				if values.has("weight") or values.has("steering"):
 					if not values.get("weight") is float or not is_finite(values.weight): return false
