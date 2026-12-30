@@ -993,6 +993,28 @@ func picture_reset(m: Node) -> void:
 	assert(m.view.crumbs.visible and m.view.eased == 0 and m._eased.is_empty())
 	for pool in [m.view.litter, m.view.crumbs]:
 		assert(pool._size == pool._capacity and pool.multimesh.instance_count == pool._capacity)
+	m._resume()
+	m.hud.count_in = 0.0
+	m.save.light = false
+	var cap: int = m.sim.shot_cap
+	for fps in [60, 30, 20, 15]:
+		m._picture()
+		var initial: float = m._scale
+		for j in 2 * fps + 1: m._watch_speed(1.0 / fps)
+		if fps == 15:
+			assert(root.msaa_3d == Viewport.MSAA_DISABLED)
+			assert(m._scale <= initial * 0.71)
+		else:
+			assert(root.msaa_3d == Viewport.MSAA_2X)
+			var drop := 0.0 if fps == 60 else (0.1 if fps == 30 else 0.2)
+			assert(is_equal_approx(m._scale, initial - drop))
+		assert(m.sim.shot_cap == cap)
+	m._picture()
+	m._scale = 0.72
+	for j in 31: m._watch_speed(1.0 / 15)
+	assert(m._scale == 0.5 and m._eased.size() == 1)
+	m._picture()
+	assert(root.msaa_3d == Viewport.MSAA_2X)
 
 
 func shot_launch(m: Node) -> void:

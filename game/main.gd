@@ -820,15 +820,23 @@ func _watch_speed(dt: float) -> void:
 	_slow = 0.0
 	_frames = 0
 	if avg <= 0.020: return
-	# two seconds too slow: one step. First a slightly coarser picture, then what only decorates the floor, last the finer edges
-	# A resize primes a new render target. Below 30 fps, skip the
-	# intermediate target so the device pays for fewer redraws.
+	# Below 20 fps, cut the pixel count in half and drop MSAA together.
+	# Both changes can share the same priming draw. Keep the smaller
+	# steps on devices closer to target so they retain detail.
+	var severe := avg > 0.050001
 	var next_scale := maxf(0.5, _scale - (0.2 if avg > 0.034 else 0.1))
+	if severe:
+		# Round down to whole percentages so 72% goes straight to 50%
+		# instead of allocating a second target for a 0.4% change.
+		next_scale = maxf(0.5, floorf(_scale * 70.0 + 0.00001) / 100.0)
 	var step := "picture %d%%" % roundi(next_scale * 100.0)
 	if _scale > 0.501 and (view.eased >= _eased.size() - view.eased or view.eased >= HallView.EASE.size()):
 		_scale = next_scale
 		if _scale < 0.65: HallView.Crowd.closer = 5.0
 		get_viewport().scaling_3d_scale = _scale
+		if severe and get_viewport().msaa_3d != Viewport.MSAA_DISABLED:
+			get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+			step += " without smooth edges"
 	elif view.eased < HallView.EASE.size():
 		step = HallView.EASE[view.eased]
 		view.ease_off()
