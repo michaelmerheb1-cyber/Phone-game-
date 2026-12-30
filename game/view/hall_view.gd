@@ -625,6 +625,10 @@ func home(t: Tower) -> void:
 ## For the first frames only: puts every kind of thing in view once.
 func show_everything() -> void:
 	for i in DB.monsters.size(): sim.spawn(i, (i % 9 - 4) * 0.8, -8.0 - (i / 9) * 14.0)
+	# Exercise the two-pass transparency at the keeper and the billboard
+	# reward material in front of the first gate during the covered draw.
+	sim.spawn(DB.kind.cinderling, sim.x, -0.1)
+	sim.spawn(DB.kind.mender, -1.5, -9.0)
 	for k in range(1, 9): sim.course[k] = ["alt", "nave"][k % 2]
 	# Prime the common card layout and the outlined percentage glyphs
 	# during the existing covered draw, before the first Play tap.

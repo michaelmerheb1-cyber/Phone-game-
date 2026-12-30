@@ -51,7 +51,12 @@ func _position_stats() -> void:
 	_badges.queue_redraw()
 
 
+var _hits := Node2D.new()
+
+
 func _ready() -> void:
+	_hits.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(_hits)
 	add_child(_badges)
 	_badges.draw.connect(_draw_badges)
 	add_child(_stat_plate)
@@ -224,6 +229,22 @@ func _text(at: Vector2, t: String, fs: int, c: Color, align := 0, f: Font = Kit.
 	draw_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
 
 
+# Same outlined digit cells used for enemy HP. Keep the count-up and
+# size animation independent of font rasterization.
+const DIGITS := preload("res://textures/digits.png")
+const DIGIT_STEP := 0.56
+
+
+func _hit_number(at: Vector2, text: String, height: float, color: Color) -> void:
+	var step := height * DIGIT_STEP
+	var pos := at - Vector2(((text.length() - 1) * step + height) * 0.5, height * 0.88)
+	for i in text.length():
+		var cell := 15 if i == 0 else text.unicode_at(i) - 48
+		var source := Rect2((cell % 4) * 128, (cell / 4) * 128, 128, 128)
+		DIGITS.draw_rect_region(_hits.get_canvas_item(), Rect2(pos, Vector2.ONE * height), source, color)
+		pos.x += step
+
+
 func _bar(r: Rect2, q: float, c: Color, back := Color("#1d0d0bdd")) -> void:
 	draw_style_box(Kit.box(back, Kit.BRONZE, int(r.size.y * 0.5), 2, 0), r)
 	var i := r.grow(-3)
@@ -233,6 +254,7 @@ func _bar(r: Rect2, q: float, c: Color, back := Color("#1d0d0bdd")) -> void:
 
 
 func _draw() -> void:
+	RenderingServer.canvas_item_clear(_hits.get_canvas_item())
 	if sim == null or sim.phase in ["spare", "keep", "shop", "door"]: return
 	var w := size.x
 	var h := size.y
@@ -305,27 +327,44 @@ func _draw() -> void:
 	_bell(b, 20.0 * k, Color("#ffe39a") if sim.bell >= 1.0 else Color("#a88058"))
 	_offer(w, foot)
 	# what he got and what it cost him, rising over his head
-	for fl_ in floats:
+	# Lay out newest first. At the wall, damage and rewards must share
+	# one side of the keeper. Reserve the full height of each line.
+	var below := INF
+	for index in range(floats.size() - 1, -1, -1):
+		var fl_: Array = floats[index]
 		var a_: float = clampf(fl_[2] * 2.5, 0.0, 1.0)
 		var up_: float = (1.5 - fl_[2]) * 34.0
 		var space := maxf(90.0, w * 0.5 - 32.0)
-		var font_size := _card_size(Kit.TITLE, fl_[0], space, fl_[3])
-		var half_ := Kit.TITLE.get_string_size(fl_[0], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x * 0.5
+		var hit: bool = fl_[0].begins_with("-")
+		var font_size: float
+		var half_: float
+		if hit:
+			var cells: float = fl_[0].length() * DIGIT_STEP
+			font_size = minf(fl_[3] * 1.18, space / cells)
+			half_ = cells * font_size * 0.5
+		else:
+			font_size = _card_size(Kit.TITLE, fl_[0], space, fl_[3])
+			half_ = Kit.TITLE.get_string_size(fl_[0], HORIZONTAL_ALIGNMENT_LEFT, -1, int(font_size)).x * 0.5
 		var cost: String = fl_[5]
 		var small := _card_size(Kit.TEXT, cost, space, 17) if cost != "" else 0
 		if small > 0: half_ = maxf(half_, Kit.TEXT.get_string_size(cost, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x * 0.5)
 		var at_: Vector2
-		if fl_[0].begins_with("-"):      # what it costs him stands beside him, on the side away from the good news: never on him, never on a banner
+		if hit:      # what it costs him stands beside him, on the side away from the good news: never on him, never on a banner
 			var left_ := hero_px.x < w * 0.52 and hero_px.x - half_ * 2.0 - 58.0 > 60.0 or hero_px.x + half_ * 2.0 + 58.0 > w - 8.0
 			at_ = Vector2(clampf(hero_px.x + (half_ + 54.0) * (-1.0 if left_ else 1.0), 24.0 + half_, w - 10.0 - half_), hero_px.y + 124.0)
 		else:      # what he picks up stands right beside him, on the side with room
 			var right_ := hero_px.x < w * 0.52
 			at_ = Vector2(clampf(hero_px.x + (half_ + 52.0) * (1.0 if right_ else -1.0), 26.0 + half_, w - 12.0 - half_), hero_px.y + 92.0)
 		var line := at_ + Vector2(0, -26.0 - up_ - fl_[4])
+		line.y = minf(line.y, below)
 		if small > 0:
 			_text(line, cost, small, Color(Color("#ffae95"), a_), 1, Kit.TEXT, 7)
 			line.y -= 21
-		_text(line, fl_[0], font_size, Color(fl_[1], a_), 1, Kit.TITLE, 7)
+		below = line.y - ceilf(font_size * 0.82) - 9.0
+		if hit:
+			_hit_number(line, fl_[0], font_size, Color(fl_[1], a_))
+		else:
+			_text(line, fl_[0], int(font_size), Color(fl_[1], a_), 1, Kit.TITLE, 7)
 	if _ring_t > 0.0:
 		var a := clampf(_ring_t * 4.0, 0.0, 1.0)
 		var up := (0.9 - _ring_t) * 26.0
