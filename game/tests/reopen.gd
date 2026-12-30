@@ -200,6 +200,11 @@ func inspect_stats(m: Node) -> void:
 		root.push_input(e, true)
 	assert(m.state == "pause" and m.screens._name == "Run stats")
 	assert(m.sim.bell == 1.0 and m.drag == -1 and m.sim.side_pairs() == 2)
+	assert(m.sim.side_shots() == 4)
+	assert(HallView.gate_info("gem", "spread", m.sim.spread_full()).sign[0] == "+2")
+	for i in 7: m.sim.add_gem("spread")
+	assert(m.sim.side_pairs() == 9 and m.sim.side_shots() == 12)
+	assert(HallView.gate_info("gem", "spread", m.sim.spread_full()).sign[1] == "spread rank")
 	m.screens._footer.pressed.emit()
 	assert(m.state == "play" and m.hud.count_in == 1.5)
 

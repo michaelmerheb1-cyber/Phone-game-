@@ -1726,6 +1726,8 @@ func _draw_things(_dt: float) -> void:
 		if not g.used or g.z < 3.0: first = false
 		var id: int = g.get_or_add("node", randi())
 		var tag := str(g.l) + "|" + str(g.r) + ("" if g.kind != "rune" else str(sim.evolution_with(g.l).get("id", "")) + "|" + str(sim.evolution_with(g.r).get("id", "")))
+		if g.kind == "gem" and (g.l == "spread" or g.r == "spread") and g.get("spread_full", sim.spread_full()):
+			tag += "|full"
 		if gate_nodes.has(id) and gate_nodes[id].get_meta("tag") != tag:
 			gate_nodes[id].queue_free()
 			gate_nodes.erase(id)
@@ -1936,7 +1938,7 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 	var words := []
 	for side in 2:
 		var o = g.l if side == 0 else g.r
-		var info := gate_info(g.kind, o)
+		var info := gate_info(g.kind, o, g.get("spread_full", sim.spread_full()))
 		var px := -HALL_W * 0.5 if side == 0 else HALL_W * 0.5
 		var m := MeshInstance3D.new()
 		m.mesh = _cloth
@@ -2007,10 +2009,17 @@ func _plain() -> ShaderMaterial:
 	return _brass
 
 
-static func gate_info(kind: String, o) -> Dictionary:      # title: the banner and the card, text: one short line, sign: big on the cloth
+static func gate_info(kind: String, o, full := false) -> Dictionary:      # title: the banner and the card, text: one short line, sign: big on the cloth
 	if kind == "surge" and o.has("do"): return {"sign": "Lamps" if o.do == "blaze" else "5 bells", "title": "Light all lamps" if o.do == "blaze" else "Five bells", "text": "the hall burns for %d seconds" % int(o.s) if o.do == "blaze" else "five free bells, one each beat", "color": Color("#d07a18") if o.do == "blaze" else Color("#1f8f8a")}
 	if kind == "surge": return {"title": "x%d" % int(o.m), "text": "gun power for %s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), "color": Color("#5a3fd0")}
-	if kind == "gem": return {"sign": DB.gem[o].sign, "title": DB.gem[o].name, "text": DB.gem[o].get("but", ""), "color": Color(DB.gem[o].color).lerp(Color("#3a2030"), 0.25)}
+	if kind == "gem":
+		var gem: Dictionary = DB.gem[o]
+		var tint := Color(gem.color).lerp(Color("#3a2030"), 0.25)
+		if full and o == "spread":
+			return {"sign": ["+1", "spread rank"], "title": "+1 spread rank", "text": "Stronger shots", "color": tint}
+		return {"sign": gem.sign, "title": gem.name, "text": gem.get("but", ""), "color": tint}
+	if full and o == "side":
+		return {"title": DB.rune[o].name, "text": "+1 spread rank. Stronger side shots", "color": rune_color(o)}
 	var r: Dictionary = DB.rune[o]
 	return {"title": r.name, "text": r.text, "color": rune_color(o)}
 

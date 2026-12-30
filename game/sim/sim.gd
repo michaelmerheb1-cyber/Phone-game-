@@ -928,6 +928,7 @@ func _take(g: Dictionary) -> void:
 				surge_t = o.s
 				ev("surge", o.m)
 	elif g.kind == "gem":
+		if o == "spread": g.spread_full = spread_full()
 		add_gem(o)
 		ev("gem", x, 0.0, 0.0, o)
 	else:
@@ -1321,6 +1322,14 @@ func shot_damage() -> float:
 
 func side_pairs() -> int:
 	return int(stat("side")) + (int(stat("flare_side")) if flare_on > 0.0 else 0)
+
+
+func spread_full() -> bool:
+	return stat("side") >= MAX_PAIRS
+
+
+func side_shots() -> int:
+	return 2 * mini(side_pairs(), MAX_PAIRS)
 
 
 func _gun(dt: float) -> void:

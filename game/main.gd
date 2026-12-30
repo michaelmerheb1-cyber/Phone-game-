@@ -701,7 +701,7 @@ func _heard(what: String, amount: float) -> void:
 			if save.vibration and OS.has_feature("mobile") and amount >= sim.S.hp * 0.1: Input.vibrate_handheld(25)
 		"gem":
 			for e in sim.events:
-				if e[0] == "gem": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.55), 28)
+				if e[0] == "gem": hud.rise("+1 spread rank" if e[4] == "spread" and sim.stat("side") > Sim.MAX_PAIRS else DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.55), 28)
 		"boon":
 			for e in sim.events:
 				if e[0] == "boon": hud.tell(e[4])

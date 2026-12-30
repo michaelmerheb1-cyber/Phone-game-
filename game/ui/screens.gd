@@ -488,7 +488,11 @@ func inventory(direct := false) -> void:
 		c.add_child(_row("Damage", "Per main shot before enemy defenses", DB.short(roundf(sim.shot_damage()))))
 		c.add_child(_row("Fire rate", "Volleys per second before extra bursts", "%.1f/s" % sim.fire_rate()))
 		c.add_child(_row("Armor", "Blocks damage per hit, up to 90%", DB.short(sim.armor())))
-		c.add_child(_row("Side shots", "Two per spread bonus at half damage each", str(sim.side_pairs() * 2)))
+		var stacks := sim.side_pairs()
+		var spread := "Each spread adds two half-power shots"
+		if stacks > Sim.MAX_PAIRS:
+			spread = "%d stacks • Each shot hits for %.1f%% of base damage" % [stacks, 100.0 * stacks / sim.side_shots()]
+		c.add_child(_row("Side shots", spread, str(sim.side_shots())))
 		c.add_child(_row("Health", "Regain %.1f per second outside boss fights" % sim.S.regen_now, "%s / %s" % [DB.short(ceilf(sim.hp)), DB.short(sim.S.hp)]))
 		c.add_child(_row("Bell", "Time to recharge", "%.2fs" % sim.S.bell_time_now))
 		c.add_child(_row("Pierce", "Extra enemies a shot passes through", str(int(sim.stat("pierce")))))
