@@ -178,14 +178,14 @@ const hordeAudio = window.hordeAudio = (() => {
 			fxBus.gain.setTargetAtTime(effects, ctx.currentTime, .025);
 		},
 		mute(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .03) },
-		play(n, db, rate, first) {
+		play(n, db, rate, first, tailDb) {
 			if (ctx?.state !== 'running' || away || document.hidden || muted || !fxGain || !defs[n]) return;
 			if (!buf[n]) { load(n, '.wav'); return }
 			const priority = vital.has(n) ? 2 : first ? 1 : 0;
 			if (!reserve(priority)) return;
 			const s = ctx.createBufferSource(), g = ctx.createGain();
 			s.buffer = buf[n]; s.playbackRate.value = rate; g.gain.value = lin(db);
-			const voice = { s, g, priority, name: n };
+			const voice = { s, g, priority, name: n, tailDb };
 			s.connect(g); g.connect(fxBus); voices.add(voice);
 			s.onended = () => { voices.delete(voice); g.disconnect() };
 			s.start();
@@ -320,13 +320,13 @@ const hordeAudio = window.hordeAudio = (() => {
 		duck() {
 			if (!song || ctx.state !== 'running' || muted || !fxGain) return;
 			const t = ctx.currentTime;
-			// Each web voice has its own gain. Cap existing blast tails once
+			// Each web voice has its own gain. Cap active combat tails once
 			// so overlapping warnings never compound the attenuation.
 			for (const v of voices) {
-				if (v.name !== 'boom' || v.quiet) continue;
+				if (!Number.isFinite(v.tailDb) || v.quiet) continue;
 				v.quiet = true;
 				const level = v.g.gain;
-				level.setTargetAtTime(Math.min(level.value, lin(defs.boom.db - 8)), t, .008);
+				level.setTargetAtTime(Math.min(level.value, lin(v.tailDb)), t, .008);
 			}
 			song.gain.cancelScheduledValues(t);
 			song.gain.setTargetAtTime(.62, t, .015);

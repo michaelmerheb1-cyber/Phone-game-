@@ -270,6 +270,9 @@ func check_warning_mix(audio: Audio) -> void:
 		audio._one(key, 0.0)
 		var base: float = audio._players[key].volume_db
 		audio.play("windup", 0)
+		assert(is_equal_approx(audio._players[key].volume_db, base - 8.0))
+		audio.play("bell")
+		assert(is_equal_approx(audio._players[key].volume_db, base - 8.0))
 		audio._t += 0.3
 		audio._one(key, 0.0)
 		assert(is_equal_approx(audio._players[key].volume_db, base - 8.0))

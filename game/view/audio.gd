@@ -34,6 +34,7 @@ var _buffer_duration := 0.0
 var _track_origin := 0.0
 var _output_latency := 0.0
 var _duck_until := -1.0
+var _tail_levels := {}
 var _js: JavaScriptObject
 
 
@@ -119,6 +120,7 @@ func cue(c: String, hall_no := 1, final_rush := false, after_rush := false) -> v
 ## swallowing the tap that brought the player back.
 func clear_combat() -> void:
 	_last.clear()
+	_tail_levels.clear()
 	_duck_until = -1.0
 	_note = 0
 	_note_t = -1.0
@@ -195,9 +197,10 @@ func _one(k: String, louder: float, pitch := 1.0) -> void:
 		_duck_until = _t + 0.5
 		if _js:
 			_js.duck()
-		elif _players.boom.playing:
-			var ceiling: float = _def.boom.db + _effects_db - 8.0
-			_players.boom.volume_db = minf(_players.boom.volume_db, ceiling)
+		else:
+			for key in _tail_levels:
+				var active: AudioStreamPlayer = _players[key]
+				if active.playing: active.volume_db = minf(active.volume_db, _tail_levels[key])
 	# Leave room for the riff while keeping warnings and bell feedback prominent.
 	if k in ["shot", "hit", "die", "heavy", "zap", "laser", "masskill"] or k.begins_with("kill"):
 		louder -= 4.0
@@ -211,15 +214,20 @@ func _one(k: String, louder: float, pitch := 1.0) -> void:
 		louder = minf(louder, 1.0) - density * RAPID_DB[k]
 	# Leave the pulse intact and clear space around the warning or bell.
 	# New volleys fade back up over the next half beat on both platforms.
-	if _t < _duck_until + 0.25 and (RAPID_DB.has(k) or k.begins_with("kill") or k in ["masskill", "boom"]):
+	# Save the absolute target before applying any current warning.
+	# A second warning during recovery should only take back the fade.
+	var yields := RAPID_DB.has(k) or k.begins_with("kill") or k in ["masskill", "boom"]
+	var tail_db: float = d.db + (0.0 if k == "boom" else louder) - 8.0
+	if _t < _duck_until + 0.25 and yields:
 		louder -= 8.0 * (1.0 - smoothstep(0.0, 0.25, _t - _duck_until))
 	_last[k] = _t
 	pitch *= 1.0 + randf_range(-d.jitter, d.jitter)
 	if _js:
-		_js.play(k, d.db + louder, pitch, d.has("first"))
+		_js.play(k, d.db + louder, pitch, d.has("first"), tail_db if yields else null)
 		return
 	if _effects_db <= -99.0 or not _players.has(k): return
 	var p: AudioStreamPlayer = _players[k]
+	if yields: _tail_levels[k] = tail_db + _effects_db
 	p.pitch_scale = pitch
 	p.volume_db = d.db + louder + _effects_db
 	p.play()

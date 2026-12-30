@@ -271,14 +271,20 @@ console.log('PASS new run fades scheduled tracks and starts a fresh bar');
 
 // Already playing explosions leave space when the boss starts winding up.
 audio.clearCombat();
-audio.play('boom', -2, 1, false);
+audio.play('boom', -2, 1, false, -10);
 const blast = playing.at(-1);
-audio.play('boom', -18, 1, false);
+audio.play('boom', -18, 1, false, -10);
 const distant = playing.at(-1);
+audio.play('ratchet', -14, 1, false, -22);
+const followup = playing.at(-1);
+audio.play('spread', -21, .78, false, -25);
+const recovering = playing.at(-1);
 audio.play('windup', -5, 1, true);
 const warning = playing.at(-1);
 audio.duck();
 audio.duck();
+assert.equal(followup.to.gain.value, 10 ** (-22 / 20));
+assert.equal(recovering.to.gain.value, 10 ** (-25 / 20));
 assert.equal(blast.to.gain.value, 10 ** (-10 / 20));
 assert.equal(distant.to.gain.value, 10 ** (-18 / 20));
 assert.equal(warning.to.gain.value, 10 ** (-5 / 20));
