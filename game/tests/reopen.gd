@@ -36,6 +36,7 @@ func run() -> void:
 	market(m)
 	carrier_labels(m)
 	shot_density(m)
+	boss_aim(m)
 	offer_feedback(m)
 	full_crowd(m)
 	crowd_order(m)
@@ -868,6 +869,31 @@ func shot_density(m: Node) -> void:
 				sides += 1
 			shown += 1
 		assert(sides >= 12 and shown > sides)
+
+
+func boss_aim(m: Node) -> void:
+	m._start()
+	var s: Sim = m.sim
+	var v: HallView = m.view
+	for hall in DB.hall:
+		s.start_hall(hall)
+		s._start_boss()
+		var width := s.mr[s.boss]
+		for depth in [-20.0, -15.0, -9.2]:
+			s.mz[s.boss] = depth
+			for door in [0.0, 0.5, 1.0]:
+				s.door = door
+				s.sn = 0
+				var end: float = depth + width + 0.16
+				var mid := (v._barrel.z + end) * 0.5
+				for x in [0.0, width + 0.16, width + 0.58, width + 1.1]:
+					s._shot(x, 0.0, 1.0, 0.16, 0, Sim.HIT_SHOT, 1.0, 0.0, 0.0, mid)
+				v._draw_shots(0.0)
+				assert(v._sbuf[8] > 0.0 and is_equal_approx(v._sbuf[8], v._sbuf[24]))
+				assert(v._sbuf[40] > 0.0 and v._sbuf[40] < v._sbuf[24] and v._sbuf[56] == 0.0)
+				var impact := v._sbuf[7] + v._sbuf[8] * (mid - end)
+				assert(is_equal_approx(impact, v._boss_target_y()))
+				if s.boss_def.id == "paymaster" and door == 1.0: assert(is_equal_approx(impact, HallView.SAFE_Y))
 
 
 func offer_feedback(m: Node) -> void:

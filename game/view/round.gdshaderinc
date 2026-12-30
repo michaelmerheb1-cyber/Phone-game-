@@ -39,3 +39,11 @@ void round_frame(vec4 data, mat4 model, out vec3 origin, out vec2 axis,
 	}
 	axis = normalize(vec2(1.0,yaw));
 }
+
+// A rising round points nose up (-Z), with its jet below the nozzle.
+vec3 orient_round(vec3 local, vec2 axis, float slope) {
+	vec2 pitch = normalize(vec2(1.0, slope * axis.x));
+	local.yz = mat2(pitch, vec2(-pitch.y,pitch.x)) * local.yz;
+	local.xz = mat2(axis, vec2(-axis.y,axis.x)) * local.xz;
+	return local;
+}

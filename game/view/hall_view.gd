@@ -1538,6 +1538,15 @@ const SAFE_Y := 6.3      ## the middle of the open safe
 
 
 ## The Paymaster's door stands open: now every shot counts.
+# Aim at the front of the collision volume, including during a lunge.
+# Keep the open safe transition continuous as the door swings.
+func _boss_target_y() -> float:
+	var chest := float(sim.boss_def.height) * BIG * 0.55
+	if sim.boss_def.id == "paymaster":
+		return lerpf(chest, SAFE_Y, smoothstep(0.0, 1.0, sim.door))
+	return chest
+
+
 func _safe_open() -> bool:
 	return sim.boss >= 0 and sim.boss_def.id == "paymaster" and sim.door > 0.5
 
@@ -1582,7 +1591,9 @@ func _draw_shots(dt: float) -> void:
 	var boosted := sim.surge_t > 0.0
 	var fighting := sim.boss >= 0
 	var boss_x := sim.mx[sim.boss] if fighting else 0.0
-	var boss_width := sim.mr[sim.boss] + 0.7 if fighting else 0.0
+	var boss_width := sim.mr[sim.boss] if fighting else 0.0
+	var front := sim.mz[sim.boss] + boss_width if fighting else 0.0
+	var rise := _boss_target_y() - from.y if fighting else 0.0
 	_drawn = 0
 	for i in m:
 		if weights[i] > 0.0: _drawn += 1
@@ -1592,7 +1603,6 @@ func _draw_shots(dt: float) -> void:
 	_shell.set_shader_parameter("few", few)
 	_wake.set_shader_parameter("few", few)      # a single shot is a fat bright bolt, a stream of them is made of slim dashes
 	var covered := 0.0
-	var aim_y := SAFE_Y - 0.6 if _safe_open() else 2.3
 	var rate_ := maxf(1.0, sim.fire_rate())
 	var apart: float = lerpf(0.36, 0.48, few) * speed / (rate_ / ceilf(rate_ / Sim.LINES))      # more dark between two dashes than they are long
 	var out := 0
@@ -1620,7 +1630,18 @@ func _draw_shots(dt: float) -> void:
 		_sbuf[b + 4] = lane      # signed distance from the firing lane at launch
 		_sbuf[b + 5] = 1.0
 		_sbuf[b + 6] = _fan_space
-		_sbuf[b + 7] = lerpf(from.y, 0.85, smoothstep(from.z, -16.0, depth)) + (aim_y * smoothstep(-3.0, -13.0, depth) if fighting and absf(px - boss_x) < boss_width else 0.0)      # at the boss he aims for the chest
+		var height := lerpf(from.y, 0.85, smoothstep(from.z, -16.0, depth))
+		var slope := 0.0
+		if fighting:
+			# Blend the adjacent misses so a sidestep cannot snap a lane
+			# from the floor to the chest. All colliding lanes get full lift.
+			var lift := 1.0 - smoothstep(0.0, 0.85, absf(px - boss_x) - boss_width - r)
+			var distance := maxf(0.1, from.z - front - r)
+			var travel := clampf(from.z - depth, 0.0, distance)
+			height = lerpf(height, from.y + rise * travel / distance, lift)
+			slope = rise * lift / distance if travel < distance else 0.0
+		_sbuf[b + 7] = height
+		_sbuf[b + 8] = slope
 		_sbuf[b + 10] = 1.0
 		_sbuf[b + 11] = minf(depth, from.z)
 		_sbuf[b + 12] = 1.0 if giant else 0.0
@@ -2312,9 +2333,8 @@ func _events() -> void:
 					# One visual impact per short interval, independent of render rate.
 					if clock - _boss_spark >= 0.075:
 						_boss_spark = clock
-						var hit_at := Vector3(e[1] + randf_range(-0.7, 0.7), randf_range(2.2, 4.0), e[2] + 1.0)
-						if _safe_open():      # the gold takes it, and coins fly
-							hit_at = Vector3(sim.mx[sim.boss] + randf_range(-0.8, 0.8), SAFE_Y + randf_range(-0.7, 0.7), e[2] + 1.6)
+						var hit_at := Vector3(e[1], _boss_target_y(), e[2] + sim.mr[sim.boss])
+						if _safe_open():
 							splinter(hit_at, 0.68)
 							for q in 2: bits.add(Vector3(clock, randf_range(0.22, 0.36), 13), Vector3(randf_range(-4.5, 4.5), randf_range(2.0, 7.0), randf_range(3.0, 9.0)), Vector3(randf_range(-14.0, 14.0), scroll, 0), hit_at)
 							light_up(hit_at, 0.85)

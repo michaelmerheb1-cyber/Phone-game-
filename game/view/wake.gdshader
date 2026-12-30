@@ -32,7 +32,7 @@ void vertex() {
 		if (lane != 0.0) power *= 0.75;
 		float trail = t * len * (1.24 + 0.22*sin(phase));
 		vec3 local = vec3(VERTEX.xy*radius,len*0.25 + trail);
-		local.xz = mat2(axis,vec2(-axis.y,axis.x))*local.xz;
+		local = orient_round(local, axis, MODEL_MATRIX[0].z);
 		// Follow the earlier fan position as the projectile straightens.
 		float now = max(0.0,1.0-travel/2.8);
 		float back = min(max(0.0,local.z),travel)/2.8;

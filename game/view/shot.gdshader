@@ -46,7 +46,7 @@ void vertex() {
 	vec2 p = mat2(vec2(cos(spin),sin(spin)),vec2(-sin(spin),cos(spin))) * VERTEX.xy;
 	polar = p;
 	vec3 local = vec3(p*radius*wide,z*len);
-	local.xz = mat2(axis,vec2(-axis.y,axis.x))*local.xz;
+	local = orient_round(local, axis, MODEL_MATRIX[0].z);
 	local.z = min(local.z,travel+0.025);
 	vec3 at = bent(origin + local);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at,1.0);
