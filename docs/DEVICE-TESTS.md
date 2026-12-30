@@ -62,3 +62,15 @@ Use a disposable browser profile. A run and its tower progress share one localSt
 2. Play beyond the first quarter of the Crypt, end the run and note the balance. Reload from the results. Check that the tower shows the same balance and the finished run stays closed.
 3. Repeat in a test profile with IndexedDB unavailable and localStorage enabled. Then test with localStorage blocked and IndexedDB enabled, allowing time for the database write. Disabling both removes persistence.
 4. Check for a hitch at each five-second checkpoint during a crowded rush and after the first save on a new installation.
+
+### Portable unsigned Xcode preview
+
+Use a disposable project copy when preparing a team-free preview. In that copy only, set `application/app_store_team_id="UNASSIGNED"` in the iOS preset options if Godot requires a team to export the project. Export the debug project as Hordehall into a fresh folder. After the icon check above, run the following from the repository root, passing the parent of Hordehall.xcodeproj.
+
+```sh
+python3 tools/check_ios_preview.py build
+```
+
+This removes placeholder signing assignments, checks the iOS device and simulator libraries, and compares both Xcode version settings with Android. It refuses projects with a real team or provisioning profile. Run it only on the generated preview before selecting a team. Keep the source preset free of signing details. Change the marketing version in project.godot and both native presets together, and increment the Android version code and iOS build number together for distribution.
+
+Open the result in Xcode on macOS and build for an Apple Silicon simulator or sign locally for a device. The metadata check cannot confirm compilation, signing or installation.
