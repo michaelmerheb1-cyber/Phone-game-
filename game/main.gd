@@ -845,9 +845,27 @@ func _replace_file(path: String, bytes: PackedByteArray) -> bool:
 	return ok and DirAccess.rename_absolute(dest + ".tmp", dest) == OK
 
 
+# Renaming a file commits it to Godot's virtual filesystem. Ask the browser
+# to persist the whole action together, including both mirrors and deletions.
+var _sync_pending := false
+
+
+func _sync_web() -> void:
+	if not OS.has_feature("web") or _sync_pending or not OS.is_userfs_persistent(): return
+	_sync_pending = true
+	_flush_web.call_deferred()
+
+
+func _flush_web() -> void:
+	_sync_pending = false
+	JavaScriptBridge.force_fs_sync()
+
+
 func _store() -> void:
 	var bytes := JSON.stringify(save).to_utf8_buffer()
-	if _replace_file(SAVE, bytes): _replace_file(SAVE + ".bak", bytes)
+	if _replace_file(SAVE, bytes):
+		_replace_file(SAVE + ".bak", bytes)
+		_sync_web()
 
 
 const RUN_FILE := "user://run-v1.bin"
@@ -857,6 +875,7 @@ var _until_save := 0.0
 func _discard_run() -> void:
 	for path in [RUN_FILE, RUN_FILE + ".bak", RUN_FILE + ".tmp", RUN_FILE + ".bak.tmp"]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	_sync_web()
 
 
 func _checkpoint() -> void:
@@ -869,7 +888,9 @@ func _checkpoint() -> void:
 	var size := bytes.size()
 	bytes = PackedByteArray([0, 0, 0, 0]) + bytes
 	bytes.encode_u32(0, size)
-	if _replace_file(RUN_FILE, bytes): _replace_file(RUN_FILE + ".bak", bytes)
+	if _replace_file(RUN_FILE, bytes):
+		_replace_file(RUN_FILE + ".bak", bytes)
+		_sync_web()
 
 
 func _recover() -> bool:
