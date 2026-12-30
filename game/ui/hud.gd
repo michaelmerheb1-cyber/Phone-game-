@@ -516,6 +516,37 @@ func _card_size(font: Font, text: String, room: float, start: int) -> int:
 	return start
 
 
+static func _gain(value: float) -> String:
+	if absf(value) >= 1000.0: return ("+" if value > 0 else "-") + DB.short(absf(value))
+	return ("+" if value > 0 else "") + str(snappedf(value, 0.01)).trim_suffix(".0")
+
+
+static func rune_terms(id: String, card: Dictionary, fallback: String) -> String:
+	var detail := fallback
+	if card.has("rate"):
+		var rate := "Base %.1f/s" % card.rate
+		var hp := _gain(card.hp) + " max HP" if card.hp else "HP unchanged"
+		var damage := _gain(card.damage) + " damage"
+		var armor := _gain(card.armor) + " armor"
+		var protection := armor
+		if card.damage: protection = damage if not card.armor else armor + "\n" + damage
+		match id:
+			"allin": detail = damage + "\n" + hp
+			"glass": detail = rate + "\n" + hp
+			"wall": detail = hp + "\nUp to +90% near walls"
+			"big": detail = hp + "\n" + protection + "\nWider body"
+			"debt": detail = protection + "\nBlocks charge a strike"
+			"shoulder": detail = protection + "\nBell slams nearby"
+			"crank": detail = rate
+			"heavy": detail = damage
+			"triple": detail = "+%d volleys" % card.burst
+			"wild": detail = rate + "\nWild aim"
+	if card.spread > 0:
+		var fan := "%d side shots\n%.1f%% each" % [Sim.spread_count(card.spread), 100.0 * Sim.spread_share(card.spread)]
+		detail = fan if id == "side" else detail + "\n" + fan
+	return detail
+
+
 ## What both banners offer, side by side in their own colors, from far away until he walks through one. Neither is marked:
 ## nothing is picked before he is under it. Then the one he took stays a moment and the other goes.
 func _offer(w: float, foot: float) -> void:
@@ -567,9 +598,7 @@ func _offer(w: float, foot: float) -> void:
 				evolves = extra != ""
 				if not evolves and card.penalty > 0: extra = "Weight -%d%% rate" % card.penalty
 				if card.copies > 1: title += " ×%d" % card.copies
-				if card.spread > 0:
-					detail = "%d side shots at %.1f%% each" % [Sim.spread_count(card.spread), 100.0 * Sim.spread_share(card.spread)]
-					if o != "side": detail = i.text + ". " + detail
+				detail = rune_terms(o, card, detail)
 			var ts := _card_size(Kit.TITLE, title, half - 10, 18 if g.kind == "rune" else 22)
 			_text(Vector2(x, y + 15 + ts * 0.35), title, ts, Color(1, 1, 1, a), 1, Kit.TITLE, 4)
 			var fs := 19 if g.kind == "gem" else 15
@@ -581,7 +610,10 @@ func _offer(w: float, foot: float) -> void:
 			var line_h := minf(fs + 2.0, room / maxi(1, lines.size()))
 			var baseline := y + 30 + (room - lines.size() * line_h) * 0.5 + line_h * 0.5 + fs * 0.34
 			for line in lines:
-				_text(Vector2(x, baseline), line, fs, Color(1, 0.95, 0.88, a), 1, Kit.TEXT, 0)
+				var ink := Color(1, 0.95, 0.88, a)
+				if line.begins_with("+"): ink = Color("#96ffce", a)
+				if line.begins_with("-"): ink = Color("#ffab90", a)
+				_text(Vector2(x, baseline), line, fs, ink, 1, Kit.TEXT, 0)
 				baseline += line_h
 			if extra != "":
 				var xs := _card_size(Kit.TEXT, extra, half - (22 if evolves else 8), 15)
@@ -604,14 +636,15 @@ func _name_of(kind: String, o) -> String: return o if o is String else "%s %s" %
 
 func _wrap(t: String, fs: int, room: float) -> PackedStringArray:
 	var out: PackedStringArray = []
-	var line := ""
-	for word in t.split(" ", false):
-		var next := word if line == "" else line + " " + word
-		if line != "" and Kit.TEXT.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
-			out.append(line)
-			line = word
-		else: line = next
-	if line != "": out.append(line)
+	for part in t.split("\n", false):
+		var line := ""
+		for word in part.split(" ", false):
+			var next := word if line == "" else line + " " + word
+			if line != "" and Kit.TEXT.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+				out.append(line)
+				line = word
+			else: line = next
+		if line != "": out.append(line)
 	return out
 
 

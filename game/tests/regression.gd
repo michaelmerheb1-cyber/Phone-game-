@@ -565,6 +565,35 @@ func check_compact_saves() -> void:
 	assert(s.checkpoint() == resumed.checkpoint())
 
 
+func check_rune_values() -> void:
+	for copies in 3:
+		for rune in DB.runes:
+			var s := Sim.new(42)
+			s.banners = [0, 11, 12][copies]
+			s.items.trade_skin = copies
+			s.runes = {"glass": copies + 1, "side": 6}
+			s.seals_ever = 7
+			if copies == 1: s.rune_gems[rune.id] = true
+			s.calc()
+			var before := s.S
+			var card := s.rune_preview(rune.id)
+			assert(s.S == before and not s.checkpoint().has("_rune_values"))
+			s._gate("rune", s.dist)
+			var gate: Dictionary = s.gates.back()
+			gate.l = rune.id
+			gate.r = rune.id
+			s._things(0.0)
+			assert(gate.rune_preview[0] == card and gate.rune_preview[1] == card)
+			assert(is_equal_approx(s.S.hp - before.hp, card.hp))
+			assert(is_equal_approx(s.S.armor_now - before.armor_now, card.armor))
+			assert(is_equal_approx(s.S.damage - before.damage, card.damage))
+			assert(is_equal_approx(s.S.firerate, card.rate))
+			assert(int(s.stat("burst")) - int(before.get("burst", 0)) == card.burst)
+			if copies == 2 and rune.id == "glass": assert(card.hp == 0)
+			if copies == 2 and rune.id == "big":
+				assert(card.hp == 12 and card.damage == 15 and card.armor == 0)
+
+
 func check_gem_values() -> void:
 	for keeper in DB.keepers:
 		for copies in 3:
@@ -649,6 +678,7 @@ func check_offers() -> void:
 func _init() -> void:
 	check_full_volleys()
 	check_gem_values()
+	check_rune_values()
 	check_offers()
 	check_compact_saves()
 	check_impacts()
@@ -843,6 +873,13 @@ func _init() -> void:
 	assert(restored.restore(s.checkpoint()) and restored.gates[0].rune_preview[0] == original)
 	s._gun(1.0 / 60.0)
 	assert(s.side_shots() == 12 and is_equal_approx(s.sd[s.strands()], s.shot_damage() * Sim.spread_share(original.spread)))
+	var legacy := s.checkpoint().duplicate(true)
+	for card in legacy.gates[0].rune_preview:
+		for key in ["rate", "damage", "armor", "burst", "hp"]: card.erase(key)
+	assert(restored.restore(legacy))
+	var incomplete := s.checkpoint().duplicate(true)
+	incomplete.gates[0].rune_preview[0].erase("armor")
+	assert(not restored.restore(incomplete))
 	var broken_card := s.checkpoint()
 	broken_card.gates[0].rune_preview = []
 	assert(not restored.restore(broken_card))

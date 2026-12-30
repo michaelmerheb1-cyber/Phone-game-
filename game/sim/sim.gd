@@ -245,19 +245,22 @@ static func weight_factor(weight: float) -> float:
 # Cosmetic projections are shared by cards, carriers and cloth until
 # the build changes. Never save this cache or interrupt the live build.
 var _gem_values := {}
+var _rune_values := {}
 
 
 func calc() -> void:
 	_gem_values.clear()
+	_rune_values.clear()
 	S = _stats_for(items, rune_gems, gold)
 
 
-func _stats_for(gear: Dictionary, stones: Dictionary, balance: float, extra_gem := "") -> Dictionary:
+func _stats_for(gear: Dictionary, stones: Dictionary, balance: float, extra_gem := "", extra_rune := "", evolution := {}) -> Dictionary:
 	var m := {}
 	for id in runes:
 		_add(m, DB.rune[id].mods, runes[id])
+	if extra_rune != "": _add(m, DB.rune[extra_rune].mods, 1)
 	for id in stones:
-		if not runes.has(id): continue
+		if not runes.has(id) and id != extra_rune: continue
 		_add(m, DB.rune[id].gem_mods, 1)
 	for id in gems:
 		_add(m, DB.gem[id].mods, gems[id])
@@ -266,6 +269,7 @@ func _stats_for(gear: Dictionary, stones: Dictionary, balance: float, extra_gem 
 		_add(m, DB.item[id].mods, gear[id])
 	for id in evolved:
 		_add(m, DB.evolve[id].mods, 1)
+	if not evolution.is_empty(): _add(m, evolution.mods, 1)
 	for id in perks:
 		_add(m, perks[id], 1)
 	var g := func(k: String) -> float: return m.get(k, 0.0)
@@ -280,7 +284,7 @@ func _stats_for(gear: Dictionary, stones: Dictionary, balance: float, extra_gem 
 	m.hp = maxf(60.0, roundf((1000.0 + g.call("hp") + seals_ever * (10.0 + g.call("seal_hp"))) * maxf(0.2, 1.0 + g.call("hp_mul"))))
 	m.regen_now = (3.0 + g.call("regen") + g.call("rich_regen") * rich) * (1.0 + g.call("regen_mul"))
 	m.damage = (BASE_DMG + g.call("dmg") + g.call("rich_dmg") * rich + weight * g.call("weight_dmg") + trade) * (1.0 + g.call("dmg_mul"))
-	m.firerate = BASE_RATE * (1.0 + oil(1 if extra_gem in KIN else 0) + g.call("rate") + g.call("rich_rate") * rich) * (1.0 + g.call("rate_mul")) * slow
+	m.firerate = BASE_RATE * (1.0 + oil(1 if extra_gem in KIN or extra_rune != "" else 0) + g.call("rate") + g.call("rich_rate") * rich) * (1.0 + g.call("rate_mul")) * slow
 	m.steer = 11.8 * (1.0 + g.call("move")) * (1.0 if g.call("strong_back") > 0.0 or g.call("no_slow") > 0.0 else slow)
 	m.body = 0.55 * (1.0 + 0.8 * g.call("size"))
 	m.shot_r = 0.16 * (1.0 + g.call("radius"))
@@ -950,18 +954,25 @@ func side() -> int:
 
 
 func rune_preview(id: String) -> Dictionary:
+	if _rune_values.has(id): return _rune_values[id]
 	var evolution := evolution_with(id)
-	var bonus: Dictionary = evolution.get("mods", {})
-	var mods: Dictionary = DB.rune[id].mods
-	var ranks := int(mods.get("side", 0)) + int(bonus.get("side", 0))
-	var weight := stat("weight") + float(mods.get("weight", 0.0))
-	var penalty := roundi(100.0 * (1.0 - weight_factor(weight) / weight_factor(S.weight_now)))
-	return {"copies": int(runes.get(id, 0)) + 1, "evolution": evolution.get("name", ""),
-		"penalty": penalty, "spread": int(stat("side")) + ranks if ranks else 0}
+	var after := _stats_for(items, rune_gems, gold, "", id, evolution)
+	var ranks := int(after.get("side", 0))
+	var penalty := roundi(100.0 * (1.0 - weight_factor(after.weight_now) / weight_factor(S.weight_now)))
+	var card := {"copies": int(runes.get(id, 0)) + 1, "evolution": evolution.get("name", ""),
+		"penalty": penalty, "spread": ranks if ranks > int(stat("side")) else 0,
+		"hp": after.hp - S.hp, "damage": after.damage - S.damage,
+		"armor": after.armor_now - S.armor_now, "rate": after.firerate,
+		"burst": int(after.get("burst", 0)) - int(stat("burst"))}
+	_rune_values[id] = card
+	return card
 
 
 func _take(g: Dictionary) -> void:
+	# Freeze both choices before counting the banner. Previews already
+	# include the fire-rate gain and any newly active socket or evolution.
 	if g.kind == "gem": g.gem_values = [gem_values(g.l), gem_values(g.r)]
+	if g.kind == "rune": g.rune_preview = [rune_preview(g.l), rune_preview(g.r)]
 	banners += 1
 	var o = g.l if side() == 0 else g.r
 	if g.kind == "surge":
@@ -983,9 +994,6 @@ func _take(g: Dictionary) -> void:
 		if o == "spread": g.spread_full = spread_full()
 		_collect_gem("gem", o, x, 0.0)
 	else:
-		# The cards remain visible briefly after crossing. Keep the original
-		# choices even when the pickup unlocks a different evolution.
-		g.rune_preview = [rune_preview(g.l), rune_preview(g.r)]
 		var e := evolution_with(o)
 		if not e.is_empty(): evolved[e.id] = true
 		add_rune(o)
@@ -2738,7 +2746,7 @@ func checkpoint() -> Dictionary:
 	var data := {"random_state": rng.state}
 	for p in get_property_list():
 		if not (p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE): continue
-		if p.name in ["rng", "events", "_head", "_nxt", "_val", "_impact", "_gem_values"]: continue
+		if p.name in ["rng", "events", "_head", "_nxt", "_val", "_impact", "_gem_values", "_rune_values"]: continue
 		data[p.name] = get(p.name)
 	return data
 
@@ -2783,6 +2791,11 @@ func _valid_build(data: Dictionary) -> bool:
 			if not gate.rune_preview is Array or gate.rune_preview.size() != 2: return false
 			for card in gate.rune_preview:
 				if not card is Dictionary or not card.get("evolution") is String: return false
+				# Older checkpoints stored only the rank and evolution.
+				if card.has("rate"):
+					for key in ["rate", "hp", "armor", "damage"]:
+						if not card.get(key) is float or not is_finite(card[key]): return false
+					if not card.get("burst") is int: return false
 				for key in ["copies", "penalty", "spread"]:
 					if not card.get(key) is int: return false
 		for option in [gate.l, gate.r]:
@@ -2807,6 +2820,7 @@ func _valid_build(data: Dictionary) -> bool:
 
 func restore(data: Dictionary) -> bool:
 	_gem_values.clear()
+	_rune_values.clear()
 	if not data.has("_last_pair"):
 		data = data.duplicate()
 		data._last_pair = []
