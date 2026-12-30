@@ -208,6 +208,22 @@ func check_full_volleys() -> void:
 
 
 func check_volley_stats() -> void:
+	for id in Sim.KIN:
+		for fraction in [0.49, 0.979, 0.99]:
+			var trial := Sim.new(71)
+			trial.perks = {"test": {"full_rate": 0.5, "low_dmg": 0.5, "full_dmg": 0.25, "trade_skin": 0.5, "weight_dmg": 0.1}}
+			trial.add_gem("spread")
+			trial.hp = trial.S.hp * fraction
+			var before := trial.volley_stats()
+			var forecast := trial.volley_stats(0, id)
+			assert(before == trial.volley_stats() and trial.banners == 0)
+			trial._take({"kind": "gem", "l": id, "r": id})
+			assert(forecast == trial.volley_stats() and forecast.sides == trial.side_shots())
+			trial._gun(0.0)
+			assert(trial.sn == forecast.fans + forecast.sides)
+			assert(is_equal_approx(trial.cool, 1.0 / forecast.rate))
+			for i in trial.sn:
+				assert(is_equal_approx(trial.sd[i], forecast.main if i < forecast.fans else forecast.side))
 	var stacked := Sim.new(55)
 	stacked.banners = 20
 	stacked.gems = {"damage": 15, "rate": 5}

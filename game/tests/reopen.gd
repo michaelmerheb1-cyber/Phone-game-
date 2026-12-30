@@ -228,6 +228,18 @@ func run() -> void:
 
 func inspect_stats(m: Node) -> void:
 	m._start()
+	m.sim.gates.clear()
+	m.sim._gate("gem", 12.0)
+	var pair: Dictionary = m.sim.gates.back()
+	pair.l = "armor"
+	pair.r = "spread"
+	var grid: GridContainer = m.screens._gun_table(m.sim.volley_stats(), 1, m.screens._visible_gem())
+	assert(grid.get_child(8).text == "Left" and grid.get_child(12).text == "Right")
+	assert(grid.get_child(11).text == "42.4" and grid.get_child(15).text == "84.8")
+	grid.free()
+	pair.used = true
+	assert(m.screens._visible_gem().is_empty())
+	m.sim.gates.clear()
 	var sample := Sim.new(18)
 	m.screens.sim = sample
 	for id in DB.rune:

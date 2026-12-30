@@ -1459,18 +1459,18 @@ func oil(extra := 0) -> float:
 	return 0.06 * mini(count_, 12) + 0.02 * maxi(0, count_ - 12)
 
 
-func fire_rate(r: float = S.firerate) -> float:
+func fire_rate(r: float = S.firerate, health: float = hp, maximum: float = S.hp) -> float:
 	if flare_on > 0.0: r *= 1.6 + stat("flare_rate")
 	if bell_on > 0.0 and stat("fever") > 0.0: r *= 1.0 + 2.0 * stat("fever")
-	if stat("full_rate") > 0.0 and hp >= S.hp * 0.98: r *= 1.0 + stat("full_rate")
+	if stat("full_rate") > 0.0 and health >= maximum * 0.98: r *= 1.0 + stat("full_rate")
 	if stat("tide") > 0.0: r *= 1.0 + stat("tide") * (0.6 + 0.9 * sin(time * (2.5 + 2.0 * stat("tide_fast"))))
 	if stun > 0.0: r = 0.0
 	return maxf(0.0, r)
 
 
-func shot_damage(d: float = S.damage) -> float:
-	if hp < S.hp * 0.5: d *= 1.0 + stat("low_dmg")
-	if stat("full_dmg") > 0.0 and hp >= S.hp * 0.98: d *= 1.0 + stat("full_dmg")
+func shot_damage(d: float = S.damage, health: float = hp, maximum: float = S.hp) -> float:
+	if health < maximum * 0.5: d *= 1.0 + stat("low_dmg")
+	if stat("full_dmg") > 0.0 and health >= maximum * 0.98: d *= 1.0 + stat("full_dmg")
 	d *= 1.0 + 0.35 * smoothstep(0.3, 1.0, light)
 	if stat("wall") > 0.0:
 		d *= 1.0 + 0.9 * stat("wall") * maxf(stat("wall_mid"), clampf((absf(x) - 1.2) / 2.0, 0.0, 1.0))
@@ -1558,17 +1558,17 @@ func volley_rate() -> float:
 
 ## Standard volleys before special hits, echoes and enemy defenses.
 func volley_stats(extra_spread := 0, banner := "") -> Dictionary:
-	# Only these two banners leave the barrel layout and buffs intact
-	# except for crossing a fire-rate threshold. Count banner oil once.
-	assert(banner in ["", "damage", "rate"])
+	assert(banner == "" or banner in KIN)
 	var base := S if banner == "" else _stats_for(items, rune_gems, gold, banner)
 	var fans := main_shots(base.firerate)
-	var pairs := side_pairs() + extra_spread
-	var rate := fire_rate(base.firerate)
+	var pairs := side_pairs() + extra_spread + int(banner == "spread")
+	# Match _recalc_keep before evaluating low and full health bonuses.
+	var health := minf(base.hp, hp + maxf(0.0, base.hp - S.hp))
+	var rate := fire_rate(base.firerate, health, base.hp)
 	var pack := volley_pack(rate, fans, pairs, int(stat("burst")))
 	var power := surge if surge_t > 0.0 else 1.0
-	var damage := shot_damage(base.damage) * pack
-	return {"fans": fans, "main": damage * power / fans, "side": damage * spread_share(pairs) * sqrt(power),
+	var damage := shot_damage(base.damage, health, base.hp) * pack
+	return {"sides": spread_count(pairs), "fans": fans, "main": damage * power / fans, "side": damage * spread_share(pairs) * sqrt(power),
 		"rate": rate / pack, "pack": pack}
 
 

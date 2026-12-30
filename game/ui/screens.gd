@@ -583,23 +583,33 @@ func _draw_spread(chart: Control, ranks: int) -> void:
 
 
 
-func _gun_table(current: Dictionary, focus: int) -> GridContainer:
+func _visible_gem() -> Dictionary:
+	for gate in sim.gates:
+		if Sim.offer_alpha(gate) <= 0.0: continue
+		if gate.used or gate.kind != "gem": break
+		return gate
+	return {}
+
+
+func _gun_table(current: Dictionary, focus: int, gate: Dictionary) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 4)
 	grid.add_theme_constant_override("v_separation", 2)
-	var rows := [["If picked", "Triggers/s", "Main shots", "DPS"]]
-	var names := ["Now", "Damage", "Rate"]
+	var live := not gate.is_empty()
+	var rows := [["Lane" if live else "Example", "Rate/s", "Main shots", "DPS"]]
+	var names := ["Now", "Left", "Right"] if live else ["Now", "Damage", "Rate"]
+	var choices := ["", gate.l, gate.r] if live else ["", "damage", "rate"]
 	var colors := [Kit.SOFT, Kit.INK, Color("#ff976e"), Kit.GOLD]
-	for id in ["", "damage", "rate"]:
+	for id in choices:
 		var v := current if id == "" else sim.volley_stats(0, id)
-		var total: float = v.main * v.fans + v.side * sim.side_shots()
+		var total: float = v.main * v.fans + v.side * v.sides
 		var dps: float = total * v.rate * (1 + int(sim.stat("burst")))
 		rows.append([names[rows.size() - 1], "%.2f" % v.rate,
 				"%d × %.1f" % [v.fans, v.main], ("%.1fK" % (dps / 1000.0)) if dps >= 10000 else "%.1f" % dps])
 	for i in rows.size():
 		for value in rows[i]:
-			var label := Kit.label(value, 16, colors[i], i == focus + 2)
+			var label := Kit.label(value, 16, colors[i], not live and i == focus + 2)
 			label.autowrap_mode = TextServer.AUTOWRAP_OFF
 			grid.add_child(label)
 	return grid
@@ -705,7 +715,14 @@ func inventory(direct := false, focus_rune := "", focus_stat := -1) -> void:
 			c.move_child(stats[focus_stat], first)
 		if focus_stat in [0, 1] and sim.stun <= 0.0:
 			var gun := stats[focus_stat].get_child(0)
-			gun.add_child(_gun_table(volley, focus_stat))
+			var gate := _visible_gem()
+			gun.add_child(_gun_table(volley, focus_stat, gate))
+			if not gate.is_empty():
+				for lane in 2:
+					var info := HallView.offer_info(sim, gate, lane)
+					var line := ("Left   " if lane == 0 else "Right   ") + str(info.title)
+					if info.text != "": line += "  •  " + str(info.text)
+					gun.add_child(Kit.label(line, 16, Color("#ff976e") if lane == 0 else Kit.GOLD, false, false))
 			if volley.pack > 1.0:
 				gun.add_child(Kit.label("Extra speed adds damage when volleys combine.", 16, Kit.GOLD, false, false))
 			gun.add_child(Kit.label("DPS estimates main and side damage per second. Includes bursts at current buffs, before misses or defenses.", 16, Kit.SOFT, false, false))
