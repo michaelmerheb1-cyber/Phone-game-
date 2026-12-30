@@ -34,6 +34,9 @@ func check_arrangements(audio: Audio) -> void:
 		for player in audio._songs[c]: player.stop()
 		audio.tick(0, 0.04, false)
 		assert((audio._want[3] > -59) == (c != "hall"))
+		audio.beat = 17
+		audio.tick(0, 0.04, false)
+		assert(audio._want[3] > -59)
 		audio.beat = 33
 		audio.tick(0, 0.04, false)
 		var soft: float = audio._want[3]
@@ -43,12 +46,27 @@ func check_arrangements(audio: Audio) -> void:
 		audio.tick(0, 1, true)
 		assert(audio._want[3] == -60)
 		audio.beat = 68
+		audio.tick(0, 0.09, false)
+		assert(audio._want[6] > -59 and audio._want[3] == -60)
 		audio.tick(0, 1, false)
 		assert(audio._want[3] == -60 and audio._want[6] > -59)
 		audio.tick(0, 1, true)
 		assert(audio._want[1] == -60 and audio._want[5] == -26)
 		audio.tick(0, 1, false)
 		assert(audio._want[1] == -60 and audio._want[5] == -14)
+		if c == "hall":
+			audio.beat = 135
+			audio.tick(0, 0.15, false)
+			assert(audio._want[4] > -59 and audio._want[2] == -60)
+			audio.beat = 148
+			audio.tick(0, 0.16, false)
+			var start: float = audio._want[2]
+			assert(start > -59)
+			audio.beat = 170
+			audio.tick(0, 0.18, false)
+			assert(audio._want[2] > start and audio._want[3] > -59)
+			audio.tick(0, 0.18, true)
+			assert(audio._want[2] == -60 and audio._want[3] == -60)
 	audio.cue("boss", 2)
 	audio.tick(0.6, 1, false)
 	audio.restart()

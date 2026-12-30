@@ -241,14 +241,21 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 		# a layer that plays stays until things get clearly quieter, so it never flickers
 		var had: bool = _want.get(i, -60.0) > -59.0
 		var want: float = l.db if level >= l.from - (0.08 if had else 0.0) else -60.0
-		# Let the hall introduce itself before the first rush. Leave the
-		# opening of the first run to the pulse, then bring the tune in softly.
-		if l.file.begins_with("m_tune_") or (l.file == "m_hall_tune" and beat - _from >= 32.0):
-			want = l.db - 6.0 * (1.0 - smoothstep(0.12, 0.32, level))
+		# Four bars for the opening groove, then trade lead phrases with
+		# the alternate bass. The first rush can arrive without a flare.
+		var elapsed := beat - _from
+		if l.file.begins_with("m_tune_") or l.file == "m_hall_tune2" or (l.file == "m_hall_tune" and elapsed >= 16.0):
+			want = l.db + 3.0 - 6.0 * (1.0 - smoothstep(0.12, 0.32, level))
+		# The lead rests in section five. Let the choir take its place,
+		# with a rising backbeat across the last eight bars of the build.
+		if _cue == "hall" and l.file == "m_hall_choir" and elapsed >= 128.0 and elapsed < 160.0:
+			want = l.db
 		# Keep the bass line belonging to this section under the pause screen.
 		if quiet: want = l.db - 12.0 if i == 0 or l.file.begins_with("m_hall_bass") else -60.0
 		if l.has("plays"):      # which of the eight 16 s parts it is heard in
 			if l.plays[int(maxf(0.0, floorf((beat - _from + 0.35) / 32.0))) % 8] == "0": want = -60.0
+		if not quiet and _cue == "hall" and l.file == "m_hall_clap" and elapsed >= 144.0 and elapsed < 176.0:
+			want = maxf(want, l.db - 10.0 * (1.0 - smoothstep(144.0, 172.0, elapsed)))
 		if l.has("turn") and not l.has("plays"):
 			var turn := (_first_turn + int(maxf(0.0, floorf((beat - _from + 0.35) / _music.beats)))) % 2
 			if quiet: want = l.db - 12.0 if l.from <= 0.0 else -60.0
