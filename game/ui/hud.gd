@@ -657,6 +657,26 @@ func _comparison(id: String, gain: Dictionary, width: float) -> String:
 	return text if Kit.TEXT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x <= width else ""
 
 
+# Centered permanent pattern, on one scale across ranks. The live chart in
+# Run Stats also accounts for wall redirects and temporary flare barrels.
+func _spread_marks(ranks: int, width: float) -> Dictionary:
+	var pairs := mini(ranks, Sim.MAX_PAIRS)
+	var reach := sim.spread_width(ranks) * (width * 0.5 - 10.0) / Sim.HALF
+	var current := PackedVector2Array()
+	var added := PackedVector2Array()
+	var trails := PackedVector2Array()
+	for direction in [-1, 1]:
+		for step in range(1, pairs + 1):
+			var offset: float = direction * reach * step / pairs
+			var fresh := ranks <= Sim.MAX_PAIRS and step == pairs
+			var marks := added if fresh else current
+			marks.append(Vector2(offset, -9 if fresh else -7))
+			marks.append(Vector2(offset, -1))
+			trails.append(Vector2(offset, 0))
+			trails.append(Vector2(offset * 0.3, 9))
+	return {"current": current, "added": added, "trails": trails}
+
+
 func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Dictionary:
 	var o = g.l if side == 0 else g.r
 	var prev := _layouts[side]
@@ -670,6 +690,7 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 	var evolves := false
 	var cost := false
 	var detail: String = i.text
+	var marks := {}
 	if g.kind == "gem":
 		title = i.sign[0]
 		detail = i.get("terms", i.sign[1])
@@ -688,6 +709,7 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 		if o == "spread":
 			var ranks := sim.spread_reward(g)
 			title = "Spread %d" % ranks
+			marks = _spread_marks(ranks, half)
 			detail = "%d side shots" % Sim.spread_count(ranks)
 			extra = ("%.1f" % (100.0 * Sim.spread_share(ranks))).trim_suffix(".0") + "% each"
 	elif g.kind == "rune":
@@ -702,7 +724,7 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 	var ts := _card_size(Kit.TITLE, title, half - 10, 18 if g.kind == "rune" else 22)
 	var fs := 19 if g.kind == "gem" else 15
 	var lines := _wrap(detail, fs, half - 10)
-	var room := tall - 30.0 - (20.0 if extra != "" else 0.0)
+	var room := tall - 30.0 - (20.0 if extra != "" else 0.0) - (24.0 if not marks.is_empty() else 0.0)
 	while fs > 12 and lines.size() * fs > room:
 		fs -= 1
 		lines = _wrap(detail, fs, half - 10)
@@ -713,7 +735,7 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 	strip.corner_radius_bottom_left = 2
 	strip.corner_radius_bottom_right = 2
 	var panel := Kit.box(tint.darkened(0.74), Kit.BRONZE, 11, 1, 0)
-	var layout := {"panel": panel, "strip": strip, "cost": cost, "gate": g, "stats": sim.S, "option": o, "width": half, "height": tall, "used": g.used,
+	var layout := {"marks": marks, "panel": panel, "strip": strip, "cost": cost, "gate": g, "stats": sim.S, "option": o, "width": half, "height": tall, "used": g.used,
 		"color": i.color, "title": title, "ts": ts, "lines": lines, "fs": fs, "room": room,
 		"line_h": line_h, "extra": extra, "xs": xs, "evolves": evolves}
 	_layouts[side] = layout
@@ -737,7 +759,8 @@ func _offer(w: float, foot: float) -> void:
 		if g.used and g.has("took"): known[_name_of(g.kind, g.l if g.took == 0 else g.r)] = true
 		var half := card_width(w)
 		var risk: bool = g.kind == "gem" and (DB.gem[g.l].has("risky") or DB.gem[g.r].has("risky"))
-		var tall := 104.0 if g.kind == "rune" or risk else 78.0
+		var spread: bool = g.kind == "gem" and (g.l == "spread" or g.r == "spread")
+		var tall := 104.0 if g.kind == "rune" or risk or spread else 78.0
 		# The second button slot is reserved for exile on rune offers.
 		if g.kind == "gem":
 			var center := 12.0 + half * 1.5 + CARD_GAP
@@ -777,6 +800,14 @@ func _offer(w: float, foot: float) -> void:
 			var line_h: float = i.line_h
 			var extra: String = i.extra
 			var evolves: bool = i.evolves
+			if not i.marks.is_empty():
+				var origin := Vector2(x, y + 68)
+				draw_set_transform(origin)
+				draw_multiline(i.marks.trails, Color("#419990", a), 1.3, true)
+				if not i.marks.current.is_empty(): draw_multiline(i.marks.current, Color("#6edfd7", a), 2.6)
+				if not i.marks.added.is_empty(): draw_multiline(i.marks.added, Color("#cbfff3", a), 4.0)
+				draw_line(Vector2(0, -10), Vector2(0, 8), Color(Kit.GOLD, a), 3.0)
+				draw_set_transform(Vector2.ZERO)
 			var baseline := y + 30 + (room - lines.size() * line_h) * 0.5 + line_h * 0.5 + fs * 0.34
 			for line in lines:
 				var ink := Color(1, 0.95, 0.88, a)

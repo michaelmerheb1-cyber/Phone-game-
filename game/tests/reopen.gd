@@ -70,6 +70,7 @@ func run() -> void:
 	late_floor(m)
 	lessons_and_lanes(m)
 	compare_banners(m)
+	spread_marks(m)
 	offer_feedback(m)
 	full_crowd(m)
 	crowd_order(m)
@@ -1240,6 +1241,33 @@ func compare_banners(m: Node) -> void:
 		assert(Kit.TEXT.get_string_size("Base fire rate", HORIZONTAL_ALIGNMENT_LEFT, -1, label).x <= w)
 		var fs := hud._card_size(Kit.TEXT, bonus, w, 16)
 		assert(Kit.TEXT.get_string_size(bonus, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w)
+
+
+func spread_marks(m: Node) -> void:
+	for tight in [false, true]:
+		m._start()
+		var s: Sim = m.sim
+		var hud: Hud = m.hud
+		s.add_rune("side")
+		if tight:
+			s.rune_gems.side = true
+			s.calc()
+		assert((s.stat("side_tight") > 0.0) == tight)
+		for rank in range(1, 14):
+			s.sn = 0
+			s._volley(1.0, 1, rank)
+			for width in [320, 390, 430]:
+				var w := Hud.card_width(width)
+				var marks := hud._spread_marks(rank, w)
+				assert(marks.added.size() == (4 if rank <= Sim.MAX_PAIRS else 0))
+				assert(marks.trails.size() == (s.sn - 1) * 2)
+				var positions := PackedFloat32Array()
+				for batch in [marks.current, marks.added]:
+					for j in range(0, batch.size(), 2):
+						positions.append(batch[j].x * Sim.HALF / (w * 0.5 - 10.0))
+				positions.sort()
+				assert(positions.size() == s.sn - 1)
+				for j in positions.size(): assert(is_equal_approx(positions[j], s.sx[j + 1]))
 
 
 func offer_feedback(m: Node) -> void:
