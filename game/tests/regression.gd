@@ -125,6 +125,34 @@ func _init() -> void:
 	s.x = 0.7
 	s._scorch(s.zones[0], 1)
 	assert(s.hp < s.S.hp)
+	# A theft is a dodgeable strike. Only gold taken on impact is returned.
+	for choice in ["dodge", "bell", "safe", "hit"]:
+		var trial := Sim.new(27)
+		trial.start_hall("treasury")
+		trial._start_boss()
+		trial.gold = 1000
+		trial.boss_t = 0.0
+		trial.boss_step = trial.boss_def.moves.find("steal")
+		trial._boss_think(1.0/60)
+		assert(trial.gold == 1000 and trial.zones[0].theft)
+		match choice:
+			"dodge": trial.x = Sim.HALF
+			"bell":
+				trial.bell = 1
+				trial.ring(false, 0)
+				assert(trial.zones.is_empty())
+			"safe": trial.safe = 3
+		for frame in 120: trial._things(1.0/60)
+		assert(trial.stolen == (70 if choice == "hit" else 0))
+		assert(trial.gold + trial.stolen == 1000)
+		var copy := Sim.new(1)
+		assert(copy.restore(bytes_to_var(var_to_bytes(trial.checkpoint()))))
+		assert(copy.stolen == trial.stolen)
+		copy._boss_down()
+		assert(copy.gold == 1000 and copy.stolen == 0)
+		var old := trial.checkpoint()
+		old.erase("stolen")
+		assert(copy.restore(old) and copy.stolen == 0)
 	for h in DB.hall:
 		s = Sim.new(5)
 		s.start_hall(h)

@@ -71,7 +71,7 @@ func tick(dt: float) -> void:
 	_surge_max = maxf(_surge_max, sim.surge_t) if sim != null and sim.surge_t > 0.0 else 0.0
 	_teach()
 	_hurt = maxf(0.0, _hurt - dt * 2.5)
-	_gold = lerpf(_gold, sim.gold, minf(1.0, dt * 10.0))
+	_gold = sim.gold if sim.phase == "won" else lerpf(_gold, sim.gold, minf(1.0, dt * 10.0))
 	var h: float = sim.hp / sim.S.hp
 	if h < _hp - 0.004: _hurt = 1.0
 	_hp = h
@@ -303,7 +303,7 @@ const ATTACK := {
 	"sweep": "Find the gap", "swing": "Follow the sweep", "keys": "Switch lanes",
 	"flood": "Hold the center", "drop": "Dodge the circles", "rain": "Keep moving",
 	"charge": "Avoid the thorns", "roots": "Slip between roots", "cage": "Dodge inside the ice",
-	"clapper": "Swing • watch the walls", "hush": "Find the lit gap", "steal": "Sidestep",
+	"clapper": "Swing • watch the walls", "hush": "Find the lit gap", "steal": "Dodge to keep your gold",
 	"crowd": "Reinforcements"
 }
 
@@ -319,7 +319,10 @@ func _boss_readout(r: Rect2, w: float, foot: float) -> void:
 			y += 11
 			if sim.light < 0.26: hint = "Kill the crowd for light"
 		"paymaster":
-			hint = "Open! Aim inside" if sim.door > 0.5 else "Armored • clear the sides"
+			hint = "Aim inside" if sim.door > 0.5 else "Armored"
+			hint += "  ·  %d gold" % int(sim.gold)
+			if sim.stolen > 0:
+				_text(Vector2(center, y + 20), "Win back %d gold" % sim.stolen, 15, Color("#ffad89"), 1, Kit.TEXT, 4)
 			if sim.door > 0.5: ink = Kit.GOLD
 		"gardeners":
 			var mate := sim.mk.find(DB.kind["thin"])
@@ -351,7 +354,7 @@ func _boss_readout(r: Rect2, w: float, foot: float) -> void:
 	draw_circle(pos, 5.5, Color.WHITE)
 	var callout: String = ATTACK.get(sim.boss_move, "")
 	if sim.boss_wind > 0 and sim.bell >= 1.0 and sim.boss_guard <= 0:
-		callout = "Bell on beat to interrupt"
+		callout = "Dodge or ring on beat" if sim.boss_move == "steal" else "Bell on beat to interrupt"
 	_text(Vector2(mid, band.position.y - 12), callout, 17, Color("#fff1ca"), 1, Kit.TITLE, 5)
 
 

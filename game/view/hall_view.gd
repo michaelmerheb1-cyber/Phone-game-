@@ -2152,7 +2152,8 @@ func _events() -> void:
 				ring(Vector3(at.x, 0.12, at.z), 3.0, 4 if e[4] == "g_health" else 1, 0.5)
 				light_up(at, 2.6)
 				heard.emit("gift", 1.0)
-			"met", "exile", "gem", "seal", "ember", "gold", "dice", "buy", "rush", "windup", "boon", "gate", "choice", "steal", "door", "dead", "miss", "shop", "surge_end": heard.emit(e[0], float(e[3]) if e[0] == "gold" else 1.0)
+			"steal", "reclaim": heard.emit(e[0], float(e[1]))
+			"met", "exile", "gem", "seal", "ember", "gold", "dice", "buy", "rush", "windup", "boon", "gate", "choice", "door", "dead", "miss", "shop", "surge_end": heard.emit(e[0], float(e[3]) if e[0] == "gold" else 1.0)
 	if died > 0: heard.emit("die", float(died))
 	if sim.fired > 0 and sim.phase in ["walk", "rush", "boss"]:
 		_kick = 1.0

@@ -896,10 +896,11 @@ func _splash(d: float) -> float:
 	return d
 
 
-## How much of a shot gets through to the boss right now. The Paymaster is a safe: shut it shrugs shots off, open it bleeds gold.
-## Nothing hurts the Silence in the dark, so the small ones have to die first to bring the light back.
+## How much of a shot gets through to the boss right now. The Paymaster is a safe: shut it resists shots, open it bleeds gold.
+## The Silence resists damage in the dark, so the small ones have to die first to bring the light back.
 var door := 0.0             ## how far the Paymaster's door stands open
 var door_t := 0.0
+var stolen := 0      ## Held by the Paymaster until it falls.
 func soft() -> float:
 	match boss_def.get("id", ""):
 		"paymaster": return lerpf(0.3, 1.9, door)
@@ -1360,6 +1361,7 @@ func _start_boss() -> void:
 	boss_worn = 0
 	door = 0.0
 	door_t = 0.0
+	stolen = 0
 	_boss_room = mmax[i] / 12.0
 	fight = 0.0
 	boss_crowd = 1.5
@@ -1577,11 +1579,10 @@ func _boss_think(dt: float) -> void:
 			ev("mend", mx[boss], mz[boss])
 			boss_crowd = 0.0
 		"steal":
-			gold = floorf(gold * 0.93)
-			ev("steal")
 			_open(warn + 0.6)
 			for q in 2: spawn(DB.kind["mimic"], (-1.0 if q else 1.0) * COL * 3.0, -18.0, 0.6)
 			_zone(clampf(x + BODY, -HALF + 0.9, HALF - 0.9), 1.8, warn)
+			zones.back()["theft"] = true
 		"swing":      # fire rolls across the floor. One lane stays safe: run through behind it
 			var s := -1.0 if rng.randf() < 0.5 else 1.0
 			for q in 4: _zone(s * (-2.7 + q * 1.8), 1.8, warn, "lane", q * 0.5)
@@ -1614,6 +1615,10 @@ func _boss_down() -> void:
 	t = length
 	won_t = 0.0
 	zones.clear()
+	if stolen > 0:
+		gold += stolen
+		ev("reclaim", stolen)
+		stolen = 0
 	ev("won")
 	for j in n:
 		if mhp[j] > 0.0:
@@ -2299,6 +2304,13 @@ static func clapper_x(age: float) -> float:
 
 func _scorch(z: Dictionary, part: float) -> void:
 	if absf(x + BODY - z.x) >= z.w * 0.5 + 0.1 or (stat("no_burn") > 0.0 and z.kind == "lane" and boss >= 0 and boss_def.id == "candlemaker"): return
+	if z.get("theft", false) and safe <= 0.0 and phase == "boss":
+		z.theft = false
+		var taken := mini(int(gold), ceili(gold * 7.0 / 100.0))
+		if taken > 0:
+			stolen += taken
+			gold -= taken
+			ev("steal", taken)
 	z.bite = 0.5 if z.kind != "clapper" else 1.0
 	hurt((S.hp * 0.13 + 170.0 * HURT * (1.0 + MEAN * (hall_no - 1))) * part * (1.0 if boss >= 0 else 0.6), boss_def.id if boss >= 0 else "captain")
 
@@ -2382,6 +2394,11 @@ func checkpoint() -> Dictionary:
 
 
 func restore(data: Dictionary) -> bool:
+	# Earlier runs already paid for any theft at windup.
+	if not data.has("stolen"):
+		data = data.duplicate()
+		data.stolen = 0
+	if typeof(data.stolen) != TYPE_INT or data.stolen < 0: return false
 	var fields := checkpoint()
 	for key in fields:
 		if not data.has(key) or typeof(data[key]) != typeof(fields[key]): return false

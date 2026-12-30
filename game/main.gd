@@ -631,10 +631,11 @@ func _heard(what: String, amount: float) -> void:
 			hud.omen_t = 1.9
 			hud.say("%d m to the boss" % int(roundf(sim.to_boss() / 10.0) * 10.0), "They throw everything at you")
 		"won": hud.say("It falls", "")
-		"steal": pass
-		"door":
-			hud.tell("The door is open. Shoot!")
-			audio.play("seal")
+		"steal": hud.shout("%d gold stolen" % int(amount))
+		"reclaim":
+			hud.rise("+%d gold back" % int(amount), Kit.GOLD, 20)
+			audio.play("buy")
+		"door": audio.play("seal")
 
 
 # ------------------------------------------------------------------ smoothness
