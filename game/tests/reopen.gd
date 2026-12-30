@@ -179,6 +179,19 @@ func market(m: Node) -> void:
 	assert(m._recover() and m.screens._name == "runes" and m.sim.favorite == star)
 	m._picked("runes_done", "shop")
 	assert(m._recover() and m.screens._name == "shop")
+	# Fractional gold must never round up to the price of a disabled gem.
+	var gem: Dictionary = m.sim.offers.back()
+	assert(gem.kind == "gem" and gem.price >= 1000)
+	m.sim.gold = gem.price - 0.1
+	m.screens.shop()
+	var column: VBoxContainer = m.screens._col
+	var card: Button = column.get_child(3 + m.sim.offers.size() - 1)
+	assert(column.get_child(1).text.begins_with("%d gold" % (gem.price - 1)))
+	assert(card.disabled and card.get_child(0).get_child(-1).text == str(gem.price))
+	m.sim.gold = gem.price
+	m.screens.shop()
+	assert(not m.screens._col.get_child(3 + m.sim.offers.size() - 1).disabled)
+	m.sim.gold = 5000
 	m._picked("buy", "-1")
 	m._picked("buy", "0")
 	var balance: float = m.sim.gold

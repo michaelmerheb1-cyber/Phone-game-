@@ -710,14 +710,19 @@ func shop() -> void:
 		add_child(fade)
 		move_child(fade, 3)
 	c.add_child(Kit.label(names[DB.hall[sim.hall_id].shop], 38, Kit.INK, true))
-	c.add_child(Kit.label("%s gold%s     Health %s of %s" % [DB.short(sim.gold), "   %d seal%s" % [sim.seals, "" if sim.seals == 1 else "s"] if sim.seals else "", str(int(sim.hp)), str(int(sim.S.hp))], 19, Kit.GOLD))
+	# Spendable whole gold and exact prices must agree at the purchase threshold.
+	var wallet := "%d gold" % floori(sim.gold)
+	if sim.seals > 0 or sim.offers.any(func(o): return o.seals):
+		wallet += "   •   " + _many(sim.seals, "seal")
+	c.add_child(Kit.label(wallet, 21, Kit.GOLD, true))
+	c.add_child(Kit.label("Health %d of %d" % [ceili(sim.hp), ceili(sim.S.hp)], 17, Kit.INK))
 	for q in c.get_children():
 		q.add_theme_constant_override("outline_size", 10)
 		q.add_theme_color_override("font_outline_color", Color("#1d0805"))
 	for i in sim.offers.size():
 		var o: Dictionary = sim.offers[i]
 		var poor: bool = (sim.seals if o.seals else sim.gold) < o.price
-		var cost := "Sold" if o.sold else ("%d seals" % o.price if o.seals else ("Free" if o.price == 0 else DB.short(o.price)))
+		var cost := "Sold" if o.sold else (_many(o.price, "seal") if o.seals else ("Free" if o.price == 0 else str(int(o.price))))
 		if o.kind == "gem": c.add_child(_card("gem", "buy", str(i), DB.rune[o.id].name + " gem", "Only works with %s. %s" % [DB.rune[o.id].name, DB.rune[o.id].gem_text], cost, o.sold or poor, o.id))
 		else: c.add_child(_card("item", "buy", str(i), DB.item[o.id].name, DB.item[o.id].text, cost, o.sold or poor, o.id))
 	var r := _b("New goods: 1 die, you have %d" % sim.dice, "restock", "", false, 20)
