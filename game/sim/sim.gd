@@ -1256,8 +1256,8 @@ func armor() -> float:
 	return a
 
 
-func after_armor(raw: float) -> float:
-	return maxf(raw * 0.1, raw - armor())
+func after_armor(raw: float, extra_armor := 0.0) -> float:
+	return maxf(raw * 0.1, raw - (armor() + extra_armor))
 
 
 func hurt(raw: float, why := "") -> void:

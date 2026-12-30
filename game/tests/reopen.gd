@@ -250,10 +250,11 @@ func inspect_stats(m: Node) -> void:
 	m.hud.low += 20.0
 	assert(m.hud._stat_plate.position == strip.position + Vector2.UP * 20)
 	m.hud.low -= 20.0
-	var names := ["Base damage", "Fire rate", "Armor", "Side shots"]
+	var names := ["Base damage", "Fire rate", "Armor", "Side shots", "Health"]
+	assert(m.hud.stat_at(m.hud.health_center() + Vector2.RIGHT * 39) == -1)
 	for i in names.size():
 		var touch := InputEventScreenTouch.new()
-		touch.position = strip.position + Vector2(15, 16 + i * 26)
+		touch.position = m.hud.health_center() if i == Hud.HEALTH_STAT else strip.position + Vector2(15, 16 + i * 26)
 		assert(m.hud.stat_at(touch.position) == i)
 		for pressed in [true, false]:
 			touch.pressed = pressed
@@ -261,6 +262,29 @@ func inspect_stats(m: Node) -> void:
 		assert(m.state == "pause" and m.sim.bell == 1.0)
 		var row: Node = m.screens._col.get_child(2)
 		assert(row.get_child(0).get_child(0).get_child(0).text == names[i])
+		if i == 2:
+			assert(row.get_child(0).get_child(1).text.contains("100 taken now   •   85 after pickup"))
+		if i == Hud.HEALTH_STAT:
+			assert(row.get_child(0).get_child(1).text.contains("adds 25 to current and max HP"))
+			var trial := Sim.new(42)
+			trial.hp = 450
+			trial.add_gem("healing")
+			trial.add_rune("glass")
+			trial.phase = "boss"
+			m.screens.sim = trial
+			m.screens.inventory(true, "", Hud.HEALTH_STAT)
+			var preview: String = m.screens._col.get_child(2).get_child(0).get_child(1).text
+			trial.add_gem("healing")
+			assert(preview.contains("%d / %d HP" % [trial.hp, trial.S.hp]) and preview.contains("1.05 HP/s"))
+			trial.items = {"trade_skin": 1, "quiet": 1, "ash": 1}
+			trial.calc()
+			trial.bell = 0.5
+			trial.flare_on = 3.0
+			m.screens.inventory(true, "", 2)
+			var armor_text: String = m.screens._col.get_child(2).get_child(0).get_child(1).text
+			assert(armor_text.contains("+7.5 armor +7.5 damage") and armor_text.contains("+40 while") and armor_text.contains("+50 from"))
+			assert(armor_text.contains("10 taken now   •   10 after pickup"))
+			m.screens.sim = m.sim
 		if i == 1:
 			assert(row.get_child(0).get_child(1).text.contains("6% of base speed"))
 			m.sim.banners = 12

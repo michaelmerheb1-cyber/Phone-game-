@@ -234,7 +234,7 @@ func _draw() -> void:
 			var g := 7.0 * i
 			draw_rect(Rect2(g, g, w - g * 2, h - g * 2), Color(0.9, 0.08, 0.03, red * (1.0 - i / 6.0) * 0.5), false, 7.0)
 	# health
-	var c := Vector2(44, top + 40)
+	var c := health_center()
 	draw_texture_rect(ORB, Rect2(c - Vector2(38, 38), Vector2(76, 76)), false)
 	var q := clampf(_hp, 0.0, 1.0)
 	if q < 0.98:
@@ -528,7 +528,15 @@ func stats_rect() -> Rect2:
 	return Rect2(size.x - 90, size.y - low - 261, 82, 110)
 
 
+const HEALTH_STAT := 4
+
+
+func health_center() -> Vector2:
+	return Vector2(44, top + 40)
+
+
 func stat_at(p: Vector2) -> int:
+	if p.distance_squared_to(health_center()) <= 38.0 * 38.0: return HEALTH_STAT
 	var box := stats_rect()
 	if not box.has_point(p): return -1
 	return clampi(floori((p.y - box.position.y - 3.0) / 26.0), 0, 3)

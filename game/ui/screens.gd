@@ -636,8 +636,18 @@ func inventory(direct := false, focus_rune := "", focus_stat := -1) -> void:
 			c.add_child(_row("Fourth Shot", hit, "×%.1f damage" % sim.fourth_multiplier()))
 		var protection := "Blocks damage per hit, up to 90%" if sim.armor() >= 0.0 else "Negative armor increases damage taken per hit"
 		if focus_stat == 2:
-			protection += "\nArmor changes a 100 damage hit to %.1f." % sim.after_armor(100.0)
-		stats.append(_row("Armor", protection, str(snappedf(sim.armor(), 0.01)).trim_suffix(".0"), -1, focus_stat == 2))
+			if sim.flare_on > 0.0 and sim.stat("flare_armor") > 0.0:
+				protection += "\n+%.0f from Flare for %.1fs." % [sim.stat("flare_armor"), sim.flare_on]
+			if sim.bell < 1.0 and sim.stat("quiet") > 0.0:
+				protection += "\n+%.0f while the bell charges." % sim.stat("quiet")
+			var armor_gain := sim.gem_values("armor")
+			protection += "\nNext armor banner"
+			if armor_gain.armor > 0.0: protection += " +%s armor" % _stat_number(armor_gain.armor)
+			if armor_gain.damage > 0.0: protection += " +%s damage" % _stat_number(armor_gain.damage)
+			var hit := _stat_number(sim.after_armor(100.0))
+			var upgraded := _stat_number(sim.after_armor(100.0, armor_gain.armor))
+			protection += "\n100 damage before armor\n%s taken now   •   %s after pickup" % [hit, upgraded]
+		stats.append(_row("Armor", protection, _stat_number(sim.armor()), -1, focus_stat == 2))
 		c.add_child(stats.back())
 		var stacks := sim.side_pairs()
 		var spread := "Spread adds a pair of side shots."
@@ -671,9 +681,16 @@ func inventory(direct := false, focus_rune := "", focus_stat := -1) -> void:
 				var split := sim.spread_split(lanes, sim.spread_width(stacks) / lanes)
 				body.add_child(Kit.label("%d left   •   Your aim in gold   •   %d right" % [split.x, split.y], 16, Kit.INK))
 				body.add_child(Kit.label("Width shown for centered aim.", 16, Kit.SOFT))
-		var healing := "%.2f HP/s" % (sim.S.regen_now * sim.healing_factor())
+		var healing := "Regen %.2f HP/s" % (sim.S.regen_now * sim.healing_factor())
 		if sim.phase == "boss": healing += " • You heal at 35% in boss fights"
-		c.add_child(_row("Health", healing, "%d / %d" % [ceili(sim.hp), ceili(sim.S.hp)]))
+		var health_focus := focus_stat == Hud.HEALTH_STAT
+		if health_focus:
+			var gain: int = roundi(sim.gem_values("healing").hp)
+			healing += "\nNext health banner adds %d to current and max HP." % gain
+			healing += "\nAfter pickup   %d / %d HP" % [ceili(sim.hp) + gain, ceili(sim.S.hp) + gain]
+		var health_row := _row("Health", healing, "%d / %d" % [ceili(sim.hp), ceili(sim.S.hp)], -1, health_focus)
+		c.add_child(health_row)
+		if health_focus: c.move_child(health_row, first)
 		var bell := "Ready" if sim.bell >= 1.0 else "Ready in %.2fs" % ((1.0 - sim.bell) * sim.S.bell_time_now)
 		c.add_child(_row("Bell recharge", bell, "%.2fs" % sim.S.bell_time_now))
 		c.add_child(_row("Pierce", "Extra enemies a shot passes through", str(int(sim.stat("pierce")))))
@@ -729,6 +746,10 @@ func confirm_quit() -> void:
 	c.add_child(Kit.label("You keep your embers.\nYou can’t resume or revive.", 20, Kit.SOFT))
 	c.add_child(_b("Back to pause", "cancel_quit"))
 	c.add_child(_b("End run and collect", "quit", "", false, 20))
+
+
+static func _stat_number(n: float) -> String:
+	return str(snappedf(n, 0.01)).trim_suffix(".0")
 
 
 static func _many(k: int, what: String) -> String:
