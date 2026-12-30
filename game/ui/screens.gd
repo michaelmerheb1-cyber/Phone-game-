@@ -79,8 +79,13 @@ func _framed() -> void:
 	f.hold = _col
 	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	(_col.get_parent() as MarginContainer).add_theme_constant_override("margin_left", 40)
-	(_col.get_parent() as MarginContainer).add_theme_constant_override("margin_right", 40)
+	var margins := _col.get_parent() as MarginContainer
+	var fit_frame := func():
+		var side := maxi(40, ceili((margins.size.x - 390.0) / 2.0))
+		margins.add_theme_constant_override("margin_left", side)
+		margins.add_theme_constant_override("margin_right", side)
+	margins.resized.connect(fit_frame)
+	fit_frame.call()
 	add_child(f)
 	move_child(f, _scroll.get_index())
 	f.room = Vector4(28, 66, 28, 34)
@@ -755,9 +760,14 @@ func door() -> void:
 func dead(new_best: bool, gain: int, fresh: Array, save: Dictionary) -> void:
 	var c := _sheet("dead", 0.74)
 	_framed()
-	c.add_child(Kit.label("The light went out", 34, Kit.INK, true))
-	c.add_child(Kit.label("Hall %d, %s. %s kills.%s" % [sim.hall_no, "%d%% of the way" % int(minf(1.0, sim.t / sim.length) * 100) if sim.boss < 0 else "%s had %d%% left" % [sim.boss_def.name, ceili(sim.mhp[sim.boss] / sim.mmax[sim.boss] * 100.0)], DB.short(sim.kills), " New best!" if new_best else ""], 19, Kit.SOFT))
-	c.add_child(Kit.label("+%d embers for the tower" % gain, 28, Kit.GOLD, true))
+	c.add_child(Kit.label("Lights out", 34, Kit.INK, true))
+	var progress := "%d%% of the way" % int(minf(1.0, sim.t / sim.length) * 100)
+	if sim.boss >= 0:
+		var left := ceili(sim.mhp[sim.boss] / sim.mmax[sim.boss] * 100.0)
+		progress = "%s had %d%% left" % [sim.boss_def.name, left]
+	var kills := "1 kill" if sim.kills == 1 else "%s kills" % DB.short(sim.kills)
+	c.add_child(Kit.label("Hall %d • %s\n%s%s" % [sim.hall_no, progress, kills, " • New best!" if new_best else ""], 19, Kit.SOFT))
+	c.add_child(Kit.label("Run total • " + _many(gain, "ember") if gain > 0 else "No embers yet", 25, Kit.GOLD, true))
 	if int(save.floors) < DB.tower.size():       # what the next floor brings, and how close it is
 		var f: Dictionary = DB.tower[int(save.floors)]
 		var near: bool = int(save.embers) >= int(f.cost)

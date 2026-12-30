@@ -54,7 +54,12 @@ class Frame extends Control:
 	func _process(_d: float) -> void:
 		if hold and hold.is_inside_tree():
 			var r := hold.get_global_rect()
-			var w := Rect2(r.position - Vector2(room.x, room.y), r.size + Vector2(room.x + room.z, room.y + room.w))
+			# The candle rail scales with width. Match its overhang on
+			# short screens where the logical viewport grows wider.
+			var width := r.size.x + room.x + room.z
+			var above := maxf(room.y, ceilf(width * 0.235))
+			var below := maxf(room.w, ceilf(width * 0.11))
+			var w := Rect2(r.position - Vector2(room.x, above), Vector2(width, r.size.y + above + below))
 			if w != Rect2(position, size):
 				position = w.position
 				size = w.size

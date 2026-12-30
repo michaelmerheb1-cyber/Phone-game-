@@ -115,6 +115,18 @@ func check_warnings() -> void:
 
 
 func _init() -> void:
+	var opening := Sim.new(1)
+	for vows in [[], ["dark"], ["dark", "full", "still"]]:
+		opening.vows = vows
+		var last := 0
+		for percent in 101:
+			opening.t = opening.length * percent / 100.0
+			var earned := opening.earned()
+			assert(earned >= last)
+			if percent == 0: assert(earned == 0)
+			if percent >= 25:
+				assert(earned == roundi((3.0 + 15.0 * percent / 100.0) * (1.0 + 0.4 * vows.size())))
+			last = earned
 	check_warnings()
 	check_flare()
 	for path in ["block", "miss", "entrance", "shot"]:

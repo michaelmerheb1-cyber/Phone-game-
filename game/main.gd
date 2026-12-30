@@ -321,9 +321,10 @@ func _between() -> void:
 		"door": screens.door()
 		"dead":
 			_discard_run()
-			var best := sim.hall_no > int(save.best)
-			save.best = maxi(int(save.best), sim.hall_no)
 			_bank()
+			var best := gain > 0 and sim.hall_no > int(save.best)
+			if best: save.best = sim.hall_no
+			_store()
 			screens.dead(best, gain, _new_deeds, save)
 		_: return
 	state = "menu"
@@ -354,10 +355,12 @@ func _bank() -> void:
 			save.deeds.append(d.id)
 			_new_deeds.append(d)
 	for d in _new_deeds: got += int(d.embers)
+	# A revived checkpoint from an earlier version may already have
+	# paid more than the current opening bonus. Never charge it back.
+	got = maxi(got, _banked)
 	gain = got
 	save.embers = int(save.embers) + got - _banked
 	_banked = got
-	_store()
 
 
 var _run_of: Sim
@@ -477,6 +480,7 @@ func _picked(what: String, id: String) -> void:
 			if what == "finish":
 				_discard_run()
 				_bank()
+				_store()
 				_demo()
 				screens.title(save, "+%d embers brought home" % gain)
 			else:

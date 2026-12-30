@@ -120,9 +120,27 @@ func run() -> void:
 	m._picked("ask_quit", "")
 	m._picked("quit", "")
 	assert(m.sim.phase == "dead" and m.sim.revived and not m._recover())
-	assert(m.screens._name == "dead" and m.gain > 0)
+	assert(m.screens._name == "dead" and m.gain == 0)
 	m._picked("quit", "")
-	assert(m.save.embers == balance + m.gain)
+	assert(m.save.embers == balance)
+	m._picked("play", "")
+	m.sim.t = m.sim.length / 4.0
+	m._on_pause()
+	m._picked("ask_quit", "")
+	m._picked("quit", "")
+	assert(m.gain == 7)
+	# A revived legacy run already received three embers at the door.
+	m._start()
+	m.sim.revived = true
+	m._run_of = m.sim
+	m._banked = 3
+	m._checkpoint()
+	assert(m._recover())
+	m._picked("ask_quit", "")
+	m._picked("quit", "")
+	assert(m.gain == 3 and m.save.embers == balance + 7)
+	m._picked("quit", "")
+	assert(m.save.embers == balance + 7)
 	m.queue_free()
 	await create_timer(0.6).timeout
 	print("PASS reopen, focus, interrupted writes, revive, single payout and six visible bosses")

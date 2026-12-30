@@ -316,7 +316,9 @@ func count(what: String) -> void:
 ## Embers this run brings home for the tower.
 func earned() -> int:
 	var far := (hall_no - 1) + minf(1.0, t / length)
-	return int(roundf((3.0 + far * 15.0 + kills / 220.0 + embers + wins * 14.0) * (1.0 + 0.4 * vows.size())))
+	# Earn the opening three over the first quarter of the Crypt.
+	var opening := mini(3, floori(far * 12.0))
+	return int(roundf((opening + far * 15.0 + kills / 220.0 + embers + wins * 14.0) * (1.0 + 0.4 * vows.size())))
 
 
 ## Two runes that belong together turn into one new thing the moment you hold both.
