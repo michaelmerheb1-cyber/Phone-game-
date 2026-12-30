@@ -26,3 +26,20 @@ Export the iOS project into an empty directory under build. Select the developme
 3. Return to the run. Verify health, runes, incoming banner and position. Interrupt the test once by switching applications and confirm the same run resumes paused.
 4. Play through the two rushes, keep the bell on beat and verify that boss warnings remain audible. Check safe areas and readability during a dense volley.
 5. Background and reopen at a gate, in the shop and in each arena. Check that purchases, rewards and revives apply once. Exercise both endings and Endless.
+
+### Verify packaged assets
+
+The Android gameplay vibration setting needs the VIBRATE permission. Check the manifest and the adaptive launcher resource with the SDK build tools after exporting.
+
+```sh
+aapt2 dump permissions build/Hordehall.apk
+aapt2 dump xmltree build/Hordehall.apk --file res/mipmap-anydpi-v26/icon.xml
+```
+
+Expect the foreground, background and monochrome layers. The Godot debug template can report an unused themed_icon.xml entry. The manifest uses mipmap/icon. Verify the selected icon on a launcher with themed icons enabled.
+
+Before archiving the iOS project, run this from the repository root with the exported asset catalog path. It validates every referenced PNG and removes unused alpha channels. It stops if an icon has transparent pixels.
+
+```sh
+godot4 --headless --path game -s ../tools/ios_icons.gd -- "$PWD/build/Hordehall/Images.xcassets/AppIcon.appiconset"
+```

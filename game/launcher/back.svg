@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="0 0 256 256">
+<defs>
+ <radialGradient id="night" cx=".5" cy=".59" r=".68"><stop stop-color="#fb5721"/><stop offset=".55" stop-color="#5d1826"/><stop offset="1" stop-color="#130f23"/></radialGradient>
+ <linearGradient id="gold"><stop stop-color="#9a380e"/><stop offset=".24" stop-color="#ffb13d"/><stop offset=".4" stop-color="#fff08a"/><stop offset=".64" stop-color="#f9902d"/><stop offset=".84" stop-color="#ae3b0a"/><stop offset="1" stop-color="#ffca53"/></linearGradient>
+ <linearGradient id="fire" x1="0" y1="1" x2=".1" y2="0"><stop stop-color="#ff7719"/><stop offset=".6" stop-color="#ffda45"/><stop offset="1" stop-color="#fffeb1"/></linearGradient>
+</defs>
+<path fill="url(#night)" d="M0 0h256v256H0z"/>
+<g stroke="#e98945" fill="none" opacity=".45"><path stroke-width="5" d="M17 256V112Q17 41 128 1Q239 41 239 112V256"/><path stroke-width="2" d="M28 256V112Q28 48 128 13Q228 48 228 112V256"/><circle cx="128" cy="144" r="91"/></g>
+</svg>

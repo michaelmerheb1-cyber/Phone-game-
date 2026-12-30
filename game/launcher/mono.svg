@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="0 0 256 256">
+<g fill="white" transform="translate(47 54) scale(.635)">
+<path d="M128 18C136 44 110 45 124 62Q138 59 142 44Q163 71 125 64Q92 69 110 43L111 54Q111 37 128 18Z"/>
+<g transform="rotate(-12 128 145)">
+<path fill-rule="evenodd" d="M52 178Q51 169 64 159C87 135 60 77 128 74C196 77 169 135 192 159Q205 169 204 178Q128 197 52 178ZM106 84L146 115L132 121L158 162L106 117L122 109Z"/>
+<path d="M108 195Q128 231 148 195Z"/>
+</g></g></svg>
