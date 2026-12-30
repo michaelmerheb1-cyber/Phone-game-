@@ -451,6 +451,29 @@ func check_fourth_shot() -> void:
 		assert(is_equal_approx(s.fourth_multiplier(), 6.0))
 
 
+func check_hall_scaling() -> void:
+	var steady := Sim.new(142)
+	steady.add_gem("spread")
+	var burst := Sim.new(142)
+	assert(burst.restore(steady.compact_checkpoint()))
+	burst._shed = 100.0
+	burst._flow = 2000.0
+	burst._best = 5000.0
+	var resumed := Sim.new(1)
+	assert(resumed.restore(burst.compact_checkpoint()))
+	assert(resumed._best == 5000.0 and resumed._flow == 2000.0)
+	for s in [steady, resumed]:
+		s.enter("choir")
+		assert(s._best == 0.0 and s._flow == 0.0 and s._shed == 0.0)
+		assert(s.stat("side") == 1 and s.hall_no == 2)
+	assert(steady.n > 0 and steady.n == resumed.n)
+	for i in steady.n:
+		assert(steady.mk[i] == resumed.mk[i] and steady.mhp[i] == resumed.mhp[i])
+	resumed._shed = 80.0
+	resumed.step(1.0 / 60.0)
+	assert(resumed._best > 0.0)
+
+
 func check_common_banners() -> void:
 	var trial := Sim.new(32)
 	for hall in range(1, 7):
@@ -827,6 +850,7 @@ func _init() -> void:
 				assert(earned == roundi((3.0 + 15.0 * percent / 100.0) * (1.0 + 0.4 * vows.size())))
 			last = earned
 	check_warnings()
+	check_hall_scaling()
 	check_common_banners()
 	check_tracers()
 	check_fourth_shot()

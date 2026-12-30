@@ -442,6 +442,11 @@ func start_hall(id: String) -> void:
 	fire_t = 0.0
 	speed_t = 0.0
 	dark_t = 0.0
+	# The new hall starts with a different build. Scale its opening rows
+	# from the equipped gun until this crowd supplies fresh damage samples.
+	_shed = 0.0
+	_flow = 0.0
+	_best = 0.0
 	_crush = 0.0
 	_taken = 0.0
 	_impact = 0.0
