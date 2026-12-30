@@ -415,8 +415,18 @@ func _piece(p: String, count: int) -> MultiMeshInstance3D:
 	return m
 
 
+# Static traits indexed by monster kind. Keep the live radius separate
+# because miniatures and giants use the same type as ordinary monsters.
+var _base_radius := PackedFloat64Array()
+var _gifts_by_kind := PackedStringArray()
+var _thin_kind := -1
+
+
 func _make_crowds() -> void:
+	_thin_kind = DB.kind.thin
 	for d in DB.monsters:
+		_base_radius.append(d.radius)
+		_gifts_by_kind.append(d.get("gift", ""))
 		var name: String = d.id if Model.exists(d.id) else d.model
 		kinds.append([null, Color(Color(d.tint), 0.85) if d.has("tint") and name != d.id else (Color(0.22, 0.17, 0.42, 0.35) if name == "hush" else Color(1, 1, 1, 0)), d.tall, name, name == "cinderling" or name == d.id and d.get("part", "") in ["crowd", "helper"]])
 
@@ -1074,6 +1084,14 @@ func _draw_crowd(dt: float) -> void:
 	var radii := sim.mr
 	var seeds := sim.mseed
 	var types := sim.mk
+	var ages := sim.mage
+	var states := sim.ms
+	var stuns := sim.mstun
+	var timers := sim.mt
+	var ids := sim.mid
+	var rot := sim.mrott
+	var burn := sim.mburnt
+	var hits := sim.mhit
 	var captain := sim.cap_i
 	var boss_index := sim.boss
 	var distance := sim.dist
@@ -1097,7 +1115,7 @@ func _draw_crowd(dt: float) -> void:
 		if leave > 0.95: continue
 		var c: Crowd = kd[0] if kd[0] != null else _crowd(kind)
 		var clips: Dictionary = c.model.clip
-		var st := sim.ms[i]
+		var st := states[i]
 		var id := "walk"
 		var q := 0.0
 		var one := false
@@ -1106,19 +1124,19 @@ func _draw_crowd(dt: float) -> void:
 		var big := 2.1 if i == captain else _body_scale(kind, tall, radius, seed_)
 		if i == captain and sim.cap_wind > 0.0:      # it winds up and comes down with the mark
 			id = "lunge"; q = 1.0 - sim.cap_wind; one = true
-		elif i == captain and sim.mage[i] < 1.3:
-			id = "stun" if sim.mage[i] < 0.62 else "lunge"; q = clampf(1.3 - sim.mage[i], 0.0, 0.68) * 1.2; one = true
-		elif sim.mage[i] < 0.6:
-			id = "rise"; q = sim.mage[i] / 0.6; one = true
-		elif sim.mstun[i] > 0.0: id = "stun"
-		elif st == Sim.S_CHARGE and sim.mt[i] > 0.0:
-			id = "lunge"; q = 0.42 * (1.0 - sim.mt[i] / 0.55); one = true
+		elif i == captain and ages[i] < 1.3:
+			id = "stun" if ages[i] < 0.62 else "lunge"; q = clampf(1.3 - ages[i], 0.0, 0.68) * 1.2; one = true
+		elif ages[i] < 0.6:
+			id = "rise"; q = ages[i] / 0.6; one = true
+		elif stuns[i] > 0.0: id = "stun"
+		elif st == Sim.S_CHARGE and timers[i] > 0.0:
+			id = "lunge"; q = 0.42 * (1.0 - timers[i] / 0.55); one = true
 		elif st == Sim.S_WALK and pz > -radius - 3.1 and pz < 0.4 and absf(px - player_x) < radius + 0.9:
 			# the blow lands in the picture in which it reaches him and he is hurt, not before
 			var gap := -radius - 0.45 - pz
 			id = "lunge"; q = BLOW * (1.0 - gap / 2.65) if gap > 0.0 else minf(1.0, BLOW - gap * 0.32); one = true
 		elif st == Sim.S_HIDE and clips.has("hide"): id = "hide"
-		elif c.can_run and (st == Sim.S_CHARGE or sim.mt[i] > 0.6 and DB.monsters[kind].get("act", "") == "dash"): id = "run"
+		elif c.can_run and (st == Sim.S_CHARGE or timers[i] > 0.6 and DB.monsters[kind].get("act", "") == "dash"): id = "run"
 		var move := group_move
 		if not one and id == "walk" and st == Sim.S_WALK:
 			# Only nearby walkers join the flourish. Neither the next row nor
@@ -1160,7 +1178,7 @@ func _draw_crowd(dt: float) -> void:
 				f1 = dl[0] + int(fposmod((held if move == "star" else beat) / dl[3], 1.0) * dl[1])
 				t = into
 		if pz > -17.0:      # near enough to see a cut: each change of move flows out of the pose it stood in
-			var key: int = sim.mid[i]
+			var key: int = ids[i]
 			var now := f0 if t < 0.5 else f1
 			var w: Array = _stood.get(key, NOBODY)
 			if w.is_empty():
@@ -1177,12 +1195,12 @@ func _draw_crowd(dt: float) -> void:
 				if over < 1.0:
 					f0 = w[6]; f1 = now
 					t = smoothstep(0.0, 1.0, over)
-		var status := 2.0 if sim.mrott[i] > 0.0 else (1.0 if sim.mburnt[i] > 0.0 else 0.0)
+		var status := 2.0 if rot[i] > 0.0 else (1.0 if burn[i] > 0.0 else 0.0)
 		var up := 0.0
-		if i == captain and sim.mage[i] < 0.62:      # it falls out of the dark
-			up = 15.0 * (1.0 - pow(sim.mage[i] / 0.62, 2.0))
+		if i == captain and ages[i] < 0.62:      # it falls out of the dark
+			up = 15.0 * (1.0 - pow(ages[i] / 0.62, 2.0))
 		up -= leave * tall * big * 1.1      # he sinks through the floor, he does not shrink
-		c.add(px, up, pz, big, 0.0, f0, f1, t, clampf(sim.mhit[i], 0.0, 1.0) * hit_light + status * 2.0, kd[1], legs_)
+		c.add(px, up, pz, big, 0.0, f0, f1, t, clampf(hits[i], 0.0, 1.0) * hit_light + status * 2.0, kd[1], legs_)
 		# doors wear a bar until they are broken open
 		if tall >= 1.7 and hn < 5 and pz > -14.0 and pz < -1.5 and sim.mhp[i] > 0.0 and st == Sim.S_SHIELD and i != captain:
 			var h := hn * 16
@@ -1252,8 +1270,8 @@ func _size(i: int) -> float:
 
 
 func _body_scale(kind: int, h: float, radius: float, seed_: float) -> float:
-	if kind == DB.kind.thin: return 1.2
-	var own: float = DB.monsters[kind].radius
+	if kind == _thin_kind: return 1.2
+	var own := _base_radius[kind]
 	return (1.34 if h < 1.6 else (0.8 if h > 3.0 else 1.0)) * (0.90 + 0.17 * fposmod(seed_ * 7.3, 1.0)) * (0.7 if radius < own * 0.8 else (1.5 if radius > own * 1.3 else 1.0))
 
 
@@ -1269,9 +1287,16 @@ func _boxes(dt: float) -> void:
 	var shut := -99.0      # nothing is written above a banner he has not walked through yet
 	for g in sim.gates:
 		if not g.used and g.z > -46.0: shut = maxf(shut, g.z)
+	var types := sim.mk
+	var depths := sim.mz
+	var healths := sim.mhp
+	var cutoff := shut if shut > -24.0 or shut < -90.0 else -24.0
 	for i in sim.n:
-		var d: Dictionary = DB.monsters[sim.mk[i]]
-		if d.has("gift") and sim.mhp[i] > 0.0 and sim.mz[i] < 0.6 and sim.mz[i] > -46.0 and sim.mz[i] > (shut if shut > -24.0 or shut < -90.0 else -24.0): need.append([Vector3(sim.mx[i], d.tall * _size(i) * 0.30, sim.mz[i] + 0.7), d.gift, 1.0])
+		var gift := _gifts_by_kind[types[i]]
+		if gift.is_empty(): continue
+		var z := depths[i]
+		if healths[i] > 0.0 and z < 0.6 and z > -46.0 and z > cutoff:
+			need.append([Vector3(sim.mx[i], kinds[types[i]][2] * _size(i) * 0.30, z + 0.7), gift, 1.0])
 	need.sort_custom(func(a, b): return a[0].z > b[0].z)
 	var q := _gifts.size() - 1
 	while q >= 0:
@@ -1375,12 +1400,22 @@ func _heads() -> void:
 		_tbuf.fill(0.0)
 	var first := PackedInt32Array([-1, -1, -1, -1, -1, -1, -1, -1, -1])
 	var pick := []
+	var depths := sim.mz
+	var positions := sim.mx
+	var states := sim.ms
+	var types := sim.mk
+	var healths := sim.mhp
+	var ages := sim.mage
+	var boss_index := sim.boss
+	var captain := sim.cap_i
+	var limit := -34.0 if sim.n < 45 else -17.0
 	for i in sim.n:
-		if i == sim.boss or i == sim.cap_i or sim.ms[i] == Sim.S_SHIELD or sim.mz[i] > -1.6 or sim.mz[i] < (-34.0 if sim.n < 45 else -17.0) or sim.mhp[i] <= 0.0 or sim.mage[i] < 0.6: continue
-		if kinds[sim.mk[i]][2] > 1.6: pick.append(i)
+		var z := depths[i]
+		if z < limit or z > -1.6 or i == boss_index or i == captain or states[i] == Sim.S_SHIELD or healths[i] <= 0.0 or ages[i] < 0.6: continue
+		if kinds[types[i]][2] > 1.6: pick.append(i)
 		else:
-			var l := clampi(roundi(sim.mx[i] / Sim.COL) + 4, 0, 8)
-			if first[l] < 0 or sim.mz[i] > sim.mz[first[l]]: first[l] = i
+			var l := clampi(roundi(positions[i] / Sim.COL) + 4, 0, 8)
+			if first[l] < 0 or z > depths[first[l]]: first[l] = i
 	if sim.boss >= 0:
 		# Keep the boss silhouette clear. Only label the nearest threats
 		# in front of it, even as reinforcements cross the crowd threshold.
