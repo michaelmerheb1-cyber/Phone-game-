@@ -503,6 +503,12 @@ func stats_rect() -> Rect2:
 	return Rect2(size.x - 90, size.y - low - 261, 82, 110)
 
 
+func stat_at(p: Vector2) -> int:
+	var box := stats_rect()
+	if not box.has_point(p): return -1
+	return clampi(floori((p.y - box.position.y - 3.0) / 26.0), 0, 3)
+
+
 func _stats(_w: float, _foot: float) -> void:
 	var box := stats_rect()
 	draw_style_box(Kit.box(Color("#190f19ed"), Kit.BRONZE, 12, 2, 0), box)

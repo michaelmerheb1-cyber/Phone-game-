@@ -211,10 +211,36 @@ func inspect_stats(m: Node) -> void:
 	m.sim.add_gem("spread")
 	m.sim.bell = 1.0
 	m._fit()
-	assert(m.stats_b.get_global_rect() == m.hud.stats_rect())
+	var strip: Rect2 = m.hud.stats_rect()
+	var names := ["Base damage", "Fire rate", "Armor", "Side shots"]
+	for i in names.size():
+		var touch := InputEventScreenTouch.new()
+		touch.position = strip.position + Vector2(15, 16 + i * 26)
+		assert(m.hud.stat_at(touch.position) == i)
+		for pressed in [true, false]:
+			touch.pressed = pressed
+			root.push_input(touch, true)
+		assert(m.state == "pause" and m.sim.bell == 1.0)
+		var row: Node = m.screens._col.get_child(2)
+		assert(row.get_child(0).get_child(0).get_child(0).text == names[i])
+		m.screens._footer.pressed.emit()
+	var start := InputEventScreenTouch.new()
+	start.position = strip.get_center()
+	start.pressed = true
+	root.push_input(start, true)
+	var steer := InputEventScreenDrag.new()
+	steer.relative = Vector2(-23, 0)
+	steer.position = start.position + steer.relative
+	m.sim.tx = 0
+	root.push_input(steer, true)
+	start.pressed = false
+	start.position = steer.position
+	root.push_input(start, true)
+	assert(m.state == "play" and m.sim.tx < 0 and m.drag == -1 and m.sim.bell == 1.0)
+	assert(m.hud.count_in == 0.0)
 	for pressed in [true, false]:
 		var e := InputEventScreenTouch.new()
-		e.position = m.stats_b.get_global_rect().get_center()
+		e.position = strip.get_center()
 		e.pressed = pressed
 		root.push_input(e, true)
 	assert(m.state == "pause" and m.screens._name == "Run stats")

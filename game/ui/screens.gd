@@ -533,7 +533,36 @@ func _rune_detail(id: String) -> String:
 	return DB.rune[id].text
 
 
-func inventory(direct := false, focus_rune := "") -> void:
+# Show where the side rounds settle, using the same split as the gun.
+func _draw_spread(chart: Control, ranks: int) -> void:
+	var lanes := mini(Sim.MAX_PAIRS, ranks)
+	var gap := sim.spread_width(ranks) / lanes
+	var split := sim.spread_split(lanes, gap)
+	var mid := chart.size.x * 0.5
+	var scale := (mid - 12.0) / Sim.HALF
+	var muzzle := Vector2(mid + sim.x * scale, 78)
+	var gold := Color("#ffce68")
+	var blue := Color("#6befe6")
+	chart.draw_style_box(Kit.box(Color("#1b111a"), Kit.BRONZE, 9, 1, 0), Rect2(Vector2.ZERO, chart.size))
+	for side in [-1, 1]:
+		var edge: float = mid + side * Sim.HALF * scale
+		chart.draw_line(Vector2(edge, 8), Vector2(edge, 84), Color("#905937"), 2)
+		var slots := split.x if side < 0 else split.y
+		var reach := Sim.spread_reach(lanes, slots, gap)
+		for i in slots:
+			var px := clampf(sim.x + side * reach * (i + 1) / slots, -Sim.HALF, Sim.HALF)
+			var tip := Vector2(mid + px * scale, 12)
+			var elbow := tip + Vector2(0, 29)
+			chart.draw_line(muzzle, elbow, Color(blue, 0.5), 1.7, true)
+			chart.draw_line(elbow, tip, Color(blue, 0.75), 1.7, true)
+			chart.draw_line(tip, tip + Vector2(0, 7), blue, 4, true)
+	chart.draw_line(muzzle, Vector2(muzzle.x, 10), gold, 2, true)
+	chart.draw_circle(muzzle, 6, gold, true, -1, true)
+	chart.draw_circle(muzzle, 3, Color("#522210"), true, -1, true)
+
+
+
+func inventory(direct := false, focus_rune := "", focus_stat := -1) -> void:
 	var c := _head("Run stats" if direct else "What I carry", "Paused • Your current build" if direct else _live_stats())
 	if direct:
 		if sim.runes.has(focus_rune):
@@ -543,10 +572,16 @@ func inventory(direct := false, focus_rune := "") -> void:
 			for id in sim.evolved:
 				if focus_rune in DB.evolve[id].needs: detail += "\n" + DB.evolve[id].name + " · " + DB.evolve[id].text
 			c.add_child(_row(rune.name, detail, "×%d" % sim.runes[focus_rune], -1, true))
+		var first := c.get_child_count()
+		var stats: Array[PanelContainer] = []
 		var volley := sim.volley_stats()
 		var main := "%d main shots at %.1f each" % [volley.fans, volley.main] if volley.fans > 1 else "One main shot at %.1f" % volley.main
 		if sim.surge_t > 0: main += " • x%d surge for %.1fs" % [int(sim.surge), sim.surge_t]
-		c.add_child(_row("Base damage", main, "%.1f" % sim.shot_damage()))
+		if focus_stat == 0:
+			var total: float = volley.fans * volley.main + sim.side_shots() * volley.side
+			main += "\n%.1f total if all main and side shots hit before defenses." % total
+		stats.append(_row("Base damage", main, "%.1f" % sim.shot_damage(), -1, focus_stat == 0))
+		c.add_child(stats.back())
 		var rate := "Volleys/s before bursts"
 		if volley.pack > 1.0: rate = "Dense volleys combine into stronger shots"
 		if sim.stat("burst") > 0.0:
@@ -554,22 +589,39 @@ func inventory(direct := false, focus_rune := "") -> void:
 			if volley.pack > 1.0: rate += ". Dense shots combine."
 		if sim.flare_on > 0.0: rate += " • Flare %.1fs" % sim.flare_on
 		if sim.stun > 0.0: rate = "Stunned for %.2fs" % sim.stun
-		c.add_child(_row("Fire rate", rate, "%.1f/s" % volley.rate))
+		if focus_stat == 1 and sim.S.weight_now >= 3.0:
+			rate += "\nGear slows firing by %d%%." % roundi(100.0 * (1.0 - Sim.weight_factor(sim.S.weight_now)))
+		stats.append(_row("Fire rate", rate, "%.1f/s" % volley.rate, -1, focus_stat == 1))
+		c.add_child(stats.back())
 		if sim.stat("fourth") > 0.0:
 			var hit := "Every 4th volley, including bursts. Pierces 2 more enemies."
 			if sim.stat("fourth_boom") > 0.0: hit += " Explodes on impact."
 			c.add_child(_row("Fourth Shot", hit, "×%.1f damage" % sim.fourth_multiplier()))
 		var protection := "Blocks damage per hit, up to 90%" if sim.armor() >= 0.0 else "Negative armor increases damage taken per hit"
-		c.add_child(_row("Armor", protection, str(snappedf(sim.armor(), 0.01)).trim_suffix(".0")))
+		if focus_stat == 2:
+			protection += "\n100 incoming damage → %.1f after armor." % sim.after_armor(100.0)
+		stats.append(_row("Armor", protection, str(snappedf(sim.armor(), 0.01)).trim_suffix(".0"), -1, focus_stat == 2))
+		c.add_child(stats.back())
 		var stacks := sim.side_pairs()
 		var spread := "Each spread adds two half-power shots"
 		if stacks > 0:
 			spread = "%.1f damage each • %s" % [volley.side, _many(stacks, "rank")]
 			if stacks > int(sim.stat("side")): spread += " (%d from flare)" % (stacks - int(sim.stat("side")))
-			spread += ". Width at center %.2f m." % (2.0 * sim.spread_width(stacks))
-			if stacks >= Sim.FAN_W.size() - 1: spread += " Max width. Extra ranks add damage."
-			elif stacks >= Sim.MAX_PAIRS: spread += " More damage per rank. Widens through rank %d." % (Sim.FAN_W.size() - 1)
-		c.add_child(_row("Side shots", spread, str(sim.side_shots())))
+			spread += " • %.2f m centered" % (2.0 * sim.spread_width(stacks))
+			if stacks >= Sim.FAN_W.size() - 1: spread += "\nMax width. Extra ranks add damage."
+			elif stacks >= Sim.MAX_PAIRS: spread += "\nMore damage per rank. Widens through rank %d." % (Sim.FAN_W.size() - 1)
+		stats.append(_row("Side shots", spread, str(sim.side_shots()), -1, focus_stat == 3))
+		c.add_child(stats.back())
+		if focus_stat >= 0 and focus_stat < stats.size():
+			c.move_child(stats[focus_stat], first)
+		if focus_stat == 3 and stacks > 0:
+			var chart := Control.new()
+			chart.custom_minimum_size.y = 92
+			chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			chart.draw.connect(_draw_spread.bind(chart, stacks))
+			var body := stats[3].get_child(0)
+			body.add_child(chart)
+			body.add_child(Kit.label("Gold marks your aim. Shots shift inward at walls.", 16, Kit.INK))
 		var healing := "%.2f HP/s" % (sim.S.regen_now * sim.healing_factor())
 		if sim.phase == "boss": healing += " • You heal at 35% in boss fights"
 		c.add_child(_row("Health", healing, "%d / %d" % [ceili(sim.hp), ceili(sim.S.hp)]))
@@ -580,7 +632,7 @@ func inventory(direct := false, focus_rune := "") -> void:
 		c.add_child(_row("Movement", "Maximum sideways speed", "%.1f m/s" % (sim.S.steer * (1.35 if sim.speed_t > 0 else 1.0))))
 	else:
 		c.add_child(Kit.label("%d / %d health    %s armor" % [ceili(sim.hp), ceili(sim.S.hp), DB.short(sim.armor())], 18, Kit.GOLD, true))
-	if sim.S.weight_now >= 3.0:
+	if focus_stat != 1 and sim.S.weight_now >= 3.0:
 		c.add_child(Kit.label("Gear slows firing by %d%%" % roundi(100.0 - 100.0 * Sim.weight_factor(sim.S.weight_now)), 16, Kit.SOFT))
 	if not sim.evolved.is_empty():
 		c.add_child(Kit.label("Evolutions", 24, Kit.GOLD, true))

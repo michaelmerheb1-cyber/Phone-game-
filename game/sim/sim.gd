@@ -1230,18 +1230,21 @@ func armor() -> float:
 	return a
 
 
+func after_armor(raw: float) -> float:
+	return maxf(raw * 0.1, raw - armor())
+
+
 func hurt(raw: float, why := "") -> void:
 	if safe > 0.0 or phase in ["won", "dead"]: return
 	raw *= 1.0 - stat("tough")
 	raw *= [FIRST_HURT, 0.78, 0.92, 1.0][mini(hall_no, 4) - 1]      # the first halls forgive more
-	var a := armor()
-	var d := maxf(raw * 0.1, raw - a)
+	var d := after_armor(raw)
 	# A whole simulation step is one impact, even when several lanes hit
 	# together. Keep the longer crowd damage limit between steps.
 	d = minf(d, minf(S.hp / 3.0 - _impact, maxf(S.hp * 0.03, S.hp * MOST_AT_ONCE - _taken)))
 	if d <= 0.0: return
 	_impact += d
-	if stat("debt") > 0.0: debt += clampf(a, 0.0, raw) * 0.4 * stat("debt") * 4.0
+	if stat("debt") > 0.0: debt += clampf(armor(), 0.0, raw) * 0.4 * stat("debt") * 4.0
 	_taken += d
 	hp -= d
 	clean = 0.0
@@ -1412,6 +1415,20 @@ func spread_width(ranks: int) -> float:
 	return FAN_W[mini(ranks, FAN_W.size() - 1)] * (0.6 if stat("side_tight") > 0.0 else 1.0)
 
 
+# The keeper aims straight ahead. Redirect blocked barrels to the open side.
+func spread_split(lanes: int, gap: float) -> Vector2i:
+	var left := mini(lanes, floori((HALF + x) / gap + 0.33))
+	var right := mini(lanes, floori((HALF - x) / gap + 0.33))
+	if x > 0.0: left = 2 * lanes - right
+	else: right = 2 * lanes - left
+	return Vector2i(left, right)
+
+
+# Each displaced barrel extends the opposite side by one third of a lane.
+static func spread_reach(lanes: int, slots: int, gap: float) -> float:
+	return gap * (mini(slots, lanes) + maxi(0, slots - lanes) / 3.0)
+
+
 func spread_full() -> bool:
 	return stat("side") >= MAX_PAIRS
 
@@ -1577,22 +1594,13 @@ func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 	var lanes := mini(MAX_PAIRS, pairs)
 	if lanes > 0:
 		var share := spread_share(pairs)
-		var width := spread_width(pairs)
-		var gap := width / lanes
-		# Keep the main barrel under the player's aim. When a wall would
-		# stack several side rounds, feed the spare lanes to the open side.
-		var left := mini(lanes, floori((HALF + x) / gap + 0.33))
-		var right := mini(lanes, floori((HALF - x) / gap + 0.33))
-		var extra := 2 * lanes - left - right
-		if x > 0.0: left += extra
-		else: right += extra
+		var gap := spread_width(pairs) / lanes
+		var split := spread_split(lanes, gap)
 		var drift := 0.4 * _sway(0, sc)
 		for direction in [-1, 1]:
-			var slots := left if direction < 0 else right
+			var slots := split.x if direction < 0 else split.y
 			if slots == 0: continue
-			# A folded fan gains a third of the displaced width. Distribute
-			# it evenly so wall play still rewards moving to line up a boss.
-			var reach := gap * (mini(slots, lanes) + maxi(0, slots - lanes) / 3.0)
+			var reach := spread_reach(lanes, slots, gap)
 			for q in slots:
 				var slot := slots - q if direction < 0 else q + 1
 				var offset: float = direction * reach * slot / slots
