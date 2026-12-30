@@ -77,6 +77,26 @@ class Frame extends Control:
 		draw_texture_rect_region(tex, Rect2(x, size.y - down * k, t.x * k, down * k), Rect2(0, t.y - down, t.x, down))
 
 
+static var _disc: GradientTexture2D
+
+
+static func disc(on: CanvasItem, center: Vector2, radius: float, color: Color) -> void:
+	# Draw the moving markers as tinted quads. A fresh circle polygon
+	# allocates its own vertex and index buffers on every HUD redraw.
+	if _disc == null:
+		_disc = GradientTexture2D.new()
+		_disc.width = 96
+		_disc.height = 96
+		_disc.gradient = Gradient.new()
+		_disc.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+		_disc.gradient.offsets = PackedFloat32Array([0.96, 1.0])
+		_disc.fill = GradientTexture2D.FILL_RADIAL
+		_disc.fill_from = Vector2(0.5, 0.5)
+		_disc.fill_to = Vector2(1.0, 0.5)
+	var extent := Vector2.ONE * radius
+	on.draw_texture_rect(_disc, Rect2(center - extent, extent * 2.0), false, color)
+
+
 static func box(bg: Color, edge := Color.TRANSPARENT, r := 14, w := 3, pad := 12) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg

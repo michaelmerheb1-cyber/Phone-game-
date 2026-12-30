@@ -237,13 +237,14 @@ func _draw() -> void:
 	var c := Vector2(44, top + 40)
 	draw_texture_rect(ORB, Rect2(c - Vector2(38, 38), Vector2(76, 76)), false)
 	var q := clampf(_hp, 0.0, 1.0)
-	var pts := PackedVector2Array()
-	var y := 27.0 - 54.0 * q
-	var a0 := asin(clampf(y / 27.0, -1.0, 1.0))
-	for i in 21:
-		var a := lerpf(PI - a0, TAU + a0, i / 20.0)
-		pts.append(c + Vector2(cos(a), sin(a)) * 27.0)
-	if q < 0.98: draw_colored_polygon(pts, Color(0.09, 0.02, 0.02, 0.86))       # the empty part of the glass
+	if q < 0.98:
+		var pts := PackedVector2Array()
+		var y := 27.0 - 54.0 * q
+		var a0 := asin(clampf(y / 27.0, -1.0, 1.0))
+		for i in 21:
+			var a := lerpf(PI - a0, TAU + a0, i / 20.0)
+			pts.append(c + Vector2(cos(a), sin(a)) * 27.0)
+		draw_colored_polygon(pts, Color(0.09, 0.02, 0.02, 0.86))       # the empty part of the glass
 	var hpv := maxf(1.0, ceilf(sim.hp)) if sim.phase != "dead" else 0.0
 	_text(c + Vector2(0, 8), str(int(hpv)) if hpv < 10000.0 else DB.short(hpv), 21 if hpv < 1000.0 else 19, Color.WHITE, 1)
 	# The gold rim drains in real combat time, including after a restore.
@@ -251,7 +252,7 @@ func _draw() -> void:
 		draw_arc(c, 39, -PI * 0.5, -PI * 0.5 + TAU * minf(1.0, sim.safe / 3.0), 48, Color("#fff5ae"), 4, true)
 	# gold and seals, left of the pause button
 	if sim.boss < 0: _text(Vector2(w - 66, top + 32), DB.short(_gold), 25, Kit.GOLD, 2)
-	if sim.boss < 0: draw_circle(Vector2(w - 66 - Kit.TITLE.get_string_size(DB.short(_gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x - 14, top + 24), 8, Kit.GOLD)
+	if sim.boss < 0: Kit.disc(self, Vector2(w - 66 - Kit.TITLE.get_string_size(DB.short(_gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x - 14, top + 24), 8, Kit.GOLD)
 	# way to the boss
 	if sim.boss >= 0:
 		var r := Rect2(92, top + 26, w - 92 - 66, 22)
@@ -489,14 +490,14 @@ func _boss_readout(r: Rect2, w: float, foot: float) -> void:
 		draw_rect(Rect2(left, band.position.y, right - left, 2.0), color)
 		draw_rect(Rect2(left, band.end.y - band.size.y * fill, right - left, band.size.y * fill), color)
 	var pos := Vector2(band.position.x + lane_fraction(sim.x + Sim.BODY) * band.size.x, band.get_center().y)
-	draw_circle(pos, 13, Color("#120d19"))
+	Kit.disc(self, pos, 13, Color("#120d19"))
 	if exposed:
-		draw_circle(pos, 10, Color("#fff9d7"))
+		Kit.disc(self, pos, 10, Color("#fff9d7"))
 		draw_line(pos + Vector2.UP * 7, pos + Vector2.DOWN, Color.BLACK, 3.5)
-		draw_circle(pos + Vector2.DOWN * 5, 1.9, Color.BLACK)
+		Kit.disc(self, pos + Vector2.DOWN * 5, 1.9, Color.BLACK)
 	else:
-		draw_circle(pos, 9, Color("#72ffd5"))
-		draw_circle(pos, 4, Color("#120d19"))
+		Kit.disc(self, pos, 9, Color("#72ffd5"))
+		Kit.disc(self, pos, 4, Color("#120d19"))
 	var callout: String = ATTACK.get(sim.boss_move, "")
 	if sim.boss_move == "swing":
 		for z in sim.zones:
@@ -886,7 +887,7 @@ func _build(w: float, top: float) -> void:
 			past += 1
 			continue
 		var r := Rect2(w - 41, y, 25, 25).grow(2.0 * new_)
-		draw_circle(r.get_center(), r.size.x * 0.5 + 2.0, Color(0.08, 0.03, 0.03, 0.72))
+		Kit.disc(self, r.get_center(), r.size.x * 0.5 + 2.0, Color(0.08, 0.03, 0.03, 0.72))
 		Icon.paint(self, r, DB.rune[id], HallView.rune_color(id), DB.rune[id].name.left(1))
 		var grown := false
 		for e in sim.evolved: grown = grown or id in DB.evolve[e].needs
@@ -924,8 +925,8 @@ func _road(r: Rect2) -> void:
 	for g in Sim.GATES: draw_rect(Rect2(r.position.x, at.call(g[0] * Sim.PIECE + 4.0), r.size.x, 1.5), Color(1, 0.9, 0.7, 0.35))
 	# its captain stands half way
 	var cy := Vector2(r.get_center().x, at.call(Sim.RUSH[1] + 20.0))
-	draw_circle(cy, 9.5, Kit.BRONZE)
-	draw_circle(cy, 7.5, Color("#c21f14") if sim.cap_i >= 0 else (Color("#3a130c") if sim.dist < Sim.RUSH[1] + 20.0 else Color("#4a3a2a")))
+	Kit.disc(self, cy, 9.5, Kit.BRONZE)
+	Kit.disc(self, cy, 7.5, Color("#c21f14") if sim.cap_i >= 0 else (Color("#3a130c") if sim.dist < Sim.RUSH[1] + 20.0 else Color("#4a3a2a")))
 	draw_colored_polygon(PackedVector2Array([cy + Vector2(-5, -3), cy + Vector2(-2, 1), cy + Vector2(0, -5), cy + Vector2(2, 1), cy + Vector2(5, -3), cy + Vector2(4, 4), cy + Vector2(-4, 4)]), Color("#ffe0a0"))
 	# the boss waits at the top
 	var e := Vector2(r.get_center().x + 5.0, r.position.y - 10.0)
@@ -936,13 +937,13 @@ func _road(r: Rect2) -> void:
 		_face_of = id
 		_face = load("res://textures/face-%s.png" % id)
 		_whole = load("res://textures/boss-%s.png" % id)
-	draw_circle(e, 20.0 * k, Color("#ff4a2a") if near else Kit.BRONZE)
+	Kit.disc(self, e, 20.0 * k, Color("#ff4a2a") if near else Kit.BRONZE)
 	draw_texture_rect(_face, Rect2(e - Vector2.ONE * 17.5 * k, Vector2.ONE * 35.0 * k), false)
 	# him, and how far it still is
 	var c := Vector2(r.get_center().x, y)
-	draw_circle(c, 11.0, Color("#120808"))
-	draw_circle(c, 9.0, Color("#fff0d8"))
-	draw_circle(c, 5.0, col)
+	Kit.disc(self, c, 11.0, Color("#120808"))
+	Kit.disc(self, c, 9.0, Color("#fff0d8"))
+	Kit.disc(self, c, 5.0, col)
 	var left := int(ceilf(sim.to_boss()))
 	# Near the entrance the distance can sit under the left choice arrow.
 	var label_y := minf(c.y + 7, r.end.y - 7)
@@ -950,7 +951,7 @@ func _road(r: Rect2) -> void:
 
 
 func _flame(c: Vector2, r: float, col: Color) -> void:
-	draw_circle(c, r * 0.62, col)
+	Kit.disc(self, c, r * 0.62, col)
 	draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.58, -r * 0.2), c + Vector2(0.12 * r * sin(clock * 9.0), -r * 1.35), c + Vector2(r * 0.58, -r * 0.2)]), col)
 
 
@@ -959,7 +960,7 @@ func _bell(c: Vector2, r: float, col: Color) -> void:
 	for s in [[-0.95, 0.6], [-0.7, 0.35], [-0.6, -0.3], [-0.35, -0.8], [0, -0.95], [0.35, -0.8], [0.6, -0.3], [0.7, 0.35], [0.95, 0.6]]:
 		p.append(c + Vector2(s[0], s[1]) * r)
 	draw_colored_polygon(p, col)
-	draw_circle(c + Vector2(0, r * 0.78), r * 0.24, col)
+	Kit.disc(self, c + Vector2(0, r * 0.78), r * 0.24, col)
 
 
 func _lines(at: Vector2, t: String, fs: int, room: float, col: Color) -> void:

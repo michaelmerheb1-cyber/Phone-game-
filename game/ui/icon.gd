@@ -33,8 +33,8 @@ func _draw() -> void:
 static func paint(on: CanvasItem, r: Rect2, info_: Dictionary, tint_: Color, letters_: String) -> void:
 	var c := r.get_center()
 	var rad := minf(r.size.x, r.size.y) * 0.5
-	on.draw_circle(c, rad, Kit.BRONZE)
-	on.draw_circle(c, rad * 0.88, Color("#1a0c0a").lerp(tint_, 0.3))
+	Kit.disc(on, c, rad, Kit.BRONZE)
+	Kit.disc(on, c, rad * 0.88, Color("#1a0c0a").lerp(tint_, 0.3))
 	var sheet: String = info_.get("sheet", "")
 	if sheet != "":
 		if not _sheets.has(sheet):
@@ -46,8 +46,8 @@ static func paint(on: CanvasItem, r: Rect2, info_: Dictionary, tint_: Color, let
 			var n := int(info_.cell)
 			on.draw_texture_rect_region(t, Rect2(c - Vector2.ONE * rad * 0.88, Vector2.ONE * rad * 1.76), Rect2(Vector2(n % 4, n / 4) * cell, cell))
 			return
-	on.draw_circle(c, rad * 0.8, tint_)
-	on.draw_circle(c - Vector2(0, rad * 0.25), rad * 0.5, Color(1, 1, 1, 0.12))
+	Kit.disc(on, c, rad * 0.8, tint_)
+	Kit.disc(on, c - Vector2(0, rad * 0.25), rad * 0.5, Color(1, 1, 1, 0.12))
 	if letters_ != "":
 		var fs := int(rad * 0.95)
 		var w := Kit.TITLE.get_string_size(letters_, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
