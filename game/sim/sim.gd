@@ -64,6 +64,8 @@ var wicks := 0
 var kills := 0
 var runes := {}            ## id -> how many
 var gems := {}
+var _last_pair := []
+var _spread_shown := false
 var rune_gems := {}        ## special gems: rune id -> true
 var items := {}            ## id -> how many
 var hp := 1000.0
@@ -354,6 +356,8 @@ func crowd_hp() -> float:
 func start_hall(id: String) -> void:
 	hall_id = id
 	visited.append(id)
+	_last_pair = []
+	_spread_shown = false
 	phase = "walk"
 	t = 0.0
 	n = 0
@@ -767,6 +771,16 @@ const COMMON := ["damage", "rate", "healing", "armor", "charge", "spread"]
 const KIN := {"spread": 5, "damage": 0, "wild_damage": 0, "rate": 1, "wild_rate": 1, "healing": 2, "wild_health": 2, "armor": 3, "charge": 4, "wild_bell": 4}
 
 
+# Last permanent choice before the rush, derived from the course.
+static func _spread_deadline() -> float:
+	var deadline := 0.0
+	for gate in GATES:
+		var at: float = gate[0] * PIECE + 4.0
+		if at >= RUSH[0]: break
+		if gate[1] == "gem": deadline = at
+	return deadline
+
+
 func _fill_gate(g: Dictionary, previous: Array = []) -> void:
 	if g.kind == "surge":
 		# long and gentle against short and huge, or something the bell and the lamps do
@@ -780,10 +794,19 @@ func _fill_gate(g: Dictionary, previous: Array = []) -> void:
 		# Most banners give two permanent bonuses. Occasionally one has a cost.
 		var safe_picks := COMMON.filter(func(q): return q not in previous)
 		g.l = safe_picks[rng.randi() % safe_picks.size()]
+		# A player may always pass on spread or reroll it away.
+		if previous.is_empty() and not _spread_shown and g.at >= _spread_deadline():
+			g.l = "spread"
 		var risk: bool = (hall_no > 1 or g.at > 200.0) and rng.randf() < 0.28
 		var other: Array = ["wild_damage", "wild_rate", "wild_bell", "wild_health"] if risk else COMMON
 		other = other.filter(func(q): return q not in previous and KIN[q] != KIN[g.l])      # never the same thing twice, small and large
+		# Keep repeat ranks available, but vary at least one of the choices.
+		if previous.is_empty() and g.l in _last_pair:
+			other = other.filter(func(q): return q not in _last_pair)
 		g.r = other[rng.randi() % other.size()]
+		if previous.is_empty():
+			_last_pair = [g.l, g.r]
+			if "spread" in _last_pair: _spread_shown = true
 		if rng.randf() < 0.5:
 			var q = g.l
 			g.l = g.r
@@ -2635,6 +2658,9 @@ static func valid_vows(list: Array) -> bool:
 
 # Reject incomplete records before replacing the last usable checkpoint.
 func _valid_build(data: Dictionary) -> bool:
+	if data._last_pair.size() not in [0, 2]: return false
+	for pick in data._last_pair:
+		if not pick is String or pick not in KIN: return false
 	if data.hall_no < 1 or not DB.keeper.has(data.keeper) or not valid_vows(data.vows): return false
 	for value in data.values():
 		if value is float and not is_finite(value): return false
@@ -2679,6 +2705,10 @@ func _valid_build(data: Dictionary) -> bool:
 
 
 func restore(data: Dictionary) -> bool:
+	if not data.has("_last_pair"):
+		data = data.duplicate()
+		data._last_pair = []
+		data._spread_shown = false
 	if not data.has("_leads"):
 		data = data.duplicate()
 		data._leads = 0
@@ -2699,7 +2729,8 @@ func restore(data: Dictionary) -> bool:
 		if not data.active_only is bool or not data.active_only: return false
 		if not data.get("n") is int or not data.get("sn") is int: return false
 		if data.n < 0 or data.n > MAX_M or data.sn < 0 or data.sn > MAX_S: return false
-		data = data.duplicate()
+		# Resizing shared packed arrays would invalidate the saved record on a second restore.
+		data = data.duplicate(true)
 		for group in [MONSTER_FIELDS, SHOT_FIELDS]:
 			var count: int = data.n if group == MONSTER_FIELDS else data.sn
 			for key in group:

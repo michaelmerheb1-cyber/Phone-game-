@@ -242,6 +242,32 @@ func check_tracers() -> void:
 
 
 func check_common_banners() -> void:
+	var trial := Sim.new(32)
+	for hall in range(1, 7):
+		trial.hall_no = hall
+		for run in 12:
+			trial.start_hall("crypt")
+			var seen := false
+			var last := []
+			for info in Sim.GATES:
+				if info[1] != "gem": continue
+				var at: float = info[0] * Sim.PIECE + 4.0
+				trial._gate("gem", at)
+				var g: Dictionary = trial.gates.back()
+				assert(g.l not in last or g.r not in last)
+				assert(Sim.KIN[g.l] != Sim.KIN[g.r])
+				assert(g.l in Sim.COMMON or g.r in Sim.COMMON)
+				last = [g.l, g.r]
+				if at < Sim.RUSH[0] and "spread" in last: seen = true
+			assert(seen)
+	var legacy := trial.compact_checkpoint()
+	assert(trial.restore(legacy) and trial._spread_shown)
+	legacy._last_pair = ["unknown", "damage"]
+	assert(not trial.restore(legacy))
+	legacy.erase("_last_pair")
+	legacy.erase("_spread_shown")
+	assert(trial.restore(legacy) and trial._last_pair.is_empty() and not trial._spread_shown)
+
 	var s := Sim.new(7)
 	s.hp = 450
 	s._take({"kind": "gem", "l": "healing", "r": "armor"})
