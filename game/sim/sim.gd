@@ -338,6 +338,15 @@ static func _gem_delta(before: Dictionary, after: Dictionary) -> Dictionary:
 		"steering": roundi(100.0 * (after.steer / before.steer - 1.0)) if before.steer > 0.0 else 0}
 
 
+# Freeze the permanent barrel change with the offer, including the
+# shared crossing bonus. A temporary surge can mask the split in play.
+func _preview_barrels(card: Dictionary, evolves := false) -> void:
+	var before := strands()
+	var after := strands(card.rate, int(evolves))
+	if before != after:
+		card.barrels = Vector2i(before, after)
+
+
 func gem_values(id: String) -> Dictionary:
 	if not _gem_values.has(id):
 		var gain := _gem_delta(S, _stats_for(items, rune_gems, gold, id))
@@ -349,6 +358,7 @@ func gem_values(id: String) -> Dictionary:
 			"healing": gain.prior = S.hp
 			"rate": gain.prior = S.firerate
 			"charge": gain.prior = S.bell_time_now
+		_preview_barrels(gain)
 		_gem_values[id] = gain
 	return _gem_values[id]
 
@@ -995,6 +1005,7 @@ func rune_preview(id: String) -> Dictionary:
 		"hp": after.hp - S.hp, "damage": after.damage - S.damage,
 		"armor": after.armor_now - S.armor_now, "rate": after.firerate,
 		"burst": int(after.get("burst", 0)) - int(stat("burst"))}
+	_preview_barrels(card, not evolution.is_empty())
 	_rune_values[id] = card
 	return card
 
@@ -1578,8 +1589,8 @@ func _bursts(dt: float, slots: int) -> void:
 
 
 ## One straight line of shots at first. A faster gun, an evolved one or a surge lays more lines right beside it.
-func strands(r: float = S.firerate) -> int:
-	return mini(5, 1 + evolved.size() + int(r > 6.5) + int(r > 10.0) + int(r > 16.0))
+func strands(r: float = S.firerate, extra_evolutions := 0) -> int:
+	return mini(5, 1 + evolved.size() + extra_evolutions + int(r > 6.5) + int(r > 10.0) + int(r > 16.0))
 
 
 # Additional pairs share the same projectiles instead of consuming more slots.
@@ -2893,6 +2904,7 @@ func _valid_build(data: Dictionary) -> bool:
 			if not gate.gem_values is Array or gate.gem_values.size() != 2: return false
 			for values in gate.gem_values:
 				if not values is Dictionary: return false
+				if values.has("barrels") and not values.barrels is Vector2i: return false
 				for key in ["hp", "armor", "damage", "rate", "recharge"]:
 					if not values.get(key) is float or not is_finite(values[key]): return false
 				if values.has("prior") and (not values.prior is float or not is_finite(values.prior)): return false
@@ -2904,6 +2916,7 @@ func _valid_build(data: Dictionary) -> bool:
 			if not gate.rune_preview is Array or gate.rune_preview.size() != 2: return false
 			for card in gate.rune_preview:
 				if not card is Dictionary or not card.get("evolution") is String: return false
+				if card.has("barrels") and not card.barrels is Vector2i: return false
 				# Older checkpoints stored only the rank and evolution.
 				if card.has("rate"):
 					for key in ["rate", "hp", "armor", "damage"]:

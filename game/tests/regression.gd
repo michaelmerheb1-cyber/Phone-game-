@@ -641,6 +641,7 @@ func check_rune_values() -> void:
 			if copies == 1: s.rune_gems[rune.id] = true
 			s.calc()
 			var before := s.S
+			var barrels := s.strands()
 			var card := s.rune_preview(rune.id)
 			assert(s.S == before and not s.checkpoint().has("_rune_values"))
 			s._gate("rune", s.dist)
@@ -648,6 +649,7 @@ func check_rune_values() -> void:
 			gate.l = rune.id
 			gate.r = rune.id
 			s._things(0.0)
+			assert(card.get("barrels", Vector2i.ZERO) == (Vector2i.ZERO if barrels == s.strands() else Vector2i(barrels, s.strands())))
 			assert(gate.rune_preview[0] == card and gate.rune_preview[1] == card)
 			assert(is_equal_approx(s.S.hp - before.hp, card.hp))
 			assert(is_equal_approx(s.S.armor_now - before.armor_now, card.armor))
@@ -694,6 +696,7 @@ func check_gem_values() -> void:
 				s.banners = [0, 11, 12][copies]
 				s.calc()
 				var before := s.S
+				var barrels := s.strands()
 				var values := s.gem_values(gem.id)
 				assert(s.S == before and s.gems.is_empty() and not s.checkpoint().has("_gem_values"))
 				if gem.id in Sim.KIN:
@@ -705,6 +708,7 @@ func check_gem_values() -> void:
 					assert(g.gem_values[0] == values)
 				else:
 					s._gift(gem.id, 0.0, -3.0)
+				assert(values.get("barrels", Vector2i.ZERO) == (Vector2i.ZERO if barrels == s.strands() else Vector2i(barrels, s.strands())))
 				assert(is_equal_approx(s.S.hp - before.hp, values.hp))
 				assert(is_equal_approx(s.S.damage - before.damage, values.damage))
 				assert(is_equal_approx(s.S.armor_now - before.armor_now, values.armor))
@@ -941,8 +945,10 @@ func _init() -> void:
 			var id: String = pair.needs[1-first]
 			var preview := s.rune_preview(id)
 			assert(preview.evolution == pair.name)
+			var barrels := s.strands()
 			var pair_gate := {"kind":"rune", "l":id, "r":id}
 			s._take(pair_gate)
+			assert(preview.get("barrels", Vector2i.ZERO) == (Vector2i.ZERO if barrels == s.strands() else Vector2i(barrels, s.strands())))
 			assert(s.evolved.has(pair.id) and pair_gate.rune_preview[0] == preview)
 			if preview.spread > 0: assert(preview.spread == s.side_pairs())
 			if pair.id == "tower2": assert(s.S.hp == 1060 and is_equal_approx(s.stat("tough"), 0.45))

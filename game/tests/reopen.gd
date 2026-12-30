@@ -1276,6 +1276,16 @@ func compare_banners(m: Node) -> void:
 	gate.r = "charge"
 	assert(hud._card_layout(gate, 0, w, 78).extra == "4 to 4.72/s")
 	assert(hud._card_layout(gate, 1, w, 78).extra == "3.9 to 3.39 s")
+	for count_ in [9, 12]:
+		s.banners = count_
+		s.calc()
+		gate.l = "rate" if count_ == 9 else "wild_health"
+		var label := hud._card_layout(gate, 0, w, 104)
+		assert(label.split == ("Barrels 1 to 2" if count_ == 9 else "Barrels 2 to 1"))
+		assert(label.loses == (count_ == 12))
+		assert(Kit.TEXT.get_string_size(label.split, HORIZONTAL_ALIGNMENT_LEFT, -1, label.split_size).x <= w)
+		assert(hud._card_layout(gate, 1, w, 104).split == "")
+	s.banners = 0
 	gate.l = "healing"
 	gate.r = "armor"
 	s.add_gem("wild_bell")

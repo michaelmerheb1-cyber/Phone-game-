@@ -700,13 +700,15 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 	var cost := false
 	var detail: String = i.text
 	var marks := {}
+	var barrels := Vector2i.ZERO
 	if g.kind == "gem":
+		var gain: Dictionary = g.gem_values[side] if g.has("gem_values") else sim.gem_values(o)
+		barrels = gain.get("barrels", Vector2i.ZERO)
 		title = i.sign[0]
 		detail = i.get("terms", i.sign[1])
 		extra = i.text if i.text != "" else "All run"
 		cost = extra.begins_with("-") or o == "wild_rate" or (o == "wild_health" and extra != "No slowdown")
 		if o in ["damage", "armor", "rate", "charge", "healing"]:
-			var gain: Dictionary = g.gem_values[side] if g.has("gem_values") else sim.gem_values(o)
 			var forecast := _comparison(o, gain, half - 8)
 			if forecast != "":
 				compares = true
@@ -723,6 +725,7 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 			extra = ("%.1f" % (100.0 * Sim.spread_share(ranks))).trim_suffix(".0") + "% each"
 	elif g.kind == "rune":
 		var card: Dictionary = g.rune_preview[side] if g.has("rune_preview") else sim.rune_preview(o)
+		barrels = card.get("barrels", Vector2i.ZERO)
 		extra = card.evolution
 		evolves = extra != ""
 		if not evolves and card.penalty > 0:
@@ -744,7 +747,8 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 	strip.corner_radius_bottom_left = 2
 	strip.corner_radius_bottom_right = 2
 	var panel := Kit.box(tint.darkened(0.74), Kit.BRONZE, 11, 1, 0)
-	var layout := {"marks": marks, "panel": panel, "strip": strip, "cost": cost, "gate": g, "stats": sim.S, "option": o, "width": half, "height": tall, "used": g.used,
+	var split := "" if barrels == Vector2i.ZERO else "Barrels %d to %d" % [barrels.x, barrels.y]
+	var layout := {"split": split, "loses": barrels.x > barrels.y, "split_size": _card_size(Kit.TEXT, split, half - 6, 16), "marks": marks, "panel": panel, "strip": strip, "cost": cost, "gate": g, "stats": sim.S, "option": o, "width": half, "height": tall, "used": g.used,
 		"color": i.color, "title": title, "ts": ts, "lines": lines, "fs": fs, "room": room,
 		"line_h": line_h, "extra": extra, "xs": xs, "evolves": evolves}
 	_layouts[side] = layout
@@ -792,8 +796,14 @@ func _offer(w: float, foot: float) -> void:
 			panel.border_color = Color(rim, a)
 			panel.set_border_width_all(3 if took or lined_up else 1)
 			draw_style_box(panel, t)
+			var top_edge := y
+			if i.split != "":
+				top_edge -= 21
+				var ink := Color("#ffab90" if i.loses else "#96ffce", a)
+				draw_rect(Rect2(t.position.x, top_edge, half, 21), Color("#1c100e", a))
+				_text(Vector2(x, top_edge + 16), i.split, i.split_size, ink, 1, Kit.TEXT, 0)
 			if lined_up:
-				var tip := Vector2(x, y - 1)
+				var tip := Vector2(x, top_edge - 1)
 				draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-12, -13), tip + Vector2(12, -13)]), Color("#26120e", a))
 				draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-9, -11), tip + Vector2(9, -11)]), Color(rim, a))
 			var head := Rect2(t.position + Vector2(2, 2), Vector2(half - 4, 27))
