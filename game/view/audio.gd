@@ -108,7 +108,7 @@ func cue(c: String, hall_no := 1, final_rush := false, after_rush := false) -> v
 	if _js:
 		if restoring: _js.seekRun(beat * 60.0 / bpm)
 		_js.fresh()
-		_js.cue(c)
+		_js.cue(c, _from * 60.0 / bpm)
 		return
 	# Keep the old cue audible while the new streams load, then
 	# release it over the first fraction of a beat.

@@ -140,7 +140,7 @@ const hordeAudio = window.hordeAudio = (() => {
 			ctx = master = musicBus = fxBus = song = null;
 			if (!cue) cue = retryCue;
 		}
-		if (ctx) { if (!cue && retryCue) api.cue(retryCue); if (ctx.state !== 'running') ctx.resume().catch(() => {}); return }
+		if (ctx) { if (!cue && retryCue) api.cue(retryCue, phraseStart); if (ctx.state !== 'running') ctx.resume().catch(() => {}); return }
 		if (!AC) return;
 		ctx = new AC({ latencyHint: 'interactive' });
 		ctx.resume().catch(() => {});
@@ -154,7 +154,7 @@ const hordeAudio = window.hordeAudio = (() => {
 		const out = ctx.createGain(); out.gain.value = .8;
 		master.connect(limit); limit.connect(out); out.connect(ctx.destination);
 		for (const n of ['click', 'bell', 'rune', 'shot', 'ratchet', 'heavy', 'laser', 'windup', 'slam', 'hurt', 'wax', 'bell_perfect']) load(n, '.wav');
-		if (cue) { const c = cue; cue = ''; api.cue(c) }
+		if (cue) { const c = cue; cue = ''; api.cue(c, phraseStart) }
 		for (const n in defs) await load(n, '.wav');       // one after another, so nothing stutters
 	}
 	for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, begin, true);
@@ -191,9 +191,10 @@ const hordeAudio = window.hordeAudio = (() => {
 			s.start();
 		},
 		// Enter combat on the next beat, keeping the same downbeat as the feet.
-		cue(c) {
+		cue(c, from) {
 			if (c === cue || !music.cues[c]) return;
 			cue = c; retryCue = '';
+			phraseStart = from;
 			if (c.startsWith('hall')) home = c;
 			else if (c !== 'rush') home = soon = '';
 			trimMusic();
@@ -215,13 +216,21 @@ const hordeAudio = window.hordeAudio = (() => {
 				}
 				const now = ctx.currentTime;
 				const beat = bar / 4;
-				const grid = !playing || c === 'rush' || c === 'boss' ? beat : bar;
 				// The first source starts at the saved fraction of a beat.
 				// Later transitions snap to the running score's beat grid.
 				const gridStart = playing ? start - origin : start;
+				// A warm hall waits for the requested downbeat. If the decoder
+				// missed it, rejoin on the next beat instead of losing another bar.
+				const missed = c.startsWith('hall') && Number.isFinite(from) && now + .04 > gridStart + from;
+				const grid = !playing || c === 'rush' || c === 'boss' || missed ? beat : bar;
 				const at = Math.max(start, gridStart + Math.ceil((now + .04 - gridStart) / grid) * grid);
-				const offset = playing ? Math.round((at - gridStart) / beat) % 4 * beat
-					: (resumeOffset + Math.round((at - start) / beat) * beat) % long;
+				// Godot bookmarks and switches arrangements relative to the bar
+				// requested, even if the first decoded beat lands several bars later.
+				const ticks = Math.round((at - gridStart) / beat);
+				const elapsed = (playing ? 0 : origin) + ticks * beat;
+				const offset = Number.isFinite(from)
+					? Math.max(0, elapsed - from) % long
+					: playing ? ticks % 4 * beat : (resumeOffset + ticks * beat) % long;
 				const old = playing, mine = { cue: c, at, offset, gains: [], srcs: [] };
 				// If a supporting layer failed, keep the rhythm and join the existing
 				// loop on a later beat. A scene change invalidates pending retries.
@@ -286,6 +295,7 @@ const hordeAudio = window.hordeAudio = (() => {
 			playing = null;
 			start = -1;
 			origin = resumeOffset = 0;
+			phraseStart = undefined;
 			if (ctx && ctx.state !== 'closed') {
 				const now = ctx.currentTime;
 				for (const s of tracks) s.stop(now + .1);
@@ -343,7 +353,7 @@ const hordeAudio = window.hordeAudio = (() => {
 		},
 		at() { return start < 0 || ctx.state !== 'running' ? -1 : origin + Math.max(0, ctx.currentTime - start - (ctx.outputLatency || ctx.baseLatency || 0)) }
 	};
-	let soon = '', home = '', retryCue = '';
+	let soon = '', home = '', retryCue = '', phraseStart;
 	return api;
 })();
 // never draw more than about twice the points of the screen: a 3x phone would push twice as many dots for nothing you can see

@@ -498,3 +498,33 @@ await flush();
 assert.equal(audio.at(), 0);
 assert.equal(playing.at(-1).offset, 1);
 console.log('PASS a fractional score bookmark restores every layer and preserves the next boss beat');
+
+// The saved phrase can start one or more bars before the decoder is ready.
+// Changing cues must not discard whole bars or restart the arrangement.
+for (const next of ['rush', 'boss', 'hall_belfry']) {
+  for (const position of [1.2, 1.89, 1.97, 3.97]) {
+    for (const wait of [0, .1, 2.8, 7.1, 34.5]) {
+      audio.forget();
+      audio.cue(next === 'hall_belfry' ? 'rush' : 'hall', 0);
+      await flush();
+      const zero = playing.at(-1).at;
+      page.ctx.currentTime = zero + position;
+      const from = (next === 'hall_belfry' ? Math.ceil : Math.floor)(position / 2) * 2;
+      const mark = playing.length;
+      audio.cue(next, from);
+      page.ctx.currentTime += wait;
+      await flush();
+      const layers = playing.slice(mark);
+      assert.equal(layers.length, { rush: 4, boss: 7, hall_belfry: 8 }[next]);
+      for (const source of layers) {
+        const elapsed = source.at - zero - from;
+        if (next === 'hall_belfry' && position + wait + .04 > from) {
+          assert.ok(source.at - page.ctx.currentTime <= .540001);
+        }
+        assert.ok(Math.abs(elapsed * 2 - Math.round(elapsed * 2)) < 1e-6);
+        assert.ok(Math.abs(source.offset - 1 - Math.round(elapsed * 2) / 2 % 32) < 1e-6);
+      }
+    }
+  }
+}
+console.log('PASS 60 cue transitions retain the saved bar across beat boundaries and slow decodes');
