@@ -600,12 +600,20 @@ func _make_shots() -> void:
 
 ## The home screen shows the tower instead of the hall.
 func home(t: Tower) -> void:
+	if t != null:
+		# The tower has its own keeper. Retire the combat pose and all
+		# dynamic batches until the first draw of the next run fills them.
+		for c in get_children():
+			if c is GeometryInstance3D and c != sky: c.hide()
+		t.show()
+	elif _home != null:
+		_home.hide()
+		# Everything else sets its own visibility from live instance counts.
+		for c in [halo, shade, bits, flash, litter]: c.show()
+		crumbs.visible = eased < 2
+		pops.visible = not hide_damage
+	hero.visible = t == null
 	_home = t
-	for c in get_children():
-		if c is Tower: c.visible = t != null
-		elif c == pops: c.visible = t == null and not hide_damage
-		elif c is GeometryInstance3D or c is MultiMeshInstance3D: c.visible = t == null or c == sky
-	if t == null: boss.visible = false
 
 
 ## For the first frames only: puts every kind of thing in view once.
@@ -1740,6 +1748,7 @@ func _dress(id: String) -> void:
 	var b := id if ResourceLoader.exists("res://models/%s.glb" % id) else "bellkeeper"
 	if b == _body: return
 	_body = b
+	hero.hide()
 	hero.queue_free()
 	hero = Keeper.new()
 	add_child(hero)

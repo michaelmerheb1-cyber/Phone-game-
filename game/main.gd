@@ -51,6 +51,7 @@ func _ready() -> void:
 	add_child(audio)
 	add_child(view)
 	view.add_child(tower)
+	tower.hide()
 	tower.landed.connect(func():
 		audio.play("tower")
 		audio.play("hey"))
