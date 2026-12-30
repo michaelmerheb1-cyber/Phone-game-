@@ -1621,6 +1621,10 @@ static func tracer_limit(pairs: int) -> float:
 # the next trigger. Fourth Shot uses its own cadence to preserve giants.
 func burst_groups(rate: float, pairs: int, count_: int) -> int:
 	if count_ == 1: return 1
+	# Triple Tap launches at ticks 0, 2 and 4. Draw the complete
+	# sequence while the next trigger leaves two more ticks clear.
+	if count_ == 3 and stat("fourth") <= 0.0 and rate * (2.0 * BURST_DELAY + 2.0 / 60.0) <= 1.0:
+		return 3
 	var limit := tracer_limit(pairs)
 	if rate * count_ <= limit: return count_
 	if count_ >= 3 and rate * 2.0 <= limit and stat("fourth") <= 0.0:
@@ -1677,7 +1681,10 @@ func _volley(pack: float, fans: int, pairs: int, lead := true, timed := false, r
 	if stat("halo") > 0.0: r += 0.45 * stat("halo")
 	var sc: float = S.scatter * 5.0
 	var many := surge if surge_t > 0.0 else 1.0
-	var lines_ := 1 if pairs > 0 else mini(fans, 3)
+	# A twin main barrel fits between the side lanes. Wider formations
+	# and giant rounds still need the central space to avoid overlap.
+	var lines_ := mini(fans, 3)
+	if pairs > 0 and (fans != 2 or giant): lines_ = 1
 	for f in fans:
 		var a := (f - (fans - 1) * 0.5)
 		var line := 0 if lines_ == 1 else (-1 if f == 0 else (1 if f == fans - 1 else 0))

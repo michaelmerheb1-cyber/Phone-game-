@@ -395,7 +395,7 @@ func check_tracers() -> void:
 		for tick in 4: loaded._gun(1.0 / 60)
 		assert(loaded.sn == 39 and not loaded.fired_report)
 		for i in loaded.sn:
-			assert((loaded.sw[i] > 0) == (rate == 5.2 or i < 13 or i >= 26))
+			assert(loaded.sw[i] == 1.0)
 			assert(loaded.sd[i] == loaded.sd[i % 13])
 	for triples in 4:
 		var s := Sim.new(8)

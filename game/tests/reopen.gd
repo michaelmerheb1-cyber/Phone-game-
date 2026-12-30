@@ -1122,7 +1122,13 @@ func burst_visibility(m: Node) -> void:
 		assert(is_equal_approx(v._sbuf[9], gap))
 		m.screens.inventory(true, "", 1)
 		text = m.screens._col.get_child(2).get_child(0).get_child(1).text
-		assert(text.contains("share a trail"))
+		# At full spread, packing reduces the actual trigger cadence
+		# enough to separate the three volleys again.
+		if pairs == 6:
+			assert(s.volley_rate() < 9.0 and text.contains("Dense shots combine"))
+			assert(not text.contains("share a trail"))
+		else:
+			assert(s.volley_rate() > 10.0 and text.contains("share a trail"))
 		m.screens.close()
 
 
@@ -1130,7 +1136,7 @@ func shot_density(m: Node) -> void:
 	m._start()
 	var v: HallView = m.view
 	var s: Sim = m.sim
-	s.runes = {"side": 6, "crank": 8, "drill": 1, "triple": 1}
+	s.runes = {"side": 6, "crank": 9, "drill": 1, "triple": 1}
 	s.calc()
 	s._grid()
 	for i in 45:
@@ -1144,7 +1150,10 @@ func shot_density(m: Node) -> void:
 		assert(v.shots.multimesh.mesh.get_surface_count() == 2)
 		for param in ["few", "dim"]:
 			assert(v._shell.get_shader_parameter(param) == v._wake.get_shader_parameter(param))
-		assert(v._drawn > 26 and is_equal_approx(v._few, pow(0.9, 12)))
+		assert(s.main_shots() == 2 and v._drawn == s.sn and s.sn >= 200)
+		assert(v.shots.multimesh.mesh == v._dense_round)
+		assert(is_equal_approx(v._few, pow(0.9, 12)))
+		for j in s.sn: assert(is_equal_approx(v._sbuf[16 * j + 3], s.sx[j]))
 		var total := 0.0
 		for i in v._drawn: total += v._sbuf[i * 16]
 		if width == 0.0: width = total
@@ -1182,6 +1191,7 @@ func shot_density(m: Node) -> void:
 	s._volley(1.0, 1, 6)
 	v._draw_shots(0.0)
 	assert(v._drawn == 13 and v._sbuf[22] == 1.0)
+	assert(v.shots.multimesh.mesh == v._detail_round)
 
 
 func lessons_and_lanes(m: Node) -> void:

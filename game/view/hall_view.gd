@@ -42,6 +42,8 @@ var flash := Pool.new()
 var shots: MultiMeshInstance3D
 var _shell: ShaderMaterial
 var _wake: ShaderMaterial
+var _detail_round: ArrayMesh
+var _dense_round: ArrayMesh
 var halo: MultiMeshInstance3D
 var hero: Keeper
 var _pace := 0.0
@@ -535,48 +537,45 @@ func _shadow(i: int, px: float, pz: float, w: float) -> void:
 
 # Indexed rings around the flight axis. Each profile closes at the tip
 # and the exhaust, and still fits one MultiMesh for the whole volley.
-func _round_mesh() -> ArrayMesh:
-	const SIDES := 10
+func _round_mesh(sides: int, jet: int) -> ArrayMesh:
 	var points := PackedVector3Array()
 	var indices := PackedInt32Array()
 	for ring in 9:
-		for j in SIDES:
-			var angle := TAU * j / SIDES
+		for j in sides:
+			var angle := TAU * j / sides
 			points.append(Vector3(cos(angle), sin(angle), ring))
 			if ring == 0: continue
-			var a := (ring - 1) * SIDES + j
-			var b := (ring - 1) * SIDES + (j + 1) % SIDES
-			indices.append_array(PackedInt32Array([a, b, a + SIDES, b, b + SIDES, a + SIDES]))
+			var a := (ring - 1) * sides + j
+			var b := (ring - 1) * sides + (j + 1) % sides
+			# Both end rings collapse to a single point in the shader.
+			if ring > 1: indices.append_array(PackedInt32Array([a, b, a + sides]))
+			if ring < 8: indices.append_array(PackedInt32Array([b, b + sides, a + sides]))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_shell = ShaderMaterial.new()
-	_shell.shader = preload("res://view/shot.gdshader")
 	mesh.surface_set_material(0, _shell)
 
-	# An open hexagonal jet and its footprint share the same instance buffer.
+	# An open jet and its footprint share the same instance buffer.
 	points.clear()
 	indices.clear()
 	for ring in 3:
-		for j in 6:
-			var angle := TAU * j / 6
+		for j in jet:
+			var angle := TAU * j / jet
 			points.append(Vector3(cos(angle), sin(angle), ring))
 			if ring == 0: continue
-			var a := (ring - 1) * 6 + j
-			var b := (ring - 1) * 6 + (j + 1) % 6
-			indices.append_array(PackedInt32Array([a, b, a + 6, b, b + 6, a + 6]))
+			var a := (ring - 1) * jet + j
+			var b := (ring - 1) * jet + (j + 1) % jet
+			indices.append_array(PackedInt32Array([a, b, a + jet, b, b + jet, a + jet]))
+	var base := points.size()
 	for y in [-1, 1]:
 		for x in [-1, 1]: points.append(Vector3(x, y, 3))
-	indices.append_array(PackedInt32Array([18, 19, 20, 19, 21, 20]))
+	indices.append_array(PackedInt32Array([base, base + 1, base + 2, base + 1, base + 3, base + 2]))
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_INDEX] = indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_wake = ShaderMaterial.new()
-	_wake.shader = preload("res://view/wake.gdshader")
-	_wake.render_priority = 1
 	mesh.surface_set_material(1, _wake)
 	return mesh
 
@@ -586,7 +585,14 @@ func _make_shots() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = _round_mesh()
+	_shell = ShaderMaterial.new()
+	_shell.shader = preload("res://view/shot.gdshader")
+	_wake = ShaderMaterial.new()
+	_wake.shader = preload("res://view/wake.gdshader")
+	_wake.render_priority = 1
+	_detail_round = _round_mesh(10, 6)
+	_dense_round = _round_mesh(6, 4)
+	mm.mesh = _detail_round
 	mm.instance_count = Sim.MAX_S
 	shots.multimesh = mm
 	shots.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
@@ -1625,6 +1631,12 @@ func _draw_shots(dt: float) -> void:
 	_drawn = 0
 	for i in m:
 		if weights[i] > 0.0: _drawn += 1
+	# Reuse both surfaces and their materials. Hysteresis avoids toggling
+	# mesh detail with every burst as rounds hit a crowd.
+	if _drawn >= 80 and shots.multimesh.mesh != _dense_round:
+		shots.multimesh.mesh = _dense_round
+	elif _drawn <= 48 and shots.multimesh.mesh != _detail_round:
+		shots.multimesh.mesh = _detail_round
 	_few = lerpf(_few, 1.0 - smoothstep(6.0, 26.0, float(_drawn)), blend)
 	var few := _few
 	var lone := lerpf(0.50, 1.75, few) * (1.0 - 0.28 * smoothstep(4.0, 12.0, float(_drawn)) if fighting else 1.0)
@@ -1646,7 +1658,9 @@ func _draw_shots(dt: float) -> void:
 		var lane := lanes[i]
 		var giant := sim.sk[i] == Sim.HIT_GIANT
 		var r := sim.sr[i]
-		_sbuf[b] = (0.30 + r * 1.15) * lone * minf(1.75 - 0.5 * few, 1.0 + 0.22 * log(many) / log(2.0)) * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, depth + (8.0 if fighting else 0.0))                 # width
+		var weight_scale := 1.0
+		if many != 1.0: weight_scale = minf(1.75 - 0.5 * few, 1.0 + 0.22 * log(many) / log(2.0))
+		_sbuf[b] = (0.30 + r * 1.15) * lone * weight_scale * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, depth + (8.0 if fighting else 0.0))                 # width
 		_sbuf[b + 1] = 2.7 + r * 1.6               # length
 		var slot := slots[i]
 		if _launch_id[slot] != serials[slot]:
