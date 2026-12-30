@@ -137,11 +137,10 @@ func _fit() -> void:
 		top = _pretend_safe.x + 4.0
 		low = _pretend_safe.y
 	hud.low = low
-	screens.low = low
 	hud.top = top
-	screens.top = top
 	hud.size = s
 	screens.size = s
+	screens.fit_insets(top, low)
 	view.fit(s)
 	bell_b.position = Vector2(s.x - 106, s.y - 142 - low)
 	bell_b.size = Vector2(100, 100)

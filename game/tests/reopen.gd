@@ -22,6 +22,7 @@ func run() -> void:
 		assert(not m._valid_profile(profile))
 	assert(not m._valid_run({"sim": {}, "deeds": []}))
 	comfort(m)
+	insets(m)
 	market(m)
 	carrier_labels(m)
 	full_crowd(m)
@@ -449,3 +450,25 @@ func comfort(m: Node) -> void:
 	assert(m.state == "pause" and m.view.pops.visible)
 	m.view._camera(0.0)
 	assert(not m.view.cam.transform.is_equal_approx(still) and m.view.cam.fov > fov)
+
+
+func insets(m: Node) -> void:
+	m._demo()
+	var title_button: Button = m.screens.get_child(-1)
+	var margin := Vector2(47, 33)
+	m._pretend_safe = margin
+	m._fit()
+	assert(title_button.position.y == 51 and m.screens._scroll.offset_bottom == -33)
+	m._start()
+	m._on_pause()
+	m._picked("runes", "pause")
+	var exit_button: Button = m.screens.get_child(-1)
+	var sheet: ScrollContainer = m.screens._scroll
+	for safe in [Vector2(56, 40), Vector2(6, 0), margin]:
+		m._pretend_safe = safe
+		m._fit()
+		assert(sheet == m.screens._scroll and sheet.offset_top == safe.x + 4)
+		assert(exit_button.offset_bottom == -maxf(14, safe.y))
+		assert(sheet.offset_bottom == exit_button.offset_top - 16)
+	m._pretend_safe = Vector2.ZERO
+	m._fit()

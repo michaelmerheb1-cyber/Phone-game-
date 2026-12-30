@@ -8,6 +8,30 @@ var low := 0.0
 var _col: VBoxContainer
 var _name := ""
 var _scroll: ScrollContainer
+var _top_nodes: Array[Control] = []
+var _footer: Button
+
+
+# The browser can report updated insets after a sheet has already opened.
+func fit_insets(upper: float, lower: float) -> void:
+	var shift := upper - top
+	top = upper
+	low = lower
+	if not open(): return
+	for node in _top_nodes:
+		node.position.y += shift
+	_scroll.offset_top = top
+	_scroll.offset_bottom = -maxf(14.0, low)
+	if _footer: _place_footer()
+
+
+func _place_footer() -> void:
+	_scroll.offset_bottom = -maxf(14.0, low) - 78.0
+	var side := maxf(18.0, (size.x - 430.0) * 0.5)
+	_footer.offset_left = side
+	_footer.offset_right = -side
+	_footer.offset_bottom = -maxf(14.0, low)
+	_footer.offset_top = _footer.offset_bottom - 62.0
 
 
 func _ready() -> void:
@@ -15,6 +39,8 @@ func _ready() -> void:
 
 
 func close() -> void:
+	_top_nodes.clear()
+	_footer = null
 	_name = ""
 	for c in get_children():
 		remove_child(c)
@@ -222,6 +248,7 @@ func title(save: Dictionary, news := "") -> void:
 	snd.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	snd.offset_left = -102; snd.offset_right = -10; snd.offset_top = top; snd.offset_bottom = top + 38
 	add_child(snd)
+	_top_nodes.assign([t, u, snd])
 
 
 func _head(big: String, small: String) -> VBoxContainer:
@@ -233,12 +260,10 @@ func _head(big: String, small: String) -> VBoxContainer:
 
 ## The way out stays at the bottom, however long the list above it is.
 func _back(action := "home") -> void:
-	_scroll.offset_bottom = -maxf(14.0, low) - 78.0
 	var b := _b("Back", action, "", true, 24)
 	b.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	var side := maxf(18.0, (size.x - 430.0) * 0.5)
-	b.offset_left = side; b.offset_right = -side
-	b.offset_bottom = -maxf(14.0, low); b.offset_top = b.offset_bottom - 62.0
+	_footer = b
+	_place_footer()
 	add_child(b)
 
 
@@ -483,7 +508,6 @@ static func _many(k: int, what: String) -> String:
 func runes(back: String, news := "") -> void:
 	var keep_at := _scroll.scroll_vertical if _name == "runes" and is_instance_valid(_scroll) else 0
 	var c := _sheet("runes", 0.80)
-	_scroll.offset_bottom = -maxf(14.0, low) - 78.0
 	c.add_theme_constant_override("separation", 7)
 	c.add_child(Kit.label("Runes this run", 38, Kit.INK, true))
 	c.add_child(Kit.label(news if news != "" else "An exiled rune never shows up again this run. A star makes one show up more.", 17, Kit.GOLD if news != "" else Kit.SOFT))
@@ -545,9 +569,8 @@ func runes(back: String, news := "") -> void:
 		c.add_child(p)
 	var b := _b({"play": "Back to the hall", "shop": "Go on"}.get(back, "Back"), "runes_done", back, true, 24)
 	b.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	var side := maxf(18.0, (size.x - 430.0) * 0.5)
-	b.offset_left = side; b.offset_right = -side
-	b.offset_bottom = -maxf(14.0, low); b.offset_top = b.offset_bottom - 62.0
+	_footer = b
+	_place_footer()
 	add_child(b)
 	if keep_at > 0: _scroll.set_deferred("scroll_vertical", keep_at)
 
@@ -626,6 +649,7 @@ func spare() -> void:
 	var who := _paint("res://textures/boss-%s.png" % sim.boss_def.id)
 	who.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	who.anchor_bottom = 0.60
+	_top_nodes.append(who)
 	who.offset_top = top + 24
 	who.offset_left = 14; who.offset_right = -14
 	move_child(who, 2)
