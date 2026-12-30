@@ -24,6 +24,9 @@ const TAP_SLOP := 7.0      # logical pixels of fingertip movement
 const TAP_MS := 190
 var _down := {}                ## tap candidates, keyed by touch index
 var left_over := 0.0
+var _warning_phase := -1.0
+var _count_elapsed := 0.0
+var _resume_beat := -1.0
 var drag := -1
 var bot_plays := false
 var _slow := 0.0
@@ -200,6 +203,7 @@ static func opened(what: String, floors: int) -> Array:
 
 
 func _start() -> void:
+	_warning_phase = -1.0
 	_combat = CombatFrames.new()
 	sim = Sim.new(0, save.vows)
 	sim.keeper = save.keeper
@@ -283,10 +287,10 @@ func _process(dt: float) -> void:
 	# Allow a thumb to get back to the field. Never advance a partial tick
 	# during the count, even on the frame which clears its last number.
 	var waiting := state == "play" and hud.count_in > 0.0
-	if waiting: hud.count_in = 0.0 if hud.count_in <= dt + 0.000001 else hud.count_in - dt
 	var banners_before := sim.banners
 	var running := state in ["play", "test"] and not waiting
 	if running:
+		if state == "play": _warning_phase = -1.0
 		if state == "play" and sim.phase == "won" and sim.won_t < 0.5: dt *= 0.3      # the blow that ends it
 		left_over = minf(left_over + dt, 0.07)
 		while left_over >= STEP:
@@ -314,6 +318,7 @@ func _process(dt: float) -> void:
 	# Follow the encounter on resume, even if the music clock restarted.
 	var rush_seconds := sim.t - Sim.RUSH[0] / Sim.WALK if sim.phase == "rush" and sim.dist < Sim.STRETCH else 0.0
 	audio.tick(dt, _loud(), state == "pause" or (state == "menu" and (sim.phase == "dead" or _previous_run != null)), rush_seconds)
+	if waiting: _count_down(dt)
 	view.titled = hud.note_t > 0.2 and not hud.note.is_empty()
 	if _fall_left > 0.0:
 		view.fall_step = minf(dt, _fall_left) / FALL_TIME
@@ -654,11 +659,32 @@ func _on_exile() -> void:
 	screens.runes("play")
 
 
+# Resume an active boss pattern at the point in the beat where it
+# froze. Choose once, after the mixer has restored its clock. Scale
+# the dial across all three numbers and bound the wait if audio stalls.
+func _count_down(dt: float) -> void:
+	_count_elapsed += dt
+	var remaining := hud.count_in - dt
+	if _warning_phase >= 0.0:
+		var period := 60.0 / Sim.BPM
+		if _resume_beat < 0.0:
+			var ideal := audio.beat + 3.0 - _count_elapsed / period
+			_resume_beat = roundf(ideal - _warning_phase) + _warning_phase
+		var left := (_resume_beat - audio.beat) * period
+		if left <= dt * 0.5 + 0.000001 or _count_elapsed >= 3.5 * period:
+			remaining = 0.0
+		else:
+			remaining = minf(hud.count_in, 3.0 * period * left / (_count_elapsed + left))
+	hud.count_in = 0.0 if remaining <= 0.000001 else remaining
+
+
 func _resume() -> void:
 	if state != "pause": return
 	state = "play"
 	screens.close()
 	if sim.phase in ["walk", "rush", "boss"]:
+		_count_elapsed = 0.0
+		_resume_beat = -1.0
 		hud.count_in = 3.0 * 60.0 / Sim.BPM
 
 
@@ -666,6 +692,12 @@ func _inspect_stats(rune := "", stat := -1) -> void:
 	if state != "play" or sim.phase not in ["walk", "rush", "boss"]: return
 	_on_pause()
 	screens.inventory(true, rune, stat)
+
+
+func _frozen_phase() -> float:
+	if sim.boss < 0 or (sim.boss_wind <= 0.0 and sim.zones.is_empty()): return -1.0
+	if _warning_phase >= 0.0: return _warning_phase
+	return fposmod(sim.beat_now if sim.beat_now >= 0.0 else audio.beat, 1.0)
 
 
 func _on_pause() -> void:
@@ -677,6 +709,7 @@ func _on_pause() -> void:
 	# A released key or finger can disappear while the app is hidden.
 	# Save the lane the player sees when the countdown starts.
 	sim.stop_steering()
+	_warning_phase = _frozen_phase()
 	_checkpoint()
 	state = "pause"
 	screens.pause(save.auto, save.sound, save.light)
@@ -1158,7 +1191,8 @@ func _checkpoint() -> void:
 	if _previous_run != null: return # Includes the benchmark results screen.
 	if sim == null or sim.phase == "dead" or state in ["test", "title", "warm"] or bot_plays: return
 	_until_save = 5.0
-	var bytes := var_to_bytes({"sim": sim.compact_checkpoint(), "score": audio.bookmark(), "lesson": hud.lesson_state(),
+	var bytes := var_to_bytes({"sim": sim.compact_checkpoint(), "score": audio.bookmark(),
+		"warning_phase": _frozen_phase(), "lesson": hud.lesson_state(),
 		"shop_runes": sim.phase == "shop" and screens._name == "runes",
 		"bank": _banked if _run_of == sim else 0,
 		"deeds": _new_deeds if _run_of == sim else [], "exiled": _exiled_in, "runs": int(save.runs)})
@@ -1199,6 +1233,8 @@ func _resume_file(path: String) -> bool:
 	if _stage(data.runs, resumed.revived) <= int(save.paid_stage): return false
 	sim = resumed
 	audio.restore_music(data.get("score"))
+	var frozen: Variant = data.get("warning_phase", -1.0)
+	_warning_phase = frozen if frozen is float and frozen >= 0.0 and frozen < 1.0 and sim.boss >= 0 else -1.0
 	_combat = CombatFrames.new()
 	_run_of = sim
 	_banked = data.bank

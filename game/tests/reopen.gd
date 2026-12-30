@@ -48,6 +48,7 @@ func run() -> void:
 	inspect_stats(m)
 	market(m)
 	carrier_labels(m)
+	boss_count_in(m)
 	burst_reports(m)
 	burst_visibility(m)
 	shot_density(m)
@@ -674,6 +675,51 @@ func bell_input(m: Node) -> void:
 	m._on_pause()
 	assert(m._down.is_empty() and m.drag == -1)
 	if resume: track.play(position)
+
+
+func boss_count_in(m: Node) -> void:
+	m._start()
+	var s: Sim = m.sim
+	s.plan.clear()
+	s._start_boss()
+	s.boss_t = 0
+	s.boss_crowd = 10
+	s.beat_now = 8.25
+	s.step(1.0 / 60)
+	s.events.clear()
+	assert(s.boss_wind > 0 and not s.zones.is_empty())
+	var warning: float = s.zones[0].t
+	m._on_pause()
+	assert(m._recover())
+	s = m.sim
+	assert(m._warning_phase == 0.25)
+	m.audio.begin()
+	m.audio.cue("boss")
+	m.audio._songs.boss.stop()
+	m.audio.beat = 10.62
+	m._resume()
+	m._process(0.03)
+	m._on_pause()
+	assert(m._warning_phase == 0.25)
+	m._resume()
+	var elapsed := 0.0
+	for frame in 120:
+		var dt: float = [0.017, 0.021, 0.043, 0.033][frame % 4]
+		var prior: float = m.hud.count_in
+		m._process(dt)
+		elapsed += dt
+		assert(m.hud.count_in <= prior and s.zones[0].t == warning)
+		if m.hud.count_in == 0: break
+	assert(m.hud.count_in == 0 and elapsed >= 1.2 and elapsed < 1.82)
+	assert(absf(wrapf(m.audio.beat - 0.25, -0.5, 0.5)) < 0.09)
+	m._process(0.02)
+	assert(m._warning_phase < 0 and s.zones[0].t < warning)
+	m._on_pause()
+	m._resume()
+	s.bell = 1
+	m._ring(12.0)
+	assert(m.hud.count_in == 0 and s.rung == "perfect" and s.zones.is_empty())
+	m._discard_run()
 
 
 func count_in(m: Node) -> void:
