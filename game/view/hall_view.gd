@@ -1494,8 +1494,8 @@ func _draw_boss(dt: float) -> void:
 		elif _enter > 0.0 and sim.mt[i] <= 0.0:
 			# The final third of the safe entrance shows gold behind a closed hitbox.
 			boss.pose("enter", (0.67 if safe else 1.0) * (1.0 - _enter / 3.0), at)
-		elif sim.mstun[i] > 0.0 or _flinch > 0.35: boss.pose("stun", beat * 0.5, at)
-		elif _roar > 0.0 and not safe: boss.pose("roar", 1.0 - _roar / 1.6, at)
+		elif sim.mstun[i] > 0.0: boss.pose("stun", beat * 0.5, at)
+		elif _roar > 0.0 and not safe and sim.boss_move == "": boss.pose("roar", 1.0 - _roar / 1.5, at)
 		elif sim.mt[i] > 0.0 or next < 1.2 or clock - _blow < 0.35:
 			# every blow has its own swing: the ladle comes down exactly when the wax lands, and goes up again for the next one
 			var land_ := 0.64 if sim.boss_move != "crowd" else 0.4
@@ -1504,7 +1504,9 @@ func _draw_boss(dt: float) -> void:
 			if since < 0.12 or since < 0.35 and next >= 1.2: f = land_ + (1.0 - land_) * since / 0.35
 			elif next >= 99.0 and sim.boss_wind <= 0.0: f = land_ + (1.0 - land_) * (1.0 - clampf(sim.mt[i] / 0.35, 0.0, 1.0))
 			_swing = maxf(f, _swing - dt * 5.0) if since < 0.6 else f
-			boss.pose("roar" if sim.boss_move == "crowd" and not safe else ("pour" if sim.boss_move == "pour2" else "slam"), _swing, at)
+			boss.pose("roar" if sim.boss_move == "crowd" and not safe else ("pour" if sim.boss_move in ["pour", "pour2", "flood", "rain"] else "slam"), _swing, at)
+		elif _flinch > 0.25 and not safe:
+			boss.pose("hurt", (0.9 - _flinch) / 0.65, at)
 		else:      # he stomps with the music and leans at you
 			at.origin.z += 0.7 * pow(absf(sin(beat * PI * 0.25)), 3.0)
 			at.origin.y -= 0.10 * (1.0 - absf(sin(beat * PI * 0.5)))
@@ -2050,7 +2052,7 @@ func _events() -> void:
 				light_up(Vector3(sim.mx[sim.boss], 3.5, -12.5), 6.0)
 				heard.emit("break", 1.0)
 			"rage":
-				_roar = 1.6
+				_roar = 1.5
 				shake = 1.0
 				ring(Vector3(sim.mx[sim.boss], 0.2, -12.0), 12.0, 3, 0.8)
 				for q in 5: burst(Vector3(sim.mx[sim.boss] + randf_range(-1.5, 1.5), randf_range(1.0, 4.5), -12.0), 1.6, 3, 0.4)

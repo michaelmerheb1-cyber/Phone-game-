@@ -150,6 +150,17 @@ func _init() -> void:
 		wave.mhp[captain] = 1e7
 		wave._calm_storm()
 		assert(wave.mhp[captain] == 1e7 and wave.mhp[small] < 1e7)
+		s.boss_t = 0
+		s.mhp[s.boss] = s.mmax[s.boss] * 0.49
+		s._boss_think(1.0/60)
+		assert(s.boss_mad and s.boss_move == "" and s.boss_step == 0)
+		# Healing from the second gardener must not reverse the transition.
+		s.mhp[s.boss] = s.mmax[s.boss] * 0.51
+		for frame in 89:
+			s._boss_think(1.0/60)
+			assert(s.boss_wind == 0 and s.zones.is_empty())
+		for frame in 2: s._boss_think(1.0/60)
+		assert(s.boss_move == s.boss_def.angry[0] and s.boss_wind > 0)
 		for angry in [false, true]:
 			var moves: Array = s.boss_def.angry if angry else s.boss_def.moves
 			for index in moves.size():

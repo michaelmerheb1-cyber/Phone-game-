@@ -1470,7 +1470,7 @@ func _zone(px: float, w: float, warn: float, kind := "lane", delay := 0.0, stay 
 
 
 func _boss_think(dt: float) -> void:
-	var angry := mhp[boss] < mmax[boss] * 0.5
+	var angry := boss_mad or mhp[boss] < mmax[boss] * 0.5
 	boss_near = maxf(0.0, boss_near - dt)
 	mz[boss] = move_toward(mz[boss], -15.0 if boss_near <= 0.0 else -9.2, dt * (9.0 if mz[boss] < -15.1 else 4.6))
 	fight += dt
@@ -1508,7 +1508,11 @@ func _boss_think(dt: float) -> void:
 	if angry and not boss_mad:      # half its health gone: the second half is another fight
 		boss_mad = true
 		boss_step = 0
+		# Three beats for the phase change before the next attack starts counting down.
+		boss_t = 3.0 * 60.0 / BPM
+		boss_move = ""
 		ev("rage")
+		return
 	boss_guard = maxi(0, boss_guard - 1)
 	var mv_: String = moves[boss_step % moves.size()]
 	boss_step += 1
