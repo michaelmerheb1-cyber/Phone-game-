@@ -475,3 +475,26 @@ await flush();
 assert.equal(cached().length, 11);
 assert.ok(!cached().includes('m_tune_belfry'));
 console.log('PASS restored rush prepares the returning hall and releases it for the boss');
+
+// Restore in the middle of a beat after a complete loop. Preserve the
+// phrase, then land the next boss on the original beat grid.
+audio.forget();
+const tapAt = page.ctx.currentTime;
+audio.seekRun(46.15);
+audio.cue('hall');
+await flush();
+const resumedHall = playing.slice(-8);
+assert.equal(audio.at(), 46.15);
+assert.ok(resumedHall.every(s => Math.abs(s.offset - 15.15) < .00001 && s.at === tapAt + .12));
+page.ctx.currentTime = tapAt + .22;
+audio.seekRun(0);
+assert.ok(Math.abs(audio.at() - 46.25) < .00001);
+audio.cue('boss');
+await flush();
+assert.ok(playing.slice(-7).every(s => Math.abs(s.at - tapAt - .47) < .00001 && s.offset === 1.5));
+audio.forget();
+audio.cue('hall');
+await flush();
+assert.equal(audio.at(), 0);
+assert.equal(playing.at(-1).offset, 1);
+console.log('PASS a fractional score bookmark restores every layer and preserves the next boss beat');

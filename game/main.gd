@@ -1158,7 +1158,7 @@ func _checkpoint() -> void:
 	if _previous_run != null: return # Includes the benchmark results screen.
 	if sim == null or sim.phase == "dead" or state in ["test", "title", "warm"] or bot_plays: return
 	_until_save = 5.0
-	var bytes := var_to_bytes({"sim": sim.compact_checkpoint(), "lesson": hud.lesson_state(),
+	var bytes := var_to_bytes({"sim": sim.compact_checkpoint(), "score": audio.bookmark(), "lesson": hud.lesson_state(),
 		"shop_runes": sim.phase == "shop" and screens._name == "runes",
 		"bank": _banked if _run_of == sim else 0,
 		"deeds": _new_deeds if _run_of == sim else [], "exiled": _exiled_in, "runs": int(save.runs)})
@@ -1198,6 +1198,7 @@ func _resume_file(path: String) -> bool:
 	if not resumed.restore(data.sim) or resumed.phase == "dead": return false
 	if _stage(data.runs, resumed.revived) <= int(save.paid_stage): return false
 	sim = resumed
+	audio.restore_music(data.get("score"))
 	_combat = CombatFrames.new()
 	_run_of = sim
 	_banked = data.bank

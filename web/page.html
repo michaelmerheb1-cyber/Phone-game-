@@ -216,7 +216,9 @@ const hordeAudio = window.hordeAudio = (() => {
 				const now = ctx.currentTime;
 				const beat = bar / 4;
 				const grid = !playing || c === 'rush' || c === 'boss' ? beat : bar;
-				const gridStart = start - origin;
+				// The first source starts at the saved fraction of a beat.
+				// Later transitions snap to the running score's beat grid.
+				const gridStart = playing ? start - origin : start;
 				const at = Math.max(start, gridStart + Math.ceil((now + .04 - gridStart) / grid) * grid);
 				const offset = playing ? Math.round((at - gridStart) / beat) % 4 * beat
 					: (resumeOffset + Math.round((at - start) / beat) * beat) % long;
@@ -294,6 +296,13 @@ const hordeAudio = window.hordeAudio = (() => {
 			}
 			tracks.clear();
 			trimMusic();
+		},
+		// A restored score keeps the full beat clock, including the
+		// arrangement number. Only the decoded sample offset wraps.
+		seekRun(seconds) {
+			if (start >= 0 || playing || !Number.isFinite(seconds) || seconds < 0) return;
+			origin = seconds;
+			resumeOffset = seconds % long;
 		},
 		soon(c) {
 			if ((soon === c || cue === c || home === c) && files(c).every(n => buf[n] || decoding[n])) return;

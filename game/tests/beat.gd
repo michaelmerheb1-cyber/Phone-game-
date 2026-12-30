@@ -186,6 +186,37 @@ func check_reprise(audio: Audio) -> void:
 	audio.restart()
 
 
+func check_bookmark(audio: Audio) -> void:
+	for bad in [null, {}, {"cue": "hall", "elapsed": NAN}, {"cue": "boss", "elapsed": -2.0},
+			{"cue": "missing", "elapsed": 1.0}, {"cue": "hall", "elapsed": "bad"}]:
+		audio.restore_music(bad)
+		assert(audio.bookmark().is_empty())
+	for cue in ["hall", "hall_choir", "rush", "boss"]:
+		audio.restart()
+		audio.beat = 208.0
+		audio.cue(cue, 2, false, true)
+		audio._songs[cue].stop()
+		audio.beat += 92.25
+		audio.tick(0, 0.41, false)
+		var mix := audio._want.duplicate()
+		var mark := audio.bookmark()
+		audio.restore_music(mark)
+		audio._started = false
+		audio.tick(2.0, 0, true)
+		audio.cue(cue)
+		assert(audio.bookmark() == mark and audio._cue.is_empty())
+		audio.begin()
+		audio.cue(cue, 2, false, true)
+		assert(audio._track_origin == 64 and audio.beat == 92.25)
+		audio._songs[cue].stop()
+		audio.tick(0, 0.41, false)
+		assert(audio._want == mix)
+		audio.restore_music(mark)
+		audio.cue("shop")
+		assert(audio.beat == 0 and audio.bookmark().elapsed == 0)
+	audio.restart()
+
+
 func check_section_gain(audio: Audio) -> void:
 	for cue in ["hall", "rush", "boss"]:
 		for fps in [15, 30, 60, 120]:
@@ -310,6 +341,7 @@ func run() -> void:
 	check_arrangements(audio)
 	check_rush_build(audio)
 	check_reprise(audio)
+	check_bookmark(audio)
 	check_section_gain(audio)
 	check_handoff(audio)
 	for key in ["click", "dead", "bell_perfect", "windup"]: audio.play(key)

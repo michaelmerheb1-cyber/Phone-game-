@@ -19,6 +19,7 @@ var _music: Dictionary
 var _players := {}
 var _last := {}
 var _cue := ""
+var _bookmark := {}
 var _songs := {}
 var _outgoing: AudioStreamPlayer
 var _entering := false
@@ -67,6 +68,21 @@ func begin() -> void:
 	_started = true
 
 
+# Store elapsed beats within this cue. A loop alone loses the alternate
+# arrangement and the percussion build after the first rush.
+func bookmark() -> Dictionary:
+	if _cue == "": return _bookmark
+	return {"cue": _cue, "elapsed": maxf(0.0, beat - _from)}
+
+
+func restore_music(saved: Variant) -> void:
+	restart()
+	if not saved is Dictionary or not saved.get("cue") is String or not _music.cues.has(saved.cue): return
+	var elapsed: Variant = saved.get("elapsed")
+	if not elapsed is float or not is_finite(elapsed) or elapsed < 0 or elapsed > 1000000: return
+	_bookmark = saved
+
+
 ## Which piece of music plays: menu, hall, rush, boss or shop.
 func cue(c: String, hall_no := 1, final_rush := false, after_rush := false) -> void:
 	if c == _cue or not _started: return
@@ -81,8 +97,16 @@ func cue(c: String, hall_no := 1, final_rush := false, after_rush := false) -> v
 	if c == "rush" and final_rush: _first_turn = 1 - _first_turn
 	# Combat enters partway through the current bar, already in phase.
 	_from = (floorf(beat / 4.0) if combat or not _js else ceilf(beat / 4.0)) * 4.0
+	# Consume only after the first gesture unlocks playback. The paused
+	# screen can sit open for minutes before that gesture arrives.
+	var restoring: bool = _bookmark.get("cue") == c
+	if restoring:
+		beat = _bookmark.elapsed
+		_from = 0.0
+	_bookmark = {}
 	_want.clear()
 	if _js:
+		if restoring: _js.seekRun(beat * 60.0 / bpm)
 		_js.fresh()
 		_js.cue(c)
 		return
@@ -109,11 +133,12 @@ func cue(c: String, hall_no := 1, final_rush := false, after_rush := false) -> v
 		player.stream = mix
 		add_child(player)
 		_songs[c] = player
-	_track_origin = floorf(beat / 4.0) * 4.0
+	var offset := fposmod(beat - _from, float(_music.beats))
+	_track_origin = beat - offset
 	_output_latency = AudioServer.get_output_latency()
 	_buffer_duration = maxf(0.005, AudioServer.get_time_since_last_mix() + AudioServer.get_time_to_next_mix())
 	_songs[c].volume_db = 0.0
-	_songs[c].play(_music.pre + fposmod(beat - _from, 4.0) * 60.0 / bpm)
+	_songs[c].play(_music.pre + offset * 60.0 / bpm)
 
 
 ## Drop the previous fight's voices without rewinding the music or
@@ -134,6 +159,7 @@ func clear_combat() -> void:
 ## A new run starts its music from the first part.
 func restart() -> void:
 	clear_combat()
+	_bookmark = {}
 	_cue = ""
 	_reprise = false
 	beat = 0.0
