@@ -8,6 +8,7 @@ var show_fps := false
 var note := ""             ## big words in the middle
 var note_small := ""
 var note_t := 0.0
+var count_in := 0.0
 var toast := ""
 var toast_t := 0.0
 var toast_icon: Array = []
@@ -59,6 +60,21 @@ func tell(t: String, icon: Array = []) -> void:
 	toast_t = 1.6
 
 
+func watch(run: Sim) -> void:
+	sim = run
+	count_in = 0.0
+	_hp = sim.hp / sim.S.hp
+	_gold = sim.gold
+	_hurt = 0.0
+	_ow_t = -9.0
+	_ring_t = 0.0
+	_surge_max = maxf(1.0, sim.surge_t)
+	note_t = 0.0
+	toast_t = 0.0
+	omen_t = 0.0
+	floats.clear()
+
+
 func tick(dt: float) -> void:
 	omen_t = maxf(0.0, omen_t - dt)
 	clock += dt
@@ -78,19 +94,39 @@ func tick(dt: float) -> void:
 	queue_redraw()
 
 
-## The first two runs explain themselves, one line at a time.
+## Save the lesson index rather than localized text.
+const HINTS := ["Drag to steer. Cross a banner to choose", "Tap when the ring closes on the bell",
+	"Numbers show enemy health", "Kill the colored ones, get what they carry"]
+
+
+func lesson_state() -> Dictionary:
+	return {"step": lesson, "again": _again, "hint": HINTS.find(note_small) if note_t > 0.0 else -1, "left": note_t}
+
+
+func restore_lesson(data: Variant) -> void:
+	lesson = 9
+	_again = 0
+	_rang = sim.last_perfect > 0
+	if not data is Dictionary or data.get("step") not in [0, 1, 2, 3, 9]: return
+	lesson = data.step
+	if data.get("again") is int: _again = clampi(data.again, 0, 2)
+	if data.get("hint") is int and data.hint >= 0 and data.hint < HINTS.size() and data.get("left") is float:
+		say("", HINTS[data.hint], clampf(data.left, 0.0, 5.0))
+
+
+## The first run explains itself, one line at a time.
 var _rang := false          ## he has rung it himself
 var _again := 0
 func _teach() -> void:
 	if sim != null and sim.t < 0.2: _rang = false; _again = 0
 	if sim != null and sim.last_perfect > 0.0: _rang = true
-	if sim != null and lesson == 2 and note_t > 0.0 and note_small.begins_with("Tap when") and sim.bell < 0.95: note_t = 0.0      # it has been rung
+	if sim != null and lesson == 2 and note_t > 0.0 and note_small == HINTS[1] and sim.bell < 0.95: note_t = 0.0      # it has been rung
 	if sim == null or lesson >= 9 or note_t > 0.0: return
-	if lesson == 0 and sim.t > 0.2: lesson = 1; say("", "Drag to steer. Cross a banner to choose", 3.4)
-	elif lesson == 1 and sim.bell >= 1.0 and sim.t > 5.0: lesson = 2; say("", "Tap when the ring closes on the bell", 5.0)
-	elif lesson in [2, 3] and not _rang and sim.t > 23.0 and sim.bell >= 1.0 and _again < 2: _again += 1; say("", "Tap when the ring closes on the bell", 5.0)      # not rung yet: say it once more
-	elif lesson == 2 and sim.t > 17.0: lesson = 3; say("", "Numbers show enemy health", 3.6)
-	elif lesson == 3 and sim.t > 30.0: lesson = 9; say("", "Kill the colored ones, get what they carry", 3.6)
+	if lesson == 0 and sim.t > 0.2: lesson = 1; say("", HINTS[0], 3.4)
+	elif lesson == 1 and sim.bell >= 1.0 and sim.t > 5.0: lesson = 2; say("", HINTS[1], 5.0)
+	elif lesson in [2, 3] and not _rang and sim.t > 23.0 and sim.bell >= 1.0 and _again < 2: _again += 1; say("", HINTS[1], 5.0)      # not rung yet: say it once more
+	elif lesson == 2 and sim.t > 17.0: lesson = 3; say("", HINTS[2], 3.6)
+	elif lesson == 3 and sim.t > 30.0: lesson = 9; say("", HINTS[3], 3.6)
 
 
 ## One short shout over the hero, where nothing else is written.
@@ -222,7 +258,9 @@ func _draw() -> void:
 		var wide_ := 100.0 if not small_ else 70.0
 		_bar(Rect2(at_s.x - wide_ * 0.5, at_s.y + 10.0, wide_, 11), sim.surge_t / maxf(1.0, _surge_max), Kit.BLUE)
 	# words
-	if note_t > 0.0:
+	if count_in > 0:
+		_return_to_play(Vector2(w * 0.5, slot))
+	elif note_t > 0.0:
 		var ny := slot + 8.0
 		if note == "":       # a hint: down by the thumb, on its own plate
 			ny = top + 98.0
@@ -233,7 +271,7 @@ func _draw() -> void:
 		while fs > 26 and Kit.TITLE.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40: fs -= 2
 		_text(Vector2(w * 0.5, ny), note, fs, Color(1, 0.9, 0.72, a), 1, Kit.TITLE, int(12 * a))
 		if note_small != "": _text(Vector2(w * 0.5, ny + 28), note_small, _fit(note_small, w - 136.0), Color(1, 0.85, 0.65, a), 1, Kit.TEXT, int(7 * a))
-	if toast_t > 0.0:
+	if toast_t > 0.0 and count_in <= 0.0:
 		var a := clampf(toast_t * 3.0, 0.0, 1.0)
 		var age := 1.6 - toast_t
 		if not toast_icon.is_empty() and age < 0.62:       # what you took, big, over the hero
@@ -245,6 +283,19 @@ func _draw() -> void:
 			draw_style_box(Kit.box(Color(0.08, 0.03, 0.05, 0.85 * a), Color(Kit.BRONZE, a), 12, 2, 0), Rect2(w * 0.5 - tw * 0.5, slot - 24, tw, 34))
 		if not quiet: _text(Vector2(w * 0.5, slot), toast, 23, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
 	if show_fps: _text(Vector2(8, foot - 12), fps_text, 13, Color("#b9ffb0"), 0, Kit.TEXT, 4)
+
+
+func _return_to_play(center: Vector2) -> void:
+	var remaining := count_in * Sim.BPM / 60.0
+	var number := clampi(ceili(remaining), 1, 3)
+	var panel := Rect2(center - Vector2(119, 29), Vector2(238, 58))
+	draw_style_box(Kit.box(Color("#1b0d0ef5"), Kit.BRONZE, 18, 2, 0), panel)
+	var dial := center - Vector2(88, 0)
+	draw_arc(dial, 21, 0, TAU, 48, Color("#724122"), 3, true)
+	draw_arc(dial, 21, -PI / 2, TAU * (remaining - number + 1) - PI / 2, 48, Kit.GOLD, 4, true)
+	_text(dial + Vector2(0, 9), str(number), 26, Kit.GOLD, 1, Kit.TITLE, 0)
+	_text(center + Vector2(25, -2), "Get ready", 21, Kit.INK, 1, Kit.TITLE, 0)
+	_text(center + Vector2(25, 17), "Drag to start now", 16, Kit.SOFT, 1, Kit.TEXT, 0)
 
 
 func _fit(s: String, room: float) -> int:

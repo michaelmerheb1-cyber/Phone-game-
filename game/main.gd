@@ -31,6 +31,7 @@ var _ms := 16.0
 var _eased: Array = []      ## every step taken because the phone was too slow, in order. The speed test shows them
 var _test := {}
 var _previous_run: Sim
+var _test_lesson := {}
 var _test_frame := 0
 var _kick := 0
 var _stomp_b := 0
@@ -212,7 +213,7 @@ func _start() -> void:
 
 
 func _attach() -> void:
-	hud.sim = sim
+	hud.watch(sim)
 	hud.known = save.known
 	screens.sim = sim
 	view.watch(sim)
@@ -239,7 +240,11 @@ func _process(dt: float) -> void:
 		_test_frame = now
 	_watch_speed(dt)
 	dt = minf(dt, 0.1)
-	var running := state in ["play", "test"]
+	# Allow a thumb to get back to the field. Never advance a partial tick
+	# during the count, even on the frame which clears its last number.
+	var waiting := state == "play" and hud.count_in > 0.0
+	if waiting: hud.count_in = 0.0 if hud.count_in <= dt + 0.000001 else hud.count_in - dt
+	var running := state in ["play", "test"] and not waiting
 	if running:
 		if state == "play" and sim.phase == "won" and sim.won_t < 0.5: dt *= 0.3      # the blow that ends it
 		left_over = minf(left_over + dt, 0.07)
@@ -263,13 +268,13 @@ func _process(dt: float) -> void:
 	# The bell rim and its moving ring must describe the same rendered beat.
 	sim.beat_now = audio.beat
 	hud.beat = audio.beat
-	if state == "play" and int(floorf(audio.beat)) != _stomp_b:      # the crowd's feet, once they really dance
+	if running and state == "play" and int(floorf(audio.beat)) != _stomp_b:      # the crowd's feet, once they really dance
 		_stomp_b = int(floorf(audio.beat))
 		if sim.n > 40 and sim.dance() > 0.62 and sim.phase in ["walk", "rush"]:
 			if _stomp_b % 2 == 0: audio.play("stomp")
 			if _stomp_b % 8 == 7: audio.play("hey")
 		if sim.bell >= 1.0: view.pulse()
-	if state == "play" and save.runs <= 4 and not _door_told and hud.note_t <= 0.0:
+	if running and state == "play" and save.runs <= 4 and not _door_told and hud.note_t <= 0.0:
 		for i in sim.n:
 			if sim.ms[i] == Sim.S_SHIELD and sim.mz[i] > -20.0:
 				_door_told = true
@@ -277,7 +282,8 @@ func _process(dt: float) -> void:
 				break
 	hud.hero_px = view.cam.unproject_position(Vector3(sim.x, 2.7, 0.0))
 	sim.events.clear()
-	hud.tick(dt)
+	if running: hud.tick(dt)
+	elif waiting: hud.queue_redraw()
 	var offer := sim.banner_actions()
 	die_b.visible = state == "play" and sim.dice > 0 and not offer.is_empty()
 	die_b.text = "Reroll (%d)" % sim.dice
@@ -405,15 +411,11 @@ func _picked(what: String, id: String) -> void:
 				_store()
 				audio.play("unlock")
 			screens.keepers(save, opened("keeper", int(save.floors)))
-		"resume":
-			state = "play"
-			screens.close()
+		"resume": _resume()
 		"runes": screens.runes(id)
 		"runes_done":
 			if id == "shop": screens.shop()
-			elif id == "play":
-				state = "play"
-				screens.close()
+			elif id == "play": _resume()
 			else: screens.pause(save.auto, save.sound, save.light)
 		"favor":
 			sim.favor(id)
@@ -521,6 +523,7 @@ func _on_bell() -> void:
 func _ring(pressed_beat := -1.0) -> void:
 	if sim.bell < 1.0 or sim.phase in ["won", "dead"]: return
 	sim.beat_now = audio.beat
+	hud.count_in = 0.0
 	sim.ring(false, pressed_beat)
 	if save.vibration and OS.has_feature("mobile"): Input.vibrate_handheld(35 if sim.rung == "perfect" else 18)
 	hud.rang(sim.rung, sim.toll)
@@ -541,6 +544,14 @@ func _on_exile() -> void:
 	_on_pause()
 	_from = "play"
 	screens.runes("play")
+
+
+func _resume() -> void:
+	if state != "pause": return
+	state = "play"
+	screens.close()
+	if sim.phase in ["walk", "rush", "boss"]:
+		hud.count_in = 3.0 * 60.0 / Sim.BPM
 
 
 func _on_pause() -> void:
@@ -581,9 +592,11 @@ func _input(e: InputEvent) -> void:
 		if _down.has(e.index) and e.position.distance_to(_down[e.index].at) >= 14.0:
 			_down.erase(e.index)
 		if e.index != drag: return
+		if e.relative.x != 0.0: hud.count_in = 0.0
 		var w: float = minf(get_viewport().get_visible_rect().size.x, 460.0)
 		sim.tx = clampf(sim.tx + e.relative.x * Sim.HALF * 2.0 / (w * 0.62), Sim.LEFT, Sim.HALF)
 	elif e is InputEventKey:
+		if e.pressed and e.keycode in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D]: hud.count_in = 0.0
 		if e.pressed and not e.echo and e.keycode == KEY_SPACE: _ring()
 		elif e.keycode in [KEY_LEFT, KEY_A]: sim.tx = Sim.LEFT if e.pressed else sim.x
 		elif e.keycode in [KEY_RIGHT, KEY_D]: sim.tx = Sim.HALF if e.pressed else sim.x
@@ -679,9 +692,9 @@ func _watch_speed(dt: float) -> void:
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	else:
 		return
-	# On WebGL the first draw after a resize can lose the hall lighting.
+	# On the compatibility renderer the first draw after a resize can lose the hall lighting.
 	# Prime the replacement render target before presenting the frame.
-	if OS.has_feature("web") and (step.begins_with("picture") or step == "smooth edges"):
+	if DisplayServer.get_name() != "headless" and (step.begins_with("picture") or step == "smooth edges"):
 		RenderingServer.force_draw(false)
 	_eased.append(step)
 	print("too slow, left out: ", step)
@@ -690,6 +703,7 @@ func _watch_speed(dt: float) -> void:
 ## Speed test: 300 dancing monsters, then a build so full of spread that shots fill the hall.
 func _start_test() -> void:
 	if state != "pause" or _previous_run != null: return
+	_test_lesson = hud.lesson_state()
 	_previous_run = sim
 	_test_frame = 0
 	_frames = 0
@@ -701,6 +715,7 @@ func _start_test() -> void:
 	state = "test"
 	screens.close()
 	hud.show_fps = true
+	hud.lesson = 9
 	sim.plan = []
 	sim.row_t = 60.0
 	sim.n = 0
@@ -736,8 +751,8 @@ func _return_from_test() -> void:
 	_previous_run = null
 	_test = {}
 	hud.show_fps = false
-	hud.note_t = 0
 	_attach()
+	hud.restore_lesson(_test_lesson)
 	state = "pause"
 	screens.pause(save.auto, save.sound, save.light)
 	_buttons()
@@ -847,7 +862,8 @@ func _discard_run() -> void:
 func _checkpoint() -> void:
 	if sim == null or sim.phase == "dead" or state in ["test", "title", "warm"] or bot_plays: return
 	_until_save = 5.0
-	var bytes := var_to_bytes({"sim": sim.checkpoint(), "bank": _banked if _run_of == sim else 0,
+	var bytes := var_to_bytes({"sim": sim.checkpoint(), "lesson": hud.lesson_state(),
+		"bank": _banked if _run_of == sim else 0,
 		"deeds": _new_deeds if _run_of == sim else [], "exiled": _exiled_in, "runs": int(save.runs)})
 	# Same length-prefixed format as FileAccess.store_var in existing saves.
 	var size := bytes.size()
@@ -885,7 +901,8 @@ func _resume_file(path: String) -> bool:
 	sim.auto_bell = save.auto
 	view.home(null)
 	_attach()
-	hud.lesson = 9
+	hud.restore_lesson(data.get("lesson"))
+	hud.coach = save.runs <= 5
 	hud.show_fps = false
 	state = "play"
 	_between()

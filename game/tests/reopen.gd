@@ -29,6 +29,7 @@ func run() -> void:
 		root.push_input(e, true)
 	assert(m.sim.dice == dice - 1 and m.sim.bell == 1.0 and m.drag == -1)
 	bell_input(m)
+	count_in(m)
 	m.view.ease_off()
 	for pool in [m.view.litter, m.view.crumbs]:
 		assert(pool._size > 0 and pool._size == pool.multimesh.instance_count)
@@ -72,11 +73,16 @@ func run() -> void:
 		m.sim.start_hall(hall)
 		m.sim.plan.clear()
 		m.sim._start_boss()
+		m.sim.hp = 237.0
+		m.sim.gold = 987.0
 		m.sim.events.clear()
 		m._checkpoint()
 		assert(m._recover())
+		assert(m.hud._hp == 237.0 / m.sim.S.hp and m.hud._gold == 987.0)
 		m._picked("resume", "")
+		var fight: float = m.sim.fight
 		for i in 30: m._process(1.0 / 60)
+		assert(m.sim.fight == fight and m.hud.count_in > 0.0)
 		assert(m.view.boss.is_visible_in_tree() and m.view.boss.who == DB.hall[hall].boss)
 		assert(m.view.boss.frame >= 0 and m.view._cam_mode == 2.0)
 		m.sim._boss_down()
@@ -168,6 +174,46 @@ func bell_input(m: Node) -> void:
 	touch(m, 1, true)
 	m._on_pause()
 	assert(m._down.is_empty() and m.drag == -1)
+
+
+func count_in(m: Node) -> void:
+	m.hud.lesson = 1
+	m.hud.say("", Hud.HINTS[0], 2.0)
+	m._checkpoint()
+	m.hud.note_t = 0
+	assert(m._recover() and m.hud.lesson == 1 and m.hud.note_small == Hud.HINTS[0])
+	m._start_test()
+	m._return_from_test()
+	assert(m.hud.lesson == 1 and m.hud.note_small == Hud.HINTS[0])
+	m._process(0.1)
+	assert(m.hud.note_t == 2.0)
+	m._picked("resume", "")
+	var start: float = m.sim.time
+	for i in 90: m._process(1.0 / 60.0)
+	assert(m.hud.count_in == 0.0 and m.hud.note_t == 2.0 and m.sim.time == start)
+	m._process(1.0 / 60.0)
+	assert(m.sim.time > start and m.hud.note_t < 2.0)
+	m.sim.bell = 1.0
+	m._on_exile()
+	m._picked("runes_done", "play")
+	assert(m.hud.count_in > 0 and m.state == "play")
+	touch(m, 1, true)
+	var move := InputEventScreenDrag.new()
+	move.index = 1
+	move.position = Vector2(240, 400)
+	move.relative = Vector2(90, 0)
+	m._input(move)
+	touch(m, 1, false)
+	assert(m.hud.count_in == 0 and m.sim.tx > m.sim.x and m.sim.bell == 1)
+	m._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	m._picked("resume", "")
+	m._process(0.1)
+	m._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	assert(m.state == "pause")
+	m._picked("resume", "")
+	assert(m.hud.count_in == 1.5)
+	m._ring(0.0)
+	assert(m.hud.count_in == 0 and m.sim.rung == "perfect" and m.sim.bell == 0)
 
 
 func banner_layout(m) -> void:

@@ -31,7 +31,7 @@ Export the iOS project into an empty directory under build. Select the developme
 
 Repeat in the browser and the native app. Start a fresh run. Both choices and Reroll should appear together before the bell fills. Tap Reroll as soon as the bell fills. Check that one die is spent, both choices change and the bell stays ready. Drag in the hall to steer before crossing.
 
-If automatic quality changes during play or the speed test, watch the walls and floor for a black flash. Check a recording frame by frame at each change. WebGL uses one extra draw when switching resolution or anti-aliasing. Record any visible hitch and the affected device, browser and quality setting.
+If automatic quality changes during play or the speed test, watch the walls and floor for a black flash. Check a recording frame by frame at each change. The compatibility renderer uses one extra draw when switching resolution or anti-aliasing. Record any visible hitch and the affected device, browser and quality setting.
 
 ### Verify packaged assets
 
@@ -49,3 +49,7 @@ Before archiving the iOS project, run this from the repository root with the exp
 ```sh
 godot4 --headless --path game -s ../tools/ios_icons.gd -- "$PWD/build/Hordehall/Images.xcassets/AppIcon.appiconset"
 ```
+
+### Return to combat
+
+Pause during the first hint, wait five seconds, then continue. Check that the 1.5 second countdown gives way to the unfinished hint. Repeat with a page reload or by closing and reopening the app. During the countdown, verify that a horizontal drag steers immediately and a charged bell can interrupt an unguarded attack. Repeat during a guarded attack and check that the shield and floor markings remain visible. The countdown holds the simulation still and adds no invulnerability after play resumes.
