@@ -11,7 +11,7 @@ func check_arrangements(audio: Audio) -> void:
 			audio.beat = 3.25
 			audio.cue(cue, hall_no)
 			# Freeze the clock to inspect the mix at exact score positions.
-			for player in audio._songs[cue]: player.stop()
+			audio._songs[cue].stop()
 			for loop in 2:
 				audio.beat = 3.25 + loop * 64
 				var turn := (hall_no - 1 + loop) % 2
@@ -31,7 +31,7 @@ func check_arrangements(audio: Audio) -> void:
 		audio.beat = 0
 		var c: String = "hall" if hall.id == "crypt" else "hall_" + hall.id
 		audio.cue(c)
-		for player in audio._songs[c]: player.stop()
+		audio._songs[c].stop()
 		audio.tick(0, 0.04, false)
 		assert((audio._want[3] > -59) == (c != "hall"))
 		audio.beat = 17
@@ -71,12 +71,39 @@ func check_arrangements(audio: Audio) -> void:
 	audio.tick(0.6, 1, false)
 	audio.restart()
 	assert(audio.beat == 0 and audio._want.is_empty())
-	for tracks in audio._songs.values():
-		for player in tracks: assert(not player.playing and player.volume_db == -60)
+	for cue in audio._songs:
+		var player: AudioStreamPlayer = audio._songs[cue]
+		assert(not player.playing)
+		var mix: AudioStreamSynchronized = player.stream
+		var layers: Array = audio._music.cues[cue].layers
+		assert(mix.stream_count == layers.size())
+		for i in layers.size():
+			assert(mix.get_sync_stream_volume(i) == -60)
+			assert(mix.get_sync_stream(i).resource_path.ends_with(layers[i].file + ".mp3"))
 	audio.cue("hall")
 	audio.tick(0, 0.04, false)
 	assert(audio._from == 0 and audio._want[3] == -60 and audio._want[1] == -14)
 	audio.restart()
+
+
+func check_handoff(audio: Audio) -> void:
+	audio.cue("hall")
+	audio.tick(0.6, 1, false)
+	var hall: AudioStreamPlayer = audio._songs.hall
+	audio.cue("rush")
+	audio.tick(0.016, 1, false)
+	var rush: AudioStreamPlayer = audio._songs.rush
+	assert(hall.playing and hall.volume_db < 0 and hall.volume_db > -60)
+	assert(rush.playing and rush.stream.get_sync_stream_volume(0) == -4)
+	audio.cue("hall")
+	audio.tick(0.016, 1, false)
+	assert(hall.playing and hall.volume_db == 0 and rush.volume_db < 0)
+	audio.tick(0.25, 1, false)
+	assert(not rush.playing and not audio._outgoing)
+	audio.cue("boss")
+	audio.tick(0.016, 1, false)
+	audio.restart()
+	assert(not audio._outgoing and not hall.playing and not audio._songs.boss.playing)
 
 
 func check_warning_mix(audio: Audio) -> void:
@@ -113,6 +140,7 @@ func run() -> void:
 	audio._players.windup.stop()
 	check_warning_mix(audio)
 	check_arrangements(audio)
+	check_handoff(audio)
 	for key in ["click", "dead", "bell_perfect", "windup"]: audio.play(key)
 	audio.clear_combat()
 	assert(audio._players.click.playing and audio._last.is_empty())
@@ -124,7 +152,7 @@ func run() -> void:
 	assert(not audio._players.windup.playing)
 	audio.cue("rush")
 	audio.beat = 60.0
-	for layer in audio._songs.rush: layer.seek(31.0)
+	audio._songs.rush.seek(31.0)
 	var previous := Time.get_ticks_usec()
 	var start := previous
 	var stalled := false
@@ -145,7 +173,7 @@ func run() -> void:
 		previous = now
 		assert(audio.beat >= before)
 		if t < 0.6 or absf(t - 4.0) < 0.5 or absf(t - 6.0) < 0.5: continue
-		var track: AudioStreamPlayer = audio._songs[audio._cue][0]
+		var track: AudioStreamPlayer = audio._songs[audio._cue]
 		var position := audio.mixer_position(track)
 		var heard: float = position - audio._music.pre - audio._output_latency
 		var offset := wrapf(audio.beat * 60.0 / audio.bpm - heard, -1.0, 1.0)
@@ -160,7 +188,7 @@ func run() -> void:
 	print("Samples %d, p99 %.1f ms, worst %.1f ms" % [count, p99 * 1000, worst * 1000])
 	var passed := audio.beat >= 72 and p99 <= 0.04 and worst <= 0.08
 	for song in audio._songs.values():
-		for player in song: player.stop()
+		song.stop()
 	audio.queue_free()
 	await create_timer(0.35).timeout
 	if not passed:

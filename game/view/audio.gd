@@ -20,6 +20,8 @@ var _players := {}
 var _last := {}
 var _cue := ""
 var _songs := {}
+var _outgoing: AudioStreamPlayer
+var _entering := false
 var _want := {}
 var _from := 0.0
 var _first_turn := 0
@@ -66,6 +68,7 @@ func begin() -> void:
 ## Which piece of music plays: menu, hall, rush, boss or shop.
 func cue(c: String, hall_no := 1) -> void:
 	if c == _cue or not _started: return
+	var previous := _cue
 	_cue = c
 	# Most bosses fall in under one loop. Alternate arrangements by
 	# encounter number so even short fights get both across a run.
@@ -78,26 +81,34 @@ func cue(c: String, hall_no := 1) -> void:
 		_js.fresh()
 		_js.cue(c)
 		return
-	for k in _songs:
-		for p in _songs[k]: p.stop()
+	# Keep the old cue audible while the new streams load, then
+	# release it over the first fraction of a beat.
+	if _outgoing: _outgoing.stop()
+	_outgoing = _songs.get(previous)
+	_entering = _outgoing != null and _outgoing.playing
 	if not _songs.has(c):
-		var made := []
-		for l in _music.cues[c].layers:
-			var s: AudioStreamMP3 = load("res://sounds/%s.mp3" % l.file)
+		# One transport per cue. Independent play calls can straddle an
+		# audio callback, leaving instruments a full buffer apart.
+		var mix := AudioStreamSynchronized.new()
+		var layers: Array = _music.cues[c].layers
+		mix.stream_count = layers.size()
+		for i in layers.size():
+			var s: AudioStreamMP3 = load("res://sounds/%s.mp3" % layers[i].file)
 			s.loop = true
 			s.bpm = bpm
 			s.beat_count = int(_music.beats + _music.pre * bpm / 60.0)
 			s.loop_offset = _music.pre
-			var p := AudioStreamPlayer.new()
-			p.stream = s
-			p.volume_db = -60.0
-			add_child(p)
-			made.append(p)
-		_songs[c] = made
+			mix.set_sync_stream(i, s)
+			mix.set_sync_stream_volume(i, -60.0)
+		var player := AudioStreamPlayer.new()
+		player.stream = mix
+		add_child(player)
+		_songs[c] = player
 	_track_origin = floorf(beat / 4.0) * 4.0
 	_output_latency = AudioServer.get_output_latency()
 	_buffer_duration = maxf(0.005, AudioServer.get_time_since_last_mix() + AudioServer.get_time_to_next_mix())
-	for p in _songs[c]: p.play(_music.pre + fposmod(beat - _from, 4.0) * 60.0 / bpm)
+	_songs[c].volume_db = 0.0
+	_songs[c].play(_music.pre + fposmod(beat - _from, 4.0) * 60.0 / bpm)
 
 
 ## Drop the previous fight's voices without rewinding the music or
@@ -123,10 +134,12 @@ func restart() -> void:
 	if _js:
 		_js.forget()
 	else:
-		for tracks in _songs.values():
-			for track in tracks:
-				track.stop()
-				track.volume_db = -60.0
+		_outgoing = null
+		_entering = false
+		for player in _songs.values():
+			player.stop()
+			var mix: AudioStreamSynchronized = player.stream
+			for i in mix.stream_count: mix.set_sync_stream_volume(i, -60.0)
 
 
 ## Gets the next piece ready, so it can start on time.
@@ -229,7 +242,12 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 	if not _js:
 		# Follow the mixer through stalls and slow motion. Unwrap the track
 		# around our predicted beat so crossing a loop never resets the dance.
-		var drive: AudioStreamPlayer = _songs[_cue][0]
+		if _outgoing:
+			_outgoing.volume_db = move_toward(_outgoing.volume_db, -60.0, dt * 260.0)
+			if _outgoing.volume_db <= -60.0 or not _outgoing.playing:
+				_outgoing.stop()
+				_outgoing = null
+		var drive: AudioStreamPlayer = _songs[_cue]
 		if drive.playing:
 			var position := mixer_position(drive)
 			var heard: float = _track_origin + (position - _music.pre - _output_latency) * bpm / 60.0
@@ -265,7 +283,12 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 				_want[i] = want
 				_js.layer(i, want)
 			continue
-		var p: AudioStreamPlayer = _songs[_cue][i]
+		var mix: AudioStreamSynchronized = _songs[_cue].stream
 		_want[i] = want
 		var target := want + _music_db - (4.0 if _t < _duck_until else 0.0)
-		p.volume_db = move_toward(p.volume_db, target, dt * (120.0 if target > p.volume_db else 80.0))
+		var current := mix.get_sync_stream_volume(i)
+		if _entering:
+			mix.set_sync_stream_volume(i, target)
+		elif current != target:
+			mix.set_sync_stream_volume(i, move_toward(current, target, dt * (120.0 if target > current else 80.0)))
+	_entering = false
