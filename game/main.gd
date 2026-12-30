@@ -20,6 +20,8 @@ var state := "title"            ## title, play, pause, menu, test
 var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "music_level": 100, "effects_level": 80, "vibration": true, "calm": false, "hide_damage": false, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0, "paid_stage": 0, "marks": {}, "found": [], "ranks": {}, "light": false, "known": {}}
 var tower := Tower.new()
 var gain := 0                  ## embers the last run brought home
+const TAP_SLOP := 7.0      # logical pixels of fingertip movement
+const TAP_MS := 190
 var _down := {}                ## tap candidates, keyed by touch index
 var left_over := 0.0
 var drag := -1
@@ -640,15 +642,22 @@ func _input(e: InputEvent) -> void:
 			_down.erase(e.index)
 			# Wait for release to distinguish a tap from steering, but grade
 			# the beat the player touched, just like the dedicated bell button.
-			if field and not e.canceled and tap and Time.get_ticks_msec() - tap.ms < 190 and e.position.distance_to(tap.at) < 14.0:
+			if field and not e.canceled and tap and Time.get_ticks_msec() - tap.ms < TAP_MS and e.position.distance_to(tap.at) < TAP_SLOP:
 				_ring(tap.beat)
 	elif e is InputEventScreenDrag:
-		if _down.has(e.index) and e.position.distance_to(_down[e.index].at) >= 14.0:
+		var dx: float = e.relative.x
+		if _down.has(e.index):
+			var tap: Dictionary = _down[e.index]
+			var delta: Vector2 = e.position - tap.at
+			# A tap must never steer into the other banner or start the
+			# countdown early. On commitment, catch up the whole gesture.
+			if delta.length() < TAP_SLOP and Time.get_ticks_msec() - tap.ms < TAP_MS: return
 			_down.erase(e.index)
-		if e.index != drag: return
-		if e.relative.x != 0.0: hud.count_in = 0.0
+			dx = delta.x
+		if e.index != drag or dx == 0.0: return
+		hud.count_in = 0.0
 		var w: float = minf(get_viewport().get_visible_rect().size.x, 460.0)
-		sim.tx = clampf(sim.tx + e.relative.x * Sim.HALF * 2.0 / (w * 0.62), Sim.LEFT, Sim.HALF)
+		sim.tx = clampf(sim.tx + dx * Sim.HALF * 2.0 / (w * 0.62), Sim.LEFT, Sim.HALF)
 	elif e is InputEventKey:
 		if e.pressed and e.keycode in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D]: hud.count_in = 0.0
 		if e.pressed and not e.echo and e.keycode == KEY_SPACE: _ring()

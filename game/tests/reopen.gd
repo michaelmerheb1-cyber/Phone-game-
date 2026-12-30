@@ -50,6 +50,7 @@ func run() -> void:
 		e.pressed = pressed
 		root.push_input(e, true)
 	assert(m.sim.dice == dice - 1 and m.sim.bell == 1.0 and m.drag == -1)
+	tap_precision(m)
 	bell_input(m)
 	count_in(m)
 	m.view.ease_off()
@@ -360,6 +361,44 @@ func touch(m: Node, index: int, pressed: bool, canceled := false) -> void:
 	e.pressed = pressed
 	e.canceled = canceled
 	m._input(e)
+
+
+func tap_precision(m: Node) -> void:
+	# A slight wobble on a bell tap must not walk into the other banner.
+	var sim: Sim = m.sim
+	var start := sim.tx
+	sim.tx = -Sim.BODY - 0.01
+	sim.bell = 1.0
+	m.hud.count_in = 1.5
+	touch(m, 1, true)
+	var move := InputEventScreenDrag.new()
+	move.index = 1
+	move.relative = Vector2(4, 0)
+	move.position = Vector2(154, 400)
+	m._input(move)
+	assert(sim.tx == -Sim.BODY - 0.01 and m.hud.count_in == 1.5)
+	touch(m, 1, false)
+	assert(sim.bell == 0.0 and m.hud.count_in == 0)
+	# The first committed drag includes the pixels held during the tap.
+	sim.tx = 0.0
+	sim.bell = 1.0
+	touch(m, 1, true)
+	m._input(move)
+	move.position.x += 4
+	m._input(move)
+	var w := minf(root.get_visible_rect().size.x, 460)
+	assert(is_equal_approx(sim.tx, 8 * Sim.HALF * 2 / (w * 0.62)))
+	touch(m, 1, false)
+	assert(sim.bell == 1.0 and m.drag == -1)
+	sim.bell = 0.0
+	sim.tx = 0.0
+	touch(m, 1, true)
+	move.relative = Vector2(1, 0)
+	move.position = Vector2(151, 400)
+	m._input(move)
+	assert(sim.tx > 0)
+	touch(m, 1, false)
+	sim.tx = start
 
 
 func bell_input(m: Node) -> void:
