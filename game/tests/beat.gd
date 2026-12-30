@@ -134,6 +134,36 @@ func check_arrangements(audio: Audio) -> void:
 	audio.restart()
 
 
+func check_reprise(audio: Audio) -> void:
+	for hall in DB.halls:
+		audio.restart()
+		var name: String = "hall" if hall.id == "crypt" else "hall_" + hall.id
+		audio.cue("rush")
+		audio.beat = 209.5
+		audio.cue(name, 1, false, true)
+		audio._songs[name].stop()
+		assert(audio._track_origin == 208 and audio._from == 208)
+		for time in [1.5, 4.0, 36.0, 60.0, 66.0, 96.0, 121.0, 130.0]:
+			audio.beat = 208 + time
+			for frame in 3: audio.tick(0, 0.28, false)
+			var answer: bool = time < 64 or time >= 128
+			assert((audio._want[1] == -14) != answer and (audio._want[5] == -14) == answer)
+			assert((audio._want[3] > -59) != answer and (audio._want[6] > -59) == answer)
+			assert((audio._want[4] > -59) != answer)
+			if time < 48: assert(audio._want[2] == -23)
+			elif time < 120: assert(audio._want[2] > -23 and audio._want[2] < -8)
+			else: assert(audio._want[2] == -8)
+			audio.tick(0, 1, true)
+			for index in [2, 3, 4, 6, 7]: assert(audio._want[index] == -60)
+		audio.cue("rush", 1, true, true)
+		assert(not audio._reprise and audio._first_turn == 1)
+		audio.restart()
+		audio.cue(name)
+		audio.tick(0, 0.28, false)
+		assert(not audio._reprise and audio._want[3] > -59 and audio._want[6] == -60)
+	audio.restart()
+
+
 func check_section_gain(audio: Audio) -> void:
 	for cue in ["hall", "rush", "boss"]:
 		for fps in [15, 30, 60, 120]:
@@ -253,6 +283,7 @@ func run() -> void:
 	audio._players.windup.stop()
 	check_warning_mix(audio)
 	check_arrangements(audio)
+	check_reprise(audio)
 	check_section_gain(audio)
 	check_handoff(audio)
 	for key in ["click", "dead", "bell_perfect", "windup"]: audio.play(key)

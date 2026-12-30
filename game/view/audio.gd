@@ -25,6 +25,7 @@ var _entering := false
 var _want := {}
 var _from := 0.0
 var _first_turn := 0
+var _reprise := false
 var _t := 0.0
 var _started := false
 var _note := 0
@@ -66,10 +67,11 @@ func begin() -> void:
 
 
 ## Which piece of music plays: menu, hall, rush, boss or shop.
-func cue(c: String, hall_no := 1, final_rush := false) -> void:
+func cue(c: String, hall_no := 1, final_rush := false, after_rush := false) -> void:
 	if c == _cue or not _started: return
 	var previous := _cue
 	_cue = c
+	_reprise = c.begins_with("hall") and after_rush
 	# Most bosses fall in under one loop. Alternate arrangements by
 	# encounter number so even short fights get both across a run.
 	var combat := c in ["rush", "boss"]
@@ -131,6 +133,7 @@ func clear_combat() -> void:
 func restart() -> void:
 	clear_combat()
 	_cue = ""
+	_reprise = false
 	beat = 0.0
 	_want.clear()
 	if _js:
@@ -311,26 +314,42 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 			sampled_at = Time.get_ticks_usec()
 			_follow_mixer(drive, previous, minf(1.0, dt * 20.0))
 	var layers: Array = _music.cues[_cue].layers
+	var elapsed := beat - _from
+	var section := int(maxf(0.0, floorf((elapsed + 0.35) / 32.0))) % 8
+	# Return from the first rush with the bowed answer, then bring the
+	# hall's theme back. Swap complete 64-beat loops so the bass, choir
+	# and melody follow the same chords without moving the bell clock.
+	if _reprise: section = (section + 2) % 4
 	for i in layers.size():
 		var l: Dictionary = layers[i]
 		# a layer that plays stays until things get clearly quieter, so it never flickers
 		var had: bool = _want.get(i, -60.0) > -59.0
+		# A quiet backing part is not a crowd-triggered accent. Otherwise
+		# the first soft clap trips hysteresis and jumps to full volume.
+		if _reprise and l.file in ["m_hall_clap", "m_hall_choir"]:
+			had = _want.get(i, -60.0) >= l.db
 		var want: float = l.db if level >= l.from - (0.08 if had else 0.0) else -60.0
 		# Sixteen bars for the opening groove, then trade lead phrases with
 		# the alternate bass. The first rush can arrive without a flare.
-		var elapsed := beat - _from
 		if l.file.begins_with("m_tune_") or l.file in ["m_hall_tune", "m_hall_tune2"]:
 			want = l.db + 3.0 - 6.0 * (1.0 - smoothstep(0.12, 0.32, level))
 		# The lead rests in section five. Let the choir take its place,
 		# with a rising backbeat across the last eight bars of the build.
-		if _cue == "hall" and l.file == "m_hall_choir" and elapsed >= 128.0 and elapsed < 160.0:
+		if not _reprise and _cue == "hall" and l.file == "m_hall_choir" and elapsed >= 128.0 and elapsed < 160.0:
 			want = l.db
 		# Keep the bass line belonging to this section under the pause screen.
 		if quiet: want = l.db - 12.0 if i == 0 or l.file.begins_with("m_hall_bass") else -60.0
 		if l.has("plays"):      # which of the eight 16 s parts it is heard in
-			if l.plays[int(maxf(0.0, floorf((beat - _from + 0.35) / 32.0))) % 8] == "0": want = -60.0
-		if not quiet and _cue == "hall" and l.file == "m_hall_clap" and elapsed >= 144.0 and elapsed < 176.0:
+			if l.plays[section] == "0": want = -60.0
+		if not quiet and not _reprise and _cue == "hall" and l.file == "m_hall_clap" and elapsed >= 144.0 and elapsed < 176.0:
 			want = maxf(want, l.db - 10.0 * (1.0 - smoothstep(144.0, 172.0, elapsed)))
+		if _reprise and not quiet:
+			# Let the rush breathe out. Bring the backbeat up under the
+			# returning theme as the last charge approaches.
+			if l.file == "m_hall_clap":
+				want = maxf(want, l.db - 15.0 * (1.0 - smoothstep(48.0, 120.0, elapsed)))
+			if l.file == "m_hall_choir" and section in [0, 1]:
+				want = maxf(want, l.db - 6.0 * (1.0 - smoothstep(64.0, 112.0, elapsed)))
 		if l.has("turn") and not l.has("plays"):
 			var turn := (_first_turn + int(maxf(0.0, floorf((beat - _from + 0.35) / _music.beats)))) % 2
 			if quiet: want = l.db - 12.0 if l.from <= 0.0 else -60.0

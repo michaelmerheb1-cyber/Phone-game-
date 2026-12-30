@@ -294,7 +294,7 @@ func _process(dt: float) -> void:
 		var hall := "hall" if sim.hall_id == "crypt" else "hall_" + sim.hall_id
 		var cue: String = {"rush": "rush", "boss": "boss", "won": "boss"}.get(sim.phase, hall)
 		# Use the event clock. Accumulated distance can lag a tick at the boundary.
-		audio.cue(cue, sim.hall_no, sim.t >= Sim.STRETCH / Sim.WALK)
+		audio.cue(cue, sim.hall_no, sim.t >= Sim.STRETCH / Sim.WALK, sim.t >= Sim.RUSH[1] / Sim.WALK)
 		if sim.phase == "walk" and sim.dist > 220.0: audio.soon("rush")
 		if sim.dist > Sim.STRETCH: audio.soon("boss")
 	audio.tick(dt, _loud(), state == "pause" or (state == "menu" and (sim.phase == "dead" or _previous_run != null)))
