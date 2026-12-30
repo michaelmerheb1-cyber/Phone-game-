@@ -190,6 +190,20 @@ func run() -> void:
 
 func inspect_stats(m: Node) -> void:
 	m._start()
+	var sample := Sim.new(18)
+	m.screens.sim = sample
+	for id in DB.rune:
+		sample.runes.clear()
+		sample.add_rune(id, 3)
+		var detail: String = m.screens._rune_detail(id)
+		assert(not detail.is_empty() and detail != DB.rune[id].text)
+		match id:
+			"triple": assert(detail.begins_with("6 extra volleys"))
+			"hot": assert(detail.begins_with("×5.8"))
+			"side": assert(detail.begins_with("6 side shots"))
+			"shadow": assert(detail.contains("99%"))
+			"doors": assert(detail.contains("66%"))
+	m.screens.sim = m.sim
 	m.sim.add_gem("spread")
 	m.sim.add_gem("spread")
 	m.sim.bell = 1.0

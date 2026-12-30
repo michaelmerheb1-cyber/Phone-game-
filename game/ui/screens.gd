@@ -482,17 +482,63 @@ func _live_stats() -> String:
 	return "%s base damage    %.1f volleys/s" % [DB.short(sim.shot_damage()), sim.volley_rate()]
 
 
+## Describe the equipped stack. Conditional effects use the current build,
+## before enemy defenses. Socket and evolution bonuses are listed separately.
+func _rune_detail(id: String) -> String:
+	var count: int = sim.runes[id]
+	var mods: Dictionary = DB.rune[id].mods
+	var damage: float = sim.S.damage
+	match id:
+		"crank", "wild":
+			var rate := roundi(mods.rate * 100 * count)
+			return "+%d%% of base fire rate before gear weight." % rate + (" Shots sway sideways." if id == "wild" else "")
+		"heavy": return "+%d base damage before multipliers." % (int(mods.dmg) * count)
+		"drill": return "Pierce %d extra enemies. +%d base damage." % [int(mods.pierce) * count, int(mods.dmg) * count]
+		"bore": return "+%d%% shot radius, +%d damage and +%d%% base fire rate." % [roundi(mods.radius * count * 100), int(mods.dmg) * count, roundi(mods.rate * count * 100)]
+		"side": return "%d side shots per volley at %.1f damage each." % [sim.side_shots(), sim.volley_stats().side]
+		"triple": return "%d extra volleys per trigger. Each repeats your spread." % (int(mods.burst) * count)
+		"arc": return "Each hit can jump to %d nearby targets." % (int(mods.arc) * count)
+		"big": return "+%d HP and +%d armor. Your body is wider." % [int(mods.hp) * count, int(mods.armor) * count]
+		"fourth": return "Every fourth volley deals ×%.1f damage and pierces 2 more enemies." % sim.fourth_multiplier()
+		"ahead": return "+%d damage against enemies within 0.6 m of your aim. Less sway." % (int(mods.ahead) * count)
+		"fever": return "×%.1f fire rate while the bell rings." % (1.0 + 2.0 * sim.stat("fever"))
+		"loaded": return "Ring to fire one giant shot for %.1f damage." % (damage * 45.0 * sim.stat("loaded"))
+		"shoulder": return "+%d armor. Ring for %.1f extra damage up close." % [int(mods.armor) * count, damage * 12.0 * sim.stat("slam")]
+		"light": return "While the bell rings, a beam adds %.1f damage every 0.1 s." % (damage * 0.8 * sim.stat("beam"))
+		"glass", "allin":
+			var bonus := "+%d%% fire rate" % roundi(mods.rate_mul * count * 100) if id == "glass" else "+%d base damage and +%d%% damage" % [int(mods.dmg) * count, roundi(mods.dmg_mul * count * 100)]
+			var scale := roundi(100 * maxf(0.2, 1.0 + sim.stat("hp_mul")))
+			return "%s. Max HP is at %d%% of its normal value%s." % [bonus, scale, " (minimum)" if scale == 20 else ""]
+		"hot": return "×%.1f fire rate in a flare, including its normal boost." % (1.6 + sim.stat("flare_rate"))
+		"burn": return "Each hit adds %.1f%% of its damage per second. Hits refresh the 3 s burn." % (100.0 * sim.stat("burn") / 6.0)
+		"marks": return "Every fourth hit on the same enemy adds ×%.1f the hit damage plus %.0f." % [3.0 * sim.stat("marks") * (1.0 + 1.5 * sim.stat("marks_big")), 60.0 * sim.stat("marks") * (1.0 + 1.5 * sim.stat("marks_big"))]
+		"pool": return "Kills within 7 m leave a pool for 2.5 s. %.1f damage per pulse." % ((8.0 + damage * 0.5) * sim.stat("pool") * 0.4)
+		"fbarrels": return "+%d spread ranks during flares. Above 12 shots, ranks add damage." % (int(mods.flare_side) * count)
+		"rot": return "Each hit adds %.0f%% of its damage plus %.0f per second for 5 s. Death spreads 60%% to nearby enemies." % [12 * sim.stat("rot"), 2 * sim.stat("rot")]
+		"grudge", "spite":
+			var target := "the toughest nearby enemy" if id == "grudge" else "all nearby enemies"
+			return "When hurt, strike %s. +%d%% regeneration." % [target, roundi(mods.regen_mul * count * 100)]
+		"moth":
+			var bite := (10.0 + damage * 0.5) * sim.stat("moth")
+			return "Bites for %.1f every 0.35 s. Heals up to %.1f HP per bite." % [bite, minf(bite * 0.05, sim.S.hp * 0.01) * sim.healing_factor()]
+		"debt": return "+%d armor. Blocking builds a counterattack against a tough enemy." % (int(mods.armor) * count)
+		"toll": return "×%.1f bell damage. A good ring reaches %.1f m." % [1.0 + sim.stat("toll"), sim.S.bell_far]
+		"wall": return "+%d HP. Up to +%d%% shot damage near walls." % [int(mods.hp) * count, roundi(90 * sim.stat("wall"))]
+		"cannon": return "+%d base damage and +%d%% damage. Larger shots and heavier gear." % [int(mods.dmg) * count, roundi(mods.dmg_mul * count * 100)]
+		"echo": return "Repeat %d%% of hit damage after %.1f s." % [roundi(100 * sim.stat("echo")), 0.4 if sim.stat("echo_fast") > 0 else 0.8]
+		"tide": return "Fire rate cycles between ×%.1f and ×%.1f." % [maxf(0.0, 1.0 - 0.3 * sim.stat("tide")), 1.0 + 1.5 * sim.stat("tide")]
+		"halo": return "Wider shots pierce %d more enemies. Shot speed falls to 55%%." % (int(mods.pierce) * count)
+		"doors": return "Six openings fire %d shots per volley at %d%% power each." % [6 * (1 + int(sim.stat("doors_extra"))), roundi(22 * sim.stat("doors"))]
+		"shadow": return "Mirrors the main barrels at %d%% power. Side shots stay with you." % roundi(33 * sim.stat("shadow"))
+	return DB.rune[id].text
+
+
 func inventory(direct := false, focus_rune := "") -> void:
 	var c := _head("Run stats" if direct else "What I carry", "Paused • Your current build" if direct else _live_stats())
 	if direct:
 		if sim.runes.has(focus_rune):
 			var rune: Dictionary = DB.rune[focus_rune]
-			var count: int = sim.runes[focus_rune]
-			var detail: String = rune.text
-			if focus_rune == "crank": detail = "+%d%% of base fire rate before gear weight." % (roundi(rune.mods.rate * 100) * count)
-			if focus_rune == "heavy": detail = "+%d base damage before multipliers." % (int(rune.mods.dmg) * count)
-			if focus_rune == "side":
-				detail = "%d side shots per volley at %.1f damage each." % [sim.side_shots(), sim.volley_stats().side]
+			var detail := _rune_detail(focus_rune)
 			if sim.rune_gems.has(focus_rune): detail += "\nGem · " + rune.gem_text
 			for id in sim.evolved:
 				if focus_rune in DB.evolve[id].needs: detail += "\n" + DB.evolve[id].name + " · " + DB.evolve[id].text
@@ -503,6 +549,9 @@ func inventory(direct := false, focus_rune := "") -> void:
 		c.add_child(_row("Base damage", main, "%.1f" % sim.shot_damage()))
 		var rate := "Volleys/s before bursts"
 		if volley.pack > 1.0: rate = "Dense volleys combine into stronger shots"
+		if sim.stat("burst") > 0.0:
+			rate = "%.1f volleys/s including bursts" % (volley.rate * (1 + int(sim.stat("burst"))))
+			if volley.pack > 1.0: rate += ". Dense shots combine."
 		if sim.flare_on > 0.0: rate += " • Flare %.1fs" % sim.flare_on
 		if sim.stun > 0.0: rate = "Stunned for %.2fs" % sim.stun
 		c.add_child(_row("Fire rate", rate, "%.1f/s" % volley.rate))
@@ -549,8 +598,8 @@ func inventory(direct := false, focus_rune := "") -> void:
 			var pic := Icon.make(group[3], id, 48)
 			pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			line.add_child(pic)
-			var details: String = entry.text
-			if group[3] == "rune" and id == "side": details = "One spread rank per copy. Keep at most one between halls."
+			var details: String = _rune_detail(id) if group[3] == "rune" else entry.text
+			if group[3] == "rune" and id == "side": details += " Keep at most one rune between halls."
 			if group[3] == "rune" and sim.rune_gems.has(id): details += "\nGem · " + entry.gem_text
 			var row := _row(entry.name, details, "×%d" % group[1][id])
 			row.size_flags_horizontal = Control.SIZE_EXPAND_FILL

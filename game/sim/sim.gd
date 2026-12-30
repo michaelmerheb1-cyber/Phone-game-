@@ -1418,12 +1418,26 @@ func main_shots() -> int:
 	return strands() if surge_t <= 0.0 else mini(9, strands() + 2 + int(log(surge) / log(2.0)))
 
 
+func _shot_limit() -> float:
+	return REACH - 6.0 * stat("halo_far") if boss < 0 else REACH - 8.0
+
+
+func volley_size(fans: int, pairs: int) -> int:
+	# The shadow copies only the main barrels. Doors fire on every burst.
+	var copies := fans if stat("shadow") > 0.0 else 0
+	var doors := 6 * (1 + int(stat("doors_extra"))) if stat("doors") > 0.0 else 0
+	return fans + spread_count(pairs) + copies + doors
+
+
 func volley_pack(rate: float, fans: int, pairs: int, burst: int) -> float:
-	var per := (fans + spread_count(pairs)) * (1 + burst) * (2 if stat("shadow") > 0.0 else 1) + (6 * (1 + int(stat("doors_extra"))) if stat("doors") > 0.0 else 0)
-	# A phone can only draw so many shots. Past that, shots get stronger instead of more.
-	var life: float = -REACH / S.shot_v
-	var room := mini(shot_cap, MAX_S) * 0.92 / life
-	return maxf(1.0, rate * per / room)
+	# Reserve complete volleys, including follow-ups. A partial volley cuts
+	# off one side of the fan. The gun fires before old rounds leave the hall.
+	var slots := mini(shot_cap, MAX_S)
+	var volleys := floori(float(slots) / volley_size(fans, pairs))
+	var life: float = -_shot_limit() / S.shot_v + 1.0 / 60.0
+	var groups := maxi(1, floori(float(volleys) / (1 + burst)))
+	var room := minf(groups, 0.92 * volleys / (1 + burst)) / life
+	return maxf(1.0, rate / maxf(0.001, room))
 
 
 func volley_rate() -> float:
@@ -1454,18 +1468,30 @@ func _gun(dt: float) -> void:
 	var fans := main_shots()
 	var pack := volley_pack(rate, fans, pairs, burst)
 	rate /= pack
-	while cool <= 0.0:
+	# Entering a boss room extends the range of rounds already in flight.
+	# Let pending bursts finish before admitting a new trigger. Keep the
+	# elapsed cooldown so the gun catches up when complete fans fit again.
+	var slots := mini(shot_cap, MAX_S)
+	_bursts(dt, slots)
+	var need := mini(slots, volley_size(fans, pairs))
+	while cool <= 0.0 and sn + need <= slots:
 		cool += 1.0 / rate
 		_volley(pack, fans, pairs)
 		for b in burst:
 			burst_q.append([0.035 * (b + 1), pack, fans, pairs])
-	var i := burst_q.size() - 1
-	while i >= 0:
-		burst_q[i][0] -= dt
-		if burst_q[i][0] <= 0.0:
-			_volley(burst_q[i][1], burst_q[i][2], burst_q[i][3], false)
+
+
+func _bursts(dt: float, slots: int) -> void:
+	var i := 0
+	while i < burst_q.size():
+		var pending: Array = burst_q[i]
+		pending[0] -= dt
+		# Round 35 ms spacing to the nearest physics tick.
+		if pending[0] <= dt * 0.5 and sn + mini(slots, volley_size(pending[2], pending[3])) <= slots:
+			_volley(pending[1], pending[2], pending[3], false)
 			burst_q.remove_at(i)
-		i -= 1
+		else:
+			i += 1
 
 
 ## One straight line of shots at first. A faster gun, an evolved one or a surge lays more lines right beside it.
@@ -2283,7 +2309,7 @@ func _grid() -> void:
 
 func _shots(dt: float) -> void:
 	var vz: float = S.shot_v * dt
-	var far := REACH - 6.0 * stat("halo_far") if boss < 0 else REACH - 8.0
+	var far := _shot_limit()
 	var ahead := stat("ahead")
 	var burn := stat("burn") + (1.0 if fire_t > 0.0 else 0.0)
 	var arc := int(stat("arc"))

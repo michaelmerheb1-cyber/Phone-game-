@@ -175,6 +175,38 @@ func check_rolling_fire() -> void:
 				assert((s.hp == hp) == dodge)
 
 
+func check_full_volleys() -> void:
+	# No targets to absorb stray rounds. Enter the boss room mid-burst
+	# so shots already in flight stay in the hall eight metres longer.
+	for extra in ["doors", "shadow", "halo"]:
+		var s := Sim.new(51)
+		s.runes = {"side": 6, "crank": 12, "triple": 1}
+		s.runes[extra] = 1
+		s.banners = 12
+		s.calc()
+		s.n = 0
+		s._grid()
+		var fans := s.main_shots()
+		var expected := fans + 12
+		if extra == "doors": expected += 6
+		if extra == "shadow": expected += fans
+		assert(s.volley_size(fans, 6) == expected)
+		var dt := 1.0 / 60.0
+		var initial := s.volley_rate()
+		for tick in 300:
+			if tick == 91:
+				s.boss = 0
+				assert(s.volley_rate() < initial)
+			var before := s.sn
+			var fired := s.volley
+			s._gun(dt)
+			assert(s.sn - before == (s.volley - fired) * expected)
+			if tick < 5: assert(s.volley == [1, 1, 2, 2, 3][tick])
+			s._shots(dt)
+		assert(s.volley + s.burst_q.size() == 3 * s._leads)
+		assert(absf(s._leads - (91 * initial + 209 * s.volley_rate()) * dt) <= 1.1)
+
+
 func check_volley_stats() -> void:
 	for ranks in [0, 1, 6, 9]:
 		for power in [1, 5, 10, 50]:
@@ -615,6 +647,7 @@ func check_offers() -> void:
 
 
 func _init() -> void:
+	check_full_volleys()
 	check_gem_values()
 	check_offers()
 	check_compact_saves()
