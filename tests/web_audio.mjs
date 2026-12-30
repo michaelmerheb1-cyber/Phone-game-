@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-const html = readFileSync(new URL('../web/page.html', import.meta.url), 'utf8');
+const exported = process.argv.includes('--exported');
+const html = readFileSync(new URL(exported ? '../build/web/page/index.html' : '../web/page.html', import.meta.url), 'utf8');
 const start = html.indexOf('const hordeAudio');
 const script = html.slice(start, html.indexOf('})();', start) + 5)
   .replace('/*SOUNDS*/{}', readFileSync(new URL('../game/data/sounds.json', import.meta.url), 'utf8').trim())
@@ -31,7 +32,8 @@ const page = { window: { AudioContext }, navigator: {}, document: { addEventList
   setTimeout: (fn, ms) => { if (ms < 4000) retries.push(fn) },
   fetch: async name => ({ ok: !name.endsWith('m_rush_drive.mp3') || failures++ > 0,
     status: 503, arrayBuffer: async () => name }) };
-vm.runInNewContext(script, page);
+// Inspect references in the actual mixer without exposing a diagnostic API in the game.
+vm.runInNewContext(script.replace('return api;', 'window.cached = () => Object.keys(buf).filter(k => k.startsWith("m_")); return api;'), page);
 const audio = page.window.hordeAudio;
 const flush = () => new Promise(resolve => setImmediate(resolve));
 audio.mix(0.8, 0.6);
@@ -263,3 +265,36 @@ assert.equal(distant.to.gain.value, 10 ** (-18 / 20));
 assert.equal(warning.to.gain.value, 10 ** (-5 / 20));
 assert.equal(audio.at(), .5);
 console.log('PASS boss warning caps active explosions without changing the beat');
+
+// The first rush returns to the hall. The final rush leads to the boss.
+const cached = page.window.cached;
+audio.soon('rush');
+await flush();
+assert.equal(cached().length, 12);
+audio.cue('rush');
+await flush();
+audio.cue('hall');
+await flush();
+assert.equal(playing.findLast(s => s.buffer.name.endsWith('m_hall_pulse.mp3')).buffer, pulse.buffer);
+audio.cue('rush');
+await flush();
+audio.soon('boss');
+await flush();
+assert.equal(cached().length, 11);
+assert.ok(cached().every(k => k.startsWith('m_boss') || k.startsWith('m_rush')));
+audio.cue('boss');
+await flush();
+assert.equal(cached().length, 7);
+audio.cue('shop');
+await flush();
+assert.equal(cached().join(), 'm_shop_room');
+// Abandoned decodes may complete after the next game has started.
+audio.soon('hall');
+audio.forget();
+await flush();
+assert.equal(cached().length, 0);
+audio.cue('hall_choir');
+await flush();
+assert.equal(cached().length, 8);
+assert.ok(cached().includes('m_tune_choir'));
+console.log('PASS hall reprise reuses buffers and completed fights release decoded layers');
