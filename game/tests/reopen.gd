@@ -584,6 +584,7 @@ func fall_and_revive(m: Node) -> void:
 		m._picked("revive", "")
 		m._process(1.0 / 60)
 		assert(m.state == "play" and m.sim.revived and m.view.hero._full == "")
+		assert(m.hud._hurt == 0.0 and m.view._hurt == 0.0 and m.view.shake == 0.0)
 		assert(m.save.embers == paid)
 
 

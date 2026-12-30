@@ -177,6 +177,9 @@ func _draw() -> void:
 	if q < 0.98: draw_colored_polygon(pts, Color(0.09, 0.02, 0.02, 0.86))       # the empty part of the glass
 	var hpv := maxf(1.0, ceilf(sim.hp)) if sim.phase != "dead" else 0.0
 	_text(c + Vector2(0, 8), str(int(hpv)) if hpv < 10000.0 else DB.short(hpv), 21 if hpv < 1000.0 else 19, Color.WHITE, 1)
+	# The gold rim drains in real combat time, including after a restore.
+	if sim.safe > 0.0:
+		draw_arc(c, 39, -PI * 0.5, -PI * 0.5 + TAU * minf(1.0, sim.safe / 3.0), 48, Color("#fff5ae"), 4, true)
 	var ar := sim.armor()
 	if ar > 0.0:
 		draw_style_box(Kit.box(Color("#1d0d0bdd"), Color("#9aa3b5"), 9, 2, 0), Rect2(c.x - 27, top + 72, 54, 20))

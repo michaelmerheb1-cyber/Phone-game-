@@ -89,6 +89,33 @@ func check_flare() -> void:
 	assert(legacy.flare_on == 3 and legacy.tally.blaze == 2)
 
 
+func check_boss_revive() -> void:
+	for hall in DB.hall:
+		var s := Sim.new(37)
+		s.start_hall(hall)
+		s.plan.clear()
+		s._start_boss()
+		s.boss_t = 0.0
+		s.boss_step = 0
+		s.boss_guard = 2
+		s._boss_think(1.0 / 60)
+		assert(s.boss_wind > 0.0)
+		s.hp = 1
+		s.tx = Sim.HALF
+		s.hurt(500.0)
+		assert(s.phase == "dead")
+		var step := s.boss_step
+		s.revive()
+		assert(s.boss_wind == 0 and s.zones.is_empty() and s.mt[s.boss] == 0)
+		assert(s.boss_guard == 1 and s.boss_step == step and s.tx == s.x)
+		s.hurt(500.0)
+		assert(is_equal_approx(s.hp, 0.7 * s.S.hp))
+		for tick in 200:
+			s._boss_think(1.0 / 60)
+			if s.boss_wind > 0: break
+		assert(s.boss_wind > 0.0 and s.boss_step != step)
+
+
 func check_warnings() -> void:
 	const DT := 1.0 / 60.0
 	for hall in DB.hall:
@@ -213,6 +240,7 @@ func _init() -> void:
 				assert(earned == roundi((3.0 + 15.0 * percent / 100.0) * (1.0 + 0.4 * vows.size())))
 			last = earned
 	check_warnings()
+	check_boss_revive()
 	check_clapper()
 	check_flare()
 	for path in ["block", "miss", "entrance", "shot"]:

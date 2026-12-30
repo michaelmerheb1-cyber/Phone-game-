@@ -606,8 +606,6 @@ func enter_hall() -> void:
 	_cam_x = sim.x
 	_flinch = 0.0
 	_roar = 0.0
-	_blow = -9.0
-	_swing = 0.0
 	_worn = [0.0, 0.05, 0.18, 0.80][clampi(sim.boss_worn, 0, 3)] if fighting or won else 0.0
 	_boss_sum = 0.0
 	_boss_num = -1.0
@@ -624,15 +622,7 @@ func enter_hall() -> void:
 	lamps_on = lit * 9.0
 	scroll = floorf(scroll) + 1000.0 if scroll > 0.0 else 1000.0      # a jump clears what still lies about
 	look_at_build()
-	_side = 0.8
-	hero.spawn_at(sim.x - _side)
-	_was_dist = sim.dist
-	_pace = 0.0
-	_lean = 0.0
-	fall_step = 0.0
-	shake = 0.0
-	_jolt = 0.0
-	_hurt = 0.0
+	_reset_pose()
 	_ring_t = 9.0
 	_wave = Vector4.ZERO
 	party = 1.0 if won or sim.flare_on > 0.0 else 0.0
@@ -653,6 +643,26 @@ func enter_hall() -> void:
 	_gifts.clear()
 	if bits._used: bits.clear()
 	if flash._used: flash.clear()
+
+
+func _reset_pose() -> void:
+	_side = 0.8
+	hero.spawn_at(sim.x - _side)
+	_was_dist = sim.dist
+	_pace = 0.0
+	_lean = 0.0
+	fall_step = 0.0
+	shake = 0.0
+	_jolt = 0.0
+	_hurt = 0.0
+	_blow = -9.0
+	_swing = 0.0
+
+
+func revived() -> void:
+	_reset_pose()
+	pops.clear()
+	_stack.clear()
 
 
 var _hall_now := ""

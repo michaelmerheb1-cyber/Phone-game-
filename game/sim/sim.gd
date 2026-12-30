@@ -369,6 +369,9 @@ func start_hall(id: String) -> void:
 	# temporary boon belongs to the fight that granted it.
 	cool = 0.0
 	fired = 0
+	boss_wind = 0.0
+	boss_guard = 0
+	boss_move = ""
 	bell_again = 0.0
 	tolls = 0
 	_toll_b = -1
@@ -1185,6 +1188,20 @@ func revive() -> void:
 	hp = S.hp * 0.7
 	safe = 3.0
 	zones.clear()
+	stun = 0.0
+	tx = x
+	_vx = 0.0
+	if boss >= 0:
+		# A cleared attack has nothing left to interrupt. Keep guard and
+		# attack order, and give the next attack its own full warning.
+		# Do not wait for the lifetime of a hazard that has disappeared.
+		boss_t = minf(boss_t, 2.4 if boss_mad else 3.2)
+		if boss_move == "crowd" and boss_wind > 0.0:
+			boss_crowd = 0.85 if boss_mad else 1.25
+		boss_wind = 0.0
+		boss_move = ""
+		boss_near = 0.0
+		mt[boss] = 0.0
 	phase = "boss" if boss >= 0 else ("rush" if dist > STRETCH or (dist > RUSH[0] and dist < RUSH[1]) else "walk")
 	for j in n:
 		if j != boss and mz[j] > -14.0: mhp[j] = 0.0
