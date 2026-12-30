@@ -444,6 +444,12 @@ func bell_input(m: Node) -> void:
 	touch(m, 1, true)
 	touch(m, 1, false, true)
 	assert(m.sim.bell == 1.0 and m._down.is_empty())
+	# These presses set the visual clock explicitly. Freeze the live
+	# mixer so a real callback cannot override the synthetic beat.
+	var track: AudioStreamPlayer = m.audio._songs.get(m.audio._cue)
+	var resume := track != null and track.playing
+	var position := track.get_playback_position() if resume else 0.0
+	if resume: track.stop()
 	# A second finger taps on the beat while the first keeps steering.
 	touch(m, 1, true)
 	m.audio.beat = 10.0
@@ -462,6 +468,7 @@ func bell_input(m: Node) -> void:
 	touch(m, 1, true)
 	m._on_pause()
 	assert(m._down.is_empty() and m.drag == -1)
+	if resume: track.play(position)
 
 
 func count_in(m: Node) -> void:

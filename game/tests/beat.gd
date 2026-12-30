@@ -129,6 +129,12 @@ func check_warning_mix(audio: Audio) -> void:
 
 
 func run() -> void:
+	# The music and the last rendered bell can straddle a grade boundary.
+	assert(Audio.grade_beat(9.80, 9.85, 120) == 9.85)
+	assert(Audio.grade_beat(10.15, 10.25, 120) == 10.15)
+	assert(Audio.grade_beat(10.15, 10.40, 120) == 10.40)
+	assert(Audio.grade_beat(9.90, -1.0, 120) == 9.90)
+	assert(Audio.grade_beat(63.81, 63.88, 120) == 63.88)
 	var audio := Audio.new()
 	root.add_child(audio)
 	audio.begin()

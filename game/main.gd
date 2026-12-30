@@ -585,7 +585,7 @@ func _ring(pressed_beat := -1.0) -> void:
 	if sim.bell < 1.0 or sim.phase in ["won", "dead"]: return
 	sim.beat_now = audio.beat
 	hud.count_in = 0.0
-	sim.ring(false, pressed_beat)
+	sim.ring(false, pressed_beat if pressed_beat >= 0.0 else audio.pressed_beat())
 	if save.vibration and OS.has_feature("mobile"): Input.vibrate_handheld(35 if sim.rung == "perfect" else 18)
 	hud.rang(sim.rung, sim.toll)
 
@@ -656,7 +656,7 @@ func _input(e: InputEvent) -> void:
 			if field:
 				if drag < 0: drag = e.index
 				if sim.bell >= 1.0:
-					_down[e.index] = {"at": e.position, "ms": Time.get_ticks_msec(), "beat": audio.beat}
+					_down[e.index] = {"at": e.position, "ms": Time.get_ticks_msec(), "beat": audio.pressed_beat()}
 		else:
 			if e.index == drag: drag = -1
 			var tap: Dictionary = _down.get(e.index, {})

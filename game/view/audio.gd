@@ -228,6 +228,28 @@ func mixer_position(track: AudioStreamPlayer) -> float:
 	return position + minf(after, _buffer_duration)
 
 
+# Keep the visible ring valid for up to one 20 fps frame. After a
+# longer stall the audible beat takes priority over the frozen image.
+static func grade_beat(displayed: float, heard: float, tempo: float) -> float:
+	if heard < 0.0: return displayed
+	if absf(heard - displayed) <= tempo * 0.05 / 60.0 + 0.000001:
+		if absf(displayed - roundf(displayed)) < absf(heard - roundf(heard)): return displayed
+	return heard
+
+
+## Read at input dispatch without advancing the simulation or the HUD.
+func pressed_beat() -> float:
+	if _cue == "": return beat
+	if _js:
+		return grade_beat(beat, float(_js.at()) * bpm / 60.0, bpm)
+	var drive: AudioStreamPlayer = _songs[_cue]
+	if not drive.playing: return beat
+	var seconds: float = mixer_position(drive) - _music.pre - _output_latency
+	var heard := _track_origin + seconds * bpm / 60.0
+	var half: float = _music.beats * 0.5
+	return grade_beat(beat, beat + wrapf(heard - beat, -half, half), bpm)
+
+
 ## level 0..1 decides how many layers of the music play. quiet turns it down behind menus.
 func tick(dt: float, level: float, quiet: bool) -> void:
 	_t += dt
