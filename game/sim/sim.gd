@@ -1454,26 +1454,42 @@ func _sway(stream: int, much: float) -> float:
 
 const LINES := 15.0        ## so many dashes a second are drawn in one line at most: as much dark between two as they are long
 
+func fourth_multiplier() -> float:
+	return 1.0 + 2.5 * stat("fourth") * (1.0 + stat("fourth_big"))
+
+
 func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
-	# What is drawn are at most five lines from the barrel. Each dash stands for all the shots that fly there, the rules count every one
-	var each := maxi(1, int(ceilf(fire_rate() / pack / LINES)))
-	# Only the leading shot is drawn. Counting echoes here would make
-	# bursts alias with the display interval, hiding or flooding the stream.
+	volley += 1
+	var fourth := stat("fourth") > 0.0
+	var giant := fourth and volley % 4 == 0
+	var bursts := 1 + int(stat("burst"))
+	var rate := fire_rate() / pack
+	var each := maxi(1, ceili(rate / LINES))
+	# Sample normal leads separately from giant volleys. Otherwise a stride
+	# of two can hide every fourth shot, including an entire burst upgrade.
 	var seen := 0.0
 	if lead:
-		if _leads % each == 0: seen = each * (1 + int(stat("burst")))
+		if _leads % each == 0: seen = each * bursts
 		_leads += 1
-	volley += 1
+	if fourth:
+		# Always show the opening lead. Thin ordinary rounds first and
+		# leave space for the giant shell even if it falls inside a burst.
+		var limit := minf(LINES, 135.0 / (1 + spread_count(pairs)))
+		var density := rate * bursts / limit
+		if giant:
+			var stride := maxi(1, ceili(density / 4.0))
+			seen = float(stride) if (volley - 4) % (4 * stride) == 0 else 0.0
+		elif density > 1.0 and _leads > 1:
+			seen = 2.0 if density <= 2.0 and volley % 4 == 2 else 0.0
 	fired += 1
 	var d := shot_damage() * pack
 	var r: float = S.shot_r * (1.0 + 0.12 * minf(8.0, pack - 1.0))
 	if stat("random_big") > 0.0 and rng.randf() < 0.25: r *= 2.0
 	var p := int(stat("pierce"))
 	var k := HIT_SHOT
-	if stat("fourth") > 0.0 and volley % 4 == 0:
-		var big := 1.0 + stat("fourth_big")
-		d *= 1.0 + 2.5 * stat("fourth") * big
-		r += 0.28 * big
+	if giant:
+		d *= fourth_multiplier()
+		r += 0.28 * (1.0 + stat("fourth_big"))
 		p += 2
 		k = HIT_GIANT
 	if stat("halo") > 0.0: r += 0.45 * stat("halo")

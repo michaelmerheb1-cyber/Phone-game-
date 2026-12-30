@@ -292,6 +292,36 @@ func check_tracers() -> void:
 		assert(loaded.restore(save) and loaded._leads == 0)
 
 
+func check_fourth_shot() -> void:
+	for bursts in [0, 1, 2, 3]:
+		var s := Sim.new(65)
+		s.add_rune("fourth")
+		s.add_rune("side", 3)
+		if bursts: s.add_rune("triple", bursts)
+		s.S.firerate = 18.0
+		var stats := s.volley_stats()
+		var shells := 0
+		for frame in 120:
+			s.sn = 0
+			s._gun(1.0 / 60)
+			var width := s.main_shots() + s.side_shots()
+			assert(s.sn % width == 0)
+			for start in range(0, s.sn, width):
+				if s.sk[start] != Sim.HIT_GIANT: continue
+				shells += 1
+				var shown := 0
+				for i in width:
+					var damage: float = stats.main if i < stats.fans else stats.side
+					assert(is_equal_approx(s.sd[start + i], damage * 3.5))
+					assert(s.sp[start + i] == 2)
+					if s.sw[start + i] > 0.0: shown += 1
+				assert(shown == 1 + s.side_shots())
+		assert(shells == s.volley / 4 and shells > 0)
+		s.rune_gems.fourth = true
+		s.calc()
+		assert(is_equal_approx(s.fourth_multiplier(), 6.0))
+
+
 func check_common_banners() -> void:
 	var trial := Sim.new(32)
 	for hall in range(1, 7):
@@ -545,6 +575,7 @@ func _init() -> void:
 	check_warnings()
 	check_common_banners()
 	check_tracers()
+	check_fourth_shot()
 	check_volley_stats()
 	check_side_barrels()
 	check_wall_spread()

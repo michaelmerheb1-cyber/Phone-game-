@@ -7,12 +7,14 @@ varying vec3 metal;
 varying vec2 polar;
 varying float band;
 varying flat float kind;
+varying flat float giant;
 varying flat vec3 tint;
 
 void vertex() {
 	vec4 data = INSTANCE_CUSTOM;
 	int shape = int(data.z / 64.0);
 	kind = float(shape);
+	giant = data.x;
 	int dye = int(mod(data.z,64.0) / 8.0);
 	vec3 hot = vec3(1.0,0.46,0.075);
 	if (shape == 1 || shape == 8) hot = vec3(0.18,0.94,0.93);
@@ -48,6 +50,11 @@ void vertex() {
 		if (r > 6.0) z *= 1.3;
 		radius *= 0.83+0.17*cos((shape == 7 ? 3.0 : 5.0)*atan(VERTEX.y,VERTEX.x));
 	}
+	if (giant > 0.5) {
+		// Heavy shell with a raised rotating belt and a short exhaust cone.
+		if (r == 4.0 || r == 5.0) radius = 1.06;
+		if (r >= 7.0) z *= 1.22;
+	}
 	vec2 p = mat2(vec2(cos(spin),sin(spin)),vec2(-sin(spin),cos(spin))) * VERTEX.xy;
 	polar = p;
 	float yaw = MODEL_MATRIX[2].x;
@@ -71,5 +78,12 @@ void fragment() {
 	if (band > 3.7 && band < 5.1) color = tint*0.94+vec3(flash*0.63);
 	if (band > 5.1 && band < 5.85) color = metal*0.36;
 	if (band >= 5.85) color = mix(vec3(1.0,1.0,0.92),tint,smoothstep(6.75,7.9,band));
+	if (giant > 0.5) {
+		if (band > 3.7 && band < 5.1) {
+			float notch = smoothstep(0.2,0.4,cos(6.0*atan(p.y,p.x)));
+			color = mix(vec3(0.33,0.07,0.02),vec3(1.0,0.74,0.23),notch) + flash * 0.4;
+		}
+		if (band >= 5.85) color = mix(vec3(1.0,0.98,0.65),vec3(1.0,0.28,0.04),smoothstep(6.0,7.55,band));
+	}
 	ALBEDO = color * mix(0.82,1.05,dim);
 }

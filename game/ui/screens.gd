@@ -494,6 +494,10 @@ func inventory(direct := false) -> void:
 		if sim.flare_on > 0.0: rate += " • Flare %.1fs" % sim.flare_on
 		if sim.stun > 0.0: rate = "Stunned for %.2fs" % sim.stun
 		c.add_child(_row("Fire rate", rate, "%.1f/s" % volley.rate))
+		if sim.stat("fourth") > 0.0:
+			var hit := "Every 4th volley, including bursts. Pierces 2 more enemies."
+			if sim.stat("fourth_boom") > 0.0: hit += " Explodes on impact."
+			c.add_child(_row("Fourth Shot", hit, "×%.1f damage" % sim.fourth_multiplier()))
 		c.add_child(_row("Armor", "Blocks damage per hit, up to 90%", DB.short(sim.armor())))
 		var stacks := sim.side_pairs()
 		var spread := "Each spread adds two half-power shots"
