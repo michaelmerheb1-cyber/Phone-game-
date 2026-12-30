@@ -35,6 +35,7 @@ python3 tools/check_data.py > "$logs/data.txt"; say "all effect keys referenced"
 check_log "effects and recovery" "$logs/rules" '^PASS effects' timeout 30 godot4 --headless --path game -s tests/regression.gd
 check_log "interrupted saves and revive payout" "$logs/reopen" '^PASS reopen' env XDG_DATA_HOME="$logs/recovery" timeout 30 godot4 --headless --path game -s tests/reopen.gd
 check_log "keeper motion at 10 to 60 fps" "$logs/keeper" '^PASS keeper' timeout 45 godot4 --headless --path game -s tests/settle.gd
+node tests/web_instances.mjs > "$logs/instances"; say "web instance stream selection" $?
 node tests/web_audio.mjs > "$logs/audio"; say "audio playback and recovery" $?
 check_log "native audio timing" "$logs/beat" '^PASS .*music clock samples' timeout 20 godot4 --headless --path game -s tests/beat.gd
 tail -2 "$logs/beat"

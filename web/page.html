@@ -21,6 +21,28 @@ let started = false;
 const fail = e => { if (!started) say('Hordehall could not start. Reload or report this error:\n' + (e && (e.message || e.reason?.message || e.reason) || e)) };
 addEventListener('error', fail); addEventListener('unhandledrejection', fail);
 
+// SwiftShader can reuse old instance data after Godot refills the same
+// buffer. Reset the divisor before enabling instancing on that driver.
+// Keep this local to the game canvas and leave hardware drivers alone.
+function prepareInstances(canvas) {
+	const get = canvas.getContext;
+	canvas.getContext = function (type, options) {
+		const gl = get.call(this, type, options);
+		if (type !== 'webgl2' || !gl) return gl;
+		canvas.getContext = get;
+		const info = gl.getExtension('WEBGL_debug_renderer_info');
+		if (info && /SwiftShader/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))) {
+			const divisor = gl.vertexAttribDivisor.bind(gl);
+			gl.vertexAttribDivisor = (attribute, step) => {
+				if (step === 1) divisor(attribute, 0);
+				divisor(attribute, step);
+			};
+		}
+		return gl;
+	};
+}
+prepareInstances(document.getElementById('canvas'));
+
 // One atomic recovery record covers the time between a visible action
 // and Godot finishing its asynchronous IndexedDB transaction.
 window.hordeRecovery = (() => {
