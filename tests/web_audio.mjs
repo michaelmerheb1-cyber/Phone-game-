@@ -130,6 +130,22 @@ for (const key of ['snort', 'wax', 'bell_weak']) {
 }
 console.log('PASS warnings and bell replace old shots at the voice limit');
 
+// Reviving keeps the music clock and the UI click, but frees combat voices
+// immediately even while the previous buffers fade.
+const beforeReset = playing.length;
+const oldCue = audio.at();
+audio.clearCombat();
+assert.equal(audio.at(), oldCue);
+for (const s of playing.slice(-3)) {
+  assert.ok(s.stopped);
+  assert.equal(s.to.gain.target, 0);
+}
+assert.ok(!playing.at(-4).stopped);
+audio.play('bell', -6, 1, true);
+assert.equal(playing.length, beforeReset + 1);
+assert.equal(playing.at(-1).buffer.name, 'sounds/bell.wav');
+console.log('PASS revive fades old combat voices and preserves the clock');
+
 // A denied write must remove the old recovery copy or it could replay a payout.
 const recoveryStart = html.indexOf('window.hordeRecovery =');
 const source = html.slice(recoveryStart, html.indexOf('})();', recoveryStart) + 5);

@@ -134,7 +134,7 @@ const hordeAudio = window.hordeAudio = (() => {
 			if (!reserve(priority)) return;
 			const s = ctx.createBufferSource(), g = ctx.createGain();
 			s.buffer = buf[n]; s.playbackRate.value = rate; g.gain.value = lin(db);
-			const voice = { s, g, priority };
+			const voice = { s, g, priority, name: n };
 			s.connect(g); g.connect(fxBus); voices.add(voice);
 			s.onended = () => { voices.delete(voice); g.disconnect() };
 			s.start();
@@ -192,6 +192,18 @@ const hordeAudio = window.hordeAudio = (() => {
 				setTimeout(() => { const keep = [...files(cue), ...files(home), ...files(soon)]; for (const k in music.cues) for (const n of files(k)) if (!keep.includes(n)) delete buf[n] }, 4000);
 			});
 			enter(0);
+		},
+		clearCombat() {
+			if (!ctx) return;
+			const now = ctx.currentTime;
+			for (const v of voices) {
+				if (v.name === 'click') continue;
+				voices.delete(v);
+				v.g.gain.setTargetAtTime(0, now, .002);
+				v.s.stop(now + .012);
+			}
+			song.gain.cancelScheduledValues(now);
+			song.gain.setTargetAtTime(1, now, .035);
 		},
 		forget() { cue = retryCue = '' },
 		soon(c) { if (soon === c && files(c).every(n => buf[n] || decoding[n])) return; soon = c; if (ctx) ready(c) },

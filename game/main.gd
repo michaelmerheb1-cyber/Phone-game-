@@ -555,6 +555,7 @@ func _picked(what: String, id: String) -> void:
 ## This is where an ad will go one day. Nothing is shown and nothing is asked for yet.
 func _pretend_ad() -> void:
 	sim.revive()
+	audio.clear_combat()
 	hud.watch(sim)
 	view.revived()
 	state = "play"

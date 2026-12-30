@@ -100,8 +100,23 @@ func cue(c: String, hall_no := 1) -> void:
 	for p in _songs[c]: p.play(_music.pre + fposmod(beat - _from, 4.0) * 60.0 / bpm)
 
 
+## Drop the previous fight's voices without rewinding the music or
+## swallowing the tap that brought the player back.
+func clear_combat() -> void:
+	_last.clear()
+	_duck_until = -1.0
+	_note = 0
+	_note_t = -1.0
+	if _js:
+		_js.clearCombat()
+	else:
+		for k in _players:
+			if k != "click" and _players[k].playing: _players[k].stop()
+
+
 ## A new run starts its music from the first part.
 func restart() -> void:
+	clear_combat()
 	_cue = ""
 	if _js: _js.forget()
 
