@@ -944,6 +944,12 @@ func _hit(i: int, dmg: float, kind: int) -> void:
 	if left <= 0.0: _killed(i, kind)
 
 
+# Keep encounter-specific bonuses separate from the player's gold modifiers.
+func _enemy_gold(d: Dictionary) -> float:
+	if stat("poor") <= 0.0: return S.goldx
+	return 0.0 if d.part == "crowd" else 3.0 * S.goldx
+
+
 func _killed(i: int, kind: int) -> void:
 	mhp[i] = 0.0
 	kills += 1
@@ -960,8 +966,7 @@ func _killed(i: int, kind: int) -> void:
 		gilts += 1
 		worth += minf(gilts, 60) * 0.1
 		if stat("greedy") > 0.0: _gild_near(px, pz)
-	worth *= S.goldx * streak_x() * (0.6 + 0.8 * light) * (2.0 if phase == "rush" else 1.0)
-	if stat("poor") > 0.0: worth *= 0.0 if crowd else 3.0
+	worth *= _enemy_gold(d) * streak_x() * (0.6 + 0.8 * light) * (2.0 if phase == "rush" else 1.0)
 	gold += worth
 	ev("die", px, pz, mr[i], mk[i], mid[i])
 	if worth >= 6.0: ev("gold", px, pz, worth)
@@ -1338,7 +1343,8 @@ func _start_boss() -> void:
 	for j in n:      # it lands so hard that nothing in front of it stays standing
 		if mhp[j] > 0.0:
 			ev("die", mx[j], mz[j], mr[j], mk[j], mid[j])
-			gold += DB.monsters[mk[j]].gold * GOLD * S.goldx
+			var enemy: Dictionary = DB.monsters[mk[j]]
+			gold += enemy.gold * GOLD * _enemy_gold(enemy)
 	kills += n
 	n = 0
 	rows.clear()
@@ -2260,7 +2266,7 @@ func _touch(i: int) -> void:
 	kills += 1
 	streak = maxi(0, streak - 5)
 	_brighten(0.5)
-	gold += d.gold * GOLD * S.goldx * streak_x()
+	gold += d.gold * GOLD * _enemy_gold(d) * streak_x()
 	if d.get("drop", "") == "gem": drops.append({"kind": "gem", "id": DB.gems[int(mseed[i] * 4.999)].id, "x": mx[i], "z": -1.0})
 	elif d.get("drop", "") == "seal": drops.append({"kind": "seal", "id": "", "x": mx[i], "z": -1.0})
 	mpop[i] = 0.0
@@ -2275,7 +2281,9 @@ func _pass(i: int) -> void:
 		streak = maxi(0, streak - 12)
 		if flare_on <= 0.0: light = maxf(0.0, light - DIM * (0.2 if phase == "rush" else 1.0) * (3.0 if DB.monsters[mk[i]].get("act", "") == "soak" else 1.0 if DB.monsters[mk[i]].part in ["crowd", "bonus"] else 3.0) * (1.0 - minf(0.8, stat("keep_light"))))
 		ev("snuff", mx[i], mz[i])
-		if stat("magnet") > 0.0: gold += DB.monsters[mk[i]].gold * GOLD * stat("magnet")
+		if stat("magnet") > 0.0:
+			var enemy: Dictionary = DB.monsters[mk[i]]
+			gold += enemy.gold * GOLD * stat("magnet") * _enemy_gold(enemy)
 	_remove(i)
 
 

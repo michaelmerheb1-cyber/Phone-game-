@@ -16,7 +16,33 @@ func encounter_health(hall: String, rate: float, evolved: bool) -> Vector2:
 	return Vector2(captain_hp, trial.mmax[trial.boss])
 
 
+func payout(path: String, part: String, modifiers: Dictionary) -> float:
+	var s := Sim.new(5)
+	s.n = 0
+	s.items = modifiers.duplicate()
+	s.items.magnet = 1
+	s.calc()
+	var k := DB.monsters.find_custom(func(d): return d.part == part and d.gold > 0)
+	assert(k >= 0)
+	s.spawn(k, 0, -2)
+	match path:
+		"block": s._touch(0)
+		"miss": s._pass(0)
+		"entrance": s._start_boss()
+		"shot": s._killed(0, Sim.HIT_SHOT)
+	return s.gold
+
+
 func _init() -> void:
+	for path in ["block", "miss", "entrance", "shot"]:
+		for part in ["crowd", "bonus"]:
+			var base := payout(path, part, {})
+			assert(base > 0)
+			assert(is_equal_approx(payout(path, part, {"purse": 1}), base * 1.4))
+			var sealed := base * (0 if part == "crowd" else 3)
+			assert(is_equal_approx(payout(path, part, {"poor": 1}), sealed))
+			assert(is_equal_approx(payout(path, part, {"poor": 1, "purse": 1}), sealed * 1.4))
+
 	for hall in DB.hall:
 		for rate in [6.5, 10.0, 16.0]:
 			var before := encounter_health(hall, rate - 0.01, false)
