@@ -1462,7 +1462,13 @@ var _barrel := Vector3(0, 1.3, -1.4)
 var _side := 0.8           ## how far right of his middle the barrel is
 
 
+var fall_step := 0.0
+
+
 func _draw_hero(dt: float) -> void:
+	if fall_step > 0.0:
+		dt = fall_step * hero._clip.die[3]
+		fall_step = 0.0
 	var want := clampf((sim.tx - sim.x) * 0.5, -1.0, 1.0)
 	_lean = lerpf(_lean, want, minf(1.0, dt * 14.0))
 	_wave.x += dt * 34.0

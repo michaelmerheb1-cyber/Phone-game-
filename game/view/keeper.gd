@@ -38,6 +38,9 @@ var _over := {}              ## overlays: name -> seconds in
 var _full := ""              ## a move that takes the whole body: die, cheer, home
 var _full_t := 0.0
 var _full_w := 0.0
+var _transition := 1.0
+var _from_q: Array[Quaternion] = []
+var _from_p: Array[Vector3] = []
 var _kick := Vector2.ZERO    ## recoil: how far, how fast
 var _spin := 0.0
 var _spin_v := 0.0
@@ -165,8 +168,17 @@ func win() -> void:      ## the hall is his: he leaps round to face you and chee
 func home(on: bool) -> void: _play("home" if on else "")
 func stand() -> void:
 	_full = ""; _full_w = 0.0; _over.clear()
+	_transition = 1.0
 func _play(id: String) -> void:
 	if id == _full: return
+	# At the tower both clips have full weight. Start from the last
+	# displayed pose, including any unfinished transition.
+	if _full in ["home", "cheer"] and id in ["home", "cheer"] and _full_w > 0.0:
+		_from_q = _q.duplicate()
+		_from_p = _p.duplicate()
+		_transition = 0.0
+	else:
+		_transition = 1.0
 	if id != "": _full_t = 0.0
 	_full = id
 
@@ -234,6 +246,12 @@ func tick(dt: float, speed: float, steer: float) -> void:
 	_full_w = move_toward(_full_w, 1.0 if _full != "" else 0.0, dt * (9.0 if _full == "die" else 4.5))
 	if _full != "": _full_t += dt
 	if _full_w > 0.0 and _full != "": _mix(_full, _full_t / _clip[_full][3], smoothstep(0.0, 1.0, _full_w))
+	if _transition < 1.0:
+		_transition = minf(1.0, _transition + dt / 0.43)
+		var blend := smoothstep(0.0, 1.0, _transition)
+		for b in _n:
+			_q[b] = _from_q[b].slerp(_q[b], blend)
+			_p[b] = _from_p[b].lerp(_p[b], blend)
 	# recoil: a stiff spring through the gun, the arm and the chest
 	var k := _kick
 	for i in 3 * steps:

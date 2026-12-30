@@ -19,6 +19,17 @@ func run() -> void:
 				assert(absf(keeper._steer) < 0.001 and absf(keeper._steer_v) < 0.001)
 				assert(keeper._sway.length() < 0.001 and keeper._kick.length() < 0.001)
 				assert(keeper.muzzle().is_finite())
+			keeper.home(true)
+			for frame in fps: keeper.tick(1.0 / fps, 0.0, 0.0)
+			# Sweep into the cheer, lower the gun, then interrupt a second cheer.
+			for index in 4:
+				var move := "cheer" if index % 2 == 0 else "home"
+				var prev := keeper.muzzle()
+				keeper._play(move)
+				for frame in (fps if index != 2 else ceili(fps * 0.2)):
+					keeper.tick(1.0 / fps, 0.0, 0.0)
+					assert(keeper.muzzle().distance_to(prev) < 17.0 / fps)
+					prev = keeper.muzzle()
 			keeper.queue_free()
 			await process_frame
 	print("PASS keeper recovery at six frame rates")

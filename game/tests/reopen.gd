@@ -165,6 +165,7 @@ func run() -> void:
 	m._picked("quit", "")
 	assert(m.save.embers == balance + 7)
 	tower_spending(m)
+	await fall_and_revive(m)
 	m.queue_free()
 	await create_timer(0.6).timeout
 	print("PASS reopen, focus, interrupted writes, revive, single payout and six visible bosses")
@@ -509,3 +510,40 @@ func tower_spending(m: Node) -> void:
 				if line is Label and line.text.begins_with("Learned: "): learned += 1
 			assert(learned == rank + 1)
 			if rank == 2: assert(updated.get_child(-1).get_child(-1) is Label)
+
+
+func fall_and_revive(m: Node) -> void:
+	for mode in ["skip", "watch", "calm"]:
+		m.save.calm = mode == "calm"
+		m._start()
+		m.sim.t = m.sim.length * 0.25
+		m.sim.hp = 1
+		m.sim.hurt(500.0)
+		m._process(1.0 / 60)
+		var paid := int(m.save.embers)
+		var frozen := float(m.sim.t)
+		assert(m.state == "menu" and not FileAccess.file_exists(m.RUN_FILE))
+		assert(m.screens.visible == (mode == "calm"))
+		if mode == "watch":
+			for frame in 55: m._process(1.0 / 60)
+			assert(m.view.hero._full_t >= m.view.hero._clip.die[3])
+		elif mode == "skip":
+			for j in 3: await process_frame
+			# Hidden containers have no layout. Measure the retry button first.
+			m.screens.show()
+			for j in 4: await process_frame
+			var point: Vector2 = root.get_final_transform() * m.screens._col.get_child(-2).get_global_rect().get_center()
+			assert(point.x > 0.0)
+			m.screens.hide()
+			for down in [true, false]:
+				var e := InputEventScreenTouch.new()
+				e.position = point
+				e.pressed = down
+				Input.parse_input_event(e)
+				await process_frame
+		assert(m.screens.visible and m.screens._name == "dead")
+		assert(m.sim.t == frozen and m.sim.hp == 0 and not m.sim.revived)
+		m._picked("revive", "")
+		m._process(1.0 / 60)
+		assert(m.state == "play" and m.sim.revived and m.view.hero._full == "")
+		assert(m.save.embers == paid)

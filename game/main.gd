@@ -223,9 +223,21 @@ func _buttons() -> void:
 	if not on:
 		_down.clear()
 		drag = -1
+		die_b.hide()
+		exile_b.hide()
 	hud.visible = on or state in ["test"]
 	bell_b.visible = on
 	pause_b.visible = on
+
+
+# The run is already banked. Only the keeper moves during this beat.
+var _fall_left := 0.0
+const FALL_TIME := 0.85
+
+
+func _end_fall() -> void:
+	_fall_left = 0.0
+	screens.show()
 
 
 func _process(dt: float) -> void:
@@ -262,7 +274,11 @@ func _process(dt: float) -> void:
 		if sim.dist > Sim.STRETCH: audio.soon("boss")
 	audio.tick(dt, _loud(), state == "pause" or (state == "menu" and sim.phase == "dead"))
 	view.titled = hud.note_t > 0.2 and not hud.note.is_empty()
-	view.draw(dt if running or state == "title" else 0.0, audio.beat)
+	if _fall_left > 0.0:
+		view.fall_step = minf(dt, _fall_left) / FALL_TIME
+		_fall_left = maxf(0.0, _fall_left - dt)
+		if _fall_left <= 0.000001: _end_fall()
+	view.draw(dt if running or state == "title" else 0.0, view.beat if view.fall_step > 0.0 else audio.beat)
 	# The bell rim and its moving ring must describe the same rendered beat.
 	sim.beat_now = audio.beat
 	hud.beat = audio.beat
@@ -323,6 +339,9 @@ func _between(resume_runes := false) -> void:
 			if best: save.best = sim.hall_no
 			_close_run()
 			screens.dead(best, gain, _new_deeds, save)
+			if state == "play" and not save.calm and view.hero._full == "die":
+				screens.hide()
+				_fall_left = FALL_TIME
 		_: return
 	state = "menu"
 	if sim.phase in ["keep", "shop", "door", "spare"]: audio.cue("shop")
@@ -371,6 +390,7 @@ func _apply_settings() -> void:
 
 
 func _picked(what: String, id: String) -> void:
+	if _fall_left > 0.0: _end_fall()
 	audio.begin()
 	audio.play("click")
 	match what:
@@ -589,6 +609,13 @@ func _notification(what: int) -> void:
 
 ## The hero follows the thumb's movement, not its place, so it never jumps and the thumb never covers it.
 func _input(e: InputEvent) -> void:
+	if _fall_left > 0.0:
+		if (e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed:
+			# A touch can also deliver a mouse press during this dispatch.
+			# Keep the buttons hidden until both have passed.
+			_end_fall.call_deferred()
+			get_viewport().set_input_as_handled()
+		return
 	if state != "play": return
 	if e is InputEventScreenTouch:
 		var field: bool = e.position.y > 170.0 and not bell_b.get_global_rect().has_point(e.position) and not _on_button(e.position)
