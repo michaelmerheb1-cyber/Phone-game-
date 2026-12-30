@@ -240,6 +240,31 @@ func inspect_stats(m: Node) -> void:
 	pair.used = true
 	assert(m.screens._visible_gem().is_empty())
 	m.sim.gates.clear()
+	var stacked := Sim.new(17)
+	stacked.gems.spread = 4
+	stacked.add_rune("fbarrels")
+	stacked.add_rune("crank", 10)
+	stacked.add_rune("triple", 2)
+	stacked.flare_on = 5.0
+	stacked.x = 2.65
+	stacked._gate("gem", 12.0)
+	var fan: Dictionary = stacked.gates.back()
+	fan.l = "armor"
+	fan.r = "spread"
+	m.screens.sim = stacked
+	var panel := VBoxContainer.new()
+	m.screens._spread_panel(panel, stacked.side_pairs(), stacked.volley_stats())
+	var projected: String = panel.get_child(0).get_child(10).text
+	assert(projected != "%.1f" % stacked.volley_stats(1).side)
+	assert(panel.get_child(1).text.begins_with("Right lane"))
+	assert(panel.get_child(2).text.contains("8 to 10"))
+	assert(panel.get_child(3).get_child_count() == 2)
+	stacked._take(fan)
+	stacked._gun(0.0)
+	assert(stacked.side_shots() == 12 and projected == "%.1f" % stacked.sd[stacked.sn - 1])
+	stacked.flare_on = 0.0
+	assert(stacked.side_shots() == 10)
+	panel.free()
 	var sample := Sim.new(18)
 	m.screens.sim = sample
 	for id in DB.rune:
@@ -1490,6 +1515,13 @@ func offer_feedback(m: Node) -> void:
 	assert(hud._card_layout(gate, 1, w, 104).title == "Spread 1")
 	s.add_gem("spread")
 	assert(hud._card_layout(gate, 1, w, 104).title == "Spread 2")
+	s.S.flare_side = 2
+	s.flare_on = 1.0
+	var lent := hud._card_layout(gate, 1, w, 104)
+	assert(" ".join(lent.lines) == "4 after flare")
+	s.flare_on = 0.0
+	assert(" ".join(hud._card_layout(gate, 1, w, 104).lines) == "4 side shots")
+	s.S.erase("flare_side")
 	gate.l = "wild_bell"
 	gate.r = "damage"
 	assert(hud._card_layout(gate, 0, w, 104).extra == "-12 armor")

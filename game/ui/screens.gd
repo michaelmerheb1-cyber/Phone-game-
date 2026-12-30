@@ -537,15 +537,14 @@ func _rune_detail(id: String) -> String:
 # Show where the side rounds settle, using the same split as the gun.
 # Compare one rank with everything else held constant, including temporary
 # bonuses and the gun's limit on simultaneous volleys.
-func _spread_table(ranks: int, current: Dictionary) -> GridContainer:
+func _spread_table(ranks: int, current: Dictionary, next: Dictionary) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 3)
 	grid.add_theme_constant_override("v_separation", 1)
-	var next := sim.volley_stats(1)
 	var rows := [["Rank", "Shots", "Dmg each", "Width"],
 			[str(ranks), str(sim.side_shots()), "%.1f" % current.side, "%.2f m" % (2 * sim.spread_width(ranks))],
-			[str(ranks + 1), str(Sim.spread_count(ranks + 1)), "%.1f" % next.side, "%.2f m" % (2 * sim.spread_width(ranks + 1))]]
+			[str(ranks + 1), str(next.sides), "%.1f" % next.side, "%.2f m" % (2 * sim.spread_width(ranks + 1))]]
 	var colors := [Kit.SOFT, Kit.INK, Color("#6befe6")]
 	for i in rows.size():
 		for value in rows[i]:
@@ -557,8 +556,8 @@ func _spread_table(ranks: int, current: Dictionary) -> GridContainer:
 
 func _draw_spread(chart: Control, ranks: int) -> void:
 	var lanes := mini(Sim.MAX_PAIRS, ranks)
-	var gap := sim.spread_width(ranks) / lanes
-	var split := sim.spread_split(lanes, gap)
+	var gap := sim.spread_width(ranks) / lanes if lanes else 0.0
+	var split := sim.spread_split(lanes, gap) if lanes else Vector2i.ZERO
 	var mid := chart.size.x * 0.5
 	var scale := (mid - 12.0) / Sim.HALF
 	var muzzle := Vector2(mid + sim.x * scale, 78)
@@ -581,6 +580,51 @@ func _draw_spread(chart: Control, ranks: int) -> void:
 	chart.draw_circle(muzzle, 6, gold, true, -1, true)
 	chart.draw_circle(muzzle, 3, Color("#522210"), true, -1, true)
 
+
+
+func _fan_chart(parent: Control, ranks: int, title: String) -> void:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(column)
+	if ranks:
+		var lanes := mini(Sim.MAX_PAIRS, ranks)
+		var split := sim.spread_split(lanes, sim.spread_width(ranks) / lanes)
+		title += "  •  %d L / %d R" % [split.x, split.y]
+	column.add_child(Kit.label(title, 16, Kit.INK))
+	var chart := Control.new()
+	chart.custom_minimum_size.y = 92
+	chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chart.draw.connect(_draw_spread.bind(chart, ranks))
+	column.add_child(chart)
+
+
+func _spread_panel(body: Control, stacks: int, volley: Dictionary) -> void:
+	var gate := _visible_gem()
+	var lane := ""
+	if not gate.is_empty():
+		if gate.l == "spread": lane = "Left"
+		elif gate.r == "spread": lane = "Right"
+	# A real banner also oils the gun and can change volley packing.
+	var next := sim.volley_stats(1) if lane == "" else sim.volley_stats(0, "spread")
+	body.add_child(_spread_table(stacks, volley, next))
+	var effect := "adds two shots."
+	if stacks >= Sim.FAN_W.size() - 1: effect = "adds damage at max width."
+	elif stacks >= Sim.MAX_PAIRS: effect = "adds width and damage."
+	var choice := "Next rank" if lane == "" else lane + " lane"
+	body.add_child(Kit.label(choice + " " + effect, 16, Color("#6befe6")))
+	var kept := int(sim.stat("side"))
+	if kept < stacks:
+		var after := "After Flare, %d to %d side shots." % [Sim.spread_count(kept), Sim.spread_count(kept + 1)]
+		if kept >= Sim.MAX_PAIRS: after = "After Flare, 12 stronger shots."
+		body.add_child(Kit.label("Flare lends %s. " % _many(stacks - kept, "rank") + after, 16, Kit.GOLD))
+	var charts := HBoxContainer.new()
+	body.add_child(charts)
+	if stacks >= Sim.FAN_W.size() - 1:
+		_fan_chart(charts, stacks, "Same pattern")
+	else:
+		_fan_chart(charts, stacks, "Now")
+		_fan_chart(charts, stacks + 1, "Next" if lane == "" else lane)
+	body.add_child(Kit.label("Gold shows your aim. Width uses centered aim.", 16, Kit.SOFT))
 
 
 func _visible_gem() -> Dictionary:
@@ -721,30 +765,16 @@ func inventory(direct := false, focus_rune := "", focus_stat := -1) -> void:
 				for lane in 2:
 					var info := HallView.offer_info(sim, gate, lane)
 					var line := ("Left   " if lane == 0 else "Right   ") + str(info.title)
-					if info.text != "": line += "  •  " + str(info.text)
+					if (gate.l if lane == 0 else gate.r) == "spread":
+						var fan := sim.volley_stats(0, "spread")
+						line = ("Left" if lane == 0 else "Right") + "   Spread  •  %d side shots at %.1f each" % [fan.sides, fan.side]
+					elif info.text != "": line += "  •  " + str(info.text)
 					gun.add_child(Kit.label(line, 16, Color("#ff976e") if lane == 0 else Kit.GOLD, false, false))
 			if volley.pack > 1.0:
 				gun.add_child(Kit.label("Extra speed adds damage when volleys combine.", 16, Kit.GOLD, false, false))
 			gun.add_child(Kit.label("DPS estimates main and side damage per second. Includes bursts at current buffs, before misses or defenses.", 16, Kit.SOFT, false, false))
 		if focus_stat == 3:
-			var body := stats[3].get_child(0)
-			body.add_child(_spread_table(stacks, volley))
-			var tip := "Next rank adds two shots."
-			if stacks >= Sim.FAN_W.size() - 1: tip = "Max width. Next rank adds damage."
-			elif stacks >= Sim.MAX_PAIRS: tip = "Next rank adds width and damage."
-			body.add_child(Kit.label(tip, 16, Color("#6befe6")))
-			var lent := stacks - int(sim.stat("side"))
-			if lent > 0: body.add_child(Kit.label("Includes %s from Flare" % _many(lent, "rank"), 16, Kit.GOLD))
-			if stacks > 0:
-				var chart := Control.new()
-				chart.custom_minimum_size.y = 92
-				chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				chart.draw.connect(_draw_spread.bind(chart, stacks))
-				body.add_child(chart)
-				var lanes := mini(stacks, Sim.MAX_PAIRS)
-				var split := sim.spread_split(lanes, sim.spread_width(stacks) / lanes)
-				body.add_child(Kit.label("%d left   •   Your aim in gold   •   %d right" % [split.x, split.y], 16, Kit.INK))
-				body.add_child(Kit.label("Width shown for centered aim.", 16, Kit.SOFT))
+			_spread_panel(stats[3].get_child(0), stacks, volley)
 		var healing := "Regen %.2f HP/s" % (sim.S.regen_now * sim.healing_factor())
 		if sim.phase == "boss": healing += " • You heal at 35% in boss fights"
 		var health_focus := focus_stat == Hud.HEALTH_STAT

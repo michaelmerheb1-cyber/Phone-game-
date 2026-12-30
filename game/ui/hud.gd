@@ -731,9 +731,10 @@ func _spread_marks(ranks: int, width: float) -> Dictionary:
 
 func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Dictionary:
 	var o = g.l if side == 0 else g.r
+	var after_flare: bool = g.kind == "gem" and o == "spread" and sim.flare_on > 0.0 and sim.stat("flare_side") > 0.0
 	var prev := _layouts[side]
 	if not prev.is_empty() and is_same(prev.gate, g) and is_same(prev.stats, sim.S) \
-			and prev.option == o and prev.width == half and prev.height == tall and prev.used == g.used:
+			and prev.after_flare == after_flare and prev.option == o and prev.width == half and prev.height == tall and prev.used == g.used:
 		return prev
 	var i := HallView.offer_info(sim, g, side)
 	var title: String = i.title
@@ -766,7 +767,7 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 			var ranks := sim.spread_reward(g)
 			title = "Spread %d" % ranks
 			marks = _spread_marks(ranks, half)
-			detail = "%d side shots" % Sim.spread_count(ranks)
+			detail = ("%d after flare" if after_flare else "%d side shots") % Sim.spread_count(ranks)
 			extra = ("%.1f" % (100.0 * Sim.spread_share(ranks))).trim_suffix(".0") + "% each"
 	elif g.kind == "rune":
 		var card: Dictionary = g.rune_preview[side] if g.has("rune_preview") else sim.rune_preview(o)
@@ -802,7 +803,7 @@ func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Diction
 	strip.corner_radius_bottom_right = 2
 	var panel := Kit.box(tint.darkened(0.74), Kit.BRONZE, 11, 1, 0)
 	var split := "" if barrels == Vector2i.ZERO else "Barrels %d to %d" % [barrels.x, barrels.y]
-	var layout := {"pace": pace, "pace_size": _card_size(Kit.TEXT, pace, half - 6, 15), "slower": slower,
+	var layout := {"after_flare": after_flare, "pace": pace, "pace_size": _card_size(Kit.TEXT, pace, half - 6, 15), "slower": slower,
 		"split": split, "loses": barrels.x > barrels.y, "split_size": _card_size(Kit.TEXT, split, half - 6, 16), "marks": marks, "panel": panel, "strip": strip, "cost": cost, "gate": g, "stats": sim.S, "option": o, "width": half, "height": tall, "used": g.used,
 		"color": i.color, "title": title, "ts": ts, "lines": lines, "fs": fs, "room": room,
 		"line_h": line_h, "extra": extra, "xs": xs, "star": star}
