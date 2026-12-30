@@ -465,6 +465,7 @@ const reprise = playing.slice(-8);
 assert.equal(decoded, 8);
 assert.ok(reprise.every(source => Math.abs(source.at - rushStart - 2) < .00001));
 assert.ok(reprise.some(source => source.buffer.name.endsWith('m_tune_belfry.mp3')));
+assert.ok(reprise[6].buffer.name.endsWith('m_tune_return_belfry.mp3'));
 assert.equal(cached().length, 12);
 audio.soon('rush');
 audio.cue('rush');

@@ -165,6 +165,10 @@ func check_reprise(audio: Audio) -> void:
 		audio.cue(name, 1, false, true)
 		audio._songs[name].stop()
 		assert(audio._track_origin == 208 and audio._from == 208)
+		var answer_file := "m_hall_tune2" if hall.id == "crypt" else "m_tune_return_" + str(hall.id)
+		var mix: AudioStreamSynchronized = audio._songs[name].stream
+		assert(mix.stream_count == 8)
+		assert(mix.get_sync_stream(6).resource_path == "res://sounds/%s.mp3" % answer_file)
 		for time in [1.5, 4.0, 36.0, 60.0, 66.0, 96.0, 121.0, 130.0]:
 			audio.beat = 208 + time
 			for frame in 3: audio.tick(0, 0.28, false)

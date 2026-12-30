@@ -182,6 +182,8 @@ if __name__ == "__main__":
     names = dict.fromkeys(l["file"] for c in layers.values() for l in c["layers"])
     with tempfile.TemporaryDirectory() as scratch:
         for name in names:
+            if name.startswith("m_tune_return_"):
+                continue  # Rendered by returns.py after the hall bass.
             x = np.tanh(1.6*filt(render(name), 32, "high"))
             x *= PEAK / np.abs(signal.resample(x, N*2)).max()
             # Leave headroom for MP3 transient overshoot. Hall cues return 2 dB.
