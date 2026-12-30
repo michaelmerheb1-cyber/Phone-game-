@@ -22,6 +22,7 @@ var _cue := ""
 var _songs := {}
 var _want := {}
 var _from := 0.0
+var _first_turn := 0
 var _t := 0.0
 var _started := false
 var _note := 0
@@ -63,10 +64,15 @@ func begin() -> void:
 
 
 ## Which piece of music plays: menu, hall, rush, boss or shop.
-func cue(c: String) -> void:
+func cue(c: String, hall_no := 1) -> void:
 	if c == _cue or not _started: return
 	_cue = c
-	_from = ceilf(beat / 4.0) * 4.0      # parts are counted from the bar it comes in on
+	# Most bosses fall in under one loop. Alternate arrangements by
+	# encounter number so even short fights get both across a run.
+	var combat := c in ["rush", "boss"]
+	_first_turn = (hall_no - 1) % 2 if combat else 0
+	# Combat enters partway through the current bar, already in phase.
+	_from = (floorf(beat / 4.0) if combat or not _js else ceilf(beat / 4.0)) * 4.0
 	_want.clear()
 	if _js:
 		_js.fresh()
@@ -205,8 +211,11 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 		var want: float = l.db if level >= l.from - (0.08 if had else 0.0) else -60.0
 		if l.has("plays"):      # which of the eight 16 s parts it is heard in
 			if l.plays[int(maxf(0.0, floorf((beat - _from + 0.35) / 32.0))) % 8] == "0": want = -60.0
-		elif l.has("turn") and int(maxf(0.0, floorf((beat - _from + 0.35) / _music.beats))) % 2 != int(l.turn): want = -60.0
 		if quiet: want = l.db - 12.0 if i <= 1 else -60.0
+		if l.has("turn") and not l.has("plays"):
+			var turn := (_first_turn + int(maxf(0.0, floorf((beat - _from + 0.35) / _music.beats)))) % 2
+			if quiet: want = l.db - 12.0 if l.from <= 0.0 else -60.0
+			if turn != int(l.turn): want = -60.0
 		if _js:
 			if _want.get(i) != want:
 				_want[i] = want

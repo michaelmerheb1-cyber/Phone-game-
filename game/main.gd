@@ -252,7 +252,7 @@ func _process(dt: float) -> void:
 	if state == "title": audio.cue("menu")
 	elif state == "menu" and sim.phase in ["keep", "shop", "door", "spare"]: audio.cue("shop")
 	elif state in ["play", "pause", "test"]:
-		audio.cue({"rush": "rush", "boss": "boss", "won": "boss"}.get(sim.phase, "hall" if sim.hall_id == "crypt" else "hall_" + sim.hall_id))
+		audio.cue({"rush": "rush", "boss": "boss", "won": "boss"}.get(sim.phase, "hall" if sim.hall_id == "crypt" else "hall_" + sim.hall_id), sim.hall_no)
 		if sim.phase == "walk" and sim.dist > 220.0: audio.soon("rush")
 		if sim.dist > Sim.STRETCH: audio.soon("boss")
 	audio.tick(dt, _loud(), state == "pause" or (state == "menu" and sim.phase == "dead"))

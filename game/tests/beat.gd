@@ -5,10 +5,34 @@ func _init() -> void:
 	run.call_deferred()
 
 
+func check_arrangements(audio: Audio) -> void:
+	for hall_no in range(1, 7):
+		for cue in ["rush", "boss"]:
+			audio.beat = 3.25
+			audio.cue(cue, hall_no)
+			# Freeze the clock to inspect the mix at exact score positions.
+			for player in audio._songs[cue]: player.stop()
+			for loop in 2:
+				audio.beat = 3.25 + loop * 64
+				var turn := (hall_no - 1 + loop) % 2
+				var alternate := 3 if cue == "rush" else 4
+				for quiet in [false, true]:
+					audio.tick(0, 1.0, quiet)
+					assert(audio._want[0] > -59)
+					assert((audio._want[1] > -59) == (turn == 0))
+					assert((audio._want[alternate] > -59) == (turn == 1))
+					if cue == "boss":
+						assert((audio._want[3] > -59) == (turn == 0 and not quiet))
+						assert((audio._want[6] > -59) == (turn == 1 and not quiet))
+	audio.beat = 0
+	audio.restart()
+
+
 func run() -> void:
 	var audio := Audio.new()
 	root.add_child(audio)
 	audio.begin()
+	check_arrangements(audio)
 	audio.cue("rush")
 	audio.beat = 60.0
 	for layer in audio._songs.rush: layer.seek(31.0)
