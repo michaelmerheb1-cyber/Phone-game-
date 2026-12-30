@@ -662,6 +662,8 @@ func enter_hall() -> void:
 	_toll = 0
 	_thick = 0.0
 	_slim = 1.0
+	_few = 1.0
+	_drawn = 0
 	_boom_t = -1.0
 	_boss_spark = -1.0
 	_kick = 0.0
@@ -764,7 +766,7 @@ func draw(dt: float, beats: float) -> void:
 		_boss_sum = 0.0
 	_draw_hall(dt)
 	_draw_crowd(dt)
-	_draw_shots()
+	_draw_shots(dt)
 	_draw_hero(dt)
 	_draw_boss(dt)
 	_draw_things(dt)
@@ -1456,7 +1458,7 @@ func _look_at_shapes() -> void:
 const DYES := [["burn", 1], ["rot", 2], ["arc", 3], ["marks", 4], ["glass", 5]]
 
 
-func _draw_shots() -> void:
+func _draw_shots(dt: float) -> void:
 	var m := sim.sn
 	var from := _barrel
 	var style := float(["chain", "rapid", "fan", "heavy", "lens"].find(gun_kind))
@@ -1467,8 +1469,14 @@ func _draw_shots() -> void:
 			if dye_a == 0: dye_a = q[1]
 			else: dye_b = q[1]
 	if dye_b == 0: dye_b = dye_a
-	var few := lerpf(_few, 1.0 - smoothstep(6.0, 26.0, float(_drawn)), 0.1)
-	_few = few
+	# Adapt to this volley in elapsed game time. A pause redraw must not
+	# change the size or brightness of the frozen projectiles.
+	var blend := 1.0 - pow(0.9, dt * 60.0)
+	_drawn = 0
+	for i in m:
+		if sim.sw[i] > 0.0: _drawn += 1
+	_few = lerpf(_few, 1.0 - smoothstep(6.0, 26.0, float(_drawn)), blend)
+	var few := _few
 	var lone := lerpf(0.50, 1.75, few) * (1.0 - 0.28 * smoothstep(4.0, 12.0, float(_drawn)) if sim.boss >= 0 else 1.0)
 	shots.material_override.set_shader_parameter("few", few)      # a single shot is a fat bright bolt, a stream of them is made of slim dashes
 	var covered := 0.0
@@ -1490,13 +1498,7 @@ func _draw_shots() -> void:
 			_sbuf[b] *= WIDER[shape]
 			_sbuf[b + 1] *= LONGER[shape]
 			covered += minf(1.35, _sbuf[b]) * _sbuf[b + 1]
-			_sbuf[b] *= _slim      # a storm of them is made of small ones, so you see who is behind it
-			_sbuf[b + 1] *= _slim
-			if _sbuf[b] > 1.0:      # never so big that it hides the crowd
-				_sbuf[b + 1] *= 1.0 / _sbuf[b]
-				_sbuf[b] = 1.0
-		if sim.sln[i] != 0.0: _sbuf[b] *= 0.85 * smoothstep(-0.5, -1.7, sim.sz[i])      # the lanes beside the main one are a little slimmer, and grow out of the light at the gun
-		_sbuf[b + 1] = clampf(_sbuf[b + 1], 0.5, maxf(0.6, apart))
+		if sim.sln[i] != 0.0: _sbuf[b] *= 0.85 * smoothstep(-0.5, -1.7, sim.sz[i])
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
 		_sbuf[b + 3] = sim.sx[i] + sim.slx[i]      # out of the barrel and straight up the hall
 		_sbuf[b + 5] = 1.0
@@ -1507,12 +1509,20 @@ func _draw_shots() -> void:
 		_sbuf[b + 13] = 1.0 if sim.surge_t > 0.0 else 0.0
 		_sbuf[b + 14] = style + 8.0 * (dye_a if sim.sln[i] == 0.0 else dye_b) + 64.0 * shape
 		_sbuf[b + 15] = maxf(0.0, from.z - sim.sz[i])
-	_slim = lerpf(_slim, clampf(sqrt(85.0 / maxf(1.0, covered)), 0.50, 1.0), 0.12)
-	_drawn = out
+	_slim = lerpf(_slim, clampf(sqrt(85.0 / maxf(1.0, covered)), 0.50, 1.0), 1.0 - pow(0.88, dt * 60.0))
 	shots.visible = out > 0
 	var area := 0.0
-	for i in range(0, out, 4): area += 4.0 * _sbuf[i * 16] * _sbuf[i * 16 + 1]
-	_thick = lerpf(_thick, smoothstep(50.0, 260.0, area), 0.1)      # many shots: each one thinner and dimmer, so the crowd behind stays in sight
+	for i in out:
+		var b := i * 16
+		if _sbuf[b + 14] >= 64.0:
+			_sbuf[b] *= _slim
+			_sbuf[b + 1] *= _slim
+			if _sbuf[b] > 1.0:
+				_sbuf[b + 1] /= _sbuf[b]
+				_sbuf[b] = 1.0
+		_sbuf[b + 1] = clampf(_sbuf[b + 1], 0.5, maxf(0.6, apart))
+		area += _sbuf[b] * _sbuf[b + 1]
+	_thick = lerpf(_thick, smoothstep(50.0, 260.0, area), blend)
 	shots.material_override.set_shader_parameter("dim", lerpf(1.0, 0.18, _thick) * (0.38 if _show > 0.0 else 1.0))
 	if out > 0:
 		shots.multimesh.buffer = _sbuf

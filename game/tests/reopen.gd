@@ -35,6 +35,7 @@ func run() -> void:
 	inspect_stats(m)
 	market(m)
 	carrier_labels(m)
+	shot_density(m)
 	full_crowd(m)
 	crowd_order(m)
 	m._start()
@@ -736,3 +737,29 @@ func picture_reset(m: Node) -> void:
 	assert(m.view.crumbs.visible and m.view.eased == 0 and m._eased.is_empty())
 	for pool in [m.view.litter, m.view.crumbs]:
 		assert(pool._size == pool._capacity and pool.multimesh.instance_count == pool._capacity)
+
+
+func shot_density(m: Node) -> void:
+	m._start()
+	var v: HallView = m.view
+	var s: Sim = m.sim
+	s.runes = {"side": 6, "crank": 8, "drill": 1, "triple": 1}
+	s.calc()
+	s._grid()
+	for i in 45:
+		s._gun(1.0 / 60.0)
+		s._shots(1.0 / 60.0)
+	var width := 0.0
+	for fps in [15, 30, 60, 120]:
+		v.enter_hall()
+		assert(v._few == 1.0 and v._drawn == 0)
+		for tick in int(fps / 5): v._draw_shots(1.0 / fps)
+		assert(v._drawn > 26 and is_equal_approx(v._few, pow(0.9, 12)))
+		var total := 0.0
+		for i in v._drawn: total += v._sbuf[i * 16]
+		if width == 0.0: width = total
+		assert(total > 0 and absf(total / width - 1.0) < 0.04)
+		var frozen := v._sbuf.duplicate()
+		var dim := v._thick
+		for tick in 5: v._draw_shots(0.0)
+		assert(v._sbuf == frozen and v._thick == dim)
