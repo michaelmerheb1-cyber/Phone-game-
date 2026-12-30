@@ -95,14 +95,30 @@ const hordeAudio = window.hordeAudio = (() => {
 				const at = start + Math.max(0, Math.ceil((now + .04 - start) / grid)) * grid;
 				const offset = Math.round((at - start) / (bar / 4)) % 4 * (bar / 4);
 				const old = playing, mine = { cue: c, gains: [], srcs: [] };
-				for (const [i, l] of music.cues[c].layers.entries()) {
-					const b = buf[l.file], s = ctx.createBufferSource(), g = ctx.createGain();
-					if (!b) continue;
+				// If a supporting layer failed, keep the rhythm and join the existing
+				// loop on a later beat. A scene change invalidates pending retries.
+				const attach = (i, l, attempt) => {
+					if (token !== request || cue !== c) return;
+					const b = buf[l.file];
+					if (!b) {
+						if (attempt < 3) setTimeout(() => {
+							if (token !== request || cue !== c) return;
+							load(l.file, '.mp3').then(() => attach(i, l, attempt + 1));
+						}, 500 * 2 ** attempt);
+						return;
+					}
+					const s = ctx.createBufferSource(), g = ctx.createGain();
 					const pre = music.pre + (b.duration > 34.01 && b.duration > long + 2.02 ? .0251 : 0);
 					s.buffer = b; s.loop = true; s.loopStart = pre; s.loopEnd = pre + long;
-					g.gain.value = lin(want[i] ?? (l.from > 0 ? -60 : l.db));
-					s.connect(g); g.connect(song); s.start(at, pre + offset); mine.gains[i] = g; mine.srcs.push(s);
-				}
+					const beat = bar / 4;
+					const delay = attempt ? Math.max(0, Math.ceil((ctx.currentTime + .04 - at) / beat)) * beat : 0;
+					const level = lin(want[i] ?? (l.from > 0 ? -60 : l.db));
+					g.gain.value = attempt ? 0 : level;
+					if (attempt) g.gain.setTargetAtTime(level, at + delay, .035);
+					s.connect(g); g.connect(song); s.start(at + delay, pre + (offset + delay) % long);
+					mine.gains[i] = g; mine.srcs.push(s);
+				};
+				music.cues[c].layers.forEach((l, i) => attach(i, l, 0));
 				if (old) { for (const g of old.gains) g?.gain.setTargetAtTime(0, at, .05); for (const s of old.srcs) s.stop(at + .5) }
 				playing = mine;
 				// what is not playing and not next is let go, it can be unpacked again

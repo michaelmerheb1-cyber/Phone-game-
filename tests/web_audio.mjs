@@ -8,11 +8,11 @@ const script = html.slice(start, html.indexOf('})();', start) + 5)
   .replace('/*SOUNDS*/{}', '{"shot":1}')
   .replace(/\/\*MUSIC\*\/[^;]+;/, readFileSync(new URL('../game/data/music.json', import.meta.url), 'utf8').trim() + ';');
 const gains = [], playing = [], retries = [], events = {};
-const gain = () => ({ value: 1, setTargetAtTime(v) { this.value = v }, cancelScheduledValues() {} });
+const gain = () => ({ value: 1, setTargetAtTime(v) { this.target = v; this.value = v }, cancelScheduledValues() {} });
 class AudioContext {
   currentTime = 0;
   state = 'running';
-  async resume() {}
+  async resume() { page.ctx = this }
   createDynamicsCompressor() { return { threshold: {}, ratio: {}, knee: {}, attack: {}, release: {}, connect() {} } }
   createGain() {
     const bus = { gain: gain(), connect(to) { this.to = to }, disconnect() {} };
@@ -20,7 +20,7 @@ class AudioContext {
     return bus;
   }
   createBufferSource() {
-    return { playbackRate: {}, connect(to) { this.to = to }, start(at) { this.at = at; playing.push(this) }, stop() { this.stopped = true } };
+    return { playbackRate: {}, connect(to) { this.to = to }, start(at, offset) { this.offset = offset; this.at = at; playing.push(this) }, stop() { this.stopped = true } };
   }
   async decodeAudioData(data) { return { duration: 34, name: data.toString() } }
 }
@@ -63,3 +63,37 @@ audio.mute(false);
 assert.equal(master.gain.value, 1);
 assert.equal(fx.gain.value, 0);
 console.log('PASS audio buses, mute, cue retry and previous track continuity');
+
+// The rhythm can start even when a supporting layer needs another fetch.
+const fetchAsset = page.fetch;
+let misses = 0;
+page.fetch = async name => name.endsWith('m_boss_fast.mp3') && misses++ === 0
+  ? { ok: false, status: 503 } : fetchAsset(name);
+audio.fresh();
+audio.cue('boss');
+await flush();
+const drums = playing.find(p => p.buffer.name.endsWith('m_boss_drums.mp3'));
+assert.ok(drums && !drums.stopped);
+assert.equal(retries.length, 1);
+audio.layer(3, -9);
+page.ctx.currentTime = 1.3;
+await retries.pop()();
+await flush();
+const lead = playing.find(p => p.buffer.name.endsWith('m_boss_fast.mp3'));
+assert.ok(lead && !drums.stopped);
+assert.ok(lead.at > page.ctx.currentTime);
+assert.ok(Math.abs(lead.at - drums.at - (lead.offset - drums.offset)) < 1e-6);
+assert.equal(playing.filter(p => p.buffer === drums.buffer).length, 1);
+assert.equal(lead.to.gain.target, 10 ** (-9 / 20));
+page.fetch = async name => name.endsWith('m_hall_tune.mp3') ? { ok: false, status: 503 } : fetchAsset(name);
+audio.cue('hall');
+await flush();
+assert.equal(retries.length, 1);
+audio.cue('menu');
+await flush();
+const menuCount = playing.length;
+await retries.pop()();
+await flush();
+assert.equal(playing.length, menuCount);
+assert.equal(retries.length, 0);
+console.log('PASS late music layer joins on beat without restarting drums or leaking into menus');
