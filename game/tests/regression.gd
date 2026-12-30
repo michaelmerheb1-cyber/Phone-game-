@@ -212,6 +212,25 @@ func check_tracers() -> void:
 		assert(loaded.restore(save) and loaded._leads == 0)
 
 
+func check_common_banners() -> void:
+	var s := Sim.new(7)
+	s.hp = 450
+	s._take({"kind": "gem", "l": "healing", "r": "armor"})
+	assert(s.hp == 475 and s.S.hp == 1025)
+	s._gift("g_health", 0.0, 0.0)
+	assert(s.hp == 495 and s.S.hp == 1045)
+	s._take({"kind": "gem", "l": "wild_health", "r": "armor"})
+	assert(s.hp == 555 and s.S.hp == 1105)
+	for rank in 3: s._take({"kind": "gem", "l": "spread", "r": "damage"})
+	s.add_rune("side")
+	assert(s.stat("side") == 4)
+	s.keep("")
+	s.start_hall("choir")
+	assert(s.stat("side") == 3 and s.S.hp == 1105)
+	var fresh := Sim.new(7)
+	assert(fresh.stat("side") == 0 and fresh.S.hp == 1000)
+
+
 func check_warnings() -> void:
 	const DT := 1.0 / 60.0
 	for hall in DB.hall:
@@ -336,6 +355,7 @@ func _init() -> void:
 				assert(earned == roundi((3.0 + 15.0 * percent / 100.0) * (1.0 + 0.4 * vows.size())))
 			last = earned
 	check_warnings()
+	check_common_banners()
 	check_tracers()
 	check_side_barrels()
 	check_rolling_fire()

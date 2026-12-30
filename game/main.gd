@@ -218,6 +218,7 @@ func _start() -> void:
 
 
 func _attach() -> void:
+	sim.rune_pool() # Include tower unlocks and decks from earlier saves before browsing.
 	hud.watch(sim)
 	hud.known = save.known
 	screens.sim = sim

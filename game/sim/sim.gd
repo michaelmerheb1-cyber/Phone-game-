@@ -413,10 +413,12 @@ func start_hall(id: String) -> void:
 	row_t = 0.0
 	for i in 27:
 		_spawn_row(-20.0 - i * ROW)
+	# Browsing runes before the first rune banner must not advance a saved run.
+	rune_pool()
 	ev("hall")
 
 
-const GATES := [[5, "gem"], [11, "rune"], [17, "gem"], [23, "rune"], [29, "gem"], [35, "surge"], [50, "rune"], [56, "gem"], [62, "rune"], [68, "gem"], [74, "rune"], [82, "surge"]]
+const GATES := [[5, "gem"], [11, "gem"], [17, "rune"], [23, "gem"], [29, "gem"], [35, "surge"], [50, "gem"], [56, "rune"], [62, "gem"], [68, "gem"], [74, "rune"], [82, "surge"]]
 
 ## One straight walk. Two kinds of stretches take turns, and banners hang across them.
 func _lay_course() -> void:
@@ -765,7 +767,8 @@ func _gate(kind: String, at: float) -> void:
 	ev("gate")
 
 
-const KIN := {"damage": 0, "wild_damage": 0, "rate": 1, "wild_rate": 1, "healing": 2, "wild_health": 2, "armor": 3, "charge": 4, "wild_bell": 4}
+const COMMON := ["damage", "rate", "healing", "armor", "charge", "spread"]
+const KIN := {"spread": 5, "damage": 0, "wild_damage": 0, "rate": 1, "wild_rate": 1, "healing": 2, "wild_health": 2, "armor": 3, "charge": 4, "wild_bell": 4}
 
 
 func _fill_gate(g: Dictionary, previous: Array = []) -> void:
@@ -778,10 +781,11 @@ func _fill_gate(g: Dictionary, previous: Array = []) -> void:
 		return
 	var pool: Array = []
 	if g.kind == "gem":
-		# one side is safe, the other gives more and takes something
-		var safe_picks := ["damage", "rate", "healing", "armor", "charge"].filter(func(q): return q not in previous)
+		# Most banners give two permanent bonuses. Occasionally one has a cost.
+		var safe_picks := COMMON.filter(func(q): return q not in previous)
 		g.l = safe_picks[rng.randi() % safe_picks.size()]
-		var other: Array = ["wild_damage", "wild_rate", "wild_bell", "wild_health"] if hall_no > 1 or g.at > 200.0 else ["damage", "rate", "healing", "armor", "charge"]
+		var risk: bool = (hall_no > 1 or g.at > 200.0) and rng.randf() < 0.28
+		var other: Array = ["wild_damage", "wild_rate", "wild_bell", "wild_health"] if risk else COMMON
 		other = other.filter(func(q): return q not in previous and KIN[q] != KIN[g.l])      # never the same thing twice, small and large
 		g.r = other[rng.randi() % other.size()]
 		if rng.randf() < 0.5:
@@ -925,7 +929,6 @@ func _take(g: Dictionary) -> void:
 				ev("surge", o.m)
 	elif g.kind == "gem":
 		add_gem(o)
-		if o == "healing": heal(S.hp * 0.25)
 		ev("gem", x, 0.0, 0.0, o)
 	else:
 		var e := evolution_with(o)
@@ -1084,7 +1087,6 @@ func _killed(i: int, kind: int) -> void:
 ## What a carrier had is his at once, whether it was shot or run over.
 func _gift(id: String, px: float, pz: float) -> void:
 	add_gem(id)
-	if id == "g_health": heal(S.hp * 0.15)
 	count("gifts")
 	ev("gift", px, pz, 0.0, id)
 

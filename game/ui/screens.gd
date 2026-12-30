@@ -544,7 +544,6 @@ func runes(back: String, news := "") -> void:
 	var now := []
 	for g in sim.gates:
 		if g.kind == "rune" and not g.used: now.append_array([g.l, g.r])
-	sim.rune_pool()
 	var order: Array = sim.deck.duplicate()
 	order.sort_custom(func(a, b): return _rank(a, now) < _rank(b, now))
 	for id in order:

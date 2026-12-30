@@ -73,7 +73,7 @@ static func _worth(g: Sim, gate: Dictionary, o) -> float:
 		var fit := 0.0
 		if not g.evolution_with(o).is_empty(): return 14.0 + fit
 		return WORTH.get(o, 5) + g.runes.get(o, 0) + fit
-	if gate.kind == "gem": return {"damage": 5, "rate": 5, "armor": 3, "healing": 2, "charge": 1, "wild_damage": 6, "wild_rate": 5.5, "wild_health": 3, "wild_bell": 2}.get(o, 1)
+	if gate.kind == "gem": return {"spread": 5.3, "damage": 5, "rate": 5, "armor": 3, "healing": 2, "charge": 1, "wild_damage": 6, "wild_rate": 5.5, "wild_health": 3, "wild_bell": 2}.get(o, 1)
 	return WORTH.get(o, 5) + g.runes.get(o, 0)
 
 
