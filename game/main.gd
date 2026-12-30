@@ -448,11 +448,20 @@ func _picked(what: String, id: String) -> void:
 			_store()
 			_picture()
 			screens.pause(save.auto, save.sound, save.light)
+		"inventory":
+			if state == "pause": screens.inventory()
+		"inventory_done":
+			if state == "pause": screens.pause(save.auto, save.sound, save.light)
+		"ask_quit":
+			if state == "pause" and screens._name == "pause": screens.confirm_quit()
+		"cancel_quit":
+			if state == "pause" and screens._name == "confirm_quit": screens.pause(save.auto, save.sound, save.light)
 		"quit":
+			if state != "pause" or screens._name != "confirm_quit": return
 			sim.hp = 0.0
 			sim.revived = true
 			sim.phase = "dead"
-			state = "play"
+			_between()
 		"spare":
 			sim.spare(id == "1")
 			state = "play"

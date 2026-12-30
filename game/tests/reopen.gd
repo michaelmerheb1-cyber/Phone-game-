@@ -85,6 +85,38 @@ func run() -> void:
 		assert(m._recover())
 		m.view.draw(1.0 / 60, 0.0)
 		assert(m.view.boss.visible and m.view.boss.clip == "die")
+	m._start()
+	m._on_pause()
+	for q in DB.items: m.sim.items[q.id] = 1
+	for q in DB.runes: m.sim.runes[q.id] = 2
+	for q in DB.evolves: m.sim.evolved[q.id] = true
+	for q in DB.gems: m.sim.gems[q.id] = 1
+	m.sim.rune_gems["drill"] = true
+	m.sim.runes.erase("drill")
+	m.sim.calc()
+	m._picked("inventory", "")
+	assert(m.screens._name == "What I carry" and m.state == "pause")
+	var back: Button = m.screens.get_child(-1)
+	assert(back.text == "Back" and back.get_parent() == m.screens)
+	back.pressed.emit()
+	assert(m.screens._name == "pause")
+	m._start()
+	m._on_pause()
+	var balance := int(m.save.embers)
+	m._picked("quit", "")
+	assert(m.sim.hp > 0 and not m.sim.revived)
+	m._picked("ask_quit", "")
+	assert(m.state == "pause" and m.screens._name == "confirm_quit")
+	m._picked("cancel_quit", "")
+	assert(m.screens._name == "pause" and m.save.embers == balance)
+	m._picked("ask_quit", "")
+	assert(m._recover() and m.screens._name == "pause" and not m.sim.revived)
+	m._picked("ask_quit", "")
+	m._picked("quit", "")
+	assert(m.sim.phase == "dead" and m.sim.revived and not m._recover())
+	assert(m.screens._name == "dead" and m.gain > 0)
+	m._picked("quit", "")
+	assert(m.save.embers == balance + m.gain)
 	m.queue_free()
 	await create_timer(0.6).timeout
 	print("PASS reopen, focus, interrupted writes, revive, single payout and six visible bosses")

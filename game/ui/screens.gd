@@ -227,9 +227,9 @@ func _head(big: String, small: String) -> VBoxContainer:
 
 
 ## The way out stays at the bottom, however long the list above it is.
-func _back() -> void:
+func _back(action := "home") -> void:
 	_scroll.offset_bottom = -maxf(14.0, low) - 78.0
-	var b := _b("Back", "home", "", true, 24)
+	var b := _b("Back", action, "", true, 24)
 	b.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	var side := maxf(18.0, (size.x - 430.0) * 0.5)
 	b.offset_left = side; b.offset_right = -side
@@ -398,8 +398,9 @@ func pause(auto: bool, sound: bool, light := false) -> void:
 	var c := _sheet("pause", 0.62)
 	_framed()
 	c.add_child(Kit.label("Paused", 46, Kit.INK, true))
-	c.add_child(_build())
+	c.add_child(Kit.label(_live_stats(), 18, Kit.SOFT))
 	c.add_child(_b("Keep going", "resume"))
+	c.add_child(_b("What I carry", "inventory", "", false, 21))
 	c.add_child(_b("Runes this run: %s left" % _many(sim.exiles, "exile"), "runes", "pause", false, 20))
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 10)
@@ -411,7 +412,58 @@ func pause(auto: bool, sound: bool, light := false) -> void:
 	last.add_child(_b("Picture: %s" % ("light" if light else "rich"), "light", "", false, 18))
 	last.add_child(_b("Speed test", "test", "", false, 18))
 	c.add_child(last)
-	c.add_child(_b("End this run", "quit", "", false, 18))
+	c.add_child(_b("End this run", "ask_quit", "", false, 18))
+
+
+func _live_stats() -> String:
+	return "%s damage    %.1f shots/s" % [DB.short(roundf(sim.shot_damage())), sim.fire_rate()]
+
+
+func inventory() -> void:
+	var c := _head("What I carry", _live_stats())
+	c.add_child(Kit.label("%s / %s health    %s armor" % [DB.short(sim.hp), DB.short(sim.S.hp), DB.short(sim.armor())], 18, Kit.GOLD, true))
+	if sim.S.weight_now >= 3.0:
+		c.add_child(Kit.label("Gear slows firing by %d%%" % roundi(100.0 - 100.0 * Sim.weight_factor(sim.S.weight_now)), 16, Kit.SOFT))
+	if not sim.evolved.is_empty():
+		c.add_child(Kit.label("Evolutions", 24, Kit.GOLD, true))
+		for id in sim.evolved:
+			var e: Dictionary = DB.evolve[id]
+			c.add_child(_row(e.name, e.text, ""))
+	for group in [["Runes", sim.runes, DB.rune, "rune"], ["Items", sim.items, DB.item, "item"]]:
+		c.add_child(Kit.label(group[0], 24, Kit.GOLD, true))
+		if group[1].is_empty():
+			c.add_child(Kit.label("None yet", 17, Kit.SOFT))
+		for id in group[1]:
+			var entry: Dictionary = group[2][id]
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation", 10)
+			var pic := Icon.make(group[3], id, 48)
+			pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			line.add_child(pic)
+			var details: String = entry.text
+			if group[3] == "rune" and sim.rune_gems.has(id): details += "\nGem · " + entry.gem_text
+			var row := _row(entry.name, details, "×%d" % group[1][id])
+			row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.add_child(row)
+			c.add_child(line)
+	for id in sim.rune_gems:
+		if not sim.runes.has(id): c.add_child(_row(DB.rune[id].name + " gem", "Find this rune to reactivate", ""))
+	if not sim.gems.is_empty():
+		c.add_child(Kit.label("Bonuses", 24, Kit.GOLD, true))
+		for id in sim.gems:
+			var gem: Dictionary = DB.gem[id]
+			c.add_child(_row(gem.name, gem.get("but", ""), "×%d" % sim.gems[id]))
+	_back("inventory_done")
+
+
+func confirm_quit() -> void:
+	var c := _sheet("confirm_quit", 0.74)
+	_framed()
+	c.add_child(Kit.label("End this run?", 36, Kit.INK, true))
+	c.add_child(Kit.label("Hall %d  •  %s" % [sim.hall_no, DB.hall[sim.hall_id].name], 21, Kit.GOLD, true))
+	c.add_child(Kit.label("You keep your embers.\nYou can’t resume or revive.", 20, Kit.SOFT))
+	c.add_child(_b("Back to pause", "cancel_quit"))
+	c.add_child(_b("End run and collect", "quit", "", false, 20))
 
 
 static func _many(k: int, what: String) -> String:
