@@ -172,7 +172,7 @@ func check_side_barrels() -> void:
 			if i > 0:
 				assert(is_equal_approx(s.sx[i], -s.sx[s.sn - i]))
 				assert(s.svx[i] == 0.0)
-		assert(visible == 1 + 2 * mini(rank, 2))
+		assert(visible == s.sn)
 		assert(is_equal_approx(total, s.shot_damage() * (1 + rank)))
 		assert(total * s.fire_rate() > last)
 		last = total * s.fire_rate()
@@ -184,6 +184,32 @@ func check_side_barrels() -> void:
 		total = 0
 		for i in s.sn: total += s.sd[i]
 		assert(is_equal_approx(total, s.shot_damage() * (3 + rank)))
+
+
+# Delayed shots must not change the spacing of the visible lead rounds.
+func check_tracers() -> void:
+	for triples in 4:
+		var s := Sim.new(8)
+		if triples: s.add_rune("triple", triples)
+		s.S.firerate = 35.0
+		s.S.shot_v = 75.0
+		var prev := 0
+		var shown := 0
+		for frame in 600:
+			s.sn = 0
+			s._gun(1.0 / 60.0)
+			for i in s.sn:
+				if s.sw[i] <= 0: continue
+				assert(frame - prev <= 6)
+				prev = frame
+				shown += 1
+				break
+		assert(shown == 117)
+		var save := s.checkpoint()
+		var loaded := Sim.new(3)
+		assert(loaded.restore(save) and loaded._leads == s._leads)
+		save.erase("_leads")
+		assert(loaded.restore(save) and loaded._leads == 0)
 
 
 func check_warnings() -> void:
@@ -310,6 +336,7 @@ func _init() -> void:
 				assert(earned == roundi((3.0 + 15.0 * percent / 100.0) * (1.0 + 0.4 * vows.size())))
 			last = earned
 	check_warnings()
+	check_tracers()
 	check_side_barrels()
 	check_rolling_fire()
 	check_boss_revive()

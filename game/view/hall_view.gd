@@ -511,12 +511,35 @@ func _shadow(i: int, px: float, pz: float, w: float) -> void:
 	_shbuf[b + 11] = pz
 
 
+# Indexed rings around the flight axis. Each profile closes at the tip
+# and the exhaust, and still fits one MultiMesh for the whole volley.
+func _round_mesh() -> ArrayMesh:
+	const SIDES := 10
+	var points := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for ring in 9:
+		for j in SIDES:
+			var angle := TAU * j / SIDES
+			points.append(Vector3(cos(angle), sin(angle), ring))
+			if ring == 0: continue
+			var a := (ring - 1) * SIDES + j
+			var b := (ring - 1) * SIDES + (j + 1) % SIDES
+			indices.append_array(PackedInt32Array([a, b, a + SIDES, b, b + SIDES, a + SIDES]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
 func _make_shots() -> void:
 	shots = MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = _quad()
+	mm.mesh = _round_mesh()
 	mm.instance_count = Sim.MAX_S
 	shots.multimesh = mm
 	var mat := ShaderMaterial.new()
@@ -1462,6 +1485,7 @@ func _draw_shots() -> void:
 		_sbuf[b] = (0.30 + r * 1.15) * lone * minf(1.75 - 0.5 * few, 1.0 + 0.22 * log(many) / log(2.0)) * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, sim.sz[i] + (8.0 if sim.boss >= 0 else 0.0))                 # width
 		_sbuf[b + 1] = 2.7 + r * 1.6               # length
 		var shape := 2 if sim.sk[i] == Sim.HIT_GIANT and _shape_a != 3 else (_shape_a if sim.sln[i] == 0.0 else _shape_b)
+		if sim.sln[i] != 0.0 and shape == 0: shape = 11
 		if shape > 0:
 			_sbuf[b] *= WIDER[shape]
 			_sbuf[b + 1] *= LONGER[shape]

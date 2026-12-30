@@ -107,6 +107,7 @@ var stun := 0.0
 var safe := 0.0
 var cool := 0.0
 var volley := 0
+var _leads := 0
 var burst_q: Array = []
 var bell := 0.0            ## 0..1
 var bell_on := 0.0         ## seconds left of ringing
@@ -369,6 +370,7 @@ func start_hall(id: String) -> void:
 	# temporary boon belongs to the fight that granted it.
 	cool = 0.0
 	fired = 0
+	_leads = 0
 	boss_wind = 0.0
 	boss_guard = 0
 	boss_move = ""
@@ -1354,7 +1356,7 @@ func strands() -> int:
 
 # Additional pairs share the same projectiles instead of consuming more slots.
 const MAX_PAIRS := 6
-const FAN_W: Array[float] = [0.0, 0.62, 0.95, 1.15, 1.3, 1.45, 1.6, 1.75, 1.9, 2.05, 2.2]    ## how far beside the gun the outermost lane runs. All of them run straight up the hall
+const FAN_W: Array[float] = [0.0, 0.65, 1.02, 1.34, 1.62, 1.93, 2.25, 2.42, 2.58, 2.73, 2.9]    ## how far beside the gun the outermost lane runs. All of them run straight up the hall
 
 
 ## Wild aim sways whole streams, each to its own slow beat. Shot by shot at random they would be a cloud, like this every stream stays a line.
@@ -1367,7 +1369,12 @@ const LINES := 15.0        ## so many dashes a second are drawn in one line at m
 func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 	# What is drawn are at most five lines from the barrel. Each dash stands for all the shots that fly there, the rules count every one
 	var each := maxi(1, int(ceilf(fire_rate() / pack / LINES)))
-	var seen := (each * (1 + int(stat("burst"))) + 0.0) if lead and volley % each == 0 else 0.0
+	# Only the leading shot is drawn. Counting echoes here would make
+	# bursts alias with the display interval, hiding or flooding the stream.
+	var seen := 0.0
+	if lead:
+		if _leads % each == 0: seen = each * (1 + int(stat("burst")))
+		_leads += 1
 	volley += 1
 	fired += 1
 	var d := shot_damage() * pack
@@ -1398,9 +1405,7 @@ func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 	for q in m:
 		var a := q / maxf(1.0, m - 1.0) * 2.0 - 1.0
 		if q == lanes: continue
-		var offset := absi(q - lanes)
-		var ray := offset == lanes or (lanes >= 2 and offset == ceili(lanes * 0.5))
-		_shot(clampf(x + a * w, -HALF, HALF), 0.4 * _sway(0, sc), d * share * sqrt(many), r * 0.85, p, k, seen * pairs / (2.0 if lanes >= 2 else 1.0) if ray else 0.0, 0.0, a * w, -0.9 + absf(a) * 0.6)      # a wedge, its point in front
+		_shot(clampf(x + a * w, -HALF, HALF), 0.4 * _sway(0, sc), d * share * sqrt(many), r * 0.85, p, k, seen * pairs / lanes, 0.0, a * w, -0.9 + absf(a) * 0.6)      # a wedge, its point in front
 	if stat("shadow") > 0.0:
 		for f in fans:
 			_shot(clampf(-x, -2.4, 2.4) + (f - (fans - 1) * 0.5) * 0.36, _sway(20, sc), (d * 0.33 + armor() * stat("shadow_armor") * 0.25) * stat("shadow") * many / fans, r, p, k, seen * fans if f == fans / 2 else 0.0, -(f - (fans - 1) * 0.5) * 0.36)
@@ -2559,6 +2564,9 @@ func _valid_build(data: Dictionary) -> bool:
 
 
 func restore(data: Dictionary) -> bool:
+	if not data.has("_leads"):
+		data = data.duplicate()
+		data._leads = 0
 	# Earlier runs already paid for any theft at windup.
 	if not data.has("stolen"):
 		data = data.duplicate()
