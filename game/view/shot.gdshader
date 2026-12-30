@@ -8,6 +8,7 @@ varying flat float kind;
 varying flat float giant;
 varying flat float flight;
 varying flat vec3 tint;
+varying flat float distance_fade;
 
 #include "round.gdshaderinc"
 
@@ -53,6 +54,14 @@ void vertex() {
 	metal = mix(vec3(0.56,0.22,0.055),vec3(1.0,0.72,0.32),0.56+p.y*0.36);
 	if (shape == 3) metal = vec3(0.19,0.165,0.20);
 	if (shape == 8 || shape == 1 || shape == 6) metal = vec3(0.58,0.79,0.89);
+	// Match the eight-metre spacing of the wall lamps in world.gdshader.
+	// The casing catches the nearer wall while the bore stays incandescent.
+	float dz = abs(mod(origin.z - scroll + 5.0, 8.0) - 4.0);
+	float lamp = 1.0 - smoothstep(0.0, 3.6, dz);
+	float rim = max(0.0, p.y * 0.68 + p.x * clamp(origin.x * 0.38, -0.85, 0.85));
+	metal *= mix(vec3(0.68,0.68,0.79), vec3(1.02,0.98,0.92), lamp);
+	metal += hall_light.rgb * (0.20 + 0.34 * lamp) * rim * rim;
+	distance_fade = smoothstep(8.0,35.0,-origin.z);
 }
 void fragment() {
 	vec2 p = normalize(polar+vec2(0.0001));
@@ -78,5 +87,5 @@ void fragment() {
 		}
 		if (band >= 5.85) color = mix(vec3(1.0,0.98,0.65),vec3(1.0,0.28,0.04),smoothstep(6.0,7.55,band));
 	}
-	ALBEDO = color * mix(0.82,1.05,dim);
+	ALBEDO = mix(color, hall_far.rgb, distance_fade * 0.58) * mix(0.82,1.05,dim);
 }

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled;
 #include "common.gdshaderinc"
 #include "round.gdshaderinc"
 
@@ -25,7 +25,7 @@ void vertex() {
 		world.y = 0.055;
 		world.xz += VERTEX.xy * vec2(4.1,6.4)*wide;
 		if (lane != 0.0) power *= 0.54;
-		power *= (0.065+0.27*few)*(1.0-smoothstep(1.2,3.0,origin.y));
+		power *= 1.0-smoothstep(1.2,3.0,origin.y);
 	} else {
 		float t = VERTEX.z * 0.5;
 		float radius = wide * (t < 0.25 ? 0.38 : t < 0.75 ? 0.19 : 0.035);
@@ -51,10 +51,17 @@ void vertex() {
 void fragment() {
 	if (floor_light > 0.5) {
 		float falloff = max(0.0,1.0-dot(uv_wake,uv_wake));
-		ALBEDO = tint * falloff * falloff * falloff;
+		// One pass casts a narrow shadow under the casing and adds a
+		// longer reflection under the jet, behind the moving shadow.
+		vec2 under = (uv_wake + vec2(0.0,0.19)) * vec2(2.10,1.50);
+		float shade = max(0.0,1.0-dot(under,under));
+		vec2 behind = (uv_wake - vec2(0.0,0.36)) * vec2(1.75,1.58);
+		float ember = max(0.0,1.0-dot(behind,behind));
+		ALPHA = shade * shade * 0.40 * power * mix(0.56,1.0,few);
+		ALBEDO = tint * power * (0.065 + 0.27*few) * (falloff*falloff*0.42 + 1.28*ember*ember);
 	} else {
 		float t = uv_wake.x;
-		ALBEDO = mix(vec3(1.0,0.94,0.79),tint,smoothstep(0.0,0.4,t)) * (1.0-t)*(1.0-0.55*t)*0.68;
+		ALBEDO = mix(vec3(1.0,0.94,0.79),tint,smoothstep(0.0,0.4,t)) * (1.0-t)*(1.0-0.55*t)*0.68*power;
+		ALPHA = 0.0;
 	}
-	ALPHA = power;
 }
