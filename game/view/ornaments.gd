@@ -89,6 +89,10 @@ func decorate(a: Array, id: String, alt: bool) -> void:
 			"belfry":
 				_bell(base + Vector3(-side*0.52,1.35,0), 0.94)
 
+	_finish(a, id, start, z)
+
+
+func _finish(a: Array, id: String, start: int, z: float) -> void:
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 	var kinds: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
 	uv.resize(points.size())
@@ -96,6 +100,11 @@ func decorate(a: Array, id: String, alt: bool) -> void:
 	# Material swatches from tools/sculpt/halls.py
 	var tile: Vector2 = {"vault": Vector2(856,560), "orangery": Vector2(344,560), "treasury": Vector2(344,688)}.get(id, Vector2(792,688))
 	for i in range(start, points.size()):
+		if colors[i].a < 0.5:
+			# Use the hall shader's animated candle region.
+			kinds[i] = 4.0
+			uv[i] = Vector2(912.0 + colors[i].r * 92.0, 255.0 - colors[i].g * 126.0) / 1024.0
+			continue
 		kinds[i] = 6.0
 		var pos := points[i]
 		var center := Vector2(pos.x - signf(pos.x)*4.06 + pos.z-z, pos.y-5.3)
@@ -112,3 +121,57 @@ func decorate(a: Array, id: String, alt: bool) -> void:
 	a[Mesh.ARRAY_INDEX] = indices
 	a[Mesh.ARRAY_TEX_UV] = uv
 	a[Mesh.ARRAY_CUSTOM0] = kinds
+
+
+## Paired landmarks stand on the back of the dais, outside the attack lanes.
+func arena(a: Array, id: String) -> void:
+	points = a[Mesh.ARRAY_VERTEX]
+	normals = a[Mesh.ARRAY_NORMAL]
+	colors = a[Mesh.ARRAY_COLOR]
+	indices = a[Mesh.ARRAY_INDEX]
+	var start := points.size()
+	for side in [-1.0, 1.0]:
+		var foot := Vector3(7.3 * side, 0, -22)
+		match id:
+			"crypt":
+				for i in 3:
+					var h := 6.8 + i*1.67
+					var at := foot + Vector3(side*(i-1)*1.18 - side*0.65, 0, -i*1.1)
+					_turn(at, [[0,0.83],[1,0.78],[1.3,0.52],[h,0.52],[h+0.18,0.45],[h+0.22,0]], [BRONZE,GOLD,Color("ebaf83"),GOLD,IRON])
+					var wick := at + Vector3(0,h+0.19,0)
+					var left := wick - Vector3.RIGHT*0.91
+					var right := wick + Vector3.RIGHT*0.91
+					var flame := Vector3.UP*2.2
+					_face(left, right, right+flame, Color.TRANSPARENT)
+					_face(left, right+flame, left+flame, Color.TRANSPARENT)
+					for j in 6:
+						colors[colors.size()-6+j] = Color(1 if j in [1,2,4] else 0, 1 if j in [2,4,5] else 0, 0, 0)
+			"choir":
+				for i in 6:
+					var h := 5.9 + i*1.56
+					var at := foot + Vector3(side*(i-2)*0.93, 0, -i*0.6)
+					_turn(at, [[0,0.28],[2,0.45],[h-2.1,0.45],[h-1.15,0.38],[h-1.10,0.46],[h,0.46],[h+0.22,0.52],[h+0.23,0]], [BRONZE,Color("65bdac"),IRON,GOLD,Color("84d8ce"),GOLD,IRON])
+			"orangery":
+				for i in 9:
+					var at := foot + Vector3(side * sin(i*0.79), i*1.48, 0)
+					_turn(at, [[-1.1,0.32],[1.1,0.34]], [Color("537738")], 6, -side*cos(i*0.79)*0.52)
+					_turn(at, [[0,0.06],[0.95,0.65],[2.65,0]], [Color("476b30"),Color("9ed04d")], 5, side*(1.3 if i%2 else -1.21))
+					if i%3 == 1:
+						for j in 5:
+							var angle := j * TAU / 5
+							_turn(at+Vector3(0,0,0.68), [[0,0.1],[0.91,0.52],[1.63,0]], [Color("cb2859"),Color("ff7890")], 5, angle)
+						_turn(at+Vector3(0,0,1.07), [[-0.46,0],[0,0.54],[0.46,0]], [BRONZE,GOLD])
+			"vault":
+				for i in 5:
+					var h: int = [8,13,11,14,9][i]
+					_turn(foot+Vector3(side*(i-2)*0.8,-1,-i*0.84), [[0,1],[h-3,0.84],[h,0]], [Color("408dd6"),Color("83d4ff")], 5, side*(2-i)*0.095)
+			"treasury":
+				for i in 3:
+					var at := foot+Vector3(side*(i-1)*1.6,0,-i*1.25)
+					_turn(at, [[0,0.94],[0.8,0.9],[1.35,0.64],[6,0.64],[6.36,0.89],[6.54,0.85],[7,0.26],[9+i*2,0]], [BRONZE,GOLD,BRONZE,GOLD,IRON,GOLD,Color("ffdc83")])
+					for j in 5:
+						_turn(at+Vector3(0,1.7+j*0.88,0), [[-0.05,0.64],[0,0.74],[0.16,0.74],[0.21,0.64]], [IRON,GOLD,Color("ffda82")])
+			"belfry":
+				_bell(foot+Vector3(0,9.8,0), 2.46)
+				_bell(foot+Vector3(-side*2.75,12,-3), 1.62)
+	_finish(a, id, start, -22.0)

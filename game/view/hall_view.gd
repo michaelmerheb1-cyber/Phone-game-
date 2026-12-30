@@ -607,6 +607,7 @@ func _furnish(id: String) -> void:
 	for p in ["nave", "alt", "portal", "apse"]:
 		var h := Model.hall("%s_%s" % [id, p])
 		if far_pieces.has(p): preload("res://view/ornaments.gd").new().decorate(h.arrays, id, p == "alt")
+		elif p == "apse": preload("res://view/ornaments.gd").new().arena(h.arrays, id)
 		var node: MultiMeshInstance3D = {"portal": portal, "apse": apse}.get(p, pieces.get(p))
 		node.multimesh.mesh = Model.seen(h.arrays, 0.0)
 		if far_pieces.has(p): far_pieces[p].multimesh.mesh = Model.seen(h.arrays, 0.09)
