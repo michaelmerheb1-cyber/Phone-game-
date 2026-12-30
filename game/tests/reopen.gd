@@ -1305,10 +1305,29 @@ func offer_feedback(m: Node) -> void:
 		assert(v.tags.visible and v.tags.multimesh.visible_instance_count == 1)
 		assert(is_equal_approx(v._tbuf[11], s.mz[near_id]))
 		assert(v.pops.material_override.get_shader_parameter("banner").x == gate.z)
+	var sign_node: Node3D = v.gate_nodes[gate.node]
+	var panels: Array = sign_node.get_meta("cloth")
+	var words: Array = sign_node.get_meta("words")
+	assert(panels[0].get_shader_parameter("clearance") == HallView.CLEARANCE)
+	for label in words:
+		assert(label.visible and label.get_meta("y") > HallView.CLEARANCE)
+	assert(v._on_words(HallView.TALL + HallView.CLEARANCE - 0.1, gate.z + 0.1))
+	# Aim can change even after the text hands off to the HUD.
+	for lane in [-1.0, 1.0, -1.0]:
+		s.x = lane
+		gate.z = -2.0
+		v.draw(0, 1)
+		for label in words: assert(not label.visible)
+		for side in 2:
+			assert(panels[side].get_shader_parameter("aimed") == float(side == s.side()))
+		assert(not gate.used)
 	gate.at = s.dist + 0.02
 	s.x = -1.0
 	m._process(1.0 / 60)
 	assert(gate.used and v._wall_z == -99.0)
+	s.x = 1.0
+	v.draw(0, 1)
+	assert(sign_node.get_meta("aim") == gate.took and gate.took == 0)
 	assert(hud._changes.z < 0 and hud._changes.y > 0)
 	assert(hud.floats.back()[5] == "-12 armor")
 	hud.ouch(25, s.S.hp)

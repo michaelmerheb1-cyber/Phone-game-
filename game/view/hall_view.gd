@@ -1493,7 +1493,7 @@ func _protect_offer() -> void:
 		if not g.used and g.z > -56.0: z = maxf(z, g.z)
 	if z != _wall_z:
 		_wall_z = z
-		pops.material_override.set_shader_parameter("banner", Vector3(z, HALL_W, TALL))
+		pops.material_override.set_shader_parameter("banner", Vector3(z, HALL_W, TALL + CLEARANCE))
 
 
 func _on_words(y: float, z: float) -> bool:
@@ -1502,7 +1502,7 @@ func _on_words(y: float, z: float) -> bool:
 	var c := cam.position
 	var h := c.y + (bent(Vector3(0, y, z)).y - c.y) * (_wall_z - c.z) / minf(-0.5, z - c.z)
 	h -= bent(Vector3(0, 0, _wall_z)).y
-	return h > -0.7 and h < TALL + 0.7
+	return h > -0.7 and h < TALL + CLEARANCE + 0.7
 
 
 ## Packs a number into four floats for number.gdshader: up to five letters.
@@ -1944,18 +1944,26 @@ func _draw_things(_dt: float) -> void:
 		n.position = Vector3(0, 0, g.z)
 		# Hand off to the fixed cards before near-camera words spill
 		# off the screen or cover the keeper and the pickup text.
-		var past := smoothstep(-5.5, -0.4, g.z)
+		var past := smoothstep(-6.0, -3.0, g.z)
 		for t in n.get_meta("words"):
 			t.position = Vector3(t.get_meta("x") + at.x, t.get_meta("y") + at.y, 0.06)
 			var seen_ := smoothstep(-56.0, -50.0, g.z) * (1.0 - past)
 			if not speaks: seen_ *= 0.0 if t.font_size < 120 else 0.5      # the one after it keeps quiet until this one is passed
 			if g.used: seen_ = 0.0
+			t.visible = seen_ > 0.001
 			t.modulate.a = seen_
 			t.outline_modulate.a = seen_
 			t.no_depth_test = speaks and not g.used and g.z < -3.0 and g.z > -56.0      # no monster hides what is on offer
+		# Match the HUD arrow, including changing sides on the last step.
+		# A restored crossing keeps its actual pick even if the keeper moves.
+		var aim: int = g.get("took", -1) if g.used else (sim.side() if speaks else -1)
+		if n.get_meta("aim", -1) != aim:
+			n.set_meta("aim", aim)
+			for side in 2:
+				n.get_meta("cloth")[side].set_shader_parameter("aimed", 1.0 if side == aim else 0.0)
 		for s in 2:
 			var m: ShaderMaterial = n.get_meta("cloth")[s]
-			# it stands whole until he walks through it. Then the one he took flares up and the other just goes dark
+			# The chosen lane flashes while the other fades.
 			if g.used:
 				var took: bool = g.get("took", 0) == s
 				var q: float = n.get_meta("gone%d" % s, 0.0) + _dt * (2.2 if took else 3.0)
@@ -2132,13 +2140,15 @@ var _cloth: PlaneMesh
 
 const HALL_W := 3.72       ## how wide one banner is
 const TALL := 2.75
+const CLEARANCE := 1.64
 
 
-## Two flat colored banners side by side, wall to wall, at the height he walks. Go through one to take it.
+## Hang the lettering above the firing line. The transparent lower part
+## carries the lane colors down to the crossing without another draw call.
 func _gate(g: Dictionary, tag: String) -> Node3D:
 	if _cloth == null:
 		_cloth = PlaneMesh.new()
-		_cloth.size = Vector2(HALL_W - 0.06, TALL)
+		_cloth.size = Vector2(HALL_W - 0.06, TALL + CLEARANCE)
 		_cloth.orientation = PlaneMesh.FACE_Z
 	var root := Node3D.new()
 	root.set_meta("tag", tag)
@@ -2154,6 +2164,7 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		mat.shader = preload("res://view/panel.gdshader")
 		mat.set_shader_parameter("color", info.color)
 		mat.set_shader_parameter("size", Vector2(HALL_W, TALL))
+		mat.set_shader_parameter("clearance", CLEARANCE)
 		mat.render_priority = 3
 		if g.kind == "rune":
 			var r: Dictionary = DB.rune[o]
@@ -2162,7 +2173,7 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 			mat.set_shader_parameter("icon", 1.0)
 			if not sim.evolution_with(o).is_empty(): mat.set_shader_parameter("gold", 1.0)      # finishes a pair you carry: it shines
 		m.material_override = mat
-		m.position = Vector3(px, 0.12 + TALL * 0.5, 0)
+		m.position = Vector3(px, 0.12 + (TALL + CLEARANCE) * 0.5, 0)
 		m.custom_aabb = AABB(Vector3(-20, -8, -20), Vector3(40, 20, 40))
 		root.add_child(m)
 		cloths.append(mat)
@@ -2175,7 +2186,7 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		elif g.kind == "surge": many = [[info.get("sign", info.title), 120, 1.6]]
 		else: many = [[info.title, 86, 0.65]]
 		for q in many:
-			var t := _word(q[0], q[1], px, q[2])
+			var t := _word(q[0], q[1], px, q[2] + CLEARANCE)
 			if g.kind == "rune" or g.kind == "gem":
 				# Long trade-offs and fractional gains must stay on their own cloth.
 				t.autowrap_mode = TextServer.AUTOWRAP_OFF
