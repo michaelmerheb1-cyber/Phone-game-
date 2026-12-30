@@ -6,6 +6,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_test_disabled, blen
 #include "common.gdshaderinc"
 uniform sampler2D digits : source_color, filter_linear_mipmap;
 uniform bool flying = false;
+uniform vec3 banner = vec3(-99.0, 0.0, 0.0); // depth, half width, height
 varying flat vec4 code;
 varying float fade;
 
@@ -25,10 +26,20 @@ void vertex() {
 		fade = 1.0 - smoothstep(0.55, 1.0, q);
 		if (q > 1.0 || q < 0.0) size = 0.0;
 	}
-	vec4 v = VIEW_MATRIX * vec4(bent(at), 1.0);
+	vec3 world = bent(at);
+	vec4 v = VIEW_MATRIX * vec4(world, 1.0);
 	// far numbers stay a little bigger than they should, so they can be read
 	float keep = 0.55 + 0.45 * clamp(-v.z / 13.0, 0.6, 2.1);
-	v.xy += VERTEX.xy * vec2(many * 0.54, 1.0) * size * keep;
+	vec2 extent = vec2(many * 0.54, 1.0) * size * keep;
+	// A hit can rise onto an approaching offer after it was spawned.
+	// Project its bounds onto the cloth and fade the entire number.
+	if (flying && banner.z > 0.0 && banner.x > -56.0) {
+		float ratio = (CAMERA_POSITION_WORLD.z - banner.x) / max(0.5, CAMERA_POSITION_WORLD.z - world.z);
+		vec2 center = mix(CAMERA_POSITION_WORLD.xy, world.xy, ratio) - bent(vec3(0.0, 0.12 + banner.z*0.5, banner.x)).xy;
+		vec2 gap = abs(center) - vec2(banner.y, banner.z*0.5) - extent*0.5*ratio;
+		fade *= smoothstep(0.08, 0.5, max(gap.x, gap.y));
+	}
+	v.xy += VERTEX.xy * extent;
 	UV = vec2(UV.x * many, UV.y);
 	POSITION = PROJECTION_MATRIX * v;
 }

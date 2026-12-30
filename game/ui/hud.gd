@@ -15,6 +15,10 @@ var toast_icon: Array = []
 var _gold := 0.0
 var _hp := 1.0
 var _hurt := 0.0
+var _last_stats := {}
+var _changes := Vector4.ZERO
+var _last_values := Vector4.ZERO
+const STAT_KEYS := ["damage", "firerate", "armor_now", "side"]
 var clock := 0.0
 const ORB := preload("res://textures/15-orb.png")
 const PLATE := preload("res://textures/15-plate.png")
@@ -61,6 +65,9 @@ func tell(t: String, icon: Array = []) -> void:
 
 func watch(run: Sim) -> void:
 	sim = run
+	_last_stats = sim.S
+	_last_values = _live_values()
+	_changes = Vector4.ZERO
 	count_in = 0.0
 	_hp = sim.hp / sim.S.hp
 	_gold = sim.gold
@@ -73,9 +80,24 @@ func watch(run: Sim) -> void:
 	floats.clear()
 
 
+func _live_values() -> Vector4:
+	return Vector4(snappedf(sim.shot_damage(), 0.1), snappedf(sim.volley_rate(), 0.1), snappedf(sim.armor(), 0.01), sim.side_shots())
+
+
 func tick(dt: float) -> void:
 	omen_t = maxf(0.0, omen_t - dt)
 	clock += dt
+	for i in 4: _changes[i] = move_toward(_changes[i], 0.0, dt)
+	# Only compare permanent upgrades. Light, stun and temporary fire
+	# rate effects can change the displayed numbers on every frame.
+	var values := _live_values()
+	if not is_same(_last_stats, sim.S):
+		for i in 4:
+			var key: String = STAT_KEYS[i]
+			if sim.S.get(key, 0.0) != _last_stats.get(key, 0.0) or (i == 1 and sim.S.get("side", 0) != _last_stats.get("side", 0)):
+				_changes[i] = signf(values[i] - _last_values[i]) * 1.25
+		_last_stats = sim.S
+	_last_values = values
 	for q in floats: q[2] -= dt
 	_count(dt)
 	floats = floats.filter(func(q): return q[2] > 0.0)
@@ -224,15 +246,24 @@ func _draw() -> void:
 	for fl_ in floats:
 		var a_: float = clampf(fl_[2] * 2.5, 0.0, 1.0)
 		var up_: float = (1.5 - fl_[2]) * 34.0
-		var half_ := Kit.TITLE.get_string_size(fl_[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fl_[3]).x * 0.5
-		var at_ := Vector2(clampf(hero_px.x, 118.0 + half_, maxf(119.0 + half_, w - 50.0 - half_)), hero_px.y)      # clear of the meters on the left and the runes on the right
+		var space := maxf(90.0, w * 0.5 - 32.0)
+		var font_size := _card_size(Kit.TITLE, fl_[0], space, fl_[3])
+		var half_ := Kit.TITLE.get_string_size(fl_[0], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x * 0.5
+		var cost: String = fl_[5]
+		var small := _card_size(Kit.TEXT, cost, space, 17) if cost != "" else 0
+		if small > 0: half_ = maxf(half_, Kit.TEXT.get_string_size(cost, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x * 0.5)
+		var at_: Vector2
 		if fl_[0].begins_with("-"):      # what it costs him stands beside him, on the side away from the good news: never on him, never on a banner
 			var left_ := hero_px.x < w * 0.52 and hero_px.x - half_ * 2.0 - 58.0 > 60.0 or hero_px.x + half_ * 2.0 + 58.0 > w - 8.0
 			at_ = Vector2(clampf(hero_px.x + (half_ + 54.0) * (-1.0 if left_ else 1.0), 24.0 + half_, w - 10.0 - half_), hero_px.y + 124.0)
 		else:      # what he picks up stands right beside him, on the side with room
 			var right_ := hero_px.x < w * 0.52
 			at_ = Vector2(clampf(hero_px.x + (half_ + 52.0) * (1.0 if right_ else -1.0), 26.0 + half_, w - 12.0 - half_), hero_px.y + 92.0)
-		_text(at_ + Vector2(0, -26.0 - up_ - fl_[4]), fl_[0], fl_[3], Color(fl_[1], a_), 1, Kit.TITLE, int(9 * a_))
+		var line := at_ + Vector2(0, -26.0 - up_ - fl_[4])
+		if small > 0:
+			_text(line, cost, small, Color(Color("#ffae95"), a_), 1, Kit.TEXT, int(7 * a_))
+			line.y -= 21
+		_text(line, fl_[0], font_size, Color(fl_[1], a_), 1, Kit.TITLE, int(7 * a_))
 	if sim.phase in ["walk", "rush", "boss"]: _stats(w, foot)
 	if _ring_t > 0.0:
 		var a := clampf(_ring_t * 4.0, 0.0, 1.0)
@@ -299,7 +330,7 @@ func _fit(s: String, room: float) -> int:
 	return 12
 
 
-## [words, color, seconds left, size, sideways]
+## [words, color, seconds left, size, rise offset, tradeoff]
 var floats: Array = []
 
 
@@ -331,18 +362,18 @@ func _count(dt: float) -> void:
 			q[3] = lerpf(q[3], 22.0 + 16.0 * clampf(_ow_big / 0.25, 0.0, 1.0), minf(1.0, dt * 14.0))
 
 
-func rise(t: String, c: Color, sz := 24) -> void:
+func rise(t: String, c: Color, sz := 24, cost := "") -> void:
 	for q in floats:      # the same thing twice is one line with a number
 		var many: PackedStringArray = q[0].split("  x")
-		if many[0] == t and q[2] > 0.3:
+		if many[0] == t and q[5] == cost and q[2] > 0.3:
 			q[0] = "%s  x%d" % [t, (int(many[1]) if many.size() > 1 else 1) + 1]
 			q[2] = 1.5
 			return
 	if floats.size() > 3: floats.pop_front()
 	for q in floats:      # the ones before it make room
-		q[4] += 27.0
+		q[4] += 27.0 if cost == "" else 48.0
 		q[2] = minf(q[2], 1.1)
-	floats.append([t, c, 1.5, sz, 0.0])
+	floats.append([t, c, 1.5, sz, 0.0, cost])
 
 
 ## His gun in two numbers, small, over the bell: so every pick can be seen to count.
@@ -433,9 +464,10 @@ func stats_rect() -> Rect2:
 func _stats(_w: float, _foot: float) -> void:
 	var box := stats_rect()
 	draw_style_box(Kit.box(Color("#190f19ed"), Kit.BRONZE, 12, 2, 0), box)
-	var rate := sim.volley_rate()
-	var base := sim.shot_damage()
-	var values := [DB.short(base) if base >= 100.0 else ("%.1f" % base).trim_suffix(".0"), DB.short(rate) if rate >= 100.0 else "%.1f" % rate, DB.short(sim.armor()) if absf(sim.armor()) >= 100.0 else str(snappedf(sim.armor(), 0.01)).trim_suffix(".0"), str(sim.side_shots())]
+	var rate := _last_values.y
+	var base := _last_values.x
+	var armor := _last_values.z
+	var values := [DB.short(base) if base >= 100.0 else ("%.1f" % base).trim_suffix(".0"), DB.short(rate) if rate >= 100.0 else "%.1f" % rate, DB.short(armor) if absf(armor) >= 100.0 else str(snappedf(armor, 0.01)).trim_suffix(".0"), str(int(_last_values.w))]
 	for i in 4:
 		var at := box.position + Vector2(16, 16 + 26 * i)
 		var ink: Color = [Color("#ff8651"), Kit.GOLD, Color("#bcd9ff"), Color("#68efdb")][i]
@@ -457,8 +489,17 @@ func _stats(_w: float, _foot: float) -> void:
 				for j in [-1,0,1]:
 					draw_line(at+Vector2(j*3,7), at+Vector2(j*7,-6), ink, 2, true)
 					draw_circle(at+Vector2(j*7,-6), 2, ink)
-		var fs := _card_size(Kit.TITLE, values[i], 48, 17)
-		_text(at + Vector2(56, 6), values[i], fs, Color.WHITE, 2, Kit.TITLE, 0)
+		var change := _changes[i]
+		var value_color := Color.WHITE
+		if not is_zero_approx(change):
+			var accent := Color("#72ffbb") if change > 0 else Color("#ff856e")
+			var strength := smoothstep(0.0, 0.55, absf(change))
+			value_color = value_color.lerp(accent, strength)
+			var tip := at + Vector2(15, -3 * signf(change))
+			var base_y := Vector2(0, 6 * signf(change))
+			draw_colored_polygon(PackedVector2Array([tip, tip + base_y + Vector2.LEFT * 4, tip + base_y + Vector2.RIGHT * 4]), Color(accent, strength))
+		var fs := _card_size(Kit.TITLE, values[i], 36 if change else 48, 17)
+		_text(at + Vector2(56, 6), values[i], fs, value_color, 2, Kit.TITLE, 0)
 
 
 const CARD_GAP := 8.0

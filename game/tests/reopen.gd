@@ -36,6 +36,7 @@ func run() -> void:
 	market(m)
 	carrier_labels(m)
 	shot_density(m)
+	offer_feedback(m)
 	full_crowd(m)
 	crowd_order(m)
 	m._start()
@@ -818,3 +819,49 @@ func shot_density(m: Node) -> void:
 				sides += 1
 			shown += 1
 		assert(sides >= 12 and shown > sides)
+
+
+func offer_feedback(m: Node) -> void:
+	m._start()
+	var s: Sim = m.sim
+	var v: HallView = m.view
+	var hud: Hud = m.hud
+	s.plan.clear()
+	s.gates.clear()
+	s._gate("gem", 36.0)
+	var gate: Dictionary = s.gates[0]
+	gate.l = "wild_bell"
+	gate.r = "damage"
+	s.n = 0
+	var near_id := s.spawn(0, 1.5, -3.3)
+	var far_id := s.spawn(0, -1.5, -34.0)
+	s.mage[near_id] = 2
+	s.mage[far_id] = 2
+	for distance in [36.0, 32.0, 23.0]:
+		gate.z = -distance
+		s.mz[far_id] = gate.z + 2.0
+		v.draw(0, 1)
+		assert(v.tags.visible and v.tags.multimesh.visible_instance_count == 1)
+		assert(is_equal_approx(v._tbuf[11], s.mz[near_id]))
+		assert(v.pops.material_override.get_shader_parameter("banner").x == gate.z)
+	gate.at = s.dist + 0.02
+	s.x = -1.0
+	m._process(1.0 / 60)
+	assert(gate.used and v._wall_z == -99.0)
+	assert(hud._changes.z < 0 and hud._changes.y > 0)
+	assert(hud.floats.back()[5] == "-12 armor")
+	hud.ouch(25, s.S.hp)
+	hud.tick(0.1)
+	assert(hud.floats[0][5] == "-12 armor")
+	hud.tick(1.6)
+	assert(hud._changes == Vector4.ZERO)
+	s.flare_on = 1
+	hud.tick(0.01)
+	assert(hud._changes == Vector4.ZERO)
+	s.flare_on = 0
+	s.add_rune("side", 6)
+	hud.tick(0.01)
+	assert(hud._changes.w > 0)
+	s.add_gem("spread")
+	hud.tick(0.01)
+	assert(hud._changes.w == 0 and s.side_shots() == 12)

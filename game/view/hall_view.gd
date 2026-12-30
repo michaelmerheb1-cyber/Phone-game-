@@ -757,6 +757,7 @@ func draw(dt: float, beats: float) -> void:
 	g.global_shader_parameter_set("lit", lit)
 	g.global_shader_parameter_set("party", party)
 	g.global_shader_parameter_set("bend", bend)
+	_protect_offer()
 	_events()
 	# Flush a final isolated hit even if no new shots arrive this frame.
 	if sim.boss >= 0 and _boss_sum > 0.0 and clock - _boss_num >= 0.32:
@@ -1350,13 +1351,7 @@ func _heads() -> void:
 			if i >= 0 and sim.mz[i] > -24.0: near_.append(i)
 		near_.sort_custom(func(a, b): return sim.mz[a] > sim.mz[b])
 		pick.append_array(near_.slice(0, 8 - mini(5, pick.size())))
-	_wall_z = -99.0
-	for g in sim.gates:
-		if not g.used and g.z > -30.0: _wall_z = maxf(_wall_z, g.z)
-	var wall_z := -99.0      # numbers do not shine through a banner
-	for g in sim.gates:
-		if not g.used and g.z > -34.0: wall_z = maxf(wall_z, g.z)
-	pick = pick.filter(func(i): return sim.mz[i] > wall_z and not _on_words(kinds[sim.mk[i]][2] * 1.05 + 0.42, sim.mz[i]))
+	pick = pick.filter(func(i): return not _on_words(_tag_height(i), sim.mz[i]))
 	var clear := []      # two numbers never lie on top of each other
 	for i in pick:
 		if not clear.any(func(j): return absf(sim.mx[i] - sim.mx[j]) < 0.7 + 0.02 * absf(sim.mz[i]) and absf(sim.mz[i] - sim.mz[j]) < 0.9 + 0.05 * absf(sim.mz[i])): clear.append(i)
@@ -1368,7 +1363,7 @@ func _heads() -> void:
 		var big: bool = kinds[sim.mk[i]][2] > 1.6
 		var s := 0.50 if big else 0.36
 		_tbuf[o] = s; _tbuf[o + 3] = sim.mx[i]
-		_tbuf[o + 5] = s; _tbuf[o + 7] = kinds[sim.mk[i]][2] * (0.92 if kinds[sim.mk[i]][2] > 3.0 else 1.05) + 0.42
+		_tbuf[o + 5] = s; _tbuf[o + 7] = _tag_height(i)
 		_tbuf[o + 10] = 1.0; _tbuf[o + 11] = sim.mz[i]
 		_letters(_tbuf, o + 12, maxf(1.0, ceilf(sim.mhp[i])), 6 if not big else 7)
 	tags.visible = m > 0 and sim.phase != "dead"
@@ -1377,16 +1372,31 @@ func _heads() -> void:
 		tags.multimesh.visible_instance_count = m
 
 
-## Packs a number into four floats for number.gdshader: up to five letters.
-## Would something this high, here, lie over the words of the nearest banner?
+func _tag_height(i: int) -> float:
+	var h: float = kinds[sim.mk[i]][2]
+	return h * (0.92 if h > 3.0 else 1.05) + 0.42
+
+
+# Update before consuming hits, including the first frame after a reload.
+func _protect_offer() -> void:
+	var z := -99.0
+	for g in sim.gates:
+		if not g.used and g.z > -56.0: z = maxf(z, g.z)
+	if z != _wall_z:
+		_wall_z = z
+		pops.material_override.set_shader_parameter("banner", Vector3(z, HALL_W, TALL))
+
+
 func _on_words(y: float, z: float) -> bool:
-	if _wall_z < -30.0: return false
+	if _wall_z < -56.0: return false
 	if z <= _wall_z: return true
 	var c := cam.position
-	var h := c.y + (y - c.y) * (_wall_z - c.z) / minf(-0.5, z - c.z)
+	var h := c.y + (bent(Vector3(0, y, z)).y - c.y) * (_wall_z - c.z) / minf(-0.5, z - c.z)
+	h -= bent(Vector3(0, 0, _wall_z)).y
 	return h > -0.7 and h < TALL + 0.7
 
 
+## Packs a number into four floats for number.gdshader: up to five letters.
 func _letters(buf: PackedFloat32Array, at: int, v: float, color: float) -> void:
 	var a := 0
 	var b := 0
@@ -1773,7 +1783,7 @@ func _draw_things(_dt: float) -> void:
 			if g.used: seen_ = 0.0
 			t.modulate.a = seen_
 			t.outline_modulate.a = seen_
-			t.no_depth_test = speaks and not g.used and g.z < -3.0 and g.z > -26.0      # no monster hides what is on offer
+			t.no_depth_test = speaks and not g.used and g.z < -3.0 and g.z > -56.0      # no monster hides what is on offer
 		for s in 2:
 			var m: ShaderMaterial = n.get_meta("cloth")[s]
 			# it stands whole until he walks through it. Then the one he took flares up and the other just goes dark

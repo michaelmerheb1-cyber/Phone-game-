@@ -327,7 +327,8 @@ func _process(dt: float) -> void:
 		var info := HallView.gem_info(e[4], e[3])
 		var title: String = info.title
 		if e[4] == "spread" and sim.stat("side") > Sim.MAX_PAIRS: title = "+1 spread rank"
-		hud.rise(title, info.color.lightened(0.55), 25 if e[0] == "gift" else 28)
+		var cost: String = info.text if DB.gem[e[4]].get("risky", false) else ""
+		hud.rise(title, info.color.lightened(0.55), 25 if e[0] == "gift" else 28, cost)
 		if e[4] in ["armor", "g_armor"] and info.text != "": hud.rise(info.text, Kit.GOLD, 23)
 	sim.events.clear()
 	if running: hud.tick(dt)
