@@ -2040,9 +2040,14 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 			if but != "": many.append([but, 100 if but.length() < 13 else (88 if but.length() < 16 else 78), 0.50])      # the catch, on a line of its own, in yellow
 		elif g.kind == "surge" and not o.has("do"): many = [[info.title, 230, 1.95], ["gun power", 88, 0.95], ["for %s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), 74, 0.48]]
 		elif g.kind == "surge": many = [[info.get("sign", info.title), 120, 1.6]]
-		else: many = [[info.title, 88 if info.title.length() < 11 else 74, 0.62]]
+		else: many = [[info.title, 86, 0.65]]
 		for q in many:
 			var t := _word(q[0], q[1], px, q[2])
+			if g.kind == "rune":
+				# Keep the name between the medallion and the bottom seam.
+				t.autowrap_mode = TextServer.AUTOWRAP_OFF
+				var width := _font.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, t.font_size).x
+				t.pixel_size = minf(t.pixel_size, 3.32 / maxf(width, 1.0))
 			if many.size() == 3 and q == many[2]:
 				t.autowrap_mode = TextServer.AUTOWRAP_OFF
 				if g.kind == "gem": t.modulate = Color("#ffd84a")
