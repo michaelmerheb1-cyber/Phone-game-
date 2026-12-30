@@ -479,7 +479,8 @@ func pause(auto: bool, sound: bool, light := false) -> void:
 
 
 func _live_stats() -> String:
-	return "%s base damage    %.1f volleys/s" % [DB.short(sim.shot_damage()), sim.volley_rate()]
+	var frequency := "%.1f triggers/s" if sim.stat("burst") > 0.0 else "%.1f volleys/s"
+	return "%s base damage    " % DB.short(sim.shot_damage()) + frequency % sim.volley_rate()
 
 
 ## Describe the equipped stack. Conditional effects use the current build,
@@ -1135,10 +1136,18 @@ func words(big: String, small: String) -> void:
 	c.add_child(Kit.label(small, 19, Kit.SOFT))
 
 
-func speed_result(rows: Array, reductions: int, light: bool) -> void:
+func speed_result(rows: Array, reductions: int, light: bool, combat := {}) -> void:
 	var c := _head("Speed test", "Target 60 fps  •  " + ("Light" if light else "Rich") + " picture")
 	var slow := false
 	var spikes := false
+	if not combat.is_empty():
+		var recent := "Last %d frames • %d over 50 ms\n" % [combat.frames, combat.stalls]
+		recent += "95%% within %.1f ms • Worst %.1f ms\n" % [combat.p95, combat.worst]
+		recent += "Worst frame • %.1f ms update" % combat.work_ms
+		if combat.save_ms >= 0.1: recent += " • %.1f ms saving" % combat.save_ms
+		c.add_child(_row("Recent combat", recent, "%.1f fps" % combat.fps))
+		spikes = combat.stalls > 0
+		slow = combat.fps < 55.0
 	for i in rows.size():
 		var r: Dictionary = rows[i]
 		slow = slow or r.fps < 55.0

@@ -35,6 +35,7 @@ var _test := {}
 var _previous_run: Sim
 var _previous_fraction := 0.0
 var _test_lesson := {}
+var _combat := CombatFrames.new()
 var _test_frame := 0
 var _test_quality_us := 0
 var _test_update_us := 0
@@ -199,6 +200,7 @@ static func opened(what: String, floors: int) -> Array:
 
 
 func _start() -> void:
+	_combat = CombatFrames.new()
 	sim = Sim.new(0, save.vows)
 	sim.keeper = save.keeper
 	sim.perks = {"keeper": DB.keeper[save.keeper].mods}
@@ -240,6 +242,7 @@ func _attach() -> void:
 func _buttons() -> void:
 	var on := state == "play"
 	if not on:
+		_combat.last = 0
 		_down.clear()
 		drag = -1
 		die_b.hide()
@@ -268,6 +271,11 @@ func _process(dt: float) -> void:
 		var now := Time.get_ticks_usec()
 		if _test_frame > 0: _sample_frame((now - _test_frame) * 0.000001)
 		_test_frame = now
+	var measure := state == "play" and hud.count_in <= 0.0 and (sim.phase == "walk" or sim.phase == "rush" or sim.phase == "boss")
+	if measure:
+		_combat.begin(Time.get_ticks_usec())
+	else:
+		_combat.last = 0
 	var quality_start := Time.get_ticks_usec() if state == "test" else 0
 	_watch_speed(dt)
 	if state == "test": _test_quality_us = Time.get_ticks_usec() - quality_start
@@ -359,7 +367,10 @@ func _process(dt: float) -> void:
 		# Save the pick and its used flag together after all ticks in this
 		# frame. A forced close can skip the focus-out and pause callbacks.
 		if _until_save <= 0.0 or state == "menu" or sim.banners != banners_before:
+			var start_save := Time.get_ticks_usec() if measure else 0
 			_checkpoint()
+			if measure: _combat.save_us = Time.get_ticks_usec() - start_save
+		if measure and _combat.last > 0: _combat.work_us = Time.get_ticks_usec() - _combat.last
 
 
 ## The music fills up as the hall lights up and the boss gets angry.
@@ -589,6 +600,7 @@ func _picked(what: String, id: String) -> void:
 		"door":
 			if sim.phase != "door" or id not in sim.doors: return
 			sim.enter(id)
+			_combat = CombatFrames.new()
 			hud.watch(sim)
 			state = "play"
 			screens.close()
@@ -797,7 +809,7 @@ func _heard(what: String, amount: float) -> void:
 ## Reduce rendering work only. Lowering the simulation shot cap changes gun timing.
 func _watch_speed(dt: float) -> void:
 	_ms = lerpf(_ms, dt * 1000.0, 0.05)
-	hud.fps_text = "%d fps  %d monsters  %d shots  %d%%" % [roundi(1000.0 / maxf(1.0, _ms)), sim.n, sim.sn, int(_scale * 100)]
+	if hud.show_fps: hud.fps_text = "%d fps  %d monsters  %d shots  %d%%" % [roundi(1000.0 / maxf(1.0, _ms)), sim.n, sim.sn, int(_scale * 100)]
 	if OS.has_feature("headless") or _test.get("fixed", false): return
 	if state not in ["play", "test"] or (state == "play" and hud.count_in > 0.0): return
 	dt = minf(dt, 0.10)  # bound a single stall without ignoring sustained low fps
@@ -898,6 +910,49 @@ func _return_from_test() -> void:
 	_buttons()
 
 
+# Bounded, in-memory history. A pause, a countdown or a benchmark
+# breaks the interval. No frame data is written to the player's save.
+class CombatFrames:
+	const LIMIT := 300
+	var times := PackedInt64Array()
+	var work := PackedInt64Array()
+	var saves := PackedInt64Array()
+	var last := 0
+	var work_us := 0
+	var save_us := 0
+	var cursor := 0
+	var count_ := 0
+
+	func _init() -> void:
+		times.resize(LIMIT)
+		work.resize(LIMIT)
+		saves.resize(LIMIT)
+
+	func begin(now: int) -> void:
+		if last > 0 and now > last:
+			times[cursor] = now - last
+			work[cursor] = work_us
+			saves[cursor] = save_us
+			cursor = (cursor + 1) % LIMIT
+			count_ = mini(count_ + 1, LIMIT)
+		last = now
+		work_us = 0
+		save_us = 0
+
+
+func _combat_result() -> Dictionary:
+	if _combat.count_ < 30: return {}
+	var times := []
+	var worst := 0
+	for i in _combat.count_:
+		times.append(_combat.times[i] * 0.000001)
+		if _combat.times[i] > _combat.times[worst]: worst = i
+	var stats := frame_stats(times)
+	return {"fps": stats[0], "p95": stats[1], "stalls": stats[2], "worst": stats[3],
+		"frames": times.size(), "work_ms": _combat.work[worst] * 0.001,
+		"save_ms": _combat.saves[worst] * 0.001}
+
+
 ## One sample per rendered frame. A physics tick repeats at 60 Hz even on a 30 Hz phone.
 static func frame_stats(times: Array) -> Array:
 	if times.is_empty(): return [0.0, 0.0, 0, 0.0]
@@ -953,7 +1008,7 @@ func _sample_frame(dt: float) -> void:
 		state = "menu"
 		hud.show_fps = false
 		audio.clear_combat()
-		screens.speed_result(_test.out, _eased.size() - int(_test.prior), save.light)
+		screens.speed_result(_test.out, _eased.size() - int(_test.prior), save.light, _combat_result())
 		_test = {}
 		_buttons()
 
@@ -1135,6 +1190,7 @@ func _resume_file(path: String) -> bool:
 	if not resumed.restore(data.sim) or resumed.phase == "dead": return false
 	if _stage(data.runs, resumed.revived) <= int(save.paid_stage): return false
 	sim = resumed
+	_combat = CombatFrames.new()
 	_run_of = sim
 	_banked = data.bank
 	_new_deeds = data.deeds

@@ -284,6 +284,9 @@ func inspect_stats(m: Node) -> void:
 			var armor_text: String = m.screens._col.get_child(2).get_child(0).get_child(1).text
 			assert(armor_text.contains("+7.5 armor +7.5 damage") and armor_text.contains("+40 while") and armor_text.contains("+50 from"))
 			assert(armor_text.contains("10 taken now   •   10 after pickup"))
+			assert(m.screens._live_stats().ends_with("volleys/s"))
+			trial.add_rune("triple")
+			assert(m.screens._live_stats().ends_with("triggers/s"))
 			m.screens.sim = m.sim
 		if i == 1:
 			assert(row.get_child(0).get_child(1).text.contains("6% of base speed"))
@@ -939,7 +942,21 @@ func deed_rewards(m: Node) -> void:
 
 func picture_reset(m: Node) -> void:
 	m.left_over = 0.007
+	# A stall leaves the rolling window after 300 new intervals.
+	m._combat = preload("res://main.gd").CombatFrames.new()
+	var clock_ := 1
+	m._combat.begin(clock_)
+	for i in 301:
+		clock_ += 120000 if i == 0 else (80000 if i == 7 else 16000)
+		m._combat.work_us = 17100 if i == 7 else 3000
+		m._combat.save_us = 4300 if i == 7 else 0
+		m._combat.begin(clock_)
+		if i == 15: assert(m._combat_result().is_empty())
+	var report: Dictionary = m._combat_result()
+	assert(report.frames == 300 and report.stalls == 1 and is_equal_approx(report.worst, 80.0))
+	assert(is_equal_approx(report.work_ms, 17.1) and is_equal_approx(report.save_ms, 4.3))
 	m._on_pause()
+	assert(m._combat.last == 0)
 	var saved := FileAccess.get_file_as_bytes(m.RUN_FILE)
 	assert(not saved.is_empty())
 	for i in 2: m.view.ease_off()
@@ -961,6 +978,8 @@ func picture_reset(m: Node) -> void:
 				assert(is_equal_approx(row.update_ms, 4.5) and is_equal_approx(row.scene_ms, 9.2))
 				assert(is_equal_approx(m._test.longest, 1.0 / 60.0) and is_equal_approx(m._test.update_ms, 2.5))
 	assert(m.state == "menu" and m._eased.size() == prior)
+	assert(m._combat_result() == report)
+	assert(m.screens._col.get_child(2).get_child(0).get_child(1).text.contains("4.3 ms saving"))
 	m._checkpoint()
 	assert(FileAccess.get_file_as_bytes(m.RUN_FILE) == saved)
 	var label: Label = m.screens._col.get_child(-1)
