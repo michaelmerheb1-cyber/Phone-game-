@@ -3,7 +3,7 @@
   {"id": "grease", "name": "Gun Grease", "shop": "tallow", "text": "+20% fire rate", "mods": {"rate": 0.2}, "price": 600, "sheet": "14-item-icons-1", "cell": 1},
   {"id": "plate", "name": "Iron Plate", "shop": "tallow", "text": "+25 armor", "mods": {"armor": 25}, "price": 550, "sheet": "14-item-icons-1", "cell": 2},
   {"id": "soup", "name": "Warm Soup", "shop": "tallow", "text": "+12 healing", "mods": {"regen": 12}, "price": 500, "sheet": "14-item-icons-1", "cell": 3},
-  {"id": "heart", "name": "Tin Heart", "shop": "tallow", "text": "+30% health", "mods": {"hp_mul": 0.3}, "price": 600, "sheet": "14-item-icons-1", "cell": 4},
+  {"id": "heart", "name": "Tin Heart", "shop": "tallow", "text": "+50 health, +2 HP/s", "mods": {"hp": 50, "regen": 2}, "price": 350, "sheet": "14-item-icons-1", "cell": 4},
   {"id": "boots", "name": "Light Boots", "shop": "tallow", "text": "+20% steering speed", "mods": {"move": 0.2}, "price": 350, "sheet": "14-item-icons-1", "cell": 5},
   {"id": "die", "name": "Spare Die", "shop": "tallow", "text": "1 more reroll each hall", "mods": {"dice": 1}, "price": 450, "sheet": "14-item-icons-1", "cell": 6},
   {"id": "match", "name": "Second Match", "shop": "tallow", "text": "Come back once", "mods": {"match": 1}, "price": 900, "sheet": "14-item-icons-1", "cell": 7},

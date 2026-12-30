@@ -70,7 +70,7 @@ New runes join as you reach each hall. Numbers are first guesses to tune.
 | **Side Barrels** | A pair of side guns at half damage | Tighter side guns |
 | **Triple Tap** | 2 extra shots in quick succession, heavy | 1 more shot |
 | **Arc** | Hits jump to 1 nearby monster | +20% jump damage |
-| **Big Keeper** | Larger body, +500 health each hall | +10 health for each seal |
+| **Big Keeper** | Larger body, +60 health and +15 armor | +10 health for each seal |
 | **Fourth Shot** | Every 4th shot is huge and pierces | The 4th shot is even larger |
 | **Dead Ahead** | More damage to whatever is right in front | Faster shots |
 
@@ -107,7 +107,7 @@ New runes join as you reach each hall. Numbers are first guesses to tune.
 | **All In** | +20% damage, much less health | More damage at full health |
 | **Debt** | Stores blocked damage, then drops it on a tough monster | It can finish the target |
 | **Great Toll** | The bell hits a huge area and always reaches the boss | A larger flare area |
-| **Wall Hugger** | More damage near the walls, more health | Some damage in the middle too |
+| **Wall Hugger** | Up to +90% damage near walls, +25 health | Some damage in the middle too |
 | **Cannonball** | Very heavy, slow, enormous shots | Leftover damage carries on |
 
 ### The Belfry (rare)
@@ -169,7 +169,7 @@ Shops are rooms between halls. Each shows 3 items and 1 special gem, and a die r
 
 There are 48 items at the start, eight for each shop, and more after launch.
 
-- **The Tallow Man (all halls):** Long Barrel, damage. Gun Grease, fire rate. Iron Plate, armor. Warm Soup, healing. Tin Heart, health. Light Boots, steering speed. Spare Die, a reroll each hall. Second Match, come back once.
+- **The Tallow Man (all halls):** Long Barrel, damage. Gun Grease, fire rate. Iron Plate, armor. Warm Soup, healing. Tin Heart, +50 health and +2 HP per second. Light Boots, steering speed. Spare Die, a reroll each hall. Second Match, come back once.
 - **The Bell Cart:** Bronze Clapper, the bell rings twice. Short Rope, faster charge. Choir Book, longer ring. Tuning Fork, bell damage. Wax Plugs, no stuns. Deep Note, the ring throws them back. Quiet Bell, armor while charging. Golden Rope, gold for every ring.
 - **The Coal Seller:** Red Coal, longer flares. Close Fuse, easier flares. Bellows, fire rate during flares. Ash Coat, armor during flares. Hot Boots, a trail of fire. Soot Mask, no burning. Black Powder, bigger Powderback blasts. Last Ember, damage when low on health.
 - **The Moneylender:** Fat Purse, more gold. Rich Armor, armor for gold you hold. Rich Rounds, damage for gold you hold. Rich Crank, fire rate for gold you hold. Rich Blood, healing for gold you hold. Loan, gold now for less later. Gilt Lamp, more Gilts. Coin Magnet, missed monsters pay half.

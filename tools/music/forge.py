@@ -184,5 +184,7 @@ if __name__ == "__main__":
         for name in names:
             x = np.tanh(1.6*filt(render(name), 32, "high"))
             x *= PEAK / np.abs(signal.resample(x, N*2)).max()
+            # Leave headroom for MP3 transient overshoot. Hall cues return 2 dB.
+            if name == "m_hall_clap": x *= 10 ** (-2 / 20)
             encode((name, x, scratch))
             print(name, round(10*np.log10(np.mean(x*x)),1), flush=True)

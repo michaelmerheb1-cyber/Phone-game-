@@ -229,6 +229,23 @@ func check_common_banners() -> void:
 	assert(s.stat("side") == 3 and s.S.hp == 1105)
 	var fresh := Sim.new(7)
 	assert(fresh.stat("side") == 0 and fresh.S.hp == 1000)
+	fresh.hp = 500
+	fresh.add_rune("big")
+	assert(fresh.hp == 560 and fresh.S.hp == 1060 and fresh.armor() == 15)
+	fresh.add_rune("wall")
+	assert(fresh.hp == 585 and fresh.S.hp == 1085)
+	fresh.gold = 500
+	var cost := fresh.price(DB.item.heart.price, false)
+	fresh.offers = [{"kind": "item", "id": "heart", "seals": false, "sold": false, "price": cost}]
+	var preview := fresh.purchase_stats(fresh.offers[0])
+	assert(preview.hp == 1135 and preview.regen_now == 5)
+	assert(fresh.buy(0) and fresh.gold == 10 and fresh.hp == 635 and fresh.S == preview)
+	var loaded := Sim.new(8)
+	var save := fresh.checkpoint()
+	assert(loaded.restore(save) and loaded.hp == 635)
+	save.S.hp = 2145.0
+	save.hp = 1072.5
+	assert(loaded.restore(save) and loaded.S.hp == 1135 and loaded.hp == 567.5)
 
 
 func check_warnings() -> void:

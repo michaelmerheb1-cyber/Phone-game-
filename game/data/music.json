@@ -2,7 +2,7 @@
   "hall": {"layers": [
     {"file": "m_hall_pulse", "db": -6, "from": 0.0, "pan": 0},
     {"file": "m_hall_bass", "db": -14, "from": 0.0, "pan": 0, "turn": 0, "plays": "11001100"},
-    {"file": "m_hall_clap", "db": -10, "from": 0.34, "pan": 0.1, "plays": "11110111"},
+    {"file": "m_hall_clap", "db": -8, "from": 0.34, "pan": 0.1, "plays": "11110111"},
     {"file": "m_hall_tune", "db": -17, "from": 0.24, "pan": 0, "turn": 0, "plays": "11000100"},
     {"file": "m_hall_choir", "db": -20, "from": 0.7, "pan": 0, "turn": 0, "plays": "11001100"},
     {"file": "m_hall_bass2", "db": -14, "from": 0.08, "pan": 0, "turn": 1, "plays": "00110011"},
@@ -28,7 +28,7 @@
   "hall_choir": {"layers": [
     {"file": "m_hall_pulse", "db": -6, "from": 0.0, "pan": 0},
     {"file": "m_hall_bass", "db": -14, "from": 0.0, "pan": 0, "turn": 0, "plays": "11001100"},
-    {"file": "m_hall_clap", "db": -10, "from": 0.34, "pan": 0.1, "plays": "11110111"},
+    {"file": "m_hall_clap", "db": -8, "from": 0.34, "pan": 0.1, "plays": "11110111"},
     {"file": "m_tune_choir", "db": -17, "from": 0.24, "pan": 0, "turn": 0, "plays": "11001101"},
     {"file": "m_hall_choir", "db": -20, "from": 0.7, "pan": 0, "turn": 0, "plays": "11001100"},
     {"file": "m_hall_bass2", "db": -14, "from": 0.08, "pan": 0, "turn": 1, "plays": "00110011"},
@@ -37,7 +37,7 @@
   "hall_orangery": {"layers": [
     {"file": "m_hall_pulse", "db": -6, "from": 0.0, "pan": 0},
     {"file": "m_hall_bass", "db": -14, "from": 0.0, "pan": 0, "turn": 0, "plays": "11001100"},
-    {"file": "m_hall_clap", "db": -10, "from": 0.34, "pan": 0.1, "plays": "11110111"},
+    {"file": "m_hall_clap", "db": -8, "from": 0.34, "pan": 0.1, "plays": "11110111"},
     {"file": "m_tune_orangery", "db": -17, "from": 0.24, "pan": 0, "turn": 0, "plays": "11001101"},
     {"file": "m_hall_choir", "db": -20, "from": 0.7, "pan": 0, "turn": 0, "plays": "11001100"},
     {"file": "m_hall_bass2", "db": -14, "from": 0.08, "pan": 0, "turn": 1, "plays": "00110011"},
@@ -46,7 +46,7 @@
   "hall_vault": {"layers": [
     {"file": "m_hall_pulse", "db": -6, "from": 0.0, "pan": 0},
     {"file": "m_hall_bass", "db": -14, "from": 0.0, "pan": 0, "turn": 0, "plays": "11001100"},
-    {"file": "m_hall_clap", "db": -10, "from": 0.34, "pan": 0.1, "plays": "11110111"},
+    {"file": "m_hall_clap", "db": -8, "from": 0.34, "pan": 0.1, "plays": "11110111"},
     {"file": "m_tune_vault", "db": -17, "from": 0.24, "pan": 0, "turn": 0, "plays": "11001101"},
     {"file": "m_hall_choir", "db": -20, "from": 0.7, "pan": 0, "turn": 0, "plays": "11001100"},
     {"file": "m_hall_bass2", "db": -14, "from": 0.08, "pan": 0, "turn": 1, "plays": "00110011"},
@@ -55,7 +55,7 @@
   "hall_treasury": {"layers": [
     {"file": "m_hall_pulse", "db": -6, "from": 0.0, "pan": 0},
     {"file": "m_hall_bass", "db": -14, "from": 0.0, "pan": 0, "turn": 0, "plays": "11001100"},
-    {"file": "m_hall_clap", "db": -10, "from": 0.34, "pan": 0.1, "plays": "11110111"},
+    {"file": "m_hall_clap", "db": -8, "from": 0.34, "pan": 0.1, "plays": "11110111"},
     {"file": "m_tune_treasury", "db": -17, "from": 0.24, "pan": 0, "turn": 0, "plays": "11001101"},
     {"file": "m_hall_choir", "db": -20, "from": 0.7, "pan": 0, "turn": 0, "plays": "11001100"},
     {"file": "m_hall_bass2", "db": -14, "from": 0.08, "pan": 0, "turn": 1, "plays": "00110011"},
@@ -64,7 +64,7 @@
   "hall_belfry": {"layers": [
     {"file": "m_hall_pulse", "db": -6, "from": 0.0, "pan": 0},
     {"file": "m_hall_bass", "db": -14, "from": 0.0, "pan": 0, "turn": 0, "plays": "11001100"},
-    {"file": "m_hall_clap", "db": -10, "from": 0.34, "pan": 0.1, "plays": "11110111"},
+    {"file": "m_hall_clap", "db": -8, "from": 0.34, "pan": 0.1, "plays": "11110111"},
     {"file": "m_tune_belfry", "db": -17, "from": 0.24, "pan": 0, "turn": 0, "plays": "11001101"},
     {"file": "m_hall_choir", "db": -20, "from": 0.7, "pan": 0, "turn": 0, "plays": "11001100"},
     {"file": "m_hall_bass2", "db": -14, "from": 0.08, "pan": 0, "turn": 1, "plays": "00110011"},

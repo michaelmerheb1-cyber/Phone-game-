@@ -160,7 +160,7 @@ func _card(kind: String, what: String, id: String, name_: String, text: String, 
 	# The price and the phone width determine how much space the text gets.
 	# Keep the label inside its button as the line count changes.
 	var resize_card := func():
-		b.custom_minimum_size.y = maxf(82.0, v.get_combined_minimum_size().y + 16.0)
+		b.custom_minimum_size.y = maxf(82.0, v.get_combined_minimum_size().y + 30.0)
 	v.minimum_size_changed.connect(resize_card)
 	if right != "":
 		var r := Kit.label(right, 21, Kit.GOLD if not off else Color("#8a6a58"), true)
@@ -777,7 +777,7 @@ func _price_effect(o: Dictionary) -> String:
 		var key: String = pair[0]
 		var before_text := str(snappedf(sim.S[key], 0.01)).trim_suffix(".0")
 		var after_text := str(snappedf(after[key], 0.01)).trim_suffix(".0")
-		if before_text != after_text: changes.append("%s %s → %s" % [pair[1], before_text, after_text])
+		if before_text != after_text: changes.append("%s %s to %s" % [pair[1], before_text, after_text])
 	return "\n".join(changes)
 
 

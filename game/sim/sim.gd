@@ -2663,4 +2663,10 @@ func restore(data: Dictionary) -> bool:
 	for key in fields:
 		if key != "random_state": set(key, data[key])
 	rng.state = data.random_state
+	# Runs saved before the health rebalance have cached stats. Preserve
+	# the health fraction without rounding a wounded keeper down to zero.
+	if items.has("heart") or runes.has("big") or runes.has("wall"):
+		var old_max: float = S.hp
+		calc()
+		if old_max != S.hp: hp = minf(S.hp, hp * S.hp / old_max)
 	return true
