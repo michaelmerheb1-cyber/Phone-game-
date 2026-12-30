@@ -244,7 +244,8 @@ func _buttons() -> void:
 		exile_b.hide()
 	hud.visible = on or state in ["test"]
 	bell_b.visible = on
-	pause_b.visible = on
+	pause_b.text = "×" if state == "test" else "II"
+	pause_b.visible = on or state == "test"
 	stats_b.visible = on
 
 
@@ -621,6 +622,9 @@ func _inspect_stats() -> void:
 
 
 func _on_pause() -> void:
+	if state == "test":
+		_return_from_test()
+		return
 	if state != "play": return
 	_from = "pause"
 	_checkpoint()
@@ -805,7 +809,8 @@ func _start_test() -> void:
 	sim.safe = 60.0
 	_test = {"t": 0.0, "part": 0, "times": [], "out": [], "shots": 0, "peak": 0, "scale": _scale, "prior": _eased.size()}
 	_test_step()
-	hud.say("300 monsters", "Leave it alone for 20 seconds")
+	hud.say("300 monsters", "20 seconds • Tap × to stop")
+	_buttons()
 
 
 func _test_step() -> void:
@@ -829,6 +834,8 @@ func _return_from_test() -> void:
 	if _previous_run == null: return
 	sim = _previous_run
 	_previous_run = null
+	_slow = 0.0
+	_frames = 0
 	_test = {}
 	hud.show_fps = false
 	_attach()
@@ -840,7 +847,7 @@ func _return_from_test() -> void:
 
 ## One sample per rendered frame. A physics tick repeats at 60 Hz even on a 30 Hz phone.
 static func frame_stats(times: Array) -> Array:
-	if times.is_empty(): return [0.0, 0.0, 0]
+	if times.is_empty(): return [0.0, 0.0, 0, 0.0]
 	var sorted := times.duplicate()
 	sorted.sort()
 	var elapsed := 0.0
@@ -849,7 +856,7 @@ static func frame_stats(times: Array) -> Array:
 		elapsed += seconds
 		if seconds > 0.05: stalls += 1
 	var p95: float = sorted[ceili(sorted.size() * 0.95) - 1]
-	return [sorted.size() / elapsed, p95 * 1000.0, stalls]
+	return [sorted.size() / elapsed, p95 * 1000.0, stalls, sorted.back() * 1000.0]
 
 
 func _sample_frame(dt: float) -> void:
@@ -861,8 +868,11 @@ func _sample_frame(dt: float) -> void:
 	_test.t += dt
 	if _test.t < 10.0 or _test.times.is_empty(): return
 	var result := frame_stats(_test.times)
-	result.append_array([_test.times.size(), roundi(float(_test.shots) / _test.times.size()), _test.peak, roundi(_test.scale * 100), roundi(_scale * 100)])
-	_test.out.append(result)
+	_test.out.append({
+		"fps": result[0], "p95": result[1], "stalls": result[2], "worst": result[3],
+		"frames": _test.times.size(), "average": roundi(float(_test.shots) / _test.times.size()),
+		"peak": _test.peak, "before": roundi(_test.scale * 100), "after": roundi(_scale * 100)
+	})
 	_test.shots = 0
 	_test.peak = 0
 	_test.scale = _scale
@@ -877,17 +887,9 @@ func _sample_frame(dt: float) -> void:
 		_test_step()
 		hud.say("Huge spread build", "10 seconds")
 	else:
-		var words := ""
-		for i in 2:
-			var row: Array = _test.out[i]
-			words += "%s · %.1f fps\n" % ["300 dancers" if i == 0 else "Huge spread", row[0]]
-			words += "95%% within %.1f ms\n%d of %d frames over 50 ms\n" % [row[1], row[2], row[3]]
-			if i == 1: words += "Shots · %d average, %d peak\n" % [row[4], row[5]]
-			words += "3D scale %d%% to %d%%\n\n" % [row[6], row[7]]
-		words += "Target · 60 fps\nDetail reductions during test · %d" % (_eased.size() - int(_test.prior))
 		state = "menu"
 		hud.show_fps = false
-		screens.result("Speed test", words)
+		screens.speed_result(_test.out, _eased.size() - int(_test.prior), save.light)
 		_test = {}
 		_buttons()
 

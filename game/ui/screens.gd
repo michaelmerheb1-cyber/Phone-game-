@@ -872,6 +872,24 @@ func words(big: String, small: String) -> void:
 	c.add_child(Kit.label(small, 19, Kit.SOFT))
 
 
-func result(big: String, lines: String) -> void:
-	words(big, lines)
-	_col.add_child(_b("Back to run", "back_to_run"))
+func speed_result(rows: Array, reductions: int, light: bool) -> void:
+	var c := _head("Speed test", "Target 60 fps  •  " + ("Light" if light else "Rich") + " picture")
+	var slow := false
+	var spikes := false
+	for i in rows.size():
+		var r: Dictionary = rows[i]
+		slow = slow or r.fps < 55.0
+		spikes = spikes or r.stalls > 0
+		var detail := "95%% within %.1f ms  •  Worst %.1f ms\n" % [r.p95, r.worst]
+		detail += "%d of %d frames over 50 ms\n" % [r.stalls, r.frames]
+		detail += "3D scale %d%% to %d%%" % [r.before, r.after]
+		if i == 1: detail += "\nShots on screen • %d avg, %d peak" % [r.average, r.peak]
+		c.add_child(_row("300 dancers" if i == 0 else "Huge spread", detail, "%.1f fps" % r.fps, r.fps / 60.0))
+	var tip := "Both scenes ran close to target."
+	if slow or spikes:
+		tip = "Some frames stalled." if spikes else "Below target in at least one scene."
+		if not light: tip += " Try Light from Pause and test again."
+	c.add_child(Kit.label(tip, 17, Kit.INK))
+	c.add_child(Kit.label("Detail reductions during test · %d" % reductions, 16, Kit.SOFT))
+	_back("back_to_run")
+	_footer.text = "Back to run"

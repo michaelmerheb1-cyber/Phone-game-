@@ -469,8 +469,11 @@ func count_in(m: Node) -> void:
 	m._checkpoint()
 	m.hud.note_t = 0
 	assert(m._recover() and m.hud.lesson == 1 and m.hud.note_small == Hud.HINTS[0])
+	var original = m.sim
 	m._start_test()
-	m._return_from_test()
+	assert(m.pause_b.visible and m.pause_b.text == "×")
+	m.pause_b.button_down.emit()
+	assert(m.sim == original and m.state == "pause" and m.pause_b.text == "II")
 	assert(m.hud.lesson == 1 and m.hud.note_small == Hud.HINTS[0])
 	m._process(0.1)
 	assert(m.hud.note_t == 2.0)
@@ -723,9 +726,11 @@ func picture_reset(m: Node) -> void:
 	for j in 1260:
 		if m.state == "test": m._sample_frame(1.0 / 60.0)
 	assert(m.state == "menu" and m._eased.size() == prior)
-	var label: Label = m.screens._col.get_child(-2)
+	var label: Label = m.screens._col.get_child(-1)
 	assert(label.text.ends_with("during test · 0"))
-	m._return_from_test()
+	assert(m.screens._footer.text == "Back to run")
+	m.screens._footer.pressed.emit()
+	assert(m.state == "pause" and m._previous_run == null)
 	m._picked("light", "")
 	m._picked("light", "")
 	assert(m.view.crumbs.visible and m.view.eased == 0 and m._eased.is_empty())
