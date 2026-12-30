@@ -173,6 +173,7 @@ var boss_side := 0
 var boss_near := 0.0       ## seconds it stays close after it marched up
 var boss_worn := 0         ## how broken it looks, 0 to 3
 var fight := 0.0           ## seconds this boss has been standing
+var _boss_extra := 0.0      ## Bonus damage available to sustained fire and burst builds.
 var _boss_room := 0.0      ## how much more it can lose right now. Beyond that the wax holds
 var boss_guard := 0        ## swings that no bell can stop, after one was broken
 var tolls := 0             ## free bells still to ring, one each beat
@@ -891,9 +892,13 @@ func _die(k: int) -> void:
 
 func _splash(d: float) -> float:
 	d *= 1.0 + 0.22 * maxf(0.0, fight - 26.0)      # the longer it stands, the more it cracks: no fight drags on
-	if d > _boss_room: d = _boss_room + (d - _boss_room) * 0.004
-	_boss_room = maxf(0.0, _boss_room - d)
-	return d
+	# Spend the normal allowance first. A second, smaller reserve lets
+	# concentrated fire break through without skipping whole boss phases.
+	var direct := minf(d, _boss_room)
+	_boss_room -= direct
+	var extra := minf((d - direct) * 0.055, _boss_extra)
+	_boss_extra -= extra
+	return direct + extra
 
 
 ## How much of a shot gets through to the boss right now. The Paymaster is a safe: shut it resists shots, open it bleeds gold.
@@ -1363,6 +1368,7 @@ func _start_boss() -> void:
 	door_t = 0.0
 	stolen = 0
 	_boss_room = mmax[i] / 12.0
+	_boss_extra = mmax[i] * 0.035
 	fight = 0.0
 	boss_crowd = 1.5
 	mate_t = 0.4      # he walks in right behind the big one
@@ -1479,7 +1485,9 @@ func _boss_think(dt: float) -> void:
 	door_t = maxf(0.0, door_t - dt)
 	if boss_def.id == "silence": light = minf(0.5, light + 0.03 * dt) if light < 0.5 else light      # never dark for good
 	door = move_toward(door, 1.0 if door_t > 0.0 or mstun[boss] > 0.0 else 0.0, dt * 4.0)
-	_boss_room = minf(mmax[boss] / 12.0, _boss_room + mmax[boss] / (24.0 + 2.0 * mini(hall_no, 6)) * dt)
+	var pace := mmax[boss] / (24.0 + 2.0 * mini(hall_no, 6))
+	_boss_room = minf(mmax[boss] / 12.0, _boss_room + pace * dt)
+	_boss_extra = minf(mmax[boss] * 0.035, _boss_extra + pace * 0.55 * dt)
 	if t > length + 75.0: mhp[boss] = maxf(1.0, mhp[boss] - mmax[boss] * 0.012 * dt)      # its candles burn down: no fight lasts forever
 	var third := 3 - int(clampf(mhp[boss] / mmax[boss] * 4.0, 0.0, 3.99))
 	if third > boss_worn:
@@ -2399,6 +2407,9 @@ func restore(data: Dictionary) -> bool:
 		data = data.duplicate()
 		data.stolen = 0
 	if typeof(data.stolen) != TYPE_INT or data.stolen < 0: return false
+	if not data.has("_boss_extra"):
+		data = data.duplicate()
+		data._boss_extra = 0.0
 	var fields := checkpoint()
 	for key in fields:
 		if not data.has(key) or typeof(data[key]) != typeof(fields[key]): return false

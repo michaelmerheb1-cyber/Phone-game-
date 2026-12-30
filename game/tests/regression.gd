@@ -125,6 +125,25 @@ func _init() -> void:
 	s.x = 0.7
 	s._scorch(s.zones[0], 1)
 	assert(s.hp < s.S.hp)
+	# One enormous volley and the same damage split across many pellets
+	# share the same ceiling. A better sustained build still earns damage.
+	var wall := Sim.new(3)
+	wall._start_boss()
+	var life_cap := wall.mmax[wall.boss]
+	var limited := wall._splash(life_cap * 10)
+	assert(limited < life_cap * 0.12 and limited > life_cap * 0.10)
+	assert(wall._splash(life_cap) == 0.0)
+	var pellet := Sim.new(3)
+	pellet._start_boss()
+	var total := 0.0
+	for j in 120: total += pellet._splash(life_cap / 12)
+	assert(is_equal_approx(total, limited))
+	for j in 60: pellet._boss_think(1.0/60)
+	var normal := life_cap / 26
+	assert(pellet._splash(normal * 4) > normal * 1.1)
+	var previous := pellet.checkpoint()
+	previous.erase("_boss_extra")
+	assert(wall.restore(previous) and wall._boss_extra == 0)
 	# A theft is a dodgeable strike. Only gold taken on impact is returned.
 	for choice in ["dodge", "bell", "safe", "hit"]:
 		var trial := Sim.new(27)
