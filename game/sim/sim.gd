@@ -1481,13 +1481,29 @@ func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 		var at_ := 0.0 if lines_ == 1 else line * (0.20 if lines_ == 2 else 0.52)
 		_shot(x + a * (0.40 if surge_t <= 0.0 else 0.36), 0.4 * _sway(0, sc), d * many / fans, r, p, k, seen * fans / float(lines_) if show_ else 0.0, at_ - a * 0.4, 0.0, -0.9 + absf(a) * 0.42 + (f % 2) * 0.12)      # they fly like a flock, not in a flat line
 	var lanes := mini(MAX_PAIRS, pairs)
-	var m := 1 + 2 * lanes
-	var share := spread_share(pairs)
-	var w: float = FAN_W[mini(pairs, FAN_W.size() - 1)] * (0.6 if stat("side_tight") > 0.0 else 1.0)
-	for q in m:
-		var a := q / maxf(1.0, m - 1.0) * 2.0 - 1.0
-		if q == lanes: continue
-		_shot(clampf(x + a * w, -HALF, HALF), 0.4 * _sway(0, sc), d * share * sqrt(many), r * 0.85, p, k, seen * pairs / lanes, 0.0, a * w, -0.9 + absf(a) * 0.6)      # a wedge, its point in front
+	if lanes > 0:
+		var share := spread_share(pairs)
+		var width: float = FAN_W[mini(pairs, FAN_W.size() - 1)] * (0.6 if stat("side_tight") > 0.0 else 1.0)
+		var gap := width / lanes
+		# Keep the main barrel under the player's aim. When a wall would
+		# stack several side rounds, feed the spare lanes to the open side.
+		var left := mini(lanes, floori((HALF + x) / gap + 0.33))
+		var right := mini(lanes, floori((HALF - x) / gap + 0.33))
+		var extra := 2 * lanes - left - right
+		if x > 0.0: left += extra
+		else: right += extra
+		var drift := 0.4 * _sway(0, sc)
+		for direction in [-1, 1]:
+			var slots := left if direction < 0 else right
+			if slots == 0: continue
+			# A folded fan gains a third of the displaced width. Distribute
+			# it evenly so wall play still rewards moving to line up a boss.
+			var reach := gap * (mini(slots, lanes) + maxi(0, slots - lanes) / 3.0)
+			for q in slots:
+				var slot := slots - q if direction < 0 else q + 1
+				var offset: float = direction * reach * slot / slots
+				var px := clampf(x + offset, -HALF, HALF)
+				_shot(px, drift, d * share * sqrt(many), r * 0.85, p, k, seen * pairs / lanes, 0.0, px - x, -0.9 + 0.6 * slot / slots)
 	if stat("shadow") > 0.0:
 		for f in fans:
 			_shot(clampf(-x, -2.4, 2.4) + (f - (fans - 1) * 0.5) * 0.36, _sway(20, sc), (d * 0.33 + armor() * stat("shadow_armor") * 0.25) * stat("shadow") * many / fans, r, p, k, seen * fans if f == fans / 2 else 0.0, -(f - (fans - 1) * 0.5) * 0.36)

@@ -186,6 +186,39 @@ func check_volley_stats() -> void:
 				assert(is_equal_approx(s.hp, 501.05))
 
 
+func check_wall_spread() -> void:
+	var s := Sim.new(91)
+	for tight in [0, 1]:
+		s.S.side_tight = tight
+		for rank in range(1, 12):
+			for step in 122:
+				s.x = lerpf(Sim.LEFT, Sim.HALF, step / 121.0)
+				s.sn = 0
+				s._volley(1.0, 1, rank)
+				assert(s.sn == 1 + Sim.spread_count(rank) and is_equal_approx(s.sx[0], s.x))
+				var total := s.sd[0]
+				for i in range(1, s.sn):
+					assert(absf(s.sx[i]) <= Sim.HALF and absf(s.sx[i] - s.x) > 0.14)
+					assert(s.sw[i] > 0 and s.svx[i] == 0 and s.slx[i] == 0)
+					if i > 1: assert(s.sx[i] - s.sx[i - 1] > 0.14)
+					total += s.sd[i]
+				assert(is_equal_approx(total, s.shot_damage() * (1 + rank)))
+	for hall in DB.halls:
+		var hits := []
+		for at in [Sim.LEFT, Sim.HALF, 0.0]:
+			s = Sim.new(8)
+			s.start_hall(hall.id)
+			s._start_boss()
+			s.x = at
+			s.mx[s.boss] = 0.0
+			s.mz[s.boss] = -10.0
+			s._grid()
+			s._volley(1.0, 1, 6)
+			for tick in 28: s._shots(1.0 / 60)
+			hits.append(13 - s.sn)
+		assert(hits[2] > hits[0] and hits[2] > hits[1])
+
+
 func check_side_barrels() -> void:
 	var last := 0.0
 	for rank in 21:
@@ -496,6 +529,7 @@ func _init() -> void:
 	check_tracers()
 	check_volley_stats()
 	check_side_barrels()
+	check_wall_spread()
 	check_rolling_fire()
 	check_boss_revive()
 	check_clapper()
