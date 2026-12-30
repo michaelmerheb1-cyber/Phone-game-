@@ -594,8 +594,65 @@ static func rune_terms(id: String, card: Dictionary, fallback: String) -> String
 	return detail
 
 
-## What both banners offer, side by side in their own colors, from far away until he walks through one. Neither is marked:
-## nothing is picked before he is under it. Then the one he took stays a moment and the other goes.
+# Keep just the two visible layouts. A reroll can change either option in
+# place, and picking up a gem rebuilds S even while the banner approaches.
+var _layouts: Array[Dictionary] = [{}, {}]
+
+
+func _card_layout(g: Dictionary, side: int, half: float, tall: float) -> Dictionary:
+	var o = g.l if side == 0 else g.r
+	var prev := _layouts[side]
+	if not prev.is_empty() and is_same(prev.gate, g) and is_same(prev.stats, sim.S) \
+			and prev.option == o and prev.width == half and prev.height == tall and prev.used == g.used:
+		return prev
+	var i := HallView.offer_info(sim, g, side)
+	var title: String = i.title
+	var extra := ""
+	var evolves := false
+	var cost := false
+	var detail: String = i.text
+	if g.kind == "gem":
+		title = i.sign[0]
+		detail = i.get("terms", i.sign[1])
+		extra = i.text if i.text != "" else "All run"
+		cost = extra.begins_with("-") or o == "wild_rate" or (o == "wild_health" and extra != "No slowdown")
+		if o == "spread":
+			var ranks := sim.spread_reward(g)
+			title = "Spread %d" % ranks
+			detail = "%d side shots" % Sim.spread_count(ranks)
+			extra = ("%.1f" % (100.0 * Sim.spread_share(ranks))).trim_suffix(".0") + "% each"
+	elif g.kind == "rune":
+		var card: Dictionary = g.rune_preview[side] if g.has("rune_preview") else sim.rune_preview(o)
+		extra = card.evolution
+		evolves = extra != ""
+		if not evolves and card.penalty > 0:
+			cost = true
+			extra = "-%d%% fire rate" % card.penalty
+		if card.copies > 1: title += " ×%d" % card.copies
+		detail = rune_terms(o, card, detail)
+	var ts := _card_size(Kit.TITLE, title, half - 10, 18 if g.kind == "rune" else 22)
+	var fs := 19 if g.kind == "gem" else 15
+	var lines := _wrap(detail, fs, half - 10)
+	var room := tall - 30.0 - (20.0 if extra != "" else 0.0)
+	while fs > 12 and lines.size() * fs > room:
+		fs -= 1
+		lines = _wrap(detail, fs, half - 10)
+	var line_h := minf(fs + 2.0, room / maxi(1, lines.size()))
+	var xs := _card_size(Kit.TEXT, extra, half - (22 if evolves else 8), 15) if extra != "" else 0
+	var tint: Color = i.color
+	var strip := Kit.box(tint.darkened(0.26), Color.TRANSPARENT, 9, 0, 0)
+	strip.corner_radius_bottom_left = 2
+	strip.corner_radius_bottom_right = 2
+	var panel := Kit.box(tint.darkened(0.74), Kit.BRONZE, 11, 1, 0)
+	var layout := {"panel": panel, "strip": strip, "cost": cost, "gate": g, "stats": sim.S, "option": o, "width": half, "height": tall, "used": g.used,
+		"color": i.color, "title": title, "ts": ts, "lines": lines, "fs": fs, "room": room,
+		"line_h": line_h, "extra": extra, "xs": xs, "evolves": evolves}
+	_layouts[side] = layout
+	return layout
+
+
+## The arrow follows the keeper until the choice locks in.
+## Keep the chosen card bright as the pair fades.
 func _offer(w: float, foot: float) -> void:
 	for g in sim.gates:
 		# Both choices must be readable whenever the reroll button can be used.
@@ -606,8 +663,7 @@ func _offer(w: float, foot: float) -> void:
 		var risk: bool = g.kind == "gem" and (DB.gem[g.l].has("risky") or DB.gem[g.r].has("risky"))
 		var tall := 104.0 if g.kind == "rune" or risk else 78.0
 		for side in 2:
-			var o = g.l if side == 0 else g.r
-			var i := HallView.offer_info(sim, g, side)
+			var i := _card_layout(g, side, half, tall)
 			var took: bool = g.used and g.get("took", 0) == side
 			var a := show * (0.2 if g.used and not took else 1.0)
 			var t := Rect2(12 + side * (half + CARD_GAP), foot - 73.0 - tall, half, tall)
@@ -617,45 +673,28 @@ func _offer(w: float, foot: float) -> void:
 			# Follow the keeper's collision centre, which sits left of the muzzle.
 			var lined_up: bool = not g.used and side == sim.side()
 			var rim := Color("#fff2b0") if took else (Color("#ffce64") if lined_up else tint.lightened(0.35))
-			draw_style_box(Kit.box(Color(tint.darkened(0.74), 0.96 * a), Color(rim, a), 11, 3 if took or lined_up else 1, 0), t)
+			var panel: StyleBoxFlat = i.panel
+			panel.bg_color = Color(tint.darkened(0.74), 0.96 * a)
+			panel.border_color = Color(rim, a)
+			panel.set_border_width_all(3 if took or lined_up else 1)
+			draw_style_box(panel, t)
 			if lined_up:
 				var tip := Vector2(x, y - 1)
 				draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-12, -13), tip + Vector2(12, -13)]), Color("#26120e", a))
 				draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-9, -11), tip + Vector2(9, -11)]), Color(rim, a))
 			var head := Rect2(t.position + Vector2(2, 2), Vector2(half - 4, 27))
-			var strip := Kit.box(Color(tint.darkened(0.26), a), Color.TRANSPARENT, 9, 0, 0)
-			strip.corner_radius_bottom_left = 2
-			strip.corner_radius_bottom_right = 2
+			var strip: StyleBoxFlat = i.strip
+			strip.bg_color = Color(tint.darkened(0.26), a)
 			draw_style_box(strip, head)
 			var title: String = i.title
-			var extra := ""
-			var evolves := false
-			var detail: String = i.text
-			if g.kind == "gem":
-				title = i.sign[0]
-				detail = i.get("terms", i.sign[1])
-				extra = i.text if i.text != "" else "All run"
-				if o == "spread":
-					var ranks := sim.spread_reward(g)
-					title = "Spread %d" % ranks
-					detail = "%d side shots" % Sim.spread_count(ranks)
-					extra = ("%.1f" % (100.0 * Sim.spread_share(ranks))).trim_suffix(".0") + "% each"
-			elif g.kind == "rune":
-				var card: Dictionary = g.rune_preview[side] if g.has("rune_preview") else sim.rune_preview(o)
-				extra = card.evolution
-				evolves = extra != ""
-				if not evolves and card.penalty > 0: extra = "Weight -%d%% rate" % card.penalty
-				if card.copies > 1: title += " ×%d" % card.copies
-				detail = rune_terms(o, card, detail)
-			var ts := _card_size(Kit.TITLE, title, half - 10, 18 if g.kind == "rune" else 22)
+			var ts: int = i.ts
 			_text(Vector2(x, y + 15 + ts * 0.35), title, ts, Color(1, 1, 1, a), 1, Kit.TITLE, 4)
-			var fs := 19 if g.kind == "gem" else 15
-			var lines := _wrap(detail, fs, half - 10)
-			var room := tall - 30.0 - (20.0 if extra != "" else 0.0)
-			while fs > 12 and lines.size() * fs > room:
-				fs -= 1
-				lines = _wrap(detail, fs, half - 10)
-			var line_h := minf(fs + 2.0, room / maxi(1, lines.size()))
+			var fs: int = i.fs
+			var lines: PackedStringArray = i.lines
+			var room: float = i.room
+			var line_h: float = i.line_h
+			var extra: String = i.extra
+			var evolves: bool = i.evolves
 			var baseline := y + 30 + (room - lines.size() * line_h) * 0.5 + line_h * 0.5 + fs * 0.34
 			for line in lines:
 				var ink := Color(1, 0.95, 0.88, a)
@@ -664,8 +703,8 @@ func _offer(w: float, foot: float) -> void:
 				_text(Vector2(x, baseline), line, fs, ink, 1, Kit.TEXT, 0)
 				baseline += line_h
 			if extra != "":
-				var xs := _card_size(Kit.TEXT, extra, half - (22 if evolves else 8), 15)
-				var ink := Color(Color("#ffe27a"), a)
+				var xs: int = i.xs
+				var ink := Color(Color("#ffab90") if i.cost else Color("#ffe27a"), a)
 				var at := Vector2(x, t.end.y - 7)
 				if evolves:
 					at.x += 7
@@ -792,7 +831,9 @@ func _road(r: Rect2) -> void:
 	draw_circle(c, 9.0, Color("#fff0d8"))
 	draw_circle(c, 5.0, col)
 	var left := int(ceilf(sim.to_boss()))
-	_text(c + Vector2(17, 7), "%d m" % left, 23 if near else 20, Color("#ff9a80") if near else Color("#fff0d8"), 0, Kit.TITLE, 7)
+	# Near the entrance the distance can sit under the left choice arrow.
+	var label_y := minf(c.y + 7, r.end.y - 7)
+	_text(Vector2(c.x + 17, label_y), "%d m" % left, 23 if near else 20, Color("#ff9a80") if near else Color("#fff0d8"), 0, Kit.TITLE, 7)
 
 
 func _flame(c: Vector2, r: float, col: Color) -> void:

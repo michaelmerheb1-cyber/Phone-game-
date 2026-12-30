@@ -997,8 +997,20 @@ func offer_feedback(m: Node) -> void:
 	s.gates.clear()
 	s._gate("gem", 36.0)
 	var gate: Dictionary = s.gates[0]
+	gate.l = "wild_damage"
+	gate.r = "spread"
+	var w := Hud.card_width(390)
+	var risk := hud._card_layout(gate, 0, w, 104)
+	assert(risk.cost and risk.extra == "-65 health")
+	assert(is_same(risk, hud._card_layout(gate, 0, w, 104)))
+	assert(not is_same(risk, hud._card_layout(gate, 0, w + 12, 104)))
+	assert(hud._card_layout(gate, 1, w, 104).title == "Spread 1")
+	s.add_gem("spread")
+	assert(hud._card_layout(gate, 1, w, 104).title == "Spread 2")
 	gate.l = "wild_bell"
 	gate.r = "damage"
+	assert(hud._card_layout(gate, 0, w, 104).extra == "-12 armor")
+	assert(hud._card_layout(gate, 1, w, 104).title == "+2")
 	s.n = 0
 	var near_id := s.spawn(0, 1.5, -3.3)
 	var far_id := s.spawn(0, -1.5, -34.0)

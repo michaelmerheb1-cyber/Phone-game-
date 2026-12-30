@@ -291,6 +291,13 @@ func check_spread_rewards() -> void:
 				assert(loaded.spread_reward(loaded.gates.back()) == rank + 1)
 				loaded.flare_on = 0.0
 				assert(loaded.side_pairs() == rank + int(take))
+				# A carrier may drop another rank while either choice fades.
+				s._collect_gem("gift", "spread", lane, 0.0)
+				assert(s.spread_reward(gate) == rank + 1)
+				var after := Sim.new(93)
+				assert(after.restore(s.compact_checkpoint()))
+				assert(after.spread_reward(after.gates.back()) == rank + 1)
+				assert(after.side_pairs() == rank + int(take) + 3)
 				if not take: continue
 				loaded.x = 0.0
 				loaded._volley(1.0, 1, loaded.side_pairs())

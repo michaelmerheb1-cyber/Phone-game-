@@ -996,7 +996,9 @@ func _take(g: Dictionary) -> void:
 				surge_t = o.s
 				ev("surge", o.m)
 	elif g.kind == "gem":
-		if o == "spread": g.spread_full = spread_full()
+		if g.l == "spread" or g.r == "spread":
+			g.spread_full = spread_full()
+			g.spread_rank = int(stat("side")) + 1
 		_collect_gem("gem", o, x, 0.0)
 	else:
 		var e := evolution_with(o)
@@ -1407,6 +1409,8 @@ func side_pairs() -> int:
 # Preview the permanent ranks, even while a flare lends extra barrels.
 # The selected card lingers briefly after the bonus has been applied.
 func spread_reward(g: Dictionary) -> int:
+	if g.has("spread_rank"): return g.spread_rank
+	# Older saves did not freeze this preview.
 	var taken: bool = g.used and g.get("took", -1) in [0, 1] and (g.l if g.took == 0 else g.r) == "spread"
 	return int(stat("side")) + (0 if taken else 1)
 
@@ -2803,6 +2807,7 @@ func _valid_build(data: Dictionary) -> bool:
 	if not data.S.has_all(["weight_now", "armor_now", "hp", "regen_now", "damage", "firerate", "steer", "body", "shot_r", "shot_v", "scatter", "bell_time_now", "bell_len", "bell_hit", "bell_far", "flare_len", "flare_kills", "goldx"]) or data.S.hp <= 0 or data.S.bell_time_now <= 0: return false
 	for gate in data.gates:
 		if not gate is Dictionary or not gate.has_all(["kind", "at", "z", "used", "l", "r"]): return false
+		if gate.has("spread_rank") and (not gate.spread_rank is int or gate.spread_rank < 1): return false
 		if gate.has("gem_values"):
 			if not gate.gem_values is Array or gate.gem_values.size() != 2: return false
 			for values in gate.gem_values:
