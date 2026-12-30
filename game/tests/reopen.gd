@@ -798,3 +798,23 @@ func shot_density(m: Node) -> void:
 		var dim := v._thick
 		for tick in 5: v._draw_shots(0.0)
 		assert(v._sbuf == frozen and v._thick == dim)
+	# A full spread opens from the original launch lane. At point blank
+	# the shader must show each side shot where it can actually hit.
+	s.n = 0
+	var target := s.spawn(0, 0.0, -10.0)
+	for distance in [7.0, 3.5, 1.5]:
+		s.mz[target] = -distance - s.mr[target]
+		v._draw_crowd(0.0)
+		v._draw_shots(0.0)
+		var shown := 0
+		var sides := 0
+		for i in s.sn:
+			if s.sw[i] <= 0: continue
+			var b := shown * 16
+			assert(v._sbuf[b + 4] == s.sln[i])
+			assert(is_equal_approx(v._sbuf[b + 6], smoothstep(2.0, 5.0, distance)))
+			if s.sln[i] != 0.0:
+				assert(is_equal_approx(v._sbuf[b + 3], s.sx[i]))
+				sides += 1
+			shown += 1
+		assert(sides >= 12 and shown > sides)

@@ -8,6 +8,7 @@ varying vec2 polar;
 varying float band;
 varying flat float kind;
 varying flat float giant;
+varying flat float flight;
 varying flat vec3 tint;
 
 void vertex() {
@@ -28,8 +29,10 @@ void vertex() {
 	tint = mix(hot,vec3(0.65,0.48,1.0),data.y*0.75);
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	float travel = data.w;
+	flight = travel;
 	float wide = clamp(MODEL_MATRIX[0].x * 0.54, 0.105, mix(0.155,0.24,few));
-	if (shape == 11) wide *= 0.93;
+	float lane = MODEL_MATRIX[0].y;
+	if (lane != 0.0) wide *= mix(0.68,0.83,1.0-few);
 	wide *= 1.0 + 0.35*data.x;
 	float len = clamp(MODEL_MATRIX[1].x * 0.8,wide*4.2,wide*6.6);
 	float r = VERTEX.z;
@@ -59,8 +62,18 @@ void vertex() {
 	polar = p;
 	float yaw = MODEL_MATRIX[2].x;
 	vec3 local = vec3(p*radius*wide,z*len);
+	// Rotate rigid rounds along the tangent as they peel off from
+	// the barrel. Once the fan opens each side lane is parallel.
+	if (lane != 0.0) {
+		float remaining = max(0.0,1.0-travel/2.8);
+		lane *= MODEL_MATRIX[2].y;
+		origin.x -= lane*remaining*remaining;
+		yaw += (2.0/2.8)*lane*remaining;
+		local *= mix(1.0,0.48,remaining*MODEL_MATRIX[2].y);
+	}
+	vec2 axis = normalize(vec2(1.0,yaw));
+	local.xz = mat2(axis,vec2(-axis.y,axis.x))*local.xz;
 	local.z = min(local.z,travel+0.025);
-	local.x -= local.z*yaw;
 	vec3 at = bent(origin + local);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at,1.0);
 	metal = mix(vec3(0.56,0.22,0.055),vec3(1.0,0.72,0.32),0.56+p.y*0.36);
@@ -77,7 +90,11 @@ void fragment() {
 	if (band > 2.75 && band < 3.7) color *= 0.32;
 	if (band > 3.7 && band < 5.1) color = tint*0.94+vec3(flash*0.63);
 	if (band > 5.1 && band < 5.85) color = metal*0.36;
-	if (band >= 5.85) color = mix(vec3(1.0,1.0,0.92),tint,smoothstep(6.75,7.9,band));
+	if (band >= 5.85) {
+		float core = 1.0-smoothstep(6.0,7.6,band);
+		color = mix(tint*0.66,vec3(1.0,0.98,0.88),core);
+		color *= 0.85+0.15*cos(4.0*band+flight*1.2);
+	}
 	if (giant > 0.5) {
 		if (band > 3.7 && band < 5.1) {
 			float notch = smoothstep(0.2,0.4,cos(6.0*atan(p.y,p.x)));

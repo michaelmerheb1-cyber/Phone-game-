@@ -1008,7 +1008,11 @@ const NONE := Color(1, 1, 1, 0)
 const STRIDE := 0.86       ## floor covered in one walk cycle, for a body one unit tall
 
 
+var _fan_space := 1.0
+
+
 func _draw_crowd(dt: float) -> void:
+	var front := -10.0
 	var hn := 0
 	_shadow(0, sim.x - _side, -0.14, 2.5)
 	# a small dark spot under each boot while it stands
@@ -1036,6 +1040,7 @@ func _draw_crowd(dt: float) -> void:
 	for i in sim.n:
 		var pz := sim.mz[i]
 		var px := sim.mx[i]
+		if pz < 0.0: front = maxf(front, pz + sim.mr[i])
 		if eased < 3 or kinds[sim.mk[i]][2] > 1.6 or i == sim.boss:
 			_shadow(dark, px, pz, sim.mr[i] * 2.7 if i != sim.boss else 7.4 + 2.5 * sim.mr[i])
 			dark += 1
@@ -1185,6 +1190,8 @@ func _draw_crowd(dt: float) -> void:
 	if hn > 0:
 		health.multimesh.buffer = _hbuf
 		health.multimesh.visible_instance_count = hn
+	# Close targets need the round in its actual hit lane immediately.
+	_fan_space = smoothstep(2.0, 5.0, -front)
 
 
 ## The star jump, one a beat: arms fly up at once, stay up most of the beat, and drop just before the next.
@@ -1505,7 +1512,9 @@ func _draw_shots(dt: float) -> void:
 		if sim.sln[i] != 0.0: _sbuf[b] *= 0.85 * smoothstep(-0.5, -1.7, sim.sz[i])
 		_sbuf[b + 2] = sim.svx[i] / sim.S.shot_v
 		_sbuf[b + 3] = sim.sx[i] + sim.slx[i]      # out of the barrel and straight up the hall
+		_sbuf[b + 4] = sim.sln[i]      # signed distance from the firing lane at launch
 		_sbuf[b + 5] = 1.0
+		_sbuf[b + 6] = _fan_space
 		_sbuf[b + 7] = lerpf(from.y, 0.85, smoothstep(from.z, -16.0, sim.sz[i])) + (aim_y * smoothstep(-3.0, -13.0, sim.sz[i]) if sim.boss >= 0 and absf(sim.sx[i] - sim.mx[sim.boss]) < sim.mr[sim.boss] + 0.7 else 0.0)      # at the boss he aims for the chest
 		_sbuf[b + 10] = 1.0
 		_sbuf[b + 11] = minf(sim.sz[i], from.z)
