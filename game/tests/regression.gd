@@ -208,7 +208,7 @@ func check_full_volleys() -> void:
 
 
 func check_volley_stats() -> void:
-	for ranks in [0, 1, 6, 9]:
+	for ranks in [0, 1, 5, 6, 9, 10, 13]:
 		for power in [1, 5, 10, 50]:
 			for fast in [false, true]:
 				var s := Sim.new(52)
@@ -228,6 +228,15 @@ func check_volley_stats() -> void:
 				assert(s.sn == stats.fans + s.side_shots())
 				for i in s.sn:
 					assert(is_equal_approx(s.sd[i], stats.main if i < stats.fans else stats.side))
+				# The panel previews one Spread rank at the current fire rate.
+				var preview := s.volley_stats(1)
+				s.add_gem("spread")
+				assert(preview == s.volley_stats())
+				s.sn = 0
+				s._volley(preview.pack, preview.fans, s.side_pairs())
+				assert(s.sn == preview.fans + s.side_shots())
+				for i in range(preview.fans, s.sn):
+					assert(is_equal_approx(s.sd[i], preview.side))
 				s.stun = 0.1
 				assert(s.volley_rate() == 0.0)
 				s.hp = 500

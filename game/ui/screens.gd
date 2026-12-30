@@ -534,6 +534,26 @@ func _rune_detail(id: String) -> String:
 
 
 # Show where the side rounds settle, using the same split as the gun.
+# Compare one rank with everything else held constant, including temporary
+# bonuses and the gun's limit on simultaneous volleys.
+func _spread_table(ranks: int, current: Dictionary) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 3)
+	grid.add_theme_constant_override("v_separation", 1)
+	var next := sim.volley_stats(1)
+	var rows := [["Rank", "Shots", "Dmg each", "Width"],
+			[str(ranks), str(sim.side_shots()), "%.1f" % current.side, "%.2f m" % (2 * sim.spread_width(ranks))],
+			[str(ranks + 1), str(Sim.spread_count(ranks + 1)), "%.1f" % next.side, "%.2f m" % (2 * sim.spread_width(ranks + 1))]]
+	var colors := [Kit.SOFT, Kit.INK, Color("#6befe6")]
+	for i in rows.size():
+		for value in rows[i]:
+			var label := Kit.label(value, 16, colors[i])
+			label.autowrap_mode = TextServer.AUTOWRAP_OFF
+			grid.add_child(label)
+	return grid
+
+
 func _draw_spread(chart: Control, ranks: int) -> void:
 	var lanes := mini(Sim.MAX_PAIRS, ranks)
 	var gap := sim.spread_width(ranks) / lanes
@@ -619,25 +639,37 @@ func inventory(direct := false, focus_rune := "", focus_stat := -1) -> void:
 		stats.append(_row("Armor", protection, str(snappedf(sim.armor(), 0.01)).trim_suffix(".0"), -1, focus_stat == 2))
 		c.add_child(stats.back())
 		var stacks := sim.side_pairs()
-		var spread := "Each spread adds two half-power shots"
-		if stacks > 0:
+		var spread := "Spread adds a pair of side shots."
+		if focus_stat == 3:
+			spread = ""
+		elif stacks > 0:
 			spread = "%.1f damage each • %s" % [volley.side, _many(stacks, "rank")]
 			if stacks > int(sim.stat("side")): spread += " (%d from flare)" % (stacks - int(sim.stat("side")))
-			spread += " • %.2f m centered" % (2.0 * sim.spread_width(stacks))
 			if stacks >= Sim.FAN_W.size() - 1: spread += "\nMax width. Extra ranks add damage."
-			elif stacks >= Sim.MAX_PAIRS: spread += "\nMore damage per rank. Widens through rank %d." % (Sim.FAN_W.size() - 1)
+			elif stacks >= Sim.MAX_PAIRS: spread += "\nExtra ranks add width and damage."
 		stats.append(_row("Side shots", spread, str(sim.side_shots()), -1, focus_stat == 3))
 		c.add_child(stats.back())
 		if focus_stat >= 0 and focus_stat < stats.size():
 			c.move_child(stats[focus_stat], first)
-		if focus_stat == 3 and stacks > 0:
-			var chart := Control.new()
-			chart.custom_minimum_size.y = 92
-			chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			chart.draw.connect(_draw_spread.bind(chart, stacks))
+		if focus_stat == 3:
 			var body := stats[3].get_child(0)
-			body.add_child(chart)
-			body.add_child(Kit.label("Gold marks your aim. Shots shift inward at walls.", 16, Kit.INK))
+			body.add_child(_spread_table(stacks, volley))
+			var tip := "Next rank adds two shots."
+			if stacks >= Sim.FAN_W.size() - 1: tip = "Max width. Next rank adds damage."
+			elif stacks >= Sim.MAX_PAIRS: tip = "Next rank adds width and damage."
+			body.add_child(Kit.label(tip, 16, Color("#6befe6")))
+			var lent := stacks - int(sim.stat("side"))
+			if lent > 0: body.add_child(Kit.label("Includes %s from Flare" % _many(lent, "rank"), 16, Kit.GOLD))
+			if stacks > 0:
+				var chart := Control.new()
+				chart.custom_minimum_size.y = 92
+				chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				chart.draw.connect(_draw_spread.bind(chart, stacks))
+				body.add_child(chart)
+				var lanes := mini(stacks, Sim.MAX_PAIRS)
+				var split := sim.spread_split(lanes, sim.spread_width(stacks) / lanes)
+				body.add_child(Kit.label("%d left   •   Your aim in gold   •   %d right" % [split.x, split.y], 16, Kit.INK))
+				body.add_child(Kit.label("Width shown for centered aim.", 16, Kit.SOFT))
 		var healing := "%.2f HP/s" % (sim.S.regen_now * sim.healing_factor())
 		if sim.phase == "boss": healing += " • You heal at 35% in boss fights"
 		c.add_child(_row("Health", healing, "%d / %d" % [ceili(sim.hp), ceili(sim.S.hp)]))

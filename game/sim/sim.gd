@@ -1513,9 +1513,9 @@ func volley_rate() -> float:
 
 
 ## Standard volleys before special hits, echoes and enemy defenses.
-func volley_stats() -> Dictionary:
+func volley_stats(extra_spread := 0) -> Dictionary:
 	var fans := main_shots()
-	var pairs := side_pairs()
+	var pairs := side_pairs() + extra_spread
 	var rate := fire_rate()
 	var pack := volley_pack(rate, fans, pairs, int(stat("burst")))
 	var power := surge if surge_t > 0.0 else 1.0
