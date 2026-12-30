@@ -362,7 +362,22 @@ func _stats(w: float, foot: float) -> void:
 	var x := w - 12.0
 	var y := foot - 176.0
 	_text(Vector2(x, y), "%s damage" % DB.short(roundf(sim.shot_damage())), 15, Color("#ffd9b0"), 2, Kit.TEXT, 4)
-	_text(Vector2(x, y + 18.0), ("%s shots/s" % str(snappedf(sim.S.firerate, 0.1))) + ("  x%s" % str(snappedf(sim.fire_rate() / sim.S.firerate, 0.1)) if sim.fire_rate() > sim.S.firerate * 1.05 else ""), 15, Color("#ffd9b0") if sim.fire_rate() <= sim.S.firerate * 1.05 else Color("#ffb02a"), 2, Kit.TEXT, 4)
+	var rate := sim.fire_rate()
+	var ink := Color("#ffb02a") if rate > sim.S.firerate * 1.05 else Color("#ffd9b0")
+	_text(Vector2(x, y + 18.0), "%s shots/s" % DB.short(rate) if rate >= 100.0 else "%.1f shots/s" % rate, 15, ink, 2, Kit.TEXT, 4)
+
+
+const CARD_GAP := 8.0
+
+
+static func card_width(w: float) -> float:
+	return floorf((w - 128.0 - CARD_GAP) * 0.5)
+
+
+func _card_size(font: Font, text: String, room: float, start: int) -> int:
+	while start > 12 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, start).x > room:
+		start -= 1
+	return start
 
 
 ## What both banners offer, side by side in their own colors, from far away until he walks through one. Neither is marked:
@@ -374,45 +389,65 @@ func _offer(w: float, foot: float) -> void:
 		var show := smoothstep(-38.0, -36.0, g.z)
 		if g.used and g.has("took"): known[_name_of(g.kind, g.l if g.took == 0 else g.r)] = true
 		if g.used: show = 1.0 - smoothstep(1.4, 3.0, g.z)
-		var tall_ := 106.0 if g.kind == "rune" else 64.0      # only as tall as its words need, so the floor stays in sight
-		var r := Rect2(12, foot - 68.0 - tall_, w - 128.0, tall_)
-		var half := (r.size.x - 6.0) * 0.5
+		var half := card_width(w)
+		var tall := 104.0 if g.kind == "rune" else 78.0
 		for side in 2:
 			var o = g.l if side == 0 else g.r
 			var i := HallView.gate_info(g.kind, o)
-			var a := show
 			var took: bool = g.used and g.get("took", 0) == side
-			if g.used and not took: a *= 0.25
-			var t := Rect2(r.position.x + side * (half + 6.0), r.position.y, half, r.size.y)
-			if took: t = t.grow(3.0)
-			draw_style_box(Kit.box(Color(i.color.darkened(0.42), 0.80 * a), Color(i.color.lightened(0.35) if not took else Color("#fff2b0"), a), 12, 3 if took else 1, 0), t)
-			var text: String = i.text
-			var extra := ""
+			var a := show * (0.2 if g.used and not took else 1.0)
+			var t := Rect2(12 + side * (half + CARD_GAP), foot - 73.0 - tall, half, tall)
+			var x := t.get_center().x
+			var y := t.position.y
+			var tint: Color = i.color
+			var rim := Color("#fff2b0") if took else tint.lightened(0.35)
+			draw_style_box(Kit.box(Color(tint.darkened(0.74), 0.96 * a), Color(rim, a), 11, 3 if took else 1, 0), t)
+			var head := Rect2(t.position + Vector2(2, 2), Vector2(half - 4, 27))
+			var strip := Kit.box(Color(tint.darkened(0.26), a), Color.TRANSPARENT, 9, 0, 0)
+			strip.corner_radius_bottom_left = 2
+			strip.corner_radius_bottom_right = 2
+			draw_style_box(strip, head)
 			var title: String = i.title
-			var catch_: bool = g.kind == "gem"      # what a banner takes from him stands in yellow, readable long before he is there
-			if catch_: title = "%s %s" % [i.sign[0], i.sign[1]]
-			if g.kind == "rune":
+			var extra := ""
+			var evolves := false
+			var detail: String = i.text
+			if g.kind == "gem":
+				title = i.sign[0]
+				detail = i.sign[1]
+				extra = i.text
+			elif g.kind == "rune":
 				var e := sim.evolution_with(o)
-				if not e.is_empty(): extra = "Makes %s" % e.name
+				if not e.is_empty():
+					evolves = true
+					extra = e.name
 				else:
 					var weight: float = DB.rune[o].mods.get("weight", 0.0)
 					if weight > 0:
 						var factor := Sim.weight_factor(sim.S.weight_now + weight) / Sim.weight_factor(sim.S.weight_now)
 						extra = "Weight −%d%% rate" % roundi((1.0 - factor) * 100.0)
-					if sim.runes.has(o): title += " ×%d" % (sim.runes[o] + 1)
-			var ts := 19
-			while ts > 14 and Kit.TITLE.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > half - 10.0: ts -= 1
-			var lines := _wrap(text, 16 if catch_ else 15, half - 12.0)
-			var all := 22.0 + lines.size() * 17.0 + (17.0 if extra != "" else 0.0)
-			var y := t.get_center().y - all * 0.5 + 17.0
-			_text(Vector2(t.get_center().x, y), title, ts, Color(1, 1, 1, a), 1, Kit.TITLE, 5)
-			y += 20.0
-			for l in lines:
-				_text(Vector2(t.get_center().x, y), l, 16 if catch_ else 15, Color(1.0, 0.95, 0.88, a) if not catch_ else Color(Color("#ffd84a"), a), 1, Kit.TEXT, 4)
-				y += 17.0
-			var xs := 14
-			while xs > 11 and Kit.TEXT.get_string_size(extra, HORIZONTAL_ALIGNMENT_LEFT, -1, xs).x > half - 8.0: xs -= 1
-			if extra != "": _text(Vector2(t.get_center().x, y), extra, xs, Color(Color("#ffe27a"), a), 1, Kit.TEXT, 4)
+				if sim.runes.has(o): title += " ×%d" % (sim.runes[o] + 1)
+			var ts := _card_size(Kit.TITLE, title, half - 10, 18 if g.kind == "rune" else 22)
+			_text(Vector2(x, y + 15 + ts * 0.35), title, ts, Color(1, 1, 1, a), 1, Kit.TITLE, 4)
+			var fs := 19 if g.kind == "gem" else 15
+			var lines := _wrap(detail, fs, half - 10)
+			var room := tall - 30.0 - (20.0 if extra != "" else 0.0)
+			var line_h := minf(fs + 2.0, room / maxi(1, lines.size()))
+			var baseline := y + 30 + (room - lines.size() * line_h) * 0.5 + line_h * 0.5 + fs * 0.34
+			for line in lines:
+				_text(Vector2(x, baseline), line, fs, Color(1, 0.95, 0.88, a), 1, Kit.TEXT, 0)
+				baseline += line_h
+			if extra != "":
+				var xs := _card_size(Kit.TEXT, extra, half - (22 if evolves else 8), 15)
+				var ink := Color(Color("#ffe27a"), a)
+				var at := Vector2(x, t.end.y - 7)
+				if evolves:
+					at.x += 7
+					var center := at - Vector2(9 + Kit.TEXT.get_string_size(extra, HORIZONTAL_ALIGNMENT_LEFT, -1, xs).x * 0.5, 5)
+					var star := PackedVector2Array()
+					for j in 8:
+						star.append(center + Vector2.RIGHT.rotated(j * PI / 4) * (5.5 if j % 2 == 0 else 2.2))
+					draw_colored_polygon(star, ink)
+				_text(at, extra, xs, ink, 1, Kit.TEXT, 0)
 		break
 
 

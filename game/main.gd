@@ -127,8 +127,10 @@ func _fit() -> void:
 	elif OS.has_feature("web"):
 		var page := JavaScriptBridge.get_interface("window")
 		if page.hordeSafe != null:
-			top = maxf(10.0, float(page.hordeSafe.top) + 4.0)
-			low = float(page.hordeSafe.bottom)
+			# CSS safe areas are in CSS pixels. The HUD uses the stretched viewport.
+			var css_scale := s.y / maxf(1.0, float(page.innerHeight))
+			top = maxf(10.0, float(page.hordeSafe.top) * css_scale + 4.0)
+			low = float(page.hordeSafe.bottom) * css_scale
 	if _pretend_safe != Vector2.ZERO:
 		top = _pretend_safe.x + 4.0
 		low = _pretend_safe.y
@@ -142,9 +144,9 @@ func _fit() -> void:
 	bell_b.position = Vector2(s.x - 106, s.y - 142 - low)
 	bell_b.size = Vector2(100, 100)
 	die_b.position = Vector2(12, s.y - 66 - low)
-	die_b.size = Vector2(118, 46)
-	exile_b.position = Vector2(138, s.y - 66 - low)
-	exile_b.size = Vector2(118, 46)
+	die_b.size = Vector2(Hud.card_width(s.x), 48)
+	exile_b.position = die_b.position + Vector2(die_b.size.x + Hud.CARD_GAP, 0)
+	exile_b.size = die_b.size
 	pause_b.position = Vector2(s.x - 56, top)
 	pause_b.size = Vector2(48, 48)
 

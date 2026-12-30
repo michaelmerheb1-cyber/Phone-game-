@@ -15,6 +15,7 @@ func run() -> void:
 	for i in 8: await process_frame
 	m.set_process(false)
 	m._start()
+	banner_layout(m)
 	bell_input(m)
 	m._start()
 	for i in 600: m.sim.step(1.0 / 60)
@@ -117,3 +118,31 @@ func bell_input(m: Node) -> void:
 	touch(m, 1, true)
 	m._on_pause()
 	assert(m._down.is_empty() and m.drag == -1)
+
+
+func banner_layout(m) -> void:
+	var w := Hud.card_width(390)
+	for rune in DB.runes:
+		var title: String = rune.name + " ×12"
+		var fs: int = m.hud._card_size(Kit.TITLE, title, w - 10, 18)
+		assert(fs >= 14 and Kit.TITLE.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w - 10)
+		assert(m.hud._wrap(rune.text, 15, w - 10).size() <= 3)
+	for evolution in DB.evolves:
+		assert(m.hud._card_size(Kit.TEXT, evolution.name, w - 22, 15) >= 14)
+	var first: Rect2 = m.die_b.get_global_rect()
+	var second: Rect2 = m.exile_b.get_global_rect()
+	assert(first.size.x == Hud.card_width(m.hud.size.x) and first.size == second.size)
+	assert(first.end.x + Hud.CARD_GAP == second.position.x)
+	assert(second.end.x < m.bell_b.position.x)
+	m.die_b.visible = true
+	m.exile_b.visible = true
+	for button in [first, second]:
+		for point in [button.position + Vector2.ONE, button.end - Vector2.ONE]:
+			assert(m._on_button(point))
+			var event := InputEventScreenTouch.new()
+			event.position = point
+			event.pressed = true
+			m._input(event)
+			assert(m.drag == -1 and m._down.is_empty())
+	m.die_b.visible = false
+	m.exile_b.visible = false
