@@ -435,7 +435,7 @@ func _stats(_w: float, _foot: float) -> void:
 	draw_style_box(Kit.box(Color("#190f19ed"), Kit.BRONZE, 12, 2, 0), box)
 	var rate := sim.volley_rate()
 	var base := sim.shot_damage()
-	var values := [DB.short(base) if base >= 100.0 else ("%.1f" % base).trim_suffix(".0"), DB.short(rate) if rate >= 100.0 else "%.1f" % rate, DB.short(sim.armor()), str(sim.side_shots())]
+	var values := [DB.short(base) if base >= 100.0 else ("%.1f" % base).trim_suffix(".0"), DB.short(rate) if rate >= 100.0 else "%.1f" % rate, DB.short(sim.armor()) if absf(sim.armor()) >= 100.0 else str(snappedf(sim.armor(), 0.01)).trim_suffix(".0"), str(sim.side_shots())]
 	for i in 4:
 		var at := box.position + Vector2(16, 16 + 26 * i)
 		var ink: Color = [Color("#ff8651"), Kit.GOLD, Color("#bcd9ff"), Color("#68efdb")][i]
@@ -486,7 +486,7 @@ func _offer(w: float, foot: float) -> void:
 		var tall := 104.0 if g.kind == "rune" else 78.0
 		for side in 2:
 			var o = g.l if side == 0 else g.r
-			var i := HallView.gate_info(g.kind, o, g.get("spread_full", sim.spread_full()))
+			var i := HallView.offer_info(sim, g, side)
 			var took: bool = g.used and g.get("took", 0) == side
 			var a := show * (0.2 if g.used and not took else 1.0)
 			var t := Rect2(12 + side * (half + CARD_GAP), foot - 73.0 - tall, half, tall)

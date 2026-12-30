@@ -1258,8 +1258,12 @@ func _boxes(dt: float) -> void:
 		var g: Dictionary = DB.gem[need[i][1]]
 		t.visible = need[i][2] >= 1.0 and at.z > -22.0
 		if not t.visible: continue
-		if t.text != g.name:
-			t.text = g.name
+		var gift_info := gem_info(g.id, sim.gem_values(g.id))
+		var reward: String = gift_info.title
+		if g.id == "g_armor" and gift_info.text != "":
+			reward = gift_info.sign[0] + " arm " + gift_info.text.replace("damage", "dmg")
+		if t.text != reward:
+			t.text = reward
 			t.set_meta("width", t.font.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, t.font_size).x)
 		t.modulate = Color(g.color).lightened(0.45)
 		# Keep the reward legible at range. Work in viewport pixels, then
@@ -1738,6 +1742,11 @@ func _draw_things(_dt: float) -> void:
 		var tag := str(g.l) + "|" + str(g.r) + ("" if g.kind != "rune" else str(sim.evolution_with(g.l).get("id", "")) + "|" + str(sim.evolution_with(g.r).get("id", "")))
 		if g.kind == "gem" and (g.l == "spread" or g.r == "spread") and g.get("spread_full", sim.spread_full()):
 			tag += "|full"
+		if g.kind == "gem" and not g.has("gem_values"):
+			# The two offers may change when a carrier dies on approach.
+			tag += str(hash(sim.gem_values(g.l))) + "|" + str(hash(sim.gem_values(g.r)))
+		elif g.kind == "gem":
+			tag += str(hash(g.gem_values[0])) + "|" + str(hash(g.gem_values[1]))
 		if gate_nodes.has(id) and gate_nodes[id].get_meta("tag") != tag:
 			gate_nodes[id].queue_free()
 			gate_nodes.erase(id)
@@ -1949,7 +1958,7 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 	var words := []
 	for side in 2:
 		var o = g.l if side == 0 else g.r
-		var info := gate_info(g.kind, o, g.get("spread_full", sim.spread_full()))
+		var info := offer_info(sim, g, side)
 		var px := -HALL_W * 0.5 if side == 0 else HALL_W * 0.5
 		var m := MeshInstance3D.new()
 		m.mesh = _cloth
@@ -1971,7 +1980,7 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		cloths.append(mat)
 		var many: Array = []      # [words, size, height]
 		if g.kind == "gem":
-			var but: String = info.text if DB.gem[o].get("risky", false) else ""
+			var but: String = info.text if DB.gem[o].get("risky", false) or o == "armor" else ""
 			many = [[info.sign[0], 200 if info.sign[0].length() < 4 else 168, 2.06], [info.sign[1], 104, 1.12 if but != "" else 0.78]]
 			if but != "": many.append([but, 100 if but.length() < 13 else (88 if but.length() < 16 else 78), 0.50])      # the catch, on a line of its own, in yellow
 		elif g.kind == "surge" and not o.has("do"): many = [[info.title, 230, 1.95], ["gun power", 88, 0.95], ["for %s seconds" % str(snappedf(o.s, 0.1)).trim_suffix(".0"), 74, 0.48]]
@@ -2017,6 +2026,49 @@ func _plain() -> ShaderMaterial:
 		_brass = ShaderMaterial.new()
 		_brass.shader = preload("res://view/brass.gdshader")
 	return _brass
+
+
+static func _signed(n: float) -> String:
+	return ("+" if n > 0 else "") + str(snappedf(n, 0.01)).trim_suffix(".0")
+
+
+static func gem_info(id: String, values: Dictionary) -> Dictionary:
+	var info := gate_info("gem", id)
+	var mods: Dictionary = DB.gem[id].mods
+	var label := ""
+	var amount := 0.0
+	if id == "charge": info.text = "%.2f s refill" % values.recharge
+	if id == "rate": info.text = "%.2f/s base" % values.rate
+	if mods.has("dmg"):
+		label = "damage"
+		amount = values.damage
+		if mods.has("hp"): info.text = _signed(values.hp) + " health"
+	elif mods.has("hp"):
+		label = "health"
+		amount = values.hp
+	elif mods.has("armor"):
+		if mods.armor < 0:
+			info.text = _signed(values.armor) + " armor"
+			if not is_zero_approx(values.damage):
+				info.text = _signed(values.damage) + " dmg" if is_zero_approx(values.armor) else "%s arm %s dmg" % [_signed(values.armor), _signed(values.damage)]
+		elif is_zero_approx(values.armor):
+			label = "damage"
+			amount = values.damage
+		else:
+			label = "armor"
+			amount = values.armor
+			if not is_zero_approx(values.damage): info.text = _signed(values.damage) + " damage"
+	if label != "":
+		info.sign = [_signed(amount), label]
+		info.title = info.sign[0] + " " + label
+	return info
+
+
+static func offer_info(s: Sim, g: Dictionary, side: int) -> Dictionary:
+	var o = g.l if side == 0 else g.r
+	if g.kind != "gem" or o == "spread":
+		return gate_info(g.kind, o, g.get("spread_full", s.spread_full()))
+	return gem_info(o, g.gem_values[side] if g.has("gem_values") else s.gem_values(o))
 
 
 static func gate_info(kind: String, o, full := false) -> Dictionary:      # title: the banner and the card, text: one short line, sign: big on the cloth

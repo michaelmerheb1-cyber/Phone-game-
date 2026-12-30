@@ -242,11 +242,17 @@ static func weight_factor(weight: float) -> float:
 	return 100.0 / (100.0 + maxf(0.0, weight) * 0.36)
 
 
+# Cosmetic projections are shared by cards, carriers and cloth until
+# the build changes. Never save this cache or interrupt the live build.
+var _gem_values := {}
+
+
 func calc() -> void:
+	_gem_values.clear()
 	S = _stats_for(items, rune_gems, gold)
 
 
-func _stats_for(gear: Dictionary, stones: Dictionary, balance: float) -> Dictionary:
+func _stats_for(gear: Dictionary, stones: Dictionary, balance: float, extra_gem := "") -> Dictionary:
 	var m := {}
 	for id in runes:
 		_add(m, DB.rune[id].mods, runes[id])
@@ -255,6 +261,7 @@ func _stats_for(gear: Dictionary, stones: Dictionary, balance: float) -> Diction
 		_add(m, DB.rune[id].gem_mods, 1)
 	for id in gems:
 		_add(m, DB.gem[id].mods, gems[id])
+	if extra_gem != "": _add(m, DB.gem[extra_gem].mods, 1)
 	for id in gear:
 		_add(m, DB.item[id].mods, gear[id])
 	for id in evolved:
@@ -266,14 +273,14 @@ func _stats_for(gear: Dictionary, stones: Dictionary, balance: float) -> Diction
 	var weight := maxf(0.0, g.call("weight"))
 	var slow := weight_factor(weight)
 	var armor: float = g.call("armor") + g.call("rich_armor") * rich
-	var trade: float = armor * minf(1.0, g.call("trade_skin"))
+	var trade: float = maxf(0.0, armor) * minf(1.0, g.call("trade_skin"))
 	armor -= trade
 	m.weight_now = weight
 	m.armor_now = armor
 	m.hp = maxf(60.0, roundf((1000.0 + g.call("hp") + seals_ever * (10.0 + g.call("seal_hp"))) * maxf(0.2, 1.0 + g.call("hp_mul"))))
 	m.regen_now = (3.0 + g.call("regen") + g.call("rich_regen") * rich) * (1.0 + g.call("regen_mul"))
 	m.damage = (BASE_DMG + g.call("dmg") + g.call("rich_dmg") * rich + weight * g.call("weight_dmg") + trade) * (1.0 + g.call("dmg_mul"))
-	m.firerate = BASE_RATE * (1.0 + oil() + g.call("rate") + g.call("rich_rate") * rich) * (1.0 + g.call("rate_mul")) * slow
+	m.firerate = BASE_RATE * (1.0 + oil(1 if extra_gem in KIN else 0) + g.call("rate") + g.call("rich_rate") * rich) * (1.0 + g.call("rate_mul")) * slow
 	m.steer = 11.8 * (1.0 + g.call("move")) * (1.0 if g.call("strong_back") > 0.0 or g.call("no_slow") > 0.0 else slow)
 	m.body = 0.55 * (1.0 + 0.8 * g.call("size"))
 	m.shot_r = 0.16 * (1.0 + g.call("radius"))
@@ -304,6 +311,14 @@ func stat(k: String) -> float:
 func add_rune(id: String, count := 1) -> void:
 	runes[id] = runes.get(id, 0) + count
 	_recalc_keep()
+
+
+func gem_values(id: String) -> Dictionary:
+	if not _gem_values.has(id):
+		var after := _stats_for(items, rune_gems, gold, id)
+		_gem_values[id] = {"hp": after.hp - S.hp, "armor": after.armor_now - S.armor_now, "damage": after.damage - S.damage,
+			"rate": after.firerate, "recharge": after.bell_time_now}
+	return _gem_values[id]
 
 
 func add_gem(id: String) -> void:
@@ -946,6 +961,7 @@ func rune_preview(id: String) -> Dictionary:
 
 
 func _take(g: Dictionary) -> void:
+	if g.kind == "gem": g.gem_values = [gem_values(g.l), gem_values(g.r)]
 	banners += 1
 	var o = g.l if side() == 0 else g.r
 	if g.kind == "surge":
@@ -965,8 +981,7 @@ func _take(g: Dictionary) -> void:
 				ev("surge", o.m)
 	elif g.kind == "gem":
 		if o == "spread": g.spread_full = spread_full()
-		add_gem(o)
-		ev("gem", x, 0.0, 0.0, o)
+		_collect_gem("gem", o, x, 0.0)
 	else:
 		# The cards remain visible briefly after crossing. Keep the original
 		# choices even when the pickup unlocks a different evolution.
@@ -1013,7 +1028,7 @@ func soft() -> float:
 
 
 func _hit(i: int, dmg: float, kind: int) -> void:
-	if mhp[i] <= 0.0: return
+	if mhp[i] <= 0.0 or dmg < 0.0: return
 	if ms[i] == S_SHIELD and kind == HIT_BELL and rung != "weak":      # only a bell opens these doors at once
 		mshield[i] = 0.0
 		ms[i] = S_CHARGE
@@ -1126,9 +1141,14 @@ func _killed(i: int, kind: int) -> void:
 
 ## What a carrier had is his at once, whether it was shot or run over.
 func _gift(id: String, px: float, pz: float) -> void:
-	add_gem(id)
+	_collect_gem("gift", id, px, pz)
 	count("gifts")
-	ev("gift", px, pz, 0.0, id)
+
+
+func _collect_gem(kind: String, id: String, px: float, pz: float) -> void:
+	var values := gem_values(id)
+	add_gem(id)
+	ev(kind, px, pz, values, id)
 
 
 var gilts := 0
@@ -1207,7 +1227,7 @@ func hurt(raw: float, why := "") -> void:
 	d = minf(d, minf(S.hp / 3.0 - _impact, maxf(S.hp * 0.03, S.hp * MOST_AT_ONCE - _taken)))
 	if d <= 0.0: return
 	_impact += d
-	if stat("debt") > 0.0: debt += minf(raw, a) * 0.4 * stat("debt") * 4.0
+	if stat("debt") > 0.0: debt += clampf(a, 0.0, raw) * 0.4 * stat("debt") * 4.0
 	_taken += d
 	hp -= d
 	clean = 0.0
@@ -1338,8 +1358,9 @@ func _shot(px: float, vx: float, d: float, r: float, p: int, k: int, w := 1.0, l
 
 ## Every banner he walks through oils the gun a little, so a run always ends faster than it began. Most of it in the first hall.
 var banners := 0
-func oil() -> float:
-	return 0.06 * mini(banners, 12) + 0.02 * maxi(0, banners - 12)
+func oil(extra := 0) -> float:
+	var count_ := banners + extra
+	return 0.06 * mini(count_, 12) + 0.02 * maxi(0, count_ - 12)
 
 
 func fire_rate() -> float:
@@ -1539,7 +1560,7 @@ func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 				_shot(px, drift, d * share * sqrt(many), r * 0.85, p, k, seen * pairs / lanes, 0.0, px - x, -0.9 + 0.6 * slot / slots)
 	if stat("shadow") > 0.0:
 		for f in fans:
-			_shot(clampf(-x, -2.4, 2.4) + (f - (fans - 1) * 0.5) * 0.36, _sway(20, sc), (d * 0.33 + armor() * stat("shadow_armor") * 0.25) * stat("shadow") * many / fans, r, p, k, seen * fans if f == fans / 2 else 0.0, -(f - (fans - 1) * 0.5) * 0.36)
+			_shot(clampf(-x, -2.4, 2.4) + (f - (fans - 1) * 0.5) * 0.36, _sway(20, sc), (d * 0.33 + maxf(0.0, armor()) * stat("shadow_armor") * 0.25) * stat("shadow") * many / fans, r, p, k, seen * fans if f == fans / 2 else 0.0, -(f - (fans - 1) * 0.5) * 0.36)
 	if stat("doors") > 0.0:
 		for q in 6:
 			for e in 1 + int(stat("doors_extra")):
@@ -2619,8 +2640,7 @@ func _things(dt: float) -> void:
 			drops.remove_at(i)
 			match d.kind:
 				"gem":
-					add_gem(d.id)
-					ev("gem", x, 0.0, 0.0, d.id)
+					_collect_gem("gem", d.id, x, 0.0)
 				"seal":
 					seals += 1
 					seals_ever += 1
@@ -2692,7 +2712,7 @@ func checkpoint() -> Dictionary:
 	var data := {"random_state": rng.state}
 	for p in get_property_list():
 		if not (p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE): continue
-		if p.name in ["rng", "events", "_head", "_nxt", "_val", "_impact"]: continue
+		if p.name in ["rng", "events", "_head", "_nxt", "_val", "_impact", "_gem_values"]: continue
 		data[p.name] = get(p.name)
 	return data
 
@@ -2727,6 +2747,12 @@ func _valid_build(data: Dictionary) -> bool:
 	if not data.S.has_all(["weight_now", "armor_now", "hp", "regen_now", "damage", "firerate", "steer", "body", "shot_r", "shot_v", "scatter", "bell_time_now", "bell_len", "bell_hit", "bell_far", "flare_len", "flare_kills", "goldx"]) or data.S.hp <= 0 or data.S.bell_time_now <= 0: return false
 	for gate in data.gates:
 		if not gate is Dictionary or not gate.has_all(["kind", "at", "z", "used", "l", "r"]): return false
+		if gate.has("gem_values"):
+			if not gate.gem_values is Array or gate.gem_values.size() != 2: return false
+			for values in gate.gem_values:
+				if not values is Dictionary: return false
+				for key in ["hp", "armor", "damage", "rate", "recharge"]:
+					if not values.get(key) is float or not is_finite(values[key]): return false
 		if gate.has("rune_preview"):
 			if not gate.rune_preview is Array or gate.rune_preview.size() != 2: return false
 			for card in gate.rune_preview:
@@ -2754,6 +2780,7 @@ func _valid_build(data: Dictionary) -> bool:
 
 
 func restore(data: Dictionary) -> bool:
+	_gem_values.clear()
 	if not data.has("_last_pair"):
 		data = data.duplicate()
 		data._last_pair = []
@@ -2799,7 +2826,7 @@ func restore(data: Dictionary) -> bool:
 	rng.state = data.random_state
 	# Runs saved before the health rebalance have cached stats. Preserve
 	# the health fraction without rounding a wounded keeper down to zero.
-	if items.has("heart") or runes.has("big") or runes.has("wall") or evolved.has("tower2"):
+	if items.has("trade_skin") or items.has("heart") or runes.has("big") or runes.has("wall") or evolved.has("tower2"):
 		var old_max: float = S.hp
 		calc()
 		if old_max != S.hp: hp = minf(S.hp, hp * S.hp / old_max)

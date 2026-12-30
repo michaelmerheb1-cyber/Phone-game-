@@ -321,6 +321,14 @@ func _process(dt: float) -> void:
 				hud.say("", "Shots bounce off doors. A bell opens them", 3.0)
 				break
 	hud.hero_px = view.cam.unproject_position(Vector3(sim.x, 2.7, 0.0))
+	# Each reward gets one message, even when multiple carriers die together.
+	for e in sim.events:
+		if e[0] != "gem" and e[0] != "gift": continue
+		var info := HallView.gem_info(e[4], e[3])
+		var title: String = info.title
+		if e[4] == "spread" and sim.stat("side") > Sim.MAX_PAIRS: title = "+1 spread rank"
+		hud.rise(title, info.color.lightened(0.55), 25 if e[0] == "gift" else 28)
+		if e[4] in ["armor", "g_armor"] and info.text != "": hud.rise(info.text, Kit.GOLD, 23)
 	sim.events.clear()
 	if running: hud.tick(dt)
 	elif waiting: hud.queue_redraw()
@@ -708,14 +716,9 @@ func _heard(what: String, amount: float) -> void:
 		"gift":
 			audio.play("seal")
 			audio.play("gem")
-			for e in sim.events:
-				if e[0] == "gift": hud.rise(DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.55), 25)
 		"pain":
 			hud.ouch(amount, sim.S.hp)
 			if save.vibration and OS.has_feature("mobile") and amount >= sim.S.hp * 0.1: Input.vibrate_handheld(25)
-		"gem":
-			for e in sim.events:
-				if e[0] == "gem": hud.rise("+1 spread rank" if e[4] == "spread" and sim.stat("side") > Sim.MAX_PAIRS else DB.gem[e[4]].name, Color(DB.gem[e[4]].color).lightened(0.55), 28)
 		"boon":
 			for e in sim.events:
 				if e[0] == "boon": hud.tell(e[4])

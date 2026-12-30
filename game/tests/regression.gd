@@ -533,6 +533,52 @@ func check_compact_saves() -> void:
 	assert(s.checkpoint() == resumed.checkpoint())
 
 
+func check_gem_values() -> void:
+	for keeper in DB.keepers:
+		for copies in 3:
+			for gem in DB.gems:
+				var s := Sim.new(42)
+				s.perks.keeper = keeper.mods
+				s.items = {"trade_skin": copies, "plate": 1, "glass_bones": 1}
+				s.banners = [0, 11, 12][copies]
+				s.calc()
+				var before := s.S
+				var values := s.gem_values(gem.id)
+				assert(s.S == before and s.gems.is_empty() and not s.checkpoint().has("_gem_values"))
+				if gem.id in Sim.KIN:
+					s._gate("gem", s.dist)
+					var g: Dictionary = s.gates.back()
+					g.l = gem.id
+					g.r = gem.id
+					s._things(0.0)
+					assert(g.gem_values[0] == values)
+				else:
+					s._gift(gem.id, 0.0, -3.0)
+				assert(is_equal_approx(s.S.hp - before.hp, values.hp))
+				assert(is_equal_approx(s.S.damage - before.damage, values.damage))
+				assert(is_equal_approx(s.S.armor_now - before.armor_now, values.armor))
+				assert(is_equal_approx(s.S.firerate, values.rate))
+				assert(is_equal_approx(s.S.bell_time_now, values.recharge))
+	var s := Sim.new(1)
+	s.items.trade_skin = 2
+	s.add_gem("wild_bell")
+	assert(s.armor() == -12 and s.S.damage == Sim.BASE_DMG)
+	s.add_rune("shadow")
+	s.rune_gems.shadow = true
+	s.calc()
+	s._gun(0.0)
+	assert(s.sd[1] > 0)
+	var save := s.compact_checkpoint()
+	save.S.damage = -2.0
+	assert(s.restore(save) and s.S.damage == Sim.BASE_DMG)
+	var i := s.spawn(0, 0, -6)
+	var health := s.mhp[i]
+	s._hit(i, -2.0, Sim.HIT_SHOT)
+	assert(s.mhp[i] == health)
+	s._hit(i, s.shot_damage(), Sim.HIT_SHOT)
+	assert(s.mhp[i] < health)
+
+
 func check_offers() -> void:
 	var s := Sim.new(99)
 	for entry in DB.items + DB.runes:
@@ -569,6 +615,7 @@ func check_offers() -> void:
 
 
 func _init() -> void:
+	check_gem_values()
 	check_offers()
 	check_compact_saves()
 	check_impacts()

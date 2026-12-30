@@ -327,6 +327,18 @@ func carrier_labels(m: Node) -> void:
 			var width: float = label.get_meta("width") * label.pixel_size * icon.scale.x * unit
 			rects.append(Rect2(center.x - width / 2, 0, width, 1))
 		assert(not rects[0].intersects(rects[1]))
+	sim.n = 0
+	m.hud.floats.clear()
+	sim.items = {"glass_bones": 1, "trade_skin": 1}
+	sim.calc()
+	sim._gift("g_health", 0, -5)
+	sim._gift("g_health", 0, -6)
+	sim._gift("g_armor", 0, -7)
+	m._process(1.0 / 60)
+	var labels := {}
+	for q in m.hud.floats: labels[q[0]] = true
+	assert(labels.has("+13 health  x2") and labels.has("+5 armor") and labels.has("+7.25 damage"))
+	assert(m.hud.floats.size() == 3)
 
 
 # Check the actual sampled poses sent to the near and far meshes. The

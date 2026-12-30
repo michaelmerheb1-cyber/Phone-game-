@@ -498,7 +498,8 @@ func inventory(direct := false) -> void:
 			var hit := "Every 4th volley, including bursts. Pierces 2 more enemies."
 			if sim.stat("fourth_boom") > 0.0: hit += " Explodes on impact."
 			c.add_child(_row("Fourth Shot", hit, "×%.1f damage" % sim.fourth_multiplier()))
-		c.add_child(_row("Armor", "Blocks damage per hit, up to 90%", DB.short(sim.armor())))
+		var protection := "Blocks damage per hit, up to 90%" if sim.armor() >= 0.0 else "Negative armor increases damage taken per hit"
+		c.add_child(_row("Armor", protection, str(snappedf(sim.armor(), 0.01)).trim_suffix(".0")))
 		var stacks := sim.side_pairs()
 		var spread := "Each spread adds two half-power shots"
 		if stacks > 0:
