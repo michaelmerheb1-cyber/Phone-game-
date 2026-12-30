@@ -237,6 +237,38 @@ func check_wall_spread() -> void:
 		assert(hits[2] > hits[0] and hits[2] > hits[1])
 
 
+func check_spread_rewards() -> void:
+	for rank in [0, 1, 5, 6, 7, 9, 10, 16]:
+		for lane in [-1.0, 1.0]:
+			for take in [true, false]:
+				var s := Sim.new(77)
+				if rank > 0: s.gems.spread = rank
+				s.add_rune("fbarrels")
+				s.flare_on = 2.0
+				s.x = lane
+				var left: bool = (lane < 0.0) == take
+				s._gate("gem", s.dist)
+				var gate: Dictionary = s.gates.back()
+				gate.l = "spread" if left else "armor"
+				gate.r = "armor" if left else "spread"
+				assert(s.side_pairs() == rank + 2 and s.spread_reward(gate) == rank + 1)
+				s._things(0.0)
+				assert(gate.used and s.spread_reward(gate) == rank + 1)
+				var loaded := Sim.new(92)
+				assert(loaded.restore(s.compact_checkpoint()))
+				assert(loaded.spread_reward(loaded.gates.back()) == rank + 1)
+				loaded.flare_on = 0.0
+				assert(loaded.side_pairs() == rank + int(take))
+				if not take: continue
+				loaded.x = 0.0
+				loaded._volley(1.0, 1, loaded.side_pairs())
+				var last := loaded.sn - 1
+				assert(last == Sim.spread_count(rank + 1))
+				assert(is_equal_approx(loaded.sd[last], loaded.shot_damage() * Sim.spread_share(rank + 1)))
+				assert(is_equal_approx(loaded.sx[last], loaded.spread_width(rank + 1)))
+				assert((loaded.spread_width(rank + 1) > loaded.spread_width(rank)) == (rank < 10))
+
+
 func check_side_barrels() -> void:
 	var last := 0.0
 	for rank in 21:
@@ -577,6 +609,7 @@ func _init() -> void:
 	check_tracers()
 	check_fourth_shot()
 	check_volley_stats()
+	check_spread_rewards()
 	check_side_barrels()
 	check_wall_spread()
 	check_rolling_fire()

@@ -504,7 +504,9 @@ func inventory(direct := false) -> void:
 		if stacks > 0:
 			spread = "%.1f damage each • %s" % [volley.side, _many(stacks, "rank")]
 			if stacks > int(sim.stat("side")): spread += " (%d from flare)" % (stacks - int(sim.stat("side")))
-			if stacks >= Sim.MAX_PAIRS: spread += ". More ranks add damage."
+			spread += ". Width at center %.2f m." % (2.0 * sim.spread_width(stacks))
+			if stacks >= Sim.FAN_W.size() - 1: spread += " Max width. Extra ranks add damage."
+			elif stacks >= Sim.MAX_PAIRS: spread += " More damage per rank. Widens through rank %d." % (Sim.FAN_W.size() - 1)
 		c.add_child(_row("Side shots", spread, str(sim.side_shots())))
 		var healing := "%.2f HP/s" % (sim.S.regen_now * sim.healing_factor())
 		if sim.phase == "boss": healing += " • You heal at 35% in boss fights"
@@ -548,7 +550,7 @@ func inventory(direct := false) -> void:
 		for id in sim.gems:
 			var gem: Dictionary = DB.gem[id]
 			if id == "spread":
-				c.add_child(_row("Spread", "All ranks stay. After six pairs, extra ranks boost side damage.", "×%d" % sim.gems[id]))
+				c.add_child(_row("Spread", "These ranks stay between halls. Each adds two shots up to 12, then increases side damage.", "×%d" % sim.gems[id]))
 			else:
 				c.add_child(_row(gem.name, gem.get("but", ""), "×%d" % sim.gems[id]))
 	_back("resume" if direct else "inventory_done")

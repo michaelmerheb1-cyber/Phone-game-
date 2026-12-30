@@ -514,6 +514,11 @@ func _offer(w: float, foot: float) -> void:
 				title = i.sign[0]
 				detail = i.sign[1]
 				extra = i.text if i.text != "" else "All run"
+				if o == "spread":
+					var ranks := sim.spread_reward(g)
+					title = "Spread %d" % ranks
+					detail = "%d side shots" % Sim.spread_count(ranks)
+					extra = ("%.1f" % (100.0 * Sim.spread_share(ranks))).trim_suffix(".0") + "% each"
 			elif g.kind == "rune":
 				var card: Dictionary = g.rune_preview[side] if g.has("rune_preview") else sim.rune_preview(o)
 				extra = card.evolution

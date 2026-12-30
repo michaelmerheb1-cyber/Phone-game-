@@ -1366,6 +1366,17 @@ func side_pairs() -> int:
 	return int(stat("side")) + (int(stat("flare_side")) if flare_on > 0.0 else 0)
 
 
+# Preview the permanent ranks, even while a flare lends extra barrels.
+# The selected card lingers briefly after the bonus has been applied.
+func spread_reward(g: Dictionary) -> int:
+	var taken: bool = g.used and g.get("took", -1) in [0, 1] and (g.l if g.took == 0 else g.r) == "spread"
+	return int(stat("side")) + (0 if taken else 1)
+
+
+func spread_width(ranks: int) -> float:
+	return FAN_W[mini(ranks, FAN_W.size() - 1)] * (0.6 if stat("side_tight") > 0.0 else 1.0)
+
+
 func spread_full() -> bool:
 	return stat("side") >= MAX_PAIRS
 
@@ -1505,7 +1516,7 @@ func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 	var lanes := mini(MAX_PAIRS, pairs)
 	if lanes > 0:
 		var share := spread_share(pairs)
-		var width: float = FAN_W[mini(pairs, FAN_W.size() - 1)] * (0.6 if stat("side_tight") > 0.0 else 1.0)
+		var width := spread_width(pairs)
 		var gap := width / lanes
 		# Keep the main barrel under the player's aim. When a wall would
 		# stack several side rounds, feed the spare lanes to the open side.

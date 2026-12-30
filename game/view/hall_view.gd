@@ -1745,13 +1745,14 @@ func _draw_things(_dt: float) -> void:
 		var n: Node3D = gate_nodes[id]
 		var at := bent(Vector3(0, 0, g.z))
 		n.position = Vector3(0, 0, g.z)
-		var past := smoothstep(0.0, 1.6, g.z)
+		# Hand off to the fixed cards before near-camera words spill
+		# off the screen or cover the keeper and the pickup text.
+		var past := smoothstep(-5.5, -0.4, g.z)
 		for t in n.get_meta("words"):
-			var mine: bool = g.used and g.get("took", 0) == int(t.get_meta("side"))
 			t.position = Vector3(t.get_meta("x") + at.x, t.get_meta("y") + at.y, 0.06)
 			var seen_ := smoothstep(-56.0, -50.0, g.z) * (1.0 - past)
 			if not speaks: seen_ *= 0.0 if t.font_size < 120 else 0.5      # the one after it keeps quiet until this one is passed
-			if g.used and not mine: seen_ = 0.0
+			if g.used: seen_ = 0.0
 			t.modulate.a = seen_
 			t.outline_modulate.a = seen_
 			t.no_depth_test = speaks and not g.used and g.z < -3.0 and g.z > -26.0      # no monster hides what is on offer
@@ -1762,7 +1763,7 @@ func _draw_things(_dt: float) -> void:
 				var took: bool = g.get("took", 0) == s
 				var q: float = n.get_meta("gone%d" % s, 0.0) + _dt * (2.2 if took else 3.0)
 				n.set_meta("gone%d" % s, q)
-				m.set_shader_parameter("gone", minf(1.0, q))
+				m.set_shader_parameter("gone", minf(1.0, 0.35 + q))
 				m.set_shader_parameter("took", 1.0 if took else 0.0)
 		if g.used and not n.has_meta("used"):
 			n.set_meta("used", true)
@@ -1978,7 +1979,6 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		else: many = [[info.title, 88 if info.title.length() < 11 else 74, 0.62]]
 		for q in many:
 			var t := _word(q[0], q[1], px, q[2])
-			t.set_meta("side", side)
 			if many.size() == 3 and q == many[2]:
 				t.autowrap_mode = TextServer.AUTOWRAP_OFF
 				if g.kind == "gem": t.modulate = Color("#ffd84a")
