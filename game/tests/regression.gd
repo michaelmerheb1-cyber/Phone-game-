@@ -348,6 +348,23 @@ func check_side_barrels() -> void:
 
 # Delayed shots must not change the spacing of the visible lead rounds.
 func check_tracers() -> void:
+	# Full spread at three trigger speeds. Change speed after the lead
+	# and reopen before either follow-up. All 39 collisions still exist.
+	for rate in [5.2, 6.0, 6.5]:
+		var gun := Sim.new(91)
+		gun.add_rune("side", 6)
+		gun.add_rune("triple")
+		gun.S.firerate = rate
+		gun._gun(0.0)
+		assert(gun.fired_burst)
+		var loaded := Sim.new()
+		assert(loaded.restore(gun.compact_checkpoint()))
+		loaded.S.firerate = 10.0
+		for tick in 4: loaded._gun(1.0 / 60)
+		assert(loaded.sn == 39 and not loaded.fired_report)
+		for i in loaded.sn:
+			assert((loaded.sw[i] > 0) == (rate == 5.2 or i < 13 or i >= 26))
+			assert(loaded.sd[i] == loaded.sd[i % 13])
 	for triples in 4:
 		var s := Sim.new(8)
 		if triples: s.add_rune("triple", triples)

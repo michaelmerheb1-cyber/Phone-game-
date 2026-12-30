@@ -1546,10 +1546,14 @@ func _gun(dt: float) -> void:
 		_volley(pack, fans, pairs)
 		# The first two repeats share a single timed audio clip. Keep
 		# their flashes, collisions and visible projectiles independent.
-		var timed := burst >= 2 and rate * (1 + burst) <= tracer_limit(pairs)
+		var groups := burst_groups(rate, pairs, burst + 1)
+		var timed := burst >= 2 and groups > 1
 		fired_burst = fired_burst or timed
 		for b in burst:
-			burst_q.append([0.035 * (b + 1), pack, fans, pairs, timed and b < 2])
+			# Keep the trigger's grouping across a pickup or mid-burst save.
+			var weight := 1.0 if groups == burst + 1 else 0.0
+			if groups == 2 and b == burst - 1: weight = (burst + 1) * 0.5
+			burst_q.append([BURST_DELAY * (b + 1), pack, fans, pairs, timed and b < 2, weight])
 
 
 func _bursts(dt: float, slots: int) -> void:
@@ -1561,7 +1565,8 @@ func _bursts(dt: float, slots: int) -> void:
 		if pending[0] <= dt * 0.5 and sn + mini(slots, volley_size(pending[2], pending[3])) <= slots:
 			# Older saves have only the original four fields.
 			var timed := pending.size() > 4 and bool(pending[4])
-			_volley(pending[1], pending[2], pending[3], false, timed)
+			var weight := float(pending[5]) if pending.size() > 5 else -1.0
+			_volley(pending[1], pending[2], pending[3], false, timed, weight)
 			burst_q.remove_at(i)
 		else:
 			i += 1
@@ -1589,11 +1594,26 @@ func fourth_multiplier() -> float:
 	return 1.0 + 2.5 * stat("fourth") * (1.0 + stat("fourth_big"))
 
 
+const BURST_DELAY := 0.035
+
+
+# Limit both rows per second and the number of visible fan shells.
 static func tracer_limit(pairs: int) -> float:
-	return minf(LINES, 135.0 / (1 + spread_count(pairs)))
+	return minf(18.0, 216.0 / (1 + spread_count(pairs)))
 
 
-func _volley(pack: float, fans: int, pairs: int, lead := true, timed := false) -> void:
+# Keep the last volley distinct while there is a two-tick gap before
+# the next trigger. Fourth Shot uses its own cadence to preserve giants.
+func burst_groups(rate: float, pairs: int, count_: int) -> int:
+	if count_ == 1: return 1
+	var limit := tracer_limit(pairs)
+	if rate * count_ <= limit: return count_
+	if count_ >= 3 and rate * 2.0 <= limit and stat("fourth") <= 0.0:
+		if rate * (BURST_DELAY * (count_ - 1) + 2.0 / 60.0) <= 1.0: return 2
+	return 1
+
+
+func _volley(pack: float, fans: int, pairs: int, lead := true, timed := false, repeat_weight := -1.0) -> void:
 	volley += 1
 	var fourth := stat("fourth") > 0.0
 	var giant := fourth and volley % 4 == 0
@@ -1608,8 +1628,14 @@ func _volley(pack: float, fans: int, pairs: int, lead := true, timed := false) -
 		_leads += 1
 	# Give each follow-up its own shell while the lanes have room.
 	# Faster builds keep a steady lead rhythm, including during flares.
-	if bursts > 1 and rate * bursts <= tracer_limit(pairs):
-		seen = 1.0
+	if not lead and repeat_weight >= 0.0:
+		seen = repeat_weight
+	elif bursts > 1:
+		var groups := burst_groups(rate, pairs, bursts)
+		if groups == bursts:
+			seen = 1.0
+		elif groups == 2:
+			seen = bursts * 0.5 if lead else 0.0
 	if fourth:
 		# Always show the opening lead. Thin ordinary rounds first and
 		# leave space for the giant shell even if it falls inside a burst.

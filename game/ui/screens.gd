@@ -610,8 +610,9 @@ func inventory(direct := false, focus_rune := "", focus_stat := -1) -> void:
 			rate = "Triggers/s • %.1f volleys/s" % (volley.rate * repeats)
 			if focus_stat == 1:
 				rate += "\n%d volleys × %s = %d shots per trigger." % [repeats, _many(rounds, "shot"), repeats * rounds]
-				if volley.rate * repeats > Sim.tracer_limit(sim.side_pairs()):
-					rate += " Close bursts share a trail."
+				var groups := sim.burst_groups(volley.rate, sim.side_pairs(), repeats)
+				if groups == 1: rate += " Close bursts share a trail."
+				elif groups < repeats: rate += "\nFirst and last volleys show. All can hit."
 			if volley.pack > 1.0: rate += " Dense shots combine."
 		if sim.flare_on > 0.0: rate += " • Flare %.1fs" % sim.flare_on
 		if sim.stun > 0.0: rate = "Stunned for %.2fs" % sim.stun

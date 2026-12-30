@@ -1633,7 +1633,7 @@ func _draw_shots(dt: float) -> void:
 	var covered := 0.0
 	var rate_ := maxf(1.0, sim.fire_rate())
 	var bursts := 1 + int(sim.stat("burst"))
-	var grouped := bursts > 1 and sim.volley_rate() * bursts <= Sim.tracer_limit(sim.side_pairs())
+	var grouped := bursts > 1 and sim.burst_groups(sim.volley_rate(), sim.side_pairs(), bursts) > 1
 	var apart: float = lerpf(0.36, 0.48, few) * speed / (rate_ / ceilf(rate_ / Sim.LINES))      # more dark between two dashes than they are long
 	var out := 0
 	for i in m:
