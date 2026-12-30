@@ -24,6 +24,24 @@ func check_arrangements(audio: Audio) -> void:
 					if cue == "boss":
 						assert((audio._want[3] > -59) == (turn == 0 and not quiet))
 						assert((audio._want[6] > -59) == (turn == 1 and not quiet))
+	for hall in DB.halls:
+		audio.beat = 0
+		var c: String = "hall" if hall.id == "crypt" else "hall_" + hall.id
+		audio.cue(c)
+		for player in audio._songs[c]: player.stop()
+		audio.tick(0, 0.04, false)
+		assert((audio._want[3] > -59) == (c != "hall"))
+		audio.beat = 33
+		audio.tick(0, 0.04, false)
+		var soft: float = audio._want[3]
+		assert(soft > -59 and audio._want[6] == -60)
+		audio.tick(0, 1, false)
+		assert(is_equal_approx(audio._want[3] - soft, 6.0))
+		audio.tick(0, 1, true)
+		assert(audio._want[3] == -60)
+		audio.beat = 68
+		audio.tick(0, 1, false)
+		assert(audio._want[3] == -60 and audio._want[6] > -59)
 	audio.beat = 0
 	audio.restart()
 
