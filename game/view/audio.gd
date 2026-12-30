@@ -289,7 +289,7 @@ static func section_gain(current: float, target: float, dt: float) -> float:
 
 
 ## level 0..1 decides how many layers of the music play. quiet turns it down behind menus.
-func tick(dt: float, level: float, quiet: bool) -> void:
+func tick(dt: float, level: float, quiet: bool, rush_seconds := 0.0) -> void:
 	_t += dt
 	var previous := beat
 	beat += dt * bpm / 60.0
@@ -329,6 +329,11 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 		if _reprise and l.file in ["m_hall_clap", "m_hall_choir"]:
 			had = _want.get(i, -60.0) >= l.db
 		var want: float = l.db if level >= l.from - (0.08 if had else 0.0) else -60.0
+		# First charge. The toms answer the opening four bars, then
+		# fall away for the return. Flares and the final charge own full gain.
+		if l.file == "m_rush_high" and level < l.from and not quiet and rush_seconds > 0.0:
+			var lift := smoothstep(5.0, 8.0, rush_seconds) * (1.0 - smoothstep(14.0, 16.5, rush_seconds))
+			want = maxf(-60.0, l.db - 2.0 + linear_to_db(lift)) if lift > 0.0 else -60.0
 		# Sixteen bars for the opening groove, then trade lead phrases with
 		# the alternate bass. The first rush can arrive without a flare.
 		if l.file.begins_with("m_tune_") or l.file in ["m_hall_tune", "m_hall_tune2"]:

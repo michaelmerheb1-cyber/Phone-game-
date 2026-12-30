@@ -134,6 +134,28 @@ func check_arrangements(audio: Audio) -> void:
 	audio.restart()
 
 
+func check_rush_build(audio: Audio) -> void:
+	for hall in range(1, 7):
+		audio.restart()
+		audio.cue("rush", hall)
+		audio._songs.rush.stop()
+		# Even a resume halfway through the charge starts at the right level.
+		for t in [9.0, 0.0, 5.0, 6.5, 8.0, 14.0, 15.25, 16.5]:
+			for frame in 3: audio.tick(0, 0.4, false, t)
+			var target := -10.0
+			if t <= 5.0 or t >= 16.5: target = -60.0
+			elif t == 6.5 or t == 15.25: target += linear_to_db(0.5)
+			assert(is_equal_approx(audio._want[2], target))
+			assert(audio._want[0] == -4 and audio._want[1 if hall % 2 else 3] == -11)
+			audio.tick(0, 1.0, false, t)
+			assert(audio._want[2] == -8)
+			audio.tick(0, 0.4, false, t)
+			assert(is_equal_approx(audio._want[2], target))
+			audio.tick(0, 0.4, true, t)
+			assert(audio._want[2] == -60)
+	audio.restart()
+
+
 func check_reprise(audio: Audio) -> void:
 	for hall in DB.halls:
 		audio.restart()
@@ -283,6 +305,7 @@ func run() -> void:
 	audio._players.windup.stop()
 	check_warning_mix(audio)
 	check_arrangements(audio)
+	check_rush_build(audio)
 	check_reprise(audio)
 	check_section_gain(audio)
 	check_handoff(audio)

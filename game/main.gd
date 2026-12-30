@@ -302,7 +302,9 @@ func _process(dt: float) -> void:
 			audio.soon("boss" if sim.t >= Sim.STRETCH / Sim.WALK else hall)
 		elif sim.phase == "walk" and sim.dist > 220.0:
 			audio.soon("rush")
-	audio.tick(dt, _loud(), state == "pause" or (state == "menu" and (sim.phase == "dead" or _previous_run != null)))
+	# Follow the encounter on resume, even if the music clock restarted.
+	var rush_seconds := sim.t - Sim.RUSH[0] / Sim.WALK if sim.phase == "rush" and sim.dist < Sim.STRETCH else 0.0
+	audio.tick(dt, _loud(), state == "pause" or (state == "menu" and (sim.phase == "dead" or _previous_run != null)), rush_seconds)
 	view.titled = hud.note_t > 0.2 and not hud.note.is_empty()
 	if _fall_left > 0.0:
 		view.fall_step = minf(dt, _fall_left) / FALL_TIME
