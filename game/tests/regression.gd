@@ -437,6 +437,37 @@ func check_tracers() -> void:
 		assert(loaded.restore(save) and loaded._leads == 0)
 
 
+func check_main_barrels() -> void:
+	for fans in range(1, 10):
+		for ranks in [0, 1, 6, 10]:
+			var s := Sim.new(92)
+			s.add_rune("shadow")
+			s.surge_t = 2.0
+			s.surge = 50
+			s.x = -1.15
+			s._volley(1.0, fans, ranks)
+			assert(s.sn == 2 * fans + Sim.spread_count(ranks))
+			for i in s.sn:
+				assert(s.sw[i] > 0.0 and s.slx[i] == 0.0)
+			for i in fans:
+				var offset := (i - (fans - 1) * 0.5) * 0.36
+				var twin := s.sn - fans + i
+				assert(is_equal_approx(s.sx[i], s.x + offset))
+				assert(is_equal_approx(s.sx[twin], -s.x + offset))
+				assert(is_equal_approx(s.main_lane[i], offset if fans > 2 else 0.0))
+				assert(is_equal_approx(s.main_lane[twin], offset))
+			var saved := s.compact_checkpoint()
+			var loaded := Sim.new(93)
+			assert(loaded.restore(saved) and loaded.main_lane == s.main_lane)
+			saved.erase("main_lane")
+			assert(loaded.restore(saved) and loaded.main_lane.count(0.0) == Sim.MAX_S)
+			var last := s.main_lane[s.sn - 1]
+			s.sz[0] = -100
+			s._grid()
+			s._shots(0.0)
+			assert(s.main_lane[0] == last)
+
+
 func check_fourth_shot() -> void:
 	for bursts in [0, 1, 2, 3]:
 		var s := Sim.new(65)
@@ -460,7 +491,7 @@ func check_fourth_shot() -> void:
 					assert(is_equal_approx(s.sd[start + i], damage * 3.5))
 					assert(s.sp[start + i] == 2)
 					if s.sw[start + i] > 0.0: shown += 1
-				assert(shown == 1 + s.side_shots())
+				assert(shown == width)
 		assert(shells == s.volley / 4 and shells > 0)
 		s.rune_gems.fourth = true
 		s.calc()
@@ -869,6 +900,7 @@ func _init() -> void:
 	check_hall_scaling()
 	check_common_banners()
 	check_tracers()
+	check_main_barrels()
 	check_fourth_shot()
 	check_volley_stats()
 	check_spread_rewards()

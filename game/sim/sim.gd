@@ -198,6 +198,7 @@ var sp := PackedInt32Array()
 var sl := PackedInt32Array()
 var sw := PackedFloat32Array()      ## for the picture only: how many shots this one is drawn for. 0: it flies unseen beside its line
 var sln := PackedFloat32Array()     ## how far beside the gun its lane runs, 0 = straight out of the barrel
+var main_lane := PackedFloat32Array()  ## signed launch offset of a wide main volley
 var slx := PackedFloat32Array()     ## for the picture only: how far beside its place it is drawn, so that a bundle shows as one line in its middle
 var sk := PackedInt32Array()
 
@@ -235,7 +236,7 @@ func _resize_all() -> void:
 	mecho.resize(MAX_M); mechot.resize(MAX_M); mpop.resize(MAX_M); mpopt.resize(MAX_M); mpopk.resize(MAX_M)
 	mpush.resize(MAX_M); mstun.resize(MAX_M); mage.resize(MAX_M); mshield.resize(MAX_M); mid.resize(MAX_M)
 	sx.resize(MAX_S); sz.resize(MAX_S); svx.resize(MAX_S); sd.resize(MAX_S); sr.resize(MAX_S)
-	sw.resize(MAX_S); slx.resize(MAX_S); sln.resize(MAX_S)
+	main_lane.resize(MAX_S); sw.resize(MAX_S); slx.resize(MAX_S); sln.resize(MAX_S)
 	sp.resize(MAX_S); sl.resize(MAX_S); sk.resize(MAX_S)
 	shot_slot.resize(MAX_S)
 	shot_serial.resize(MAX_S)
@@ -1443,10 +1444,11 @@ func _ring_now() -> void:
 
 # ------------------------------------------------------------------ gun
 
-func _shot(px: float, vx: float, d: float, r: float, p: int, k: int, w := 1.0, lx := 0.0, lane := 0.0, start_z := -0.9) -> void:
+func _shot(px: float, vx: float, d: float, r: float, p: int, k: int, w := 1.0, lx := 0.0, lane := 0.0, start_z := -0.9, barrel := 0.0) -> void:
 	if sn >= mini(shot_cap, MAX_S): return
 	_next_shot += 1
 	shot_serial[shot_slot[sn]] = _next_shot
+	main_lane[sn] = barrel
 	sw[sn] = w; slx[sn] = lx; sln[sn] = lane
 	sx[sn] = px; sz[sn] = start_z; svx[sn] = vx; sd[sn] = d; sr[sn] = r; sp[sn] = p; sl[sn] = 0; sk[sn] = k
 	sn += 1
@@ -1713,16 +1715,14 @@ func _volley(pack: float, fans: int, pairs: int, lead := true, timed := false, r
 	if stat("halo") > 0.0: r += 0.45 * stat("halo")
 	var sc: float = S.scatter * 5.0
 	var many := surge if surge_t > 0.0 else 1.0
-	# A twin main barrel fits between the side lanes. Wider formations
-	# and giant rounds still need the central space to avoid overlap.
-	var lines_ := mini(fans, 3)
-	if pairs > 0 and (fans != 2 or giant): lines_ = 1
+	# Keep each barrel aligned with its own collision path. The renderer
+	# opens wide volleys from the muzzle, above the side-shot plane.
 	for f in fans:
-		var a := (f - (fans - 1) * 0.5)
-		var line := 0 if lines_ == 1 else (-1 if f == 0 else (1 if f == fans - 1 else 0))
-		var show_ := f == fans / 2 if lines_ == 1 else (line != 0 or lines_ == 3 and f == fans / 2)
-		var at_ := 0.0 if lines_ == 1 else line * (0.20 if lines_ == 2 else 0.52)
-		_shot(x + a * (0.40 if surge_t <= 0.0 else 0.36), 0.4 * _sway(0, sc), d * many / fans, r, p, k, seen * fans / float(lines_) if show_ else 0.0, at_ - a * 0.4, 0.0, -0.9 + absf(a) * 0.42 + (f % 2) * 0.12)      # they fly like a flock, not in a flat line
+		var a := f - (fans - 1) * 0.5
+		var offset := a * (0.40 if surge_t <= 0.0 else 0.36)
+		var start := -0.9 + absf(a) * 0.42 + (f % 2) * 0.12
+		_shot(x + offset, 0.4 * _sway(0, sc), d * many / fans, r, p, k, seen,
+				0.0, 0.0, start, offset if fans > 2 else 0.0)
 	var lanes := mini(MAX_PAIRS, pairs)
 	if lanes > 0:
 		var share := spread_share(pairs)
@@ -1739,8 +1739,11 @@ func _volley(pack: float, fans: int, pairs: int, lead := true, timed := false, r
 				var px := clampf(x + offset, -HALF, HALF)
 				_shot(px, drift, d * share * sqrt(many), r * 0.85, p, k, seen * pairs / lanes, 0.0, px - x, -0.9 + 0.6 * slot / slots)
 	if stat("shadow") > 0.0:
+		var mirror := clampf(-x, -2.4, 2.4)
+		var copy := (d * 0.33 + maxf(0.0, armor()) * stat("shadow_armor") * 0.25) * stat("shadow") * many / fans
 		for f in fans:
-			_shot(clampf(-x, -2.4, 2.4) + (f - (fans - 1) * 0.5) * 0.36, _sway(20, sc), (d * 0.33 + maxf(0.0, armor()) * stat("shadow_armor") * 0.25) * stat("shadow") * many / fans, r, p, k, seen * fans if f == fans / 2 else 0.0, -(f - (fans - 1) * 0.5) * 0.36)
+			var offset := (f - (fans - 1) * 0.5) * 0.36
+			_shot(mirror + offset, _sway(20, sc), copy, r, p, k, seen, 0.0, 0.0, -0.9, offset)
 	if stat("doors") > 0.0:
 		for q in 6:
 			for e in 1 + int(stat("doors_extra")):
@@ -2540,6 +2543,7 @@ func _shots(dt: float) -> void:
 			var retired := shot_slot[i]
 			shot_slot[i] = shot_slot[sn]
 			shot_slot[sn] = retired
+			main_lane[i] = main_lane[sn]
 			sx[i] = sx[sn]; sz[i] = sz[sn]; svx[i] = svx[sn]; sd[i] = sd[sn]; sr[i] = sr[sn]; sw[i] = sw[sn]; slx[i] = slx[sn]; sln[i] = sln[sn]; sp[i] = sp[sn]; sl[i] = sl[sn]; sk[i] = sk[sn]
 		else:
 			i += 1
@@ -2888,7 +2892,7 @@ func _things(dt: float) -> void:
 const MONSTER_FIELDS := ["mx", "mz", "mhp", "mmax", "mr", "mv", "mk", "ms", "mt", "mhit",
 	"mseed", "mburn", "mburnt", "mrot", "mrott", "mmarks", "mecho", "mechot", "mpop",
 	"mpopt", "mpopk", "mpush", "mshield", "mid", "mstun", "mage"]
-const SHOT_FIELDS := ["sx", "sz", "svx", "sd", "sr", "sp", "sl", "sw", "sln", "slx", "sk"]
+const SHOT_FIELDS := ["sx", "sz", "svx", "sd", "sr", "sp", "sl", "sw", "sln", "slx", "sk", "main_lane"]
 
 
 func compact_checkpoint() -> Dictionary:
@@ -3009,6 +3013,12 @@ func restore(data: Dictionary) -> bool:
 		data = data.duplicate()
 		# Legacy saves cannot prove which extensions were spent.
 		data._flare_extensions = 1 if data.get("flare_on", 0.0) is float and data.get("flare_on", 0.0) > 0.0 else 0
+	# Legacy saves used slx to draw grouped main rounds.
+	if not data.has("main_lane"):
+		data = data.duplicate()
+		var lanes := PackedFloat32Array()
+		lanes.resize(data.sx.size() if data.get("sx") is PackedFloat32Array and data.sx.size() <= MAX_S else 0)
+		data.main_lane = lanes
 	var fields := checkpoint()
 	if data.has("active_only"):
 		if not data.active_only is bool or not data.active_only: return false

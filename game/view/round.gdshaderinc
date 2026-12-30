@@ -55,6 +55,16 @@ void round_frame(vec4 data, mat4 model, out vec3 origin, out vec2 axis,
 		wide *= mix(0.77,0.94,few);
 		if (gap <= 0.0) len *= 1.18;
 	}
+	// Raise the main barrels clear of parallel side shots. Return to the
+	// shared impact plane near a crowd or as the round reaches the boss.
+	float barrel = model[1].y;
+	if (barrel != 0.0) {
+		float lift = smoothstep(0.0,2.0,travel)*(1.0-smoothstep(5.0,12.0,travel));
+		origin.y += 0.36*lift*model[2].y;
+		wide *= 0.72;
+		len *= 0.86;
+		lane = barrel;
+	}
 	// Rotate rigid rounds along the tangent as they peel off from
 	// the barrel. Once the fan opens each side lane is parallel.
 	if (lane != 0.0) {

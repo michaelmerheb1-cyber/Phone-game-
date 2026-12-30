@@ -1687,7 +1687,7 @@ func _draw_shots(dt: float) -> void:
 		_sbuf[b + 2] = sim.svx[i] / speed
 		_sbuf[b + 3] = px + sim.slx[i]      # out of the barrel and straight up the hall
 		_sbuf[b + 4] = lane      # signed distance from the firing lane at launch
-		_sbuf[b + 5] = 1.0
+		_sbuf[b + 5] = sim.main_lane[i]
 		# A closing crowd can force a shot into its lane early. Killing the
 		# nearest enemy must never pull that round back toward the gun.
 		var launch := _launch[slot]

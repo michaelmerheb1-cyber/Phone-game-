@@ -48,7 +48,7 @@ void vertex() {
 		float now = max(0.0,1.0-travel/2.8);
 		float back = min(max(0.0,local.z),travel)/2.8;
 		float past = max(0.0,1.0-travel/2.8+back);
-		local.x -= lane * MODEL_MATRIX[2].y * (past*past-now*now-2.0*now*back);
+		local.x -= (lane + MODEL_MATRIX[1].y) * MODEL_MATRIX[2].y * (past*past-now*now-2.0*now*back);
 		local.z = min(local.z,travel);
 		world += local;
 		uv_wake = vec2(t,0.0);
