@@ -479,29 +479,39 @@ func pause(auto: bool, sound: bool, light := false) -> void:
 
 
 func _live_stats() -> String:
-	return "%s damage    %.1f shots/s" % [DB.short(roundf(sim.shot_damage())), sim.fire_rate()]
+	return "%s base damage    %.1f volleys/s" % [DB.short(sim.shot_damage()), sim.volley_rate()]
 
 
 func inventory(direct := false) -> void:
 	var c := _head("Run stats" if direct else "What I carry", "Paused • Your current build" if direct else _live_stats())
 	if direct:
-		c.add_child(_row("Damage", "Per main shot before enemy defenses", DB.short(roundf(sim.shot_damage()))))
-		c.add_child(_row("Fire rate", "Volleys per second before extra bursts", "%.1f/s" % sim.fire_rate()))
+		var volley := sim.volley_stats()
+		var main := "%d main shots at %.1f each" % [volley.fans, volley.main] if volley.fans > 1 else "One main shot at %.1f" % volley.main
+		if sim.surge_t > 0: main += " • x%d surge for %.1fs" % [int(sim.surge), sim.surge_t]
+		c.add_child(_row("Base damage", main, "%.1f" % sim.shot_damage()))
+		var rate := "Volleys/s before bursts"
+		if volley.pack > 1.0: rate = "Dense volleys combine into stronger shots"
+		if sim.flare_on > 0.0: rate += " • Flare %.1fs" % sim.flare_on
+		if sim.stun > 0.0: rate = "Stunned for %.2fs" % sim.stun
+		c.add_child(_row("Fire rate", rate, "%.1f/s" % volley.rate))
 		c.add_child(_row("Armor", "Blocks damage per hit, up to 90%", DB.short(sim.armor())))
 		var stacks := sim.side_pairs()
 		var spread := "Each spread adds two half-power shots"
 		if stacks > 0:
-			spread = "%d ranks • %.1f%% base damage each" % [stacks, 100.0 * Sim.spread_share(stacks)]
+			spread = "%.1f damage each • %s" % [volley.side, _many(stacks, "rank")]
+			if stacks > int(sim.stat("side")): spread += " (%d from flare)" % (stacks - int(sim.stat("side")))
 			if stacks >= Sim.MAX_PAIRS: spread += ". More ranks add damage."
-			if stacks > int(sim.stat("side")): spread += " Includes %d temporary flare ranks." % (stacks - int(sim.stat("side")))
 		c.add_child(_row("Side shots", spread, str(sim.side_shots())))
-		c.add_child(_row("Health", "Regain %.1f per second outside boss fights" % sim.S.regen_now, "%s / %s" % [DB.short(ceilf(sim.hp)), DB.short(sim.S.hp)]))
-		c.add_child(_row("Bell", "Time to recharge", "%.2fs" % sim.S.bell_time_now))
+		var healing := "%.2f HP/s" % (sim.S.regen_now * sim.healing_factor())
+		if sim.phase == "boss": healing += " • You heal at 35% in boss fights"
+		c.add_child(_row("Health", healing, "%d / %d" % [ceili(sim.hp), ceili(sim.S.hp)]))
+		var bell := "Ready" if sim.bell >= 1.0 else "Ready in %.2fs" % ((1.0 - sim.bell) * sim.S.bell_time_now)
+		c.add_child(_row("Bell recharge", bell, "%.2fs" % sim.S.bell_time_now))
 		c.add_child(_row("Pierce", "Extra enemies a shot passes through", str(int(sim.stat("pierce")))))
 		c.add_child(_row("Burst", "Extra volleys per trigger", str(int(sim.stat("burst")))))
 		c.add_child(_row("Movement", "Maximum sideways speed", "%.1f m/s" % (sim.S.steer * (1.35 if sim.speed_t > 0 else 1.0))))
 	else:
-		c.add_child(Kit.label("%s / %s health    %s armor" % [DB.short(sim.hp), DB.short(sim.S.hp), DB.short(sim.armor())], 18, Kit.GOLD, true))
+		c.add_child(Kit.label("%d / %d health    %s armor" % [ceili(sim.hp), ceili(sim.S.hp), DB.short(sim.armor())], 18, Kit.GOLD, true))
 	if sim.S.weight_now >= 3.0:
 		c.add_child(Kit.label("Gear slows firing by %d%%" % roundi(100.0 - 100.0 * Sim.weight_factor(sim.S.weight_now)), 16, Kit.SOFT))
 	if not sim.evolved.is_empty():

@@ -435,8 +435,9 @@ func stats_rect() -> Rect2:
 func _stats(_w: float, _foot: float) -> void:
 	var box := stats_rect()
 	draw_style_box(Kit.box(Color("#190f19ed"), Kit.BRONZE, 12, 2, 0), box)
-	var rate := sim.fire_rate()
-	var values := [DB.short(roundf(sim.shot_damage())), DB.short(rate) if rate >= 100.0 else "%.1f" % rate, DB.short(sim.armor()), str(sim.side_shots())]
+	var rate := sim.volley_rate()
+	var base := sim.shot_damage()
+	var values := [DB.short(base) if base >= 100.0 else ("%.1f" % base).trim_suffix(".0"), DB.short(rate) if rate >= 100.0 else "%.1f" % rate, DB.short(sim.armor()), str(sim.side_shots())]
 	for i in 4:
 		var at := box.position + Vector2(16, 16 + 26 * i)
 		var ink: Color = [Color("#ff8651"), Kit.GOLD, Color("#bcd9ff"), Color("#68efdb")][i]

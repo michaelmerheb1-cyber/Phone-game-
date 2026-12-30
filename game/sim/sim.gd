@@ -1152,9 +1152,12 @@ func _close_kill(px: float, pz: float) -> void:
 		pools.append({"x": px, "z": pz, "r": 0.9, "t": 2.5, "d": 8.0 * stat("pool") + S.damage * 0.5 * stat("pool"), "fire": false})
 
 
+func healing_factor() -> float:
+	return 0.35 if phase == "boss" else 1.0
+
+
 func heal(v: float) -> void:
-	if phase == "boss": v *= 0.35      # no resting in front of it
-	hp = minf(S.hp, hp + v)
+	hp = minf(S.hp, hp + v * healing_factor())
 
 
 func armor() -> float:
@@ -1350,6 +1353,35 @@ func side_shots() -> int:
 	return spread_count(side_pairs())
 
 
+func main_shots() -> int:
+	return strands() if surge_t <= 0.0 else mini(9, strands() + 2 + int(log(surge) / log(2.0)))
+
+
+func volley_pack(rate: float, fans: int, pairs: int, burst: int) -> float:
+	var per := (fans + spread_count(pairs)) * (1 + burst) * (2 if stat("shadow") > 0.0 else 1) + (6 * (1 + int(stat("doors_extra"))) if stat("doors") > 0.0 else 0)
+	# A phone can only draw so many shots. Past that, shots get stronger instead of more.
+	var life: float = -REACH / S.shot_v
+	var room := mini(shot_cap, MAX_S) * 0.92 / life
+	return maxf(1.0, rate * per / room)
+
+
+func volley_rate() -> float:
+	var rate := fire_rate()
+	return rate / volley_pack(rate, main_shots(), side_pairs(), int(stat("burst")))
+
+
+## Standard volleys before special hits, echoes and enemy defenses.
+func volley_stats() -> Dictionary:
+	var fans := main_shots()
+	var pairs := side_pairs()
+	var rate := fire_rate()
+	var pack := volley_pack(rate, fans, pairs, int(stat("burst")))
+	var power := surge if surge_t > 0.0 else 1.0
+	var damage := shot_damage() * pack
+	return {"fans": fans, "main": damage * power / fans, "side": damage * spread_share(pairs) * sqrt(power),
+		"rate": rate / pack, "pack": pack}
+
+
 func _gun(dt: float) -> void:
 	cool -= dt
 	var rate := fire_rate()
@@ -1358,15 +1390,9 @@ func _gun(dt: float) -> void:
 		return
 	var pairs := side_pairs()
 	var burst := int(stat("burst"))
-	var fans := strands() if surge_t <= 0.0 else mini(9, strands() + 2 + int(log(surge) / log(2.0)))
-	var per := (fans + 2 * mini(pairs, MAX_PAIRS)) * (1 + burst) * (2 if stat("shadow") > 0.0 else 1) + (6 * (1 + int(stat("doors_extra"))) if stat("doors") > 0.0 else 0)
-	# A phone can only draw so many shots. Past that, shots get stronger instead of more.
-	var life: float = -REACH / S.shot_v
-	var room := mini(shot_cap, MAX_S) * 0.92 / life
-	var pack := 1.0
-	if rate * per > room:
-		pack = rate * per / room
-		rate /= pack
+	var fans := main_shots()
+	var pack := volley_pack(rate, fans, pairs, burst)
+	rate /= pack
 	while cool <= 0.0:
 		cool += 1.0 / rate
 		_volley(pack, fans, pairs)

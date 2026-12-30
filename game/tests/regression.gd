@@ -157,6 +157,35 @@ func check_rolling_fire() -> void:
 				assert((s.hp == hp) == dodge)
 
 
+func check_volley_stats() -> void:
+	for ranks in [0, 1, 6, 9]:
+		for power in [1, 5, 10, 50]:
+			for fast in [false, true]:
+				var s := Sim.new(52)
+				if ranks: s.add_rune("side", ranks)
+				if fast:
+					s.add_rune("crank", 20)
+					s.add_rune("triple", 3)
+					s.add_rune("fbarrels")
+					s.flare_on = 2.0
+				s.surge = power
+				s.surge_t = 1.0 if power > 1 else 0.0
+				var stats := s.volley_stats()
+				assert(is_equal_approx(stats.rate, s.volley_rate()))
+				if fast and power == 50: assert(stats.pack > 1.0)
+				s._gun(0.0)
+				assert(is_equal_approx(s.cool, 1.0 / stats.rate))
+				assert(s.sn == stats.fans + s.side_shots())
+				for i in s.sn:
+					assert(is_equal_approx(s.sd[i], stats.main if i < stats.fans else stats.side))
+				s.stun = 0.1
+				assert(s.volley_rate() == 0.0)
+				s.hp = 500
+				s.phase = "boss"
+				s.heal(s.S.regen_now)
+				assert(is_equal_approx(s.hp, 501.05))
+
+
 func check_side_barrels() -> void:
 	var last := 0.0
 	for rank in 21:
@@ -439,6 +468,7 @@ func _init() -> void:
 	check_warnings()
 	check_common_banners()
 	check_tracers()
+	check_volley_stats()
 	check_side_barrels()
 	check_rolling_fire()
 	check_boss_revive()
