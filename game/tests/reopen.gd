@@ -572,13 +572,25 @@ func count_in(m: Node) -> void:
 	assert(m.sim == original and m.state == "pause" and m.pause_b.text == "II")
 	assert(m.hud.lesson == 1 and m.hud.note_small == Hud.HINTS[0])
 	m._process(0.1)
-	assert(m.hud.note_t == 2.0)
+	assert(m.hud.note_t == 2.0 and m._hall_ready)
+	var pose: float = m.view.beat
+	var camera: Transform3D = m.view.cam.transform
+	m._process(0.1)
+	assert(m.view.beat == pose and m.view.cam.transform == camera)
+	m._fit()
+	assert(not m._hall_ready)
+	m._process(0.1)
+	assert(m._hall_ready and m.view.beat == pose)
 	m._picked("resume", "")
 	var start: float = m.sim.time
-	for i in 90: m._process(1.0 / 60.0)
+	var frames: int = m._frames
+	for i in 90:
+		m._process(1.0 / 60.0)
+		assert(m.view.beat == pose and m._frames == frames)
+		assert(m.hud.beat == m.audio.beat and m.sim.beat_now == m.audio.beat)
 	assert(m.hud.count_in == 0.0 and m.hud.note_t == 2.0 and m.sim.time == start)
 	m._process(1.0 / 60.0)
-	assert(m.sim.time > start and m.hud.note_t < 2.0)
+	assert(m.sim.time > start and m.hud.note_t < 2.0 and m.view.beat == m.audio.beat)
 	m.sim.bell = 1.0
 	m._on_exile()
 	m._picked("runes_done", "play")

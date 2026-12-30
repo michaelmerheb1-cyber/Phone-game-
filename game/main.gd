@@ -41,6 +41,7 @@ var _test_update_us := 0
 var _test_scene_us := 0
 var _kick := 0
 var _stomp_b := 0
+var _hall_ready := false
 var _pretend_safe := Vector2.ZERO      ## tests: how much the phone covers, top and bottom
 
 
@@ -91,6 +92,7 @@ func _ready() -> void:
 ## How sharp and how rich the hall is drawn. The page never gives more than twice the points of the screen (web/page.html),
 ## words and buttons are drawn at that size, the hall a little smaller. "Light" is for older phones.
 func _picture() -> void:
+	_hall_ready = false
 	# A manual choice starts a new adaptation window.
 	_frames = 0
 	_slow = 0.0
@@ -131,6 +133,7 @@ func _warm() -> void:
 
 
 func _fit() -> void:
+	_hall_ready = false
 	var s: Vector2 = get_viewport().get_visible_rect().size
 	var top := 10.0
 	var low := 0.0       # the home bar at the bottom, the island at the top
@@ -224,6 +227,7 @@ func _start() -> void:
 
 
 func _attach() -> void:
+	_hall_ready = false
 	sim.rune_pool() # Include tower unlocks and decks from earlier saves before browsing.
 	hud.watch(sim)
 	hud.known = save.known
@@ -299,7 +303,14 @@ func _process(dt: float) -> void:
 		view.fall_step = minf(dt, _fall_left) / FALL_TIME
 		_fall_left = maxf(0.0, _fall_left - dt)
 		if _fall_left <= 0.000001: _end_fall()
-	view.draw(dt if running or state == "title" else 0.0, view.beat if view.fall_step > 0.0 else audio.beat)
+	# Keep the last pose while paused and during the countdown. The bell
+	# still follows the music. Rebuild once on restore, resize, settings
+	# changes or a queued event such as replacing a banner during exile.
+	var held := state == "pause" or waiting
+	if not held or not _hall_ready or not sim.events.is_empty():
+		var frozen := held or view.fall_step > 0.0
+		view.draw(dt if running or state == "title" else 0.0, view.beat if frozen else audio.beat)
+		_hall_ready = true
 	# The bell rim and its moving ring must describe the same rendered beat.
 	sim.beat_now = audio.beat
 	hud.beat = audio.beat
@@ -414,6 +425,7 @@ var _run_of: Sim
 
 
 func _apply_settings() -> void:
+	_hall_ready = false
 	view.calm = save.calm
 	view.hide_damage = save.hide_damage
 	audio.on = save.sound
@@ -771,7 +783,7 @@ func _watch_speed(dt: float) -> void:
 	_ms = lerpf(_ms, dt * 1000.0, 0.05)
 	hud.fps_text = "%d fps  %d monsters  %d shots  %d%%" % [roundi(1000.0 / maxf(1.0, _ms)), sim.n, sim.sn, int(_scale * 100)]
 	if OS.has_feature("headless") or _test.get("fixed", false): return
-	if state not in ["play", "test"]: return
+	if state not in ["play", "test"] or (state == "play" and hud.count_in > 0.0): return
 	dt = minf(dt, 0.10)  # bound a single stall without ignoring sustained low fps
 	_slow += dt
 	_frames += 1
