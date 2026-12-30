@@ -46,6 +46,7 @@ func _ready() -> void:
 
 ## How well the bell was timed.
 func rang(how: String, chain: int) -> void:
+	_rang = true
 	_ring_good = {"weak": 0, "good": 1, "perfect": 2}[how]
 	_ring_word = ["Off the beat", "Good", "On the beat!" if chain < 2 else "On the beat x%d" % chain][_ring_good]
 	_ring_t = 0.9
@@ -65,6 +66,8 @@ func tell(t: String, icon: Array = []) -> void:
 
 func watch(run: Sim) -> void:
 	sim = run
+	_rang = false
+	_again = 0
 	_had.clear()
 	_last_stats = sim.S
 	_last_values = _live_values()
@@ -120,31 +123,52 @@ const HINTS := ["Drag to steer. Cross a banner to choose", "Tap when the ring cl
 
 
 func lesson_state() -> Dictionary:
-	return {"step": lesson, "again": _again, "hint": HINTS.find(note_small) if note_t > 0.0 else -1, "left": note_t}
+	return {"step": lesson, "again": _again, "rang": _rang, "hint": HINTS.find(note_small) if note_t > 0.0 else -1, "left": note_t}
 
 
 func restore_lesson(data: Variant) -> void:
 	lesson = 9
 	_again = 0
-	_rang = sim.last_perfect > 0
-	if not data is Dictionary or data.get("step") not in [0, 1, 2, 3, 9]: return
+	_rang = sim.last_perfect >= 0.0
+	if not _opening() or not data is Dictionary or data.get("step") not in [0, 1, 2, 3, 9]: return
 	lesson = data.step
+	_rang = _rang or (data.get("rang") is bool and data.rang)
 	if data.get("again") is int: _again = clampi(data.again, 0, 2)
 	if data.get("hint") is int and data.hint >= 0 and data.hint < HINTS.size() and data.get("left") is float:
+		if data.hint == 1 and (_rang or sim.auto_bell): return
 		say("", HINTS[data.hint], clampf(data.left, 0.0, 5.0))
 
 
 ## The first run explains itself, one line at a time.
 var _rang := false          ## he has rung it himself
 var _again := 0
+
+
+func _opening() -> bool:
+	return sim.hall_no == 1 and sim.phase in ["walk", "rush"] and sim.boss < 0
+
+
 func _teach() -> void:
-	if sim != null and sim.t < 0.2: _rang = false; _again = 0
-	if sim != null and sim.last_perfect > 0.0: _rang = true
-	if sim != null and lesson == 2 and note_t > 0.0 and note_small == HINTS[1] and sim.bell < 0.95: note_t = 0.0      # it has been rung
-	if sim == null or lesson >= 9 or note_t > 0.0: return
-	if lesson == 0 and sim.t > 0.2: lesson = 1; say("", HINTS[0], 3.4)
-	elif lesson == 1 and sim.bell >= 1.0 and sim.t > 5.0: lesson = 2; say("", HINTS[1], 5.0)
-	elif lesson in [2, 3] and not _rang and sim.t > 23.0 and sim.bell >= 1.0 and _again < 2: _again += 1; say("", HINTS[1], 5.0)      # not rung yet: say it once more
+	if sim == null: return
+	if not _opening():
+		lesson = 9
+		if note == "" and note_small in HINTS: note_t = 0.0
+		return
+	var skip_bell := _rang or sim.auto_bell
+	if note_small == HINTS[1] and (skip_bell or sim.bell < 0.95): note_t = 0.0
+	if lesson >= 9 or note_t > 0.0: return
+	if lesson == 0 and sim.t > 0.2:
+		lesson = 1
+		say("", HINTS[0], 3.4)
+	elif lesson == 1 and sim.t > 5.0:
+		if skip_bell:
+			lesson = 2
+		elif sim.bell >= 1.0:
+			lesson = 2
+			say("", HINTS[1], 5.0)
+	elif lesson in [2, 3] and not skip_bell and sim.t > 23.0 and sim.bell >= 1.0 and _again < 1:
+		_again += 1
+		say("", HINTS[1], 5.0)
 	elif lesson == 2 and sim.t > 17.0: lesson = 3; say("", HINTS[2], 3.6)
 	elif lesson == 3 and sim.t > 30.0: lesson = 9; say("", HINTS[3], 3.6)
 
@@ -377,7 +401,12 @@ func rise(t: String, c: Color, sz := 24, cost := "") -> void:
 	floats.append([t, c, 1.5, sz, 0.0, cost])
 
 
-## His gun in two numbers, small, over the bell: so every pick can be seen to count.
+# The marker represents the keeper's body. The gun is offset to the right.
+static func lane_fraction(body_x: float) -> float:
+	return clampf(inverse_lerp(Sim.LEFT + Sim.BODY, Sim.HALF + Sim.BODY, body_x), 0.0, 1.0)
+
+
+
 const ATTACK := {
 	"pour": "Leave the wax lane", "march": "Move wide", "pour2": "Two strikes",
 	"sweep": "Find the gap", "swing": "Cross behind the fire", "keys": "Switch lanes",
@@ -414,36 +443,48 @@ func _boss_readout(r: Rect2, w: float, foot: float) -> void:
 			elif sim.fight > 1.0: hint = "Healer returns in %ds" % ceili(sim.mate_t)
 	if hint != "": _text(Vector2(center, y), hint, 15, ink, 1, Kit.TEXT, 4)
 	if sim.zones.is_empty() and sim.boss_wind <= 0: return
+	if not sim.zones.is_empty() and sim.zones.all(sim.blocks_floor):
+		_text(Vector2((w - 100) * 0.5, foot - 122), "Soot Mask blocks the fire", 18, Color("#72ffd5"), 1)
+		return
 	# Project the whole reachable floor into a strip above the thumb. The next
 	# strike fills from the bottom. Later rows of keys must not hide this one.
 	var band := Rect2(22, foot - 110, w - 144, 22)
-	var scale_x := band.size.x / (Sim.HALF * 2)
 	var mid := band.get_center().x
+	var exposed := false
 	draw_style_box(Kit.box(Color("#120d19ee"), Kit.BRONZE, 6, 1, 0), band.grow(3))
 	for z in sim.zones:
-		if z.wait > 0 or (z.t <= 0 and z.stay <= 0): continue
-		var left := maxf(band.position.x, mid + (z.x - z.w * 0.5 - 0.1) * scale_x)
-		var right := minf(band.end.x, mid + (z.x + z.w * 0.5 + 0.1) * scale_x)
+		if z.wait > 0 or (z.t <= 0 and z.stay <= 0) or sim.blocks_floor(z): continue
+		var radius: float = z.w * 0.5 + 0.1
+		var left := band.position.x + lane_fraction(z.x - radius) * band.size.x
+		var right := band.position.x + lane_fraction(z.x + radius) * band.size.x
+		if sim.in_strike(z): exposed = true
 		if left >= right: continue
 		var fill := clampf(1.0 - z.t / z.m, 0.0, 1.0)
 		var color := Color("#ff5850") if not z.iron else Color("#cc8aff")
-		draw_rect(Rect2(left, band.position.y, right - left, band.size.y), Color(color, 0.22))
+		draw_rect(Rect2(left, band.position.y, right - left, band.size.y), Color(color, 0.36))
+		draw_rect(Rect2(left, band.position.y, right - left, 2.0), color)
 		draw_rect(Rect2(left, band.end.y - band.size.y * fill, right - left, band.size.y * fill), color)
-	var pos := Vector2(mid + (sim.x + Sim.BODY) * scale_x, band.get_center().y)
-	draw_circle(pos, 8, Color.BLACK)
-	draw_circle(pos, 5.5, Color.WHITE)
+	var pos := Vector2(band.position.x + lane_fraction(sim.x + Sim.BODY) * band.size.x, band.get_center().y)
+	draw_circle(pos, 13, Color("#120d19"))
+	if exposed:
+		draw_circle(pos, 10, Color("#fff9d7"))
+		draw_line(pos + Vector2.UP * 7, pos + Vector2.DOWN, Color.BLACK, 3.5)
+		draw_circle(pos + Vector2.DOWN * 5, 1.9, Color.BLACK)
+	else:
+		draw_circle(pos, 9, Color("#72ffd5"))
+		draw_circle(pos, 4, Color("#120d19"))
 	var callout: String = ATTACK.get(sim.boss_move, "")
 	if sim.boss_move == "swing":
 		for z in sim.zones:
 			if z.t <= 0 or not z.has("sweep_side"): continue
 			var side: float = z.sweep_side
-			var dest := mid + side * 1.05 * scale_x
-			var here := (sim.x + Sim.BODY) * side > 0.15
+			var dest := band.position.x + lane_fraction(side * 1.05) * band.size.x
+			var here := (sim.x + Sim.BODY) * side > 0.15 and not exposed
 			callout = ("Hold " if here else "Move ") + ("right" if side > 0 else "left")
 			draw_line(Vector2(dest - 12, band.end.y + 7), Vector2(dest + 12, band.end.y + 7), Color("#72ffd5"), 4)
 			break
 	# Keep the dodge instruction even when the bell is ready.
-	_text(Vector2(mid, band.position.y - 12), callout, 18, Color("#fff1ca"), 1, Kit.TITLE, 5)
+	_text(Vector2(mid, band.position.y - 12), callout, _card_size(Kit.TITLE, callout, band.size.x, 19), Color("#fff1ca"), 1, Kit.TITLE, 5)
 	if sim.boss_wind > 0 and (sim.boss_guard > 0 or sim.bell >= 1.0):
 		var guarded := sim.boss_guard > 0
 		var cue := "Guarded · no interrupt" if guarded else "Ring on beat to stop it"

@@ -37,6 +37,7 @@ func run() -> void:
 	carrier_labels(m)
 	shot_density(m)
 	boss_aim(m)
+	lessons_and_lanes(m)
 	offer_feedback(m)
 	full_crowd(m)
 	crowd_order(m)
@@ -869,6 +870,58 @@ func shot_density(m: Node) -> void:
 				sides += 1
 			shown += 1
 		assert(sides >= 12 and shown > sides)
+
+
+func lessons_and_lanes(m: Node) -> void:
+	m._start()
+	var s: Sim = m.sim
+	var hud: Hud = m.hud
+	for mode in ["manual", "auto", "wait"]:
+		hud.watch(s)
+		s.auto_bell = mode == "auto"
+		s.t = 6.0
+		s.bell = 1.0
+		hud.lesson = 1
+		hud._teach()
+		assert((hud.note_t > 0) == (mode != "auto"))
+		if mode == "manual":
+			m._ring(1.4)
+			assert(s.rung == "weak")
+		var saved := hud.lesson_state()
+		hud.watch(s)
+		hud.restore_lesson(saved)
+		s.t = 24.0
+		s.bell = 1.0
+		hud.note_t = 0.0
+		hud._teach()
+		assert((hud.note_small == Hud.HINTS[1]) == (mode == "wait"))
+		if mode == "wait":
+			hud.note_t = 0.0
+			hud._teach()
+			assert(hud.note_small == Hud.HINTS[2])
+	hud.say("", Hud.HINTS[0])
+	s._start_boss()
+	hud._teach()
+	assert(hud.note_t == 0.0 and hud.lesson == 9)
+	hud.restore_lesson({"step": 1, "hint": 0, "left": 2.0})
+	assert(hud.lesson == 9 and hud.note_t == 0.0)
+	hud.say("It falls")
+	hud._teach()
+	assert(hud.note_t > 0.0)
+	assert(Hud.lane_fraction(Sim.LEFT + Sim.BODY) == 0.0)
+	assert(Hud.lane_fraction(Sim.HALF + Sim.BODY) == 1.0)
+	s._zone(0, 1, 1)
+	var lane: Dictionary = s.zones.back()
+	for i in 101:
+		s.x = lerpf(Sim.LEFT, Sim.HALF, i * 0.01)
+		var marker := Hud.lane_fraction(s.x + Sim.BODY)
+		assert(s.in_strike(lane) == (marker > Hud.lane_fraction(-0.6) and marker < Hud.lane_fraction(0.6)))
+	s.x = 0
+	s.items.mask = 1
+	s.calc()
+	assert(s.blocks_floor(lane) and not s.in_strike(lane))
+	s._zone(0, 1, 1, "drop")
+	assert(s.in_strike(s.zones.back()))
 
 
 func boss_aim(m: Node) -> void:

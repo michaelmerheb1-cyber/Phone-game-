@@ -2646,8 +2646,16 @@ static func clapper_x(age: float) -> float:
 	return SWING_RANGE * sin(age * SWING_SPEED)
 
 
+func blocks_floor(z: Dictionary) -> bool:
+	return z.kind == "lane" and boss >= 0 and boss_def.id == "candlemaker" and stat("no_burn") > 0.0
+
+
+func in_strike(z: Dictionary) -> bool:
+	return absf(x + BODY - z.x) < z.w * 0.5 + 0.1 and not blocks_floor(z)
+
+
 func _scorch(z: Dictionary, part: float) -> void:
-	if absf(x + BODY - z.x) >= z.w * 0.5 + 0.1 or (stat("no_burn") > 0.0 and z.kind == "lane" and boss >= 0 and boss_def.id == "candlemaker"): return
+	if not in_strike(z): return
 	if z.get("theft", false) and safe <= 0.0 and phase == "boss":
 		z.theft = false
 		var taken := mini(int(gold), ceili(gold * 7.0 / 100.0))
