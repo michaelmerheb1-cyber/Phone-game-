@@ -76,7 +76,7 @@ const hordeAudio = window.hordeAudio = (() => {
 	const AC = window.AudioContext || window.webkitAudioContext, bar = 240 / music.bpm, long = music.beats * 60 / music.bpm;
 	let musicGain = 1, fxGain = 1, musicBus, fxBus, request = 0;
 	let ctx, master, song, start = -1, origin = 0, resumeOffset = 0, muted = false, cue = '', playing = null, want = {};
-	const voices = new Set();
+	const voices = new Set(), tracks = new Set();
 	const vital = new Set(['windup', 'slam', 'bell', 'bell_perfect', 'bell_weak', 'snort', 'wax', 'hurt', 'dead', 'won']);
 	function reserve(priority) {
 		if (voices.size < (priority ? 16 : 12)) return true;
@@ -119,6 +119,7 @@ const hordeAudio = window.hordeAudio = (() => {
 			start = -1;
 			request++;
 			voices.clear();
+			tracks.clear();
 			playing = null;
 			ctx = master = musicBus = fxBus = song = null;
 			if (!cue) cue = retryCue;
@@ -213,6 +214,8 @@ const hordeAudio = window.hordeAudio = (() => {
 					g.gain.value = attempt ? 0 : level;
 					if (attempt) g.gain.setTargetAtTime(level, at + delay, .035);
 					s.connect(g); g.connect(song); s.start(at + delay, pre + (offset + delay) % long);
+					tracks.add(s);
+					s.onended = () => { tracks.delete(s); g.disconnect() };
 					mine.gains[i] = g; mine.srcs.push(s);
 				};
 				music.cues[c].layers.forEach((l, i) => attach(i, l, 0));
@@ -235,7 +238,25 @@ const hordeAudio = window.hordeAudio = (() => {
 			song.gain.cancelScheduledValues(now);
 			song.gain.setTargetAtTime(1, now, .035);
 		},
-		forget() { cue = retryCue = '' },
+		forget() {
+			// Reset the bar grid even when a transition was scheduled but
+			// hasn't played yet. Fade every old source, including that tail.
+			request++;
+			cue = retryCue = soon = home = '';
+			want = {};
+			playing = null;
+			start = -1;
+			origin = resumeOffset = 0;
+			if (ctx && ctx.state !== 'closed') {
+				const now = ctx.currentTime;
+				for (const s of tracks) s.stop(now + .1);
+				song.gain.cancelScheduledValues(now);
+				song.gain.setTargetAtTime(0, now, .015);
+				song = ctx.createGain();
+				song.connect(musicBus);
+			}
+			tracks.clear();
+		},
 		soon(c) { if (soon === c && files(c).every(n => buf[n] || decoding[n])) return; soon = c; if (ctx) ready(c) },
 		layer(i, db) { want[i] = db; if (playing?.cue !== cue) return; playing.gains[i]?.gain.setTargetAtTime(lin(db), ctx.currentTime, .3) },
 		fresh() { want = {} },

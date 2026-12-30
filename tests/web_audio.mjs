@@ -21,7 +21,7 @@ class AudioContext {
     return bus;
   }
   createBufferSource() {
-    return { playbackRate: {}, connect(to) { this.to = to }, start(at, offset) { this.offset = offset; this.at = at; playing.push(this) }, stop() { this.stopped = true } };
+    return { playbackRate: {}, connect(to) { this.to = to }, start(at, offset) { this.offset = offset; this.at = at; playing.push(this) }, stop(at) { this.stopped = true; this.stopAt = at } };
   }
   async decodeAudioData(data) { return { duration: 34, name: data.toString() } }
 }
@@ -223,3 +223,27 @@ await events.pointerup();
 await flush();
 assert.equal(playing.length, afterReset);
 console.log('PASS hidden, suspended and closed audio sessions, beat position and retained mix');
+
+// Restart during the transition to the shop. The outgoing track and
+// the scheduled one must both finish before the new opening downbeat.
+page.fetch = fetchAsset;
+audio.cue('shop');
+await flush();
+const scheduledShop = playing.at(-1);
+assert.ok(scheduledShop.at > page.ctx.currentTime);
+audio.forget();
+assert.equal(audio.at(), -1);
+for (const track of [restarted[0], scheduledShop]) {
+  assert.equal(track.stopAt, page.ctx.currentTime + .1);
+  assert.equal(track.to.to.gain.target, 0);
+}
+audio.cue('hall');
+await flush();
+const pulse = playing.findLast(s => s.buffer.name.endsWith('m_hall_pulse.mp3'));
+assert.equal(pulse.offset, 1);
+assert.equal(pulse.at, page.ctx.currentTime + .12);
+assert.equal(pulse.to.gain.value, 10 ** (-6 / 20));
+assert.equal(pulse.to.to.to.gain.value, .45);
+page.ctx.currentTime = pulse.at + .5;
+assert.ok(Math.abs(audio.at() - .5) < .001);
+console.log('PASS new run fades scheduled tracks and starts a fresh bar');

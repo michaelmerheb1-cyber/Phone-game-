@@ -45,7 +45,19 @@ func check_arrangements(audio: Audio) -> void:
 		audio.beat = 68
 		audio.tick(0, 1, false)
 		assert(audio._want[3] == -60 and audio._want[6] > -59)
-	audio.beat = 0
+		audio.tick(0, 1, true)
+		assert(audio._want[1] == -60 and audio._want[5] == -26)
+		audio.tick(0, 1, false)
+		assert(audio._want[1] == -60 and audio._want[5] == -14)
+	audio.cue("boss", 2)
+	audio.tick(0.6, 1, false)
+	audio.restart()
+	assert(audio.beat == 0 and audio._want.is_empty())
+	for tracks in audio._songs.values():
+		for player in tracks: assert(not player.playing and player.volume_db == -60)
+	audio.cue("hall")
+	audio.tick(0, 0.04, false)
+	assert(audio._from == 0 and audio._want[3] == -60 and audio._want[1] == -14)
 	audio.restart()
 
 

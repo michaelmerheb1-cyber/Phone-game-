@@ -118,7 +118,15 @@ func clear_combat() -> void:
 func restart() -> void:
 	clear_combat()
 	_cue = ""
-	if _js: _js.forget()
+	beat = 0.0
+	_want.clear()
+	if _js:
+		_js.forget()
+	else:
+		for tracks in _songs.values():
+			for track in tracks:
+				track.stop()
+				track.volume_db = -60.0
 
 
 ## Gets the next piece ready, so it can start on time.
@@ -237,9 +245,10 @@ func tick(dt: float, level: float, quiet: bool) -> void:
 		# opening of the first run to the pulse, then bring the tune in softly.
 		if l.file.begins_with("m_tune_") or (l.file == "m_hall_tune" and beat - _from >= 32.0):
 			want = l.db - 6.0 * (1.0 - smoothstep(0.12, 0.32, level))
+		# Keep the bass line belonging to this section under the pause screen.
+		if quiet: want = l.db - 12.0 if i == 0 or l.file.begins_with("m_hall_bass") else -60.0
 		if l.has("plays"):      # which of the eight 16 s parts it is heard in
 			if l.plays[int(maxf(0.0, floorf((beat - _from + 0.35) / 32.0))) % 8] == "0": want = -60.0
-		if quiet: want = l.db - 12.0 if i <= 1 else -60.0
 		if l.has("turn") and not l.has("plays"):
 			var turn := (_first_turn + int(maxf(0.0, floorf((beat - _from + 0.35) / _music.beats)))) % 2
 			if quiet: want = l.db - 12.0 if l.from <= 0.0 else -60.0
