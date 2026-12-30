@@ -126,9 +126,11 @@ func play(k: String, amount := 1.0) -> void:
 	if k == "die":
 		_kills(int(amount))
 		return
+	# A lower warning marks a guarded attack. Keep the regular warning for gusts.
+	var guarded := k == "windup" and amount > 0.5
 	k = ALSO.get(k, k)
 	if not _def.has(k): return
-	var pitch := 1.0
+	var pitch := 0.72 if guarded else 1.0
 	if k == "lamp": pitch = [1.0, 1.125, 1.333, 1.5, 1.778, 2.0][int(amount) % 6]
 	if k in ["bell_perfect", "bell", "snort", "windup", "slam"] and _effects_db > -99.0:
 		if _js: _js.duck()

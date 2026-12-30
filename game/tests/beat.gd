@@ -50,6 +50,12 @@ func run() -> void:
 	var audio := Audio.new()
 	root.add_child(audio)
 	audio.begin()
+	for signal_name in ["windup", "windup", "gust"]:
+		var guarded: bool = signal_name == "windup" and audio._last.has("windup")
+		audio._t += 1
+		audio.play(signal_name, 1 if guarded or signal_name == "gust" else 0)
+		assert(is_equal_approx(audio._players.windup.pitch_scale, 0.72 if guarded else 1.0))
+	audio._players.windup.stop()
 	check_arrangements(audio)
 	audio.cue("rush")
 	audio.beat = 60.0

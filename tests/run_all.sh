@@ -1,21 +1,41 @@
 #!/bin/bash
-# Every check that needs no screen, about three minutes. Run it from anywhere: tests/run_all.sh
-cd "$(dirname "$0")/.."; bad=0
+# Every check that needs no screen. Run from anywhere with bash tests/run_all.sh
+cd "$(dirname "$0")/.." || exit 1
+bad=0
 say() { if [ "$2" = 0 ]; then echo "PASS  $1"; else echo "FAIL  $1"; bad=1; fi; }
-timeout 600 godot4 --headless --path game --import > /tmp/hh_import.txt 2>&1
-o=$(timeout 200 godot4 --headless --path game --import 2>&1 | grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error"); [ -z "$o" ]; say "scripts and shaders load" $?; [ -n "$o" ] && echo "$o" | head
-o=$(timeout 300 godot4 --headless --path game -s tests/straight.gd 2>&1); echo "$o" | grep -q "ALL STRAIGHT"; say "every gun shoots straight" $?; echo "$o" | grep "OFF"
-o=$(timeout 300 godot4 --headless --path game -s tests/dance.gd 2>&1 | grep "lines:"); echo "$o" | grep -q "own line: 0\.[0-2] cm"; say "monsters keep to their lines" $?; echo "      $o"
-o=$(python3 tools/build_web.py 2>&1); [ -s build/web/page/game.bin ] && ! echo "$o" | grep -q ERROR; say "web build" $?
-s=$(stat -c %s build/web/page/game.bin 2>/dev/null || echo 0); [ "$s" -gt 1000000 ] && [ "$s" -lt 33500000 ]; say "game.bin fits: $s of 33500000 bytes" $?
-o=$(timeout 120 node tests/web_boot.mjs 700 195,745 2>&1 | tail -1); echo "$o" | grep -q "^ran 700 frames"; say "web build starts and runs: $o" $?
-python3 tools/check_data.py > /tmp/hh_data.txt; say "all effect keys referenced" $?; tail -n +2 /tmp/hh_data.txt
-o=$(timeout 30 godot4 --headless --path game -s tests/regression.gd 2>&1); echo "$o" | grep -q "^PASS effects"; say "effects and recovery" $?; if [[ "$o" != *"PASS effects"* ]]; then echo "$o"; fi
-save_dir=$(mktemp -d) || exit 1
-o=$(XDG_DATA_HOME="$save_dir" timeout 30 godot4 --headless --path game -s tests/reopen.gd 2>&1)
-echo "$o" | grep -q "^PASS reopen" && ! grep -q "ERROR:" <<<"$o"; say "interrupted saves and revive payout" $?
-if [[ "$o" != *"PASS reopen"* || "$o" == *"ERROR:"* ]]; then echo "$o"; fi
-o=$(timeout 45 godot4 --headless --path game -s tests/settle.gd 2>&1); echo "$o" | grep -q "^PASS keeper" && ! grep -q "ERROR:" <<<"$o"; say "keeper motion at 10 to 60 fps" $?; if [[ "$o" != *"PASS keeper"* ]]; then echo "$o"; fi
-node tests/web_audio.mjs > /tmp/hh_audio.txt; say "audio playback and recovery" $?
-timeout 20 godot4 --headless --path game -s tests/beat.gd > /tmp/hh_beat.txt 2>&1; say "native audio timing" $?; tail -2 /tmp/hh_beat.txt
+
+# Godot may abort one function on an assertion, print PASS from its caller
+# and exit zero. Check the full log as well as the exit status and result.
+check_log() {
+    local name="$1" log="$2" expected="$3"
+    shift 3
+    if "$@" >"$log" 2>&1 && ! grep -Eq 'ERROR:|Parse Error|^REJECTED' "$log" && grep -Eq "$expected" "$log"; then
+        say "$name" 0
+    else
+        say "$name" 1
+        cat "$log"
+    fi
+}
+logs=$(mktemp -d) || exit 1
+echo "Logs in $logs"
+imports() {
+    timeout 600 godot4 --headless --path game --import &&
+        timeout 200 godot4 --headless --path game --import
+}
+check_log "scripts and shaders load" "$logs/import" 'Godot Engine' imports
+check_log "every gun shoots straight" "$logs/gun" '^ALL STRAIGHT' env XDG_DATA_HOME="$logs/data" timeout 300 godot4 --headless --path game -s tests/straight.gd
+check_log "monsters keep to their lines" "$logs/dance" '^lines: [1-9][0-9]* monsters, .*own line: 0\.[0-2] cm' env XDG_DATA_HOME="$logs/data" timeout 300 godot4 --headless --path game -s tests/dance.gd
+grep '^lines:' "$logs/dance"
+check_log "web build" "$logs/build" '^exported' python3 tools/build_web.py
+s=$(stat -c %s build/web/page/game.bin 2>/dev/null || echo 0)
+[ "$s" -gt 1000000 ] && [ "$s" -lt 33500000 ]; say "game.bin fits: $s of 33500000 bytes" $?
+check_log "web build starts and runs" "$logs/web" '^ran 700 frames, [1-9][0-9]* draws, [1-9][0-9]* sounds' timeout 120 node tests/web_boot.mjs 700 195,745
+tail -1 "$logs/web"
+python3 tools/check_data.py > "$logs/data.txt"; say "all effect keys referenced" $?; tail -n +2 "$logs/data.txt"
+check_log "effects and recovery" "$logs/rules" '^PASS effects' timeout 30 godot4 --headless --path game -s tests/regression.gd
+check_log "interrupted saves and revive payout" "$logs/reopen" '^PASS reopen' env XDG_DATA_HOME="$logs/recovery" timeout 30 godot4 --headless --path game -s tests/reopen.gd
+check_log "keeper motion at 10 to 60 fps" "$logs/keeper" '^PASS keeper' timeout 45 godot4 --headless --path game -s tests/settle.gd
+node tests/web_audio.mjs > "$logs/audio"; say "audio playback and recovery" $?
+check_log "native audio timing" "$logs/beat" '^PASS .*music clock samples' timeout 20 godot4 --headless --path game -s tests/beat.gd
+tail -2 "$logs/beat"
 exit $bad

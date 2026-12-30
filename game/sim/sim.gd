@@ -1215,6 +1215,7 @@ func _ring_now() -> void:
 	if rung == "perfect":
 		_brighten(4.0)
 		if boss >= 0 and boss_wind > 0.0 and boss_guard <= 0:       # a bell on the beat breaks its swing. Then it holds on tight for two
+			if boss_move == "crowd": boss_crowd = 0.85 if boss_mad else 1.25
 			boss_guard = 3
 			boss_wind = 0.0
 			boss_t = 2.6
@@ -1502,7 +1503,7 @@ func power() -> float:
 ## A marked place on the floor. It hits when the mark is full. stay: how long it goes on hurting after that.
 func _zone(px: float, w: float, warn: float, kind := "lane", delay := 0.0, stay := 0.0) -> void:
 	if is_nan(px) and delay <= 0.0: px = clampf(x + BODY, -HALF + 0.4, HALF - 0.4)
-	zones.append({"x": px, "w": w, "t": warn, "m": warn, "kind": kind, "iron": boss_guard > 0, "wait": delay, "z": 0.0, "done": 0.0, "stay": stay, "bite": 0.0, "age": 0.0})
+	zones.append({"fresh": true, "x": px, "w": w, "t": warn, "m": warn, "kind": kind, "iron": boss_guard > 0, "wait": delay, "z": 0.0, "done": 0.0, "stay": stay, "bite": 0.0, "age": 0.0})
 
 
 func _boss_think(dt: float) -> void:
@@ -1562,7 +1563,7 @@ func _boss_think(dt: float) -> void:
 	boss_move = mv_
 	# Match the interrupt window to the first actual impact.
 	boss_wind = warn + float({"charge": 0.1, "sweep": 0.4, "flood": 0.3, "hush": 0.8}.get(mv_, 0.0))
-	ev("windup", 0.0, 0.0, 0.0, mv_)
+	ev("windup", 0.0, 0.0, float(boss_guard > 0), mv_)
 	match mv_:
 		"pour": _zone(clampf(x + BODY, -HALF + 0.9, HALF - 0.9), 2.0, warn)
 		"pour2":
@@ -1623,7 +1624,8 @@ func _boss_think(dt: float) -> void:
 			var s := -1.0 if rng.randf() < 0.5 else 1.0
 			for q in 4: _zone(s * (-2.7 + q * 1.8), 1.8, warn, "lane", q * 0.5)
 		"crowd":
-			boss_crowd = 0.0
+			# Give a perfect bell the entire warning to cancel the incoming row.
+			boss_crowd = boss_wind
 			boss_t *= 0.6
 			_open(1.6)
 
@@ -2400,6 +2402,11 @@ func _things(dt: float) -> void:
 	i = zones.size() - 1
 	while i >= 0:
 		var z: Dictionary = zones[i]
+		# The warning and the floor marker are created in this same step.
+		# Start both countdowns on the following step.
+		if z.erase("fresh"):
+			i -= 1
+			continue
 		if z.wait > 0.0:
 			z.wait -= dt
 			if z.wait <= 0.0 and is_nan(z.x): z.x = clampf(x + BODY, -HALF + 0.4, HALF - 0.4)

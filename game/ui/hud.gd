@@ -208,7 +208,9 @@ func _draw() -> void:
 		var a := clampf(_ring_t * 4.0, 0.0, 1.0)
 		var up := (0.9 - _ring_t) * 26.0
 		# how well it was rung stands over the bell itself
-		_text(Vector2(w - 12.0, foot - 160.0 - up * 0.5), _ring_word, [18, 21, 26][_ring_good], Color([Color("#b8a8b8"), Color("#ffd98a"), Color("#fff2a0")][_ring_good], a), 2, Kit.TITLE, int(9 * a))
+		var guarded := sim.boss >= 0 and sim.boss_wind > 0 and sim.boss_guard > 0
+		var fs: int = _card_size(Kit.TITLE, _ring_word, 112, 18) if guarded else [18, 21, 26][_ring_good]
+		_text(Vector2(w - 12.0, foot - 160.0 - up * 0.5), _ring_word, fs, Color([Color("#b8a8b8"), Color("#ffd98a"), Color("#fff2a0")][_ring_good], a), 2, Kit.TITLE, int(9 * a))
 	# surge
 	# one line of news at a time, always in the same place under the bars
 	var slot := top + 128.0
@@ -353,9 +355,20 @@ func _boss_readout(r: Rect2, w: float, foot: float) -> void:
 	draw_circle(pos, 8, Color.BLACK)
 	draw_circle(pos, 5.5, Color.WHITE)
 	var callout: String = ATTACK.get(sim.boss_move, "")
-	if sim.boss_wind > 0 and sim.bell >= 1.0 and sim.boss_guard <= 0:
-		callout = "Dodge or ring on beat" if sim.boss_move == "steal" else "Bell on beat to interrupt"
-	_text(Vector2(mid, band.position.y - 12), callout, 17, Color("#fff1ca"), 1, Kit.TITLE, 5)
+	# Keep the dodge instruction even when the bell is ready.
+	_text(Vector2(mid, band.position.y - 12), callout, 18, Color("#fff1ca"), 1, Kit.TITLE, 5)
+	if sim.boss_wind > 0 and (sim.boss_guard > 0 or sim.bell >= 1.0):
+		var guarded := sim.boss_guard > 0
+		var cue := "Guarded · no interrupt" if guarded else "Ring on beat to stop it"
+		var rim := Color("#dbacff") if guarded else Kit.GOLD
+		var tag := Rect2(mid - 106, band.position.y - 62, 212, 29)
+		draw_style_box(Kit.box(Color("#1a101bf5"), rim, 9, 2, 0), tag)
+		var at := Vector2(tag.position.x + 18, tag.get_center().y)
+		if guarded:
+			draw_colored_polygon(PackedVector2Array([at + Vector2(-8,-7), at + Vector2(0,-9), at + Vector2(8,-7), at + Vector2(7,3), at + Vector2(0,9), at + Vector2(-7,3)]), rim)
+		else:
+			_bell(at, 9.0, rim)
+		_text(Vector2(mid + 11, tag.end.y - 8), cue, 16, rim, 1, Kit.TITLE, 0)
 
 
 func _stats(w: float, foot: float) -> void:

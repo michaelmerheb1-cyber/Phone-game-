@@ -174,13 +174,19 @@ def slam():
     return room(mix(.45, (hammer(.45, "slam", 70, .071), 0, .76),
                     (norm(grit), .02, .63), (shards(12, .19, 850, 3900, "stone"), .013, .18)), .26, .7)
 
-@sound(.52)
+@sound(.48)
 def windup():
-    # Two strokes on a strained iron chain followed by the rising tension.
-    scrape = band(.52, 420, 3100, "strain") * swell(.52, .80)
-    metal = anvil(1, 830., .04, .29)
-    return room(mix(.52, (metal, 0, .64), (metal, .175, .88),
-                    (norm(scrape), 0, .52), (chain(2, 6, .14), 0, .26)), .15, .8)
+    # A chain locking under strain. Two short teeth and one long scrape.
+    d = .48
+    scrape = norm(bp(nz(d, "strain"), 620, 4400) * swell(d, .78, 2, 2))
+    body = norm(bp(nz(d, "iron"), 250, 900) * swell(d, .6))
+    clang = modal(np.array([435., 718., 1210., 1784., 2771., 4020.]),
+                  [1, .75, .69, .5, .32, .12], np.array([.17, .12, .15, .09, .055, .03]), .34, "warning")
+    tooth = mix(.34, (norm(clang), 0, .86), (crunch(.1, .013, "catch"), 0, .68),
+                (hammer(.09, "bolt", 192, .018), 0, .58))
+    y = mix(d, (tooth, 0, .85), (tooth, .145, 1), (scrape, 0, .27), (body, 0, .39))
+    return room(np.tanh(1.25 * y), .26, .68)
+
 
 @sound(.45)
 def snort():

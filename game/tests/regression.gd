@@ -51,7 +51,7 @@ func check_flare() -> void:
 	s.cool = 0.1
 	var data := s.checkpoint()
 	var restored := Sim.new(556)
-	assert(restored.restore(data))
+	assert(restored.restore(bytes_to_var(var_to_bytes(data))))
 	for i in 120: restored._brighten(1)
 	assert(restored.flare_on == 3 and restored.tally.blaze == 2 and restored.cool == 0.1)
 	restored.flare_on = 0
@@ -65,7 +65,57 @@ func check_flare() -> void:
 	assert(legacy.flare_on == 3 and legacy.tally.blaze == 2)
 
 
+func check_warnings() -> void:
+	const DT := 1.0 / 60.0
+	for hall in DB.hall:
+		for angry in [false, true]:
+			var boss: Dictionary = DB.boss[DB.hall[hall].boss]
+			var moves: Array = boss.angry if angry else boss.moves
+			for index in moves.size():
+				var s := Sim.new(37)
+				s.start_hall(hall)
+				s.plan.clear()
+				s._start_boss()
+				s.boss_t = 0
+				s.boss_step = index
+				s.boss_mad = angry
+				s.boss_crowd = 10
+				s.safe = 9
+				s.beat_now = 10.25
+				s._boss_think(DT)
+				var warn := s.boss_wind
+				var row := s.boss_side
+				var crowd: bool = moves[index] == "crowd"
+				for tick in 160:
+					if tick > 0: s._boss_think(DT)
+					s._things(DT)
+					var landed := s.boss_side != row if crowd else s.events.any(func(e): return e[0] == "slam")
+					assert(landed == (s.boss_wind <= 0.0))
+					if landed:
+						assert(tick * DT >= warn and tick * DT < warn + DT)
+						break
+				assert(s.boss_wind == 0)
+				if not crowd: continue
+				for guarded in [false, true]:
+					s.boss_t = 0
+					s.boss_step = index
+					s.boss_guard = 2 if guarded else 0
+					s.boss_crowd = 9
+					s.mstun[s.boss] = 0
+					s.events.clear()
+					s._boss_think(DT)
+					assert(s.events.any(func(e): return e[0] == "windup" and e[3] == float(guarded)))
+					row = s.boss_side
+					for tick in 30: s._boss_think(DT)
+					s.bell = 1
+					s.ring(false, 0)
+					assert((s.boss_wind > 0) == guarded)
+					for tick in 60: s._boss_think(DT)
+					assert((s.boss_side > row) == guarded)
+
+
 func _init() -> void:
+	check_warnings()
 	check_flare()
 	for path in ["block", "miss", "entrance", "shot"]:
 		for part in ["crowd", "bonus"]:
