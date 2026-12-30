@@ -290,8 +290,12 @@ const hordeAudio = window.hordeAudio = (() => {
 			trimMusic();
 		},
 		soon(c) {
-			if ((soon === c || cue === c) && files(c).every(n => buf[n] || decoding[n])) return;
-			soon = c;
+			if ((soon === c || cue === c || home === c) && files(c).every(n => buf[n] || decoding[n])) return;
+			if (cue === 'rush' && c.startsWith('hall')) {
+				// Retain both cues through the return, just like a continuous run.
+				home = c;
+				soon = 'rush';
+			} else soon = c;
 			// Only the final rush leads to a boss. No hall reprise follows.
 			if (c === 'boss') home = '';
 			trimMusic();

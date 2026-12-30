@@ -295,8 +295,12 @@ func _process(dt: float) -> void:
 		var cue: String = {"rush": "rush", "boss": "boss", "won": "boss"}.get(sim.phase, hall)
 		# Use the event clock. Accumulated distance can lag a tick at the boundary.
 		audio.cue(cue, sim.hall_no, sim.t >= Sim.STRETCH / Sim.WALK, sim.t >= Sim.RUSH[1] / Sim.WALK)
-		if sim.phase == "walk" and sim.dist > 220.0: audio.soon("rush")
-		if sim.dist > Sim.STRETCH: audio.soon("boss")
+		# Restoring inside the first rush skips the opening hall cue.
+		# Warm the correct return even if no hall buffers survived.
+		if sim.phase == "rush":
+			audio.soon("boss" if sim.t >= Sim.STRETCH / Sim.WALK else hall)
+		elif sim.phase == "walk" and sim.dist > 220.0:
+			audio.soon("rush")
 	audio.tick(dt, _loud(), state == "pause" or (state == "menu" and (sim.phase == "dead" or _previous_run != null)))
 	view.titled = hud.note_t > 0.2 and not hud.note.is_empty()
 	if _fall_left > 0.0:

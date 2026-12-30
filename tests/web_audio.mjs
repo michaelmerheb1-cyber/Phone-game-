@@ -420,3 +420,34 @@ assert.equal(hallLayers[1].to.gain.seconds, .105);
 assert.equal(hallLayers[5].to.gain.seconds, .105);
 assert.equal(hallLayers[2].to.gain.seconds, .3);
 console.log('PASS paired bass handoff uses matched fades and leaves crowd percussion gradual');
+
+// A mid-rush restore has no home cue yet. Warm the correct hall while
+// the rush plays, then enter on the next bar with no additional decodes.
+audio.forget();
+audio.cue('rush');
+await flush();
+assert.equal(cached().length, 4);
+let decoded = 0;
+page.ctx.decodeAudioData = data => { decoded++; return decodeNow(data) };
+audio.soon('hall_belfry');
+await flush();
+assert.equal(decoded, 8);
+assert.equal(cached().length, 12);
+const rushStart = playing.at(-1).at;
+page.ctx.currentTime = rushStart + 1.2;
+audio.cue('hall_belfry');
+await flush();
+const reprise = playing.slice(-8);
+assert.equal(decoded, 8);
+assert.ok(reprise.every(source => Math.abs(source.at - rushStart - 2) < .00001));
+assert.ok(reprise.some(source => source.buffer.name.endsWith('m_tune_belfry.mp3')));
+assert.equal(cached().length, 12);
+audio.soon('rush');
+audio.cue('rush');
+await flush();
+assert.equal(decoded, 8);
+audio.soon('boss');
+await flush();
+assert.equal(cached().length, 11);
+assert.ok(!cached().includes('m_tune_belfry'));
+console.log('PASS restored rush prepares the returning hall and releases it for the boss');
