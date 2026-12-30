@@ -192,6 +192,9 @@ const hordeAudio = window.hordeAudio = (() => {
 			else if (c !== 'rush') home = soon = '';
 			trimMusic();
 			if (!ctx) return;
+			// Start the bell clock with the run. A late first download joins
+			// that clock just like any subsequent instrument.
+			if (start < 0) start = ctx.currentTime + .12;
 			const token = ++request;
 			const layers = prepare(c);
 			const enter = attempt => (attempt ? load(files(c)[0], '.mp3').then(trimMusic) : layers[0]).then(() => {
@@ -205,11 +208,12 @@ const hordeAudio = window.hordeAudio = (() => {
 					return;
 				}
 				const now = ctx.currentTime;
-				if (start < 0) start = now + .12;
-				const grid = c === 'rush' || c === 'boss' ? bar / 4 : bar;
+				const beat = bar / 4;
+				const grid = !playing || c === 'rush' || c === 'boss' ? beat : bar;
 				const gridStart = start - origin;
-				const at = playing ? gridStart + Math.ceil((now + .04 - gridStart) / grid) * grid : start;
-				const offset = playing ? Math.round((at - gridStart) / (bar / 4)) % 4 * (bar / 4) : resumeOffset;
+				const at = Math.max(start, gridStart + Math.ceil((now + .04 - gridStart) / grid) * grid);
+				const offset = playing ? Math.round((at - gridStart) / beat) % 4 * beat
+					: (resumeOffset + Math.round((at - start) / beat) * beat) % long;
 				const old = playing, mine = { cue: c, at, offset, gains: [], srcs: [] };
 				// If a supporting layer failed, keep the rhythm and join the existing
 				// loop on a later beat. A scene change invalidates pending retries.
@@ -229,7 +233,6 @@ const hordeAudio = window.hordeAudio = (() => {
 					const s = ctx.createBufferSource(), g = ctx.createGain();
 					const pre = music.pre + (b.duration > 34.01 && b.duration > long + 2.02 ? .0251 : 0);
 					s.buffer = b; s.loop = true; s.loopStart = pre; s.loopEnd = pre + long;
-					const beat = bar / 4;
 					const delay = ctx.currentTime <= at ? 0 : Math.ceil((ctx.currentTime + .02 - at) / beat) * beat;
 					const level = lin(want[i] ?? (l.from > 0 ? -60 : l.db));
 					g.gain.value = delay ? 0 : level;
@@ -317,7 +320,7 @@ const hordeAudio = window.hordeAudio = (() => {
 			song.gain.setTargetAtTime(.62, t, .015);
 			song.gain.setTargetAtTime(1, t + .5, .35);
 		},
-		at() { return start < 0 || ctx.state !== 'running' || ctx.currentTime < start ? -1 : origin + ctx.currentTime - start - (ctx.outputLatency || ctx.baseLatency || 0) }
+		at() { return start < 0 || ctx.state !== 'running' ? -1 : origin + Math.max(0, ctx.currentTime - start - (ctx.outputLatency || ctx.baseLatency || 0)) }
 	};
 	let soon = '', home = '', retryCue = '';
 	return api;

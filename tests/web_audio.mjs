@@ -363,3 +363,47 @@ await flush();
 assert.ok(cached().includes('m_tune_treasury'));
 assert.equal(deadlines.size, 0);
 console.log('PASS a stalled audio response releases its slot and retries');
+
+// The bell clock starts with the run even if the first pulse is late.
+// The first audible bar must not reset the counter or replay spent beats.
+audio.forget();
+const runStart = page.ctx.currentTime;
+let pulseReady;
+page.ctx.decodeAudioData = data => data.toString().endsWith('m_hall_pulse.mp3')
+  ? new Promise(resolve => { pulseReady = () => resolve(decodeNow(data)) })
+  : decodeNow(data);
+audio.cue('hall');
+await flush();
+assert.equal(audio.at(), 0);
+page.ctx.currentTime = runStart + 1.8;
+assert.ok(Math.abs(audio.at() - 1.68) < 1e-6);
+page.ctx.decodeAudioData = decodeNow;
+pulseReady();
+await flush();
+const firstPulse = playing.findLast(s => s.buffer.name.endsWith('m_hall_pulse.mp3'));
+assert.ok(Math.abs(firstPulse.at - runStart - 2.12) < 1e-6);
+assert.equal(firstPulse.offset, 3);
+page.ctx.currentTime = firstPulse.at;
+assert.ok(Math.abs(audio.at() - 2) < 1e-6);
+assert.ok(playing.slice(-8).every(s => s.at === firstPulse.at && s.offset === firstPulse.offset));
+console.log('PASS a slow first downbeat joins the running bell clock without rewinding');
+
+// A loop can pass while the device has no network. ArrayBuffer
+// completion still needs to choose an offset inside the loop.
+audio.forget();
+let readyRoom;
+page.ctx.decodeAudioData = data => new Promise(resolve => { readyRoom = () => resolve(decodeNow(data)) });
+const secondStart = page.ctx.currentTime;
+audio.cue('shop');
+await flush();
+page.ctx.currentTime = secondStart + 33.32;
+page.ctx.decodeAudioData = decodeNow;
+readyRoom();
+await flush();
+const room = playing.at(-1);
+assert.ok(room.buffer.name.endsWith('m_shop_room.mp3'));
+assert.ok(Math.abs(room.at - secondStart - 33.62) < 1e-6);
+assert.equal(room.offset, 2.5);
+page.ctx.currentTime = room.at;
+assert.ok(Math.abs(audio.at() - 33.5) < 1e-6);
+console.log('PASS delayed first track wraps its sample offset without wrapping the bell');

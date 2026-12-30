@@ -1,6 +1,16 @@
 extends SceneTree
 ## Drive the mixer in real time, including a stall, a loop and two changes of track.
 ## godot4 --headless --path game -s tests/beat.gd
+# Record the exact mixer sample used by tick. A second read after a
+# scheduling stall measures presentation delay as well as clock error.
+class ClockProbe extends Audio:
+	var sampled := NAN
+
+	func mixer_position(track: AudioStreamPlayer) -> float:
+		sampled = super.mixer_position(track)
+		return sampled
+
+
 func _init() -> void:
 	run.call_deferred()
 
@@ -157,7 +167,7 @@ func run() -> void:
 	assert(Audio.grade_beat(10.15, 10.40, 120) == 10.40)
 	assert(Audio.grade_beat(9.90, -1.0, 120) == 9.90)
 	assert(Audio.grade_beat(63.81, 63.88, 120) == 63.88)
-	var audio := Audio.new()
+	var audio := ClockProbe.new()
 	root.add_child(audio)
 	audio.begin()
 	for signal_name in ["windup", "windup", "gust"]:
@@ -185,6 +195,8 @@ func run() -> void:
 	var start := previous
 	var stalled := false
 	var errors: Array[float] = []
+	var clock_errors: Array[float] = []
+	var longest_read := 0
 	var count := 0
 	while Time.get_ticks_usec() - start < 8500000:
 		await process_frame
@@ -197,12 +209,18 @@ func run() -> void:
 		if t >= 6.0: audio.cue("hall")
 		elif t >= 4.0: audio.cue("boss")
 		var before := audio.beat
+		audio.sampled = NAN
+		var read_start := Time.get_ticks_usec()
 		audio.tick(minf(0.1, (now - previous) * 0.000001), 1.0, false)
 		previous = now
 		assert(audio.beat >= before)
 		if t < 0.6 or absf(t - 4.0) < 0.5 or absf(t - 6.0) < 0.5: continue
 		var track: AudioStreamPlayer = audio._songs[audio._cue]
+		assert(is_finite(audio.sampled))
+		var sampled: float = audio.sampled - audio._music.pre - audio._output_latency
 		var position := audio.mixer_position(track)
+		longest_read = maxi(longest_read, Time.get_ticks_usec() - read_start)
+		clock_errors.append(absf(wrapf(audio.beat * 60.0 / audio.bpm - sampled, -1.0, 1.0)))
 		var heard: float = position - audio._music.pre - audio._output_latency
 		var offset := wrapf(audio.beat * 60.0 / audio.bpm - heard, -1.0, 1.0)
 		errors.append(absf(offset))
@@ -211,10 +229,14 @@ func run() -> void:
 		quit(1)
 		return
 	errors.sort()
+	clock_errors.sort()
+	print("Clock at tick p99 %.1f ms, worst %.1f ms, longest paired read %.1f ms" % [
+		clock_errors[int(count * 0.99)] * 1000, clock_errors[-1] * 1000, longest_read * 0.001])
 	var p99 := errors[int(count * 0.99)]
 	var worst := errors[-1]
 	print("Samples %d, p99 %.1f ms, worst %.1f ms" % [count, p99 * 1000, worst * 1000])
 	var passed := audio.beat >= 72 and p99 <= 0.04 and worst <= 0.08
+	passed = passed and clock_errors[int(count * 0.99)] <= 0.04 and clock_errors[-1] <= 0.08
 	for song in audio._songs.values():
 		song.stop()
 	audio.queue_free()
