@@ -85,6 +85,11 @@ func _ready() -> void:
 ## How sharp and how rich the hall is drawn. The page never gives more than twice the points of the screen (web/page.html),
 ## words and buttons are drawn at that size, the hall a little smaller. "Light" is for older phones.
 func _picture() -> void:
+	# A manual choice starts a new adaptation window.
+	_frames = 0
+	_slow = 0.0
+	_eased.clear()
+	view.restore_detail()
 	var dpr := DisplayServer.screen_get_scale()
 	if OS.has_feature("web"):
 		var page := JavaScriptBridge.get_interface("window")
@@ -768,7 +773,7 @@ func _start_test() -> void:
 	sim.hot = 1.0
 	sim.phase = "rush"
 	sim.safe = 60.0
-	_test = {"t": 0.0, "part": 0, "times": [], "out": [], "shots": 0, "peak": 0, "scale": _scale}
+	_test = {"t": 0.0, "part": 0, "times": [], "out": [], "shots": 0, "peak": 0, "scale": _scale, "prior": _eased.size()}
 	_test_step()
 	hud.say("300 monsters", "Leave it alone for 20 seconds")
 
@@ -849,7 +854,7 @@ func _sample_frame(dt: float) -> void:
 			words += "95%% within %.1f ms\n%d of %d frames over 50 ms\n" % [row[1], row[2], row[3]]
 			if i == 1: words += "Shots · %d average, %d peak\n" % [row[4], row[5]]
 			words += "3D scale %d%% to %d%%\n\n" % [row[6], row[7]]
-		words += "Target · 60 fps\n%d detail reductions" % _eased.size()
+		words += "Target · 60 fps\nDetail reductions during test · %d" % (_eased.size() - int(_test.prior))
 		state = "menu"
 		hud.show_fps = false
 		screens.result("Speed test", words)
@@ -878,6 +883,11 @@ func _valid_profile(profile: Variant) -> bool:
 			if profile[key] < 0 or profile[key] != int(profile[key]): return false
 		elif typeof(profile[key]) != typeof(save[key]): return false
 	if profile.get("floors", 0) > DB.tower.size(): return false
+	for key in ["music_level", "effects_level"]:
+		if profile.get(key, 0) > 100: return false
+	for value in profile.get("marks", {}).values():
+		if typeof(value) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(value) or value < 0: return false
+	if not Sim.valid_vows(profile.get("vows", [])): return false
 	for level in profile.get("ranks", {}).values():
 		if typeof(level) not in [TYPE_INT, TYPE_FLOAT] or level < 0 or level > 3 or level != int(level): return false
 	return true

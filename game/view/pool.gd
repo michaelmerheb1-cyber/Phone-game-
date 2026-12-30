@@ -5,10 +5,12 @@ extends MultiMeshInstance3D
 
 var _at := 0
 var _size := 0
+var _capacity := 0
 var _used := 0            ## what was never written yet is not drawn
 
 
 func setup(mesh: Mesh, shader: Shader, count: int, custom := false) -> ShaderMaterial:
+	_capacity = count
 	_size = count
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
@@ -55,4 +57,18 @@ func halve() -> void:
 	multimesh.buffer = half
 	_at = (_at / 2) % _size
 	_used = mini(_size, _used / 2)
+	multimesh.visible_instance_count = _used
+
+
+## Keep the surviving debris while restoring room for new pieces.
+func restore_capacity() -> void:
+	if _size >= _capacity: return
+	var data := multimesh.buffer
+	# A full ring may wrap anywhere. Resume writing after the retained
+	# instances so every newly visible slot has actually been filled.
+	_at = _used
+	_size = _capacity
+	multimesh.instance_count = _size
+	data.resize(_size * (16 if multimesh.use_custom_data else 12))
+	multimesh.buffer = data
 	multimesh.visible_instance_count = _used

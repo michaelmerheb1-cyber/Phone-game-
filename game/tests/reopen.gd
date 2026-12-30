@@ -16,11 +16,20 @@ func run() -> void:
 	m.set_process(false)
 	# A malformed recovery copy must never replace both good profile files.
 	assert(m._valid_profile({"keeper": "bell"}))
-	for bad in [{"floors": -1}, {"floors": DB.tower.size() + 1}, {"embers": 0.5}, {"ranks": {"bell": "bad"}}]:
+	for bad in [{"floors": -1}, {"floors": DB.tower.size() + 1}, {"embers": 0.5}, {"ranks": {"bell": "bad"}},
+			{"music_level": 200}, {"effects_level": 300}, {"vows": ["dark", "dark"]},
+			{"vows": ["missing"]}, {"marks": {"toll": []}}]:
 		var profile: Dictionary = m.save.duplicate(true)
 		profile.merge(bad, true)
 		assert(not m._valid_profile(profile))
 	assert(not m._valid_run({"sim": {}, "deeds": []}))
+	var example := Sim.new(56)
+	for bad in [{"keeper": "missing"}, {"S": {}}, {"hall_no": 0}, {"hp": NAN},
+			{"runes": {"missing": 1}}, {"gates": [{}]}, {"phase": "door", "doors": []},
+			{"phase": "shop", "offers": [{}]}, {"t": INF}, {"perks": {"keeper": "invalid"}}]:
+		var record := example.checkpoint()
+		record.merge(bad, true)
+		assert(not Sim.new().restore(record))
 	comfort(m)
 	insets(m)
 	market(m)
@@ -167,6 +176,7 @@ func run() -> void:
 	tower_spending(m)
 	await fall_and_revive(m)
 	deed_rewards(m)
+	picture_reset(m)
 	m.queue_free()
 	await create_timer(0.6).timeout
 	print("PASS reopen, focus, interrupted writes, revive, single payout and six visible bosses")
@@ -575,3 +585,24 @@ func deed_rewards(m: Node) -> void:
 		m._load()
 		assert(m.save.deeds.size() == DB.deeds.size())
 		assert(int(m.save.embers) == initial + m.sim.earned() + total)
+
+
+func picture_reset(m: Node) -> void:
+	m._on_pause()
+	for i in 2: m.view.ease_off()
+	m._eased.append_array(["half the rubble", "small pieces"])
+	assert(not m.view.crumbs.visible)
+	m._start_test()
+	var prior: int = m._eased.size()
+	assert(m._test.prior == prior)
+	for j in 1260:
+		if m.state == "test": m._sample_frame(1.0 / 60.0)
+	assert(m.state == "menu" and m._eased.size() == prior)
+	var label: Label = m.screens._col.get_child(-2)
+	assert(label.text.ends_with("during test · 0"))
+	m._return_from_test()
+	m._picked("light", "")
+	m._picked("light", "")
+	assert(m.view.crumbs.visible and m.view.eased == 0 and m._eased.is_empty())
+	for pool in [m.view.litter, m.view.crumbs]:
+		assert(pool._size == pool._capacity and pool.multimesh.instance_count == pool._capacity)

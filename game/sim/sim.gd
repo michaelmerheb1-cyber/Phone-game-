@@ -2471,6 +2471,53 @@ func checkpoint() -> Dictionary:
 	return data
 
 
+static func valid_vows(list: Array) -> bool:
+	var seen := {}
+	for id in list:
+		if not id is String or seen.has(id) or not DB.vows.any(func(v): return v.id == id): return false
+		seen[id] = true
+	return true
+
+
+# Reject incomplete records before replacing the last usable checkpoint.
+func _valid_build(data: Dictionary) -> bool:
+	if data.hall_no < 1 or not DB.keeper.has(data.keeper) or not valid_vows(data.vows): return false
+	for value in data.values():
+		if value is float and not is_finite(value): return false
+	for pair in [[data.runes, DB.rune], [data.gems, DB.gem], [data.items, DB.item]]:
+		for id in pair[0]:
+			if not pair[1].has(id) or not pair[0][id] is int or pair[0][id] < 0: return false
+	for id in data.rune_gems:
+		if not DB.rune.has(id): return false
+	for id in data.evolved:
+		if not DB.evolve.has(id): return false
+	for mods in [data.S] + data.perks.values():
+		if not mods is Dictionary: return false
+		for value in mods.values():
+			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value): return false
+	if not data.S.has_all(["weight_now", "armor_now", "hp", "regen_now", "damage", "firerate", "steer", "body", "shot_r", "shot_v", "scatter", "bell_time_now", "bell_len", "bell_hit", "bell_far", "flare_len", "flare_kills", "goldx"]) or data.S.hp <= 0 or data.S.bell_time_now <= 0: return false
+	for gate in data.gates:
+		if not gate is Dictionary or not gate.has_all(["kind", "at", "z", "used", "l", "r"]): return false
+		for option in [gate.l, gate.r]:
+			match gate.kind:
+				"rune":
+					if not DB.rune.has(option): return false
+				"gem":
+					if not DB.gem.has(option): return false
+				"surge":
+					if not option is Dictionary or not option.has_all(["s", "m"]): return false
+				_: return false
+	if data.phase == "door" and data.doors.is_empty(): return false
+	for id in data.doors:
+		if not DB.hall.has(id): return false
+	if data.phase == "shop":
+		for offer in data.offers:
+			if not offer is Dictionary or not offer.has_all(["kind", "id", "price", "sold", "seals"]): return false
+			if offer.kind not in ["item", "gem"]: return false
+			if not (DB.item if offer.kind == "item" else DB.rune).has(offer.id): return false
+	return true
+
+
 func restore(data: Dictionary) -> bool:
 	# Earlier runs already paid for any theft at windup.
 	if not data.has("stolen"):
@@ -2488,6 +2535,7 @@ func restore(data: Dictionary) -> bool:
 	for key in fields:
 		if not data.has(key) or typeof(data[key]) != typeof(fields[key]): return false
 		if typeof(fields[key]) in [TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_FLOAT32_ARRAY] and fields[key].size() != data[key].size(): return false
+	if not _valid_build(data): return false
 	if data.n < 0 or data.n > MAX_M or data.sn < 0 or data.sn > MAX_S or not DB.hall.has(data.hall_id): return false
 	if data.phase not in ["walk", "rush", "boss", "won", "spare", "keep", "shop", "door", "dead"]: return false
 	if data.boss < -1 or data.boss >= data.n or (data.phase == "boss" and data.boss < 0): return false

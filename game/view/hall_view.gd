@@ -29,6 +29,15 @@ func ease_off() -> void:
 		litter.halve()
 		crumbs.halve()
 	elif eased == 2: crumbs.visible = false
+
+
+func restore_detail() -> void:
+	eased = 0
+	litter.restore_capacity()
+	crumbs.restore_capacity()
+	crumbs.visible = _home == null
+
+
 var flash := Pool.new()
 var shots: MultiMeshInstance3D
 var halo: MultiMeshInstance3D

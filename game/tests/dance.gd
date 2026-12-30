@@ -13,11 +13,12 @@ func _go() -> void:
 	main.set_process(false)
 	main.save.runs = 9
 	main._start()
-	var g: Sim = main.sim
-	g.rng.seed = int(a.seed)
+	# Seed the opening rows too. They affect the later wave queue.
+	var g := Sim.new(int(a.seed))
+	main.sim = g
 	g.hall_no = int(a.no)
 	g.start_hall(a.hall)
-	main.view.enter_hall()
+	main._attach()
 	var v: HallView = main.view
 	var t := 0.0
 	var line := {}      # monster -> [where it came in, how far it ever got off that]
@@ -32,6 +33,7 @@ func _go() -> void:
 		t += 1.0 / 60.0
 		var beat := t * 2.0
 		v.draw(1.0 / 60.0, beat)
+		g.events.clear()  # match the game loop and consume each event once
 		if g.dance() < 0.95: continue
 		for i in g.n:
 			if not was.has(g.mid[i]) or i == g.boss: continue
@@ -62,6 +64,7 @@ func _go() -> void:
 		far = maxf(far, w[1])
 		if w[1] > 0.02: off[w[2]] = off.get(w[2], 0) + 1
 	print("lines: ", line.size(), " monsters, farthest anyone got from its own line: ", snappedf(far * 100.0, 0.1), " cm; more than 2 cm: ", off)
+	assert(not lean.is_empty() and far <= 0.02)
 	for id in lean:
 		print("--- ", id)
 		for k in lean[id]:
