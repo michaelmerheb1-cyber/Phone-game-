@@ -106,6 +106,11 @@ console.log('PASS late music layer joins on beat without restarting drums or lea
 // A crowded volley must not erase attack timing or the bell response.
 audio.mix(1, 1);
 playing[0].onended();
+audio.play('ratchet', -14, 1, false);
+assert.equal(playing.at(-1).buffer.name, 'sounds/ratchet.wav');
+assert.equal(playing.at(-1).playbackRate.value, 1);
+assert.equal(playing.at(-1).to.to, fx);
+playing.at(-1).onended();
 const volley = playing.length;
 for (let i = 0; i < 13; ++i) audio.play('shot', -12, 1, false);
 assert.equal(playing.length - volley, 12);

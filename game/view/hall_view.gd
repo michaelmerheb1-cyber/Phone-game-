@@ -2566,7 +2566,11 @@ func _events() -> void:
 		hero.shot(clampf(9.0 / maxf(4.0, sim.fire_rate()), 0.18, 1.0))
 		var m := muzzle()
 		flash.add(Vector3(clock, 0.07, 6), Vector3(0.40 * gun_size + 0.10 * randf(), 0, 0), Vector3(0 if randf() < 0.5 else 1, scroll, randf()), m)
-		heard.emit("fire_" + gun_kind, float(sim.fired))
-		if sim.fired_pairs > 0: heard.emit("spread", float(sim.fired_pairs))
+		if sim.fired_report:
+			heard.emit("fire_" + gun_kind, float(sim.fired))
+			if sim.fired_pairs > 0: heard.emit("spread", float(sim.fired_pairs))
+			if sim.fired_burst: heard.emit("ratchet", 1.0)
 	sim.fired = 0
 	sim.fired_pairs = 0
+	sim.fired_report = false
+	sim.fired_burst = false

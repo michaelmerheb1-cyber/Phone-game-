@@ -183,7 +183,7 @@ func play(k: String, amount := 1.0) -> void:
 
 # Repeated sounds compete for the same space as the beat. Keep isolated
 # hits at their original level, especially the first shots of a new run.
-const RAPID_DB := {"spread": 11.0, "shot": 8.0, "hit": 7.0, "die": 7.0, "heavy": 4.0, "laser": 4.0, "zap": 9.0, "block": 5.0, "lamp": 3.0}
+const RAPID_DB := {"ratchet": 8.0, "spread": 11.0, "shot": 8.0, "hit": 7.0, "die": 7.0, "heavy": 4.0, "laser": 4.0, "zap": 9.0, "block": 5.0, "lamp": 3.0}
 
 
 func _one(k: String, louder: float, pitch := 1.0) -> void:

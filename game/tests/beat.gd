@@ -243,7 +243,7 @@ func check_warning_mix(audio: Audio) -> void:
 	audio._t += 1.0
 	audio.play("spread", 20)
 	assert(is_equal_approx(ports.volume_db, narrow + 2.0))
-	for key in ["spread", "shot", "hit", "heavy", "kill1", "masskill"]:
+	for key in ["ratchet", "spread", "shot", "hit", "heavy", "kill1", "masskill"]:
 		audio._t += 1.0
 		audio._one(key, 0.0)
 		var base: float = audio._players[key].volume_db

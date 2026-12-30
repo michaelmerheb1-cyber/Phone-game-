@@ -35,6 +35,7 @@ func run() -> void:
 	inspect_stats(m)
 	market(m)
 	carrier_labels(m)
+	burst_reports(m)
 	burst_visibility(m)
 	shot_density(m)
 	m._start()
@@ -971,6 +972,43 @@ func shot_launch(m: Node) -> void:
 	assert(s.restore(record))
 	v._draw_shots(0)
 	assert(is_equal_approx(v._sbuf[15], -1.8 - s.sz[0]))
+
+
+func burst_reports(m: Node) -> void:
+	var sounds: Array = []
+	var capture := func(key: String, _amount: float):
+		if key.begins_with("fire_") or key in ["spread", "ratchet"]: sounds.append(key)
+	m.view.heard.connect(capture)
+	for ticks in [1, 2, 3, 4]:
+		m._start()
+		var s: Sim = m.sim
+		s.add_rune("triple")
+		s.add_rune("side", 6)
+		sounds.clear()
+		for frame in ceili(6.0 / ticks):
+			for tick in ticks: s._gun(1.0 / 60)
+			m.view._events()
+		assert(s.volley == 3 and s.sn == 39)
+		assert(sounds.size() == 3 and sounds[0].begins_with("fire_"))
+		assert(sounds[1] == "spread" and sounds[2] == "ratchet")
+	m.view.heard.disconnect(capture)
+	var test := Sim.new(41)
+	test.add_rune("triple")
+	test._gun(0.0)
+	var data := test.compact_checkpoint()
+	assert(not data.has("fired_burst") and not data.has("fired_report"))
+	assert(test.restore(data) and not test.fired_burst and not test.fired_report)
+	for tick in 4: test._gun(1.0 / 60)
+	assert(test.volley == 3 and not test.fired_report)
+	# Old checkpoints have no timed sound. Preserve their regular gun reports.
+	for pending in data.burst_q: pending.resize(4)
+	assert(test.restore(data))
+	for tick in 4: test._gun(1.0 / 60)
+	assert(test.volley == 3 and test.fired_report and not test.fired_burst)
+	test.S.firerate = 35.0
+	test.cool = 0.0
+	test._gun(0.0)
+	assert(not test.fired_burst and test.fired_report)
 
 
 func burst_visibility(m: Node) -> void:

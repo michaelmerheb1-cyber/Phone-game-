@@ -153,7 +153,7 @@ const hordeAudio = window.hordeAudio = (() => {
 		// Leave room for transients that arrive faster than the compressor.
 		const out = ctx.createGain(); out.gain.value = .8;
 		master.connect(limit); limit.connect(out); out.connect(ctx.destination);
-		for (const n of ['click', 'bell', 'rune', 'shot', 'heavy', 'laser', 'windup', 'slam', 'hurt', 'wax', 'bell_perfect']) load(n, '.wav');
+		for (const n of ['click', 'bell', 'rune', 'shot', 'ratchet', 'heavy', 'laser', 'windup', 'slam', 'hurt', 'wax', 'bell_perfect']) load(n, '.wav');
 		if (cue) { const c = cue; cue = ''; api.cue(c) }
 		for (const n in defs) await load(n, '.wav');       // one after another, so nothing stutters
 	}

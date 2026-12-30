@@ -58,6 +58,16 @@ def hammer(d, key, low, tail):
 def shot():
     return hammer(.105, "shot", 163, .018)
 
+@sound(.137)
+def ratchet():
+    # The two follow-ups land two physics ticks apart, even when the
+    # browser presents the entire burst in a single frame.
+    d = .137
+    a = hammer(.065, "ratchet-a", 260, .010)
+    b = hammer(.065, "ratchet-b", 192, .013)
+    stop = norm(bp(nz(d, "return"), 730, 2900) * ex(d, .006))
+    return mix(d, (a, 2/60, .90), (b, 4/60, 1.0), (stop, .091, .19))
+
 @sound(.12)
 def spread():
     # Two side ports open just after the main hammer, then a brass latch

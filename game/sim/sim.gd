@@ -134,6 +134,8 @@ var beam_t := 0.0
 var trail_t := 0.0
 var dark_t := 0.0
 var moth_t := 0.0
+var fired_burst := false   ## lead has a timed pair of follow-up sounds
+var fired_report := false  ## a gun report is due on this frame
 var fired_pairs := 0       ## widest volley since the last rendered flash
 var fired := 0             ## shots made this step, for sound and flash
 
@@ -415,6 +417,8 @@ func start_hall(id: String) -> void:
 	cool = 0.0
 	fired = 0
 	fired_pairs = 0
+	fired_report = false
+	fired_burst = false
 	_leads = 0
 	boss_wind = 0.0
 	boss_guard = 0
@@ -1540,8 +1544,12 @@ func _gun(dt: float) -> void:
 	while cool <= 0.0 and sn + need <= slots:
 		cool += 1.0 / rate
 		_volley(pack, fans, pairs)
+		# The first two repeats share a single timed audio clip. Keep
+		# their flashes, collisions and visible projectiles independent.
+		var timed := burst >= 2 and rate * (1 + burst) <= tracer_limit(pairs)
+		fired_burst = fired_burst or timed
 		for b in burst:
-			burst_q.append([0.035 * (b + 1), pack, fans, pairs])
+			burst_q.append([0.035 * (b + 1), pack, fans, pairs, timed and b < 2])
 
 
 func _bursts(dt: float, slots: int) -> void:
@@ -1551,7 +1559,9 @@ func _bursts(dt: float, slots: int) -> void:
 		pending[0] -= dt
 		# Round 35 ms spacing to the nearest physics tick.
 		if pending[0] <= dt * 0.5 and sn + mini(slots, volley_size(pending[2], pending[3])) <= slots:
-			_volley(pending[1], pending[2], pending[3], false)
+			# Older saves have only the original four fields.
+			var timed := pending.size() > 4 and bool(pending[4])
+			_volley(pending[1], pending[2], pending[3], false, timed)
 			burst_q.remove_at(i)
 		else:
 			i += 1
@@ -1583,7 +1593,7 @@ static func tracer_limit(pairs: int) -> float:
 	return minf(LINES, 135.0 / (1 + spread_count(pairs)))
 
 
-func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
+func _volley(pack: float, fans: int, pairs: int, lead := true, timed := false) -> void:
 	volley += 1
 	var fourth := stat("fourth") > 0.0
 	var giant := fourth and volley % 4 == 0
@@ -1611,6 +1621,7 @@ func _volley(pack: float, fans: int, pairs: int, lead := true) -> void:
 		elif density > 1.0 and _leads > 1:
 			seen = 2.0 if density <= 2.0 and volley % 4 == 2 else 0.0
 	fired += 1
+	fired_report = fired_report or not timed
 	fired_pairs = maxi(fired_pairs, pairs)
 	var d := shot_damage() * pack
 	var r: float = S.shot_r * (1.0 + 0.12 * minf(8.0, pack - 1.0))
@@ -2812,7 +2823,7 @@ func checkpoint() -> Dictionary:
 	var data := {"random_state": rng.state}
 	for p in get_property_list():
 		if not (p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE): continue
-		if p.name in ["rng", "events", "fired_pairs", "shot_slot", "shot_serial", "_next_shot", "_head", "_nxt", "_val", "_impact", "_gem_values", "_rune_values"]: continue
+		if p.name in ["rng", "events", "fired_pairs", "fired_burst", "fired_report", "shot_slot", "shot_serial", "_next_shot", "_head", "_nxt", "_val", "_impact", "_gem_values", "_rune_values"]: continue
 		data[p.name] = get(p.name)
 	return data
 
@@ -2937,6 +2948,8 @@ func restore(data: Dictionary) -> bool:
 		if key != "random_state": set(key, data[key])
 	rng.state = data.random_state
 	fired_pairs = 0
+	fired_report = false
+	fired_burst = false
 	# Cosmetic identities are local to this session, including legacy runs.
 	for i in sn:
 		_next_shot += 1
