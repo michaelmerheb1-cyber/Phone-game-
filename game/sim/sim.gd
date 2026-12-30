@@ -198,6 +198,12 @@ var sln := PackedFloat32Array()     ## how far beside the gun its lane runs, 0 =
 var slx := PackedFloat32Array()     ## for the picture only: how far beside its place it is drawn, so that a bundle shows as one line in its middle
 var sk := PackedInt32Array()
 
+# Give each live projectile a stable slot as the dense shot list is compacted.
+# The serial distinguishes a reused slot even between two rendered frames.
+var shot_slot := PackedInt32Array()
+var shot_serial := PackedInt64Array()
+var _next_shot := 0
+
 var _head := PackedInt32Array()
 var _nxt := PackedInt32Array()
 var _val := PackedInt32Array()
@@ -228,6 +234,9 @@ func _resize_all() -> void:
 	sx.resize(MAX_S); sz.resize(MAX_S); svx.resize(MAX_S); sd.resize(MAX_S); sr.resize(MAX_S)
 	sw.resize(MAX_S); slx.resize(MAX_S); sln.resize(MAX_S)
 	sp.resize(MAX_S); sl.resize(MAX_S); sk.resize(MAX_S)
+	shot_slot.resize(MAX_S)
+	shot_serial.resize(MAX_S)
+	for i in MAX_S: shot_slot[i] = i
 	_head.resize(GX * GZ); _nxt.resize(MAX_M * 12); _val.resize(MAX_M * 12)
 
 
@@ -1370,6 +1379,8 @@ func _ring_now() -> void:
 
 func _shot(px: float, vx: float, d: float, r: float, p: int, k: int, w := 1.0, lx := 0.0, lane := 0.0, start_z := -0.9) -> void:
 	if sn >= mini(shot_cap, MAX_S): return
+	_next_shot += 1
+	shot_serial[shot_slot[sn]] = _next_shot
 	sw[sn] = w; slx[sn] = lx; sln[sn] = lane
 	sx[sn] = px; sz[sn] = start_z; svx[sn] = vx; sd[sn] = d; sr[sn] = r; sp[sn] = p; sl[sn] = 0; sk[sn] = k
 	sn += 1
@@ -2409,6 +2420,9 @@ func _shots(dt: float) -> void:
 		if sn <= 0: return      # that one ended the fight and swept the shots away
 		if dead:
 			sn -= 1
+			var retired := shot_slot[i]
+			shot_slot[i] = shot_slot[sn]
+			shot_slot[sn] = retired
 			sx[i] = sx[sn]; sz[i] = sz[sn]; svx[i] = svx[sn]; sd[i] = sd[sn]; sr[i] = sr[sn]; sw[i] = sw[sn]; slx[i] = slx[sn]; sln[i] = sln[sn]; sp[i] = sp[sn]; sl[i] = sl[sn]; sk[i] = sk[sn]
 		else:
 			i += 1
@@ -2772,7 +2786,7 @@ func checkpoint() -> Dictionary:
 	var data := {"random_state": rng.state}
 	for p in get_property_list():
 		if not (p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE): continue
-		if p.name in ["rng", "events", "_head", "_nxt", "_val", "_impact", "_gem_values", "_rune_values"]: continue
+		if p.name in ["rng", "events", "shot_slot", "shot_serial", "_next_shot", "_head", "_nxt", "_val", "_impact", "_gem_values", "_rune_values"]: continue
 		data[p.name] = get(p.name)
 	return data
 
@@ -2895,6 +2909,10 @@ func restore(data: Dictionary) -> bool:
 	for key in fields:
 		if key != "random_state": set(key, data[key])
 	rng.state = data.random_state
+	# Cosmetic identities are local to this session, including legacy runs.
+	for i in sn:
+		_next_shot += 1
+		shot_serial[shot_slot[i]] = _next_shot
 	# Runs saved before the health rebalance have cached stats. Preserve
 	# the health fraction without rounding a wounded keeper down to zero.
 	if items.has("trade_skin") or items.has("heart") or runes.has("big") or runes.has("wall") or evolved.has("tower2"):

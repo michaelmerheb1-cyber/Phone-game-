@@ -36,6 +36,7 @@ func run() -> void:
 	market(m)
 	carrier_labels(m)
 	shot_density(m)
+	shot_launch(m)
 	boss_aim(m)
 	late_floor(m)
 	lessons_and_lanes(m)
@@ -862,6 +863,42 @@ func picture_reset(m: Node) -> void:
 		assert(pool._size == pool._capacity and pool.multimesh.instance_count == pool._capacity)
 
 
+func shot_launch(m: Node) -> void:
+	m._start()
+	var s: Sim = m.sim
+	var v: HallView = m.view
+	s.n = 0
+	s._grid()
+	s.sn = 0
+	v._barrel = Vector3(0, 1.2, -1.4)
+	s._shot(0, 0, 10, 0.16, 0, Sim.HIT_SHOT, 1, 0, 0, -20.9)
+	s._shot(1, 0, 5, 0.16, 0, Sim.HIT_SHOT, 1, 0, 1, -3.0)
+	v._draw_shots(0)
+	var first := v._sbuf.duplicate()
+	s.surge_t = 1.0
+	s.add_rune("burn")
+	v.look_at_build()
+	v._barrel = Vector3(-2, 0.6, -1.8)
+	v._draw_shots(0)
+	assert(v._sbuf == first)
+	# Retire the first shot. The side round moves to index zero, and
+	# the next shot must originate from the new muzzle position.
+	s._shots(1.0 / 60.0)
+	assert(s.sn == 1 and s.sln[0] == 1.0)
+	s._shot(-2, 0, 10, 0.16, 0, Sim.HIT_SHOT, 1, 0, 0, -2.0)
+	v._draw_shots(0)
+	assert(is_equal_approx(v._sbuf[15], 1.6 + s.S.shot_v / 60.0))
+	assert(v._sbuf[7] > 1.1 and v._sbuf[8] < 0.0)
+	assert(v._sbuf[13] == 0.0 and v._sbuf[29] == 1.0)
+	assert(v._sbuf[14] == first[30] and int(v._sbuf[30] / 64) == 5)
+	assert(is_equal_approx(v._sbuf[31], 0.2) and v._sbuf[23] < 0.61)
+	var record := s.compact_checkpoint()
+	assert(not record.has("shot_slot") and not record.has("shot_serial"))
+	assert(s.restore(record))
+	v._draw_shots(0)
+	assert(is_equal_approx(v._sbuf[15], -1.8 - s.sz[0]))
+
+
 func shot_density(m: Node) -> void:
 	m._start()
 	var v: HallView = m.view
@@ -909,6 +946,15 @@ func shot_density(m: Node) -> void:
 				sides += 1
 			shown += 1
 		assert(sides >= 12 and shown > sides)
+	# Removing the last body cannot rewind the spread on existing rounds.
+	s.n = 0
+	v._draw_crowd(0.0)
+	v._draw_shots(0.0)
+	for i in v._drawn: assert(v._sbuf[i * 16 + 6] == 0.0)
+	s.sn = 0
+	s._volley(1.0, 1, 6)
+	v._draw_shots(0.0)
+	assert(v._drawn == 13 and v._sbuf[22] == 1.0)
 
 
 func lessons_and_lanes(m: Node) -> void:
@@ -967,6 +1013,7 @@ func boss_aim(m: Node) -> void:
 	m._start()
 	var s: Sim = m.sim
 	var v: HallView = m.view
+	v._barrel = Vector3(0, 1.2, -1.4)
 	for hall in DB.hall:
 		s.start_hall(hall)
 		s._start_boss()
@@ -982,7 +1029,9 @@ func boss_aim(m: Node) -> void:
 					s._shot(x, 0.0, 1.0, 0.16, 0, Sim.HIT_SHOT, 1.0, 0.0, 0.0, mid)
 				v._draw_shots(0.0)
 				assert(v._sbuf[8] > 0.0 and is_equal_approx(v._sbuf[8], v._sbuf[24]))
-				assert(v._sbuf[40] > 0.0 and v._sbuf[40] < v._sbuf[24] and v._sbuf[56] == 0.0)
+				assert(v._sbuf[40] > 0.0 and v._sbuf[40] < v._sbuf[24])
+				var miss := lerpf(v._barrel.y, 0.85, smoothstep(v._barrel.z, -16.0, mid))
+				assert(v._sbuf[56] < 0.0 and is_equal_approx(v._sbuf[55], miss))
 				var impact := v._sbuf[7] + v._sbuf[8] * (mid - end)
 				assert(is_equal_approx(impact, v._boss_target_y()))
 				if s.boss_def.id == "paymaster" and door == 1.0: assert(is_equal_approx(impact, HallView.SAFE_Y))

@@ -76,6 +76,10 @@ signal heard(what: String, amount: float)
 var _hall_mat: ShaderMaterial
 var _hbuf := PackedFloat32Array()
 var _sbuf := PackedFloat32Array()
+var _launch_id := PackedInt64Array()
+# Per-slot muzzle height, muzzle depth and remaining room for a curved launch.
+var _launch := PackedVector3Array()
+var _finish := PackedVector2Array()
 var _shbuf := PackedFloat32Array()
 const NOBODY := []
 var _stood := {}      ## how each near monster stood in the last picture: [when, how far into the dance, -, size, move, picture, picture it comes from, when the move changed]
@@ -587,6 +591,9 @@ func _make_shots() -> void:
 	shots.multimesh = mm
 	shots.custom_aabb = AABB(Vector3(-30, -10, -70), Vector3(60, 40, 90))
 	add_child(shots)
+	_launch_id.resize(Sim.MAX_S)
+	_launch.resize(Sim.MAX_S)
+	_finish.resize(Sim.MAX_S)
 	_sbuf.resize(Sim.MAX_S * 16)
 	_sbuf.fill(0.0)
 
@@ -703,6 +710,7 @@ func enter_hall() -> void:
 	_slim = 1.0
 	_few = 1.0
 	_drawn = 0
+	_launch_id.fill(-1)
 	_boom_t = -1.0
 	_boss_spark = -1.0
 	_kick = 0.0
@@ -806,8 +814,8 @@ func draw(dt: float, beats: float) -> void:
 		_boss_sum = 0.0
 	_draw_hall(dt)
 	_draw_crowd(dt)
-	_draw_shots(dt)
 	_draw_hero(dt)
+	_draw_shots(dt)
 	_draw_boss(dt)
 	_draw_things(dt)
 	_lights(dt)
@@ -1583,7 +1591,8 @@ const DYES := [["burn", 1], ["rot", 2], ["arc", 3], ["marks", 4], ["glass", 5]]
 
 func _draw_shots(dt: float) -> void:
 	var m := sim.sn
-	var from := _barrel
+	var slots := sim.shot_slot
+	var serials := sim.shot_serial
 	var style := float(["chain", "rapid", "fan", "heavy", "lens"].find(gun_kind))
 	var dye_a := 0
 	var dye_b := 0
@@ -1604,7 +1613,7 @@ func _draw_shots(dt: float) -> void:
 	var boss_x := sim.mx[sim.boss] if fighting else 0.0
 	var boss_width := sim.mr[sim.boss] if fighting else 0.0
 	var front := sim.mz[sim.boss] + boss_width if fighting else 0.0
-	var rise := _boss_target_y() - from.y if fighting else 0.0
+	var aim_y := _boss_target_y() if fighting else 0.0
 	_drawn = 0
 	for i in m:
 		if weights[i] > 0.0: _drawn += 1
@@ -1629,8 +1638,16 @@ func _draw_shots(dt: float) -> void:
 		var r := sim.sr[i]
 		_sbuf[b] = (0.30 + r * 1.15) * lone * minf(1.75 - 0.5 * few, 1.0 + 0.22 * log(many) / log(2.0)) * smoothstep(Sim.REACH - 0.5, Sim.REACH + 4.0, depth + (8.0 if fighting else 0.0))                 # width
 		_sbuf[b + 1] = 2.7 + r * 1.6               # length
-		var shape := 2 if giant and _shape_a != 3 else (_shape_a if lane == 0.0 else _shape_b)
-		if lane != 0.0 and shape == 0: shape = 11
+		var slot := slots[i]
+		if _launch_id[slot] != serials[slot]:
+			_launch_id[slot] = serials[slot]
+			_launch[slot] = Vector3(_barrel.y, _barrel.z, _fan_space)
+			var profile := 2 if giant and _shape_a != 3 else (_shape_a if lane == 0.0 else _shape_b)
+			if lane != 0.0 and profile == 0: profile = 11
+			var paint := style + 8.0 * (dye_a if lane == 0.0 else dye_b) + 64.0 * profile
+			_finish[slot] = Vector2(paint, 1.0 if boosted else 0.0)
+		var finish := _finish[slot]
+		var shape := int(finish.x / 64.0)
 		if shape > 0:
 			_sbuf[b] *= WIDER[shape]
 			_sbuf[b + 1] *= LONGER[shape]
@@ -1640,24 +1657,34 @@ func _draw_shots(dt: float) -> void:
 		_sbuf[b + 3] = px + sim.slx[i]      # out of the barrel and straight up the hall
 		_sbuf[b + 4] = lane      # signed distance from the firing lane at launch
 		_sbuf[b + 5] = 1.0
-		_sbuf[b + 6] = _fan_space
-		var height := lerpf(from.y, 0.85, smoothstep(from.z, -16.0, depth))
-		var slope := 0.0
+		# A closing crowd can force a shot into its lane early. Killing the
+		# nearest enemy must never pull that round back toward the gun.
+		var launch := _launch[slot]
+		if _fan_space < launch.z:
+			launch.z = _fan_space
+			_launch[slot] = launch
+		_sbuf[b + 6] = launch.z
+		# Recoil and dodges only affect new rounds.
+		var from := Vector3(0, launch.x, launch.y)
+		var progress := clampf((from.z - depth) / (16.0 + from.z), 0.0, 1.0)
+		var height := lerpf(from.y, 0.85, progress * progress * (3.0 - 2.0 * progress))
+		var slope := (0.85 - from.y) * 6.0 * progress * (1.0 - progress) / (16.0 + from.z)
 		if fighting:
 			# Blend the adjacent misses so a sidestep cannot snap a lane
 			# from the floor to the chest. All colliding lanes get full lift.
 			var lift := 1.0 - smoothstep(0.0, 0.85, absf(px - boss_x) - boss_width - r)
+			var rise := aim_y - from.y
 			var distance := maxf(0.1, from.z - front - r)
 			var travel := clampf(from.z - depth, 0.0, distance)
 			height = lerpf(height, from.y + rise * travel / distance, lift)
-			slope = rise * lift / distance if travel < distance else 0.0
+			slope = lerpf(slope, rise / distance if travel < distance else 0.0, lift)
 		_sbuf[b + 7] = height
 		_sbuf[b + 8] = slope
 		_sbuf[b + 10] = 1.0
 		_sbuf[b + 11] = minf(depth, from.z)
 		_sbuf[b + 12] = 1.0 if giant else 0.0
-		_sbuf[b + 13] = 1.0 if boosted else 0.0
-		_sbuf[b + 14] = style + 8.0 * (dye_a if lane == 0.0 else dye_b) + 64.0 * shape
+		_sbuf[b + 13] = finish.y
+		_sbuf[b + 14] = finish.x
 		_sbuf[b + 15] = maxf(0.0, from.z - depth)
 	_slim = lerpf(_slim, clampf(sqrt(85.0 / maxf(1.0, covered)), 0.50, 1.0), 1.0 - pow(0.88, dt * 60.0))
 	shots.visible = out > 0
