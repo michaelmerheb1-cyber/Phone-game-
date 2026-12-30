@@ -35,6 +35,7 @@ func run() -> void:
 	market(m)
 	carrier_labels(m)
 	full_crowd(m)
+	crowd_order(m)
 	m._start()
 	banner_layout(m)
 	m._process(1.0 / 60.0)
@@ -300,6 +301,39 @@ func carrier_labels(m: Node) -> void:
 			var width: float = label.get_meta("width") * label.pixel_size * icon.scale.x * unit
 			rects.append(Rect2(center.x - width / 2, 0, width, 1))
 		assert(not rects[0].intersects(rects[1]))
+
+
+# Check the actual sampled poses sent to the near and far meshes. The
+# simulation can swap an enemy to any slot when its neighbour dies.
+func crowd_order(m: Node) -> void:
+	for reverse in [false, true]:
+		m._start()
+		var sim: Sim = m.sim
+		var view: HallView = m.view
+		sim.phase = "rush"
+		sim.hot = 1.0
+		sim.n = 0
+		for k in 4:
+			var rank := 3 - k if reverse else k
+			var i := sim.spawn(DB.kind.cinderling, rank - 1.0, -20.0 if rank == 3 else -8.0)
+			if rank == 1: sim.mstun[i] = 1.0
+			if rank == 2: sim.mage[i] = 0.1
+		view._show = 1.6
+		view.draw(1.0 / 60, 32.5)
+		var crowd: HallView.Crowd = view.kinds[DB.kind.cinderling][0]
+		var seen := {}
+		for batch in [[crowd.near, crowd.nb], [crowd.far, crowd.fb]]:
+			assert(batch[0].visible)
+			for j in batch[0].multimesh.visible_instance_count:
+				var offset: int = j * 20
+				var rank := roundi(batch[1][offset + 3]) + 1
+				var action: String = ["star", "stun", "rise", "sway"][rank]
+				var clip: Array = crowd.model.clip[action]
+				for frame in [batch[1][offset + 16], batch[1][offset + 17]]:
+					assert(frame >= clip[0] and frame < clip[0] + clip[1])
+				assert((batch[1][offset + 4] > 0) == (rank == 0 or rank == 3))
+				seen[rank] = true
+		assert(seen.size() == 4)
 
 
 func full_crowd(m: Node) -> void:

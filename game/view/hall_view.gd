@@ -118,11 +118,19 @@ class Crowd:
 	var cap := 0
 	var tall := 1.0
 	var split := -14.0
+	var stride: float
+	var run_stride: float
+	var healer: bool
+	var can_run: bool
 	static var full := 0.0        ## the same, when the hall is packed
 	static var closer := 0.0      ## light picture: the full model only very near
 
 	func _init(name: String, count: int, tall: float) -> void:
 		model = Model.get_(name)
+		stride = model.head.get("stride", STRIDE)
+		run_stride = model.head.get("run_stride", STRIDE)
+		healer = model.clip.has("mend")
+		can_run = model.clip.has("run")
 		cap = count
 		self.tall = tall
 		_one(near, nb, "near", model.skin, tall)
@@ -985,12 +993,14 @@ func _draw_crowd(dt: float) -> void:
 	var dark := KEEPER_SHADOWS
 	var dn := sim.dance()
 	# once the music kicks in, the whole hall does the same move and changes it every four bars
-	var move: String = DANCES[posmod(int(floorf(beat / 16.0)), 8)]
+	var group_move: String = DANCES[posmod(int(floorf(beat / 16.0)), 8)]
 	var held := _held()
+	var rushing := sim.phase == "rush"
+	var flourish := _show > 0.0 and dn > 0.3
 	# the whole hall leans with the move it does: at the ends of a sway on the beat, at the top of a jump between two
 	var want: float = cos(beat * PI)
-	if move in ["star", "bang"]: want = sin(beat * PI)
-	elif move == "stomp": want = cos((beat - 1.5) * PI * 0.5)
+	if group_move in ["star", "bang"]: want = sin(beat * PI)
+	elif group_move == "stomp": want = cos((beat - 1.5) * PI * 0.5)
 	want = signf(want) * pow(absf(want), 0.65)
 	leaning = want if dt <= 0.0 else lerpf(leaning, want, clampf(fposmod(beat, 16.0) / 0.8, 0.05, 1.0))      # flows into the next move
 	RenderingServer.global_shader_parameter_set("crowd_lean", leaning)
@@ -1033,11 +1043,18 @@ func _draw_crowd(dt: float) -> void:
 			var gap := -sim.mr[i] - 0.45 - pz
 			id = "lunge"; q = BLOW * (1.0 - gap / 2.65) if gap > 0.0 else minf(1.0, BLOW - gap * 0.32); one = true
 		elif st == Sim.S_HIDE and clips.has("hide"): id = "hide"
-		elif clips.has("run") and (st == Sim.S_CHARGE or sim.mt[i] > 0.6 and DB.monsters[sim.mk[i]].get("act", "") == "dash"): id = "run"
-		elif st == Sim.S_WALK: into = smoothstep(0.0, 0.35, dn - 0.65 * sim.mseed[i])
-		if _show > 0.0 and kd[4] and clips.has("star") and pz > -15.0 and dn > 0.3 and not one: into = 1.0; move = "star"
-		if into >= 1.0: id = move
-		if clips.has("mend") and id not in ["stun", "rise", "die"]:
+		elif c.can_run and (st == Sim.S_CHARGE or sim.mt[i] > 0.6 and DB.monsters[sim.mk[i]].get("act", "") == "dash"): id = "run"
+		var move := group_move
+		if not one and id == "walk" and st == Sim.S_WALK:
+			# Only nearby walkers join the flourish. Neither the next row nor
+			# a stunned or charging monster should inherit this one's move.
+			if flourish and kd[4] and pz > -15.0 and clips.has("star"):
+				move = "star"
+				into = 1.0
+			else:
+				into = smoothstep(0.0, 0.35, dn - 0.65 * sim.mseed[i])
+			if into >= 1.0: id = move
+		if c.healer and id not in ["stun", "rise", "die"]:
 			id = "mend"
 			into = 0.0
 		var cl: Array = clips[id]
@@ -1051,11 +1068,13 @@ func _draw_crowd(dt: float) -> void:
 			t = f - int(f)
 		else:
 			# feet follow the floor, dances follow the music
-			var b: float = (sim.dist - pz) / (float(c.model.head.get("run_stride" if id == "run" else "stride", STRIDE)) * tall * big) + sim.mseed[i] * 7.0
-			if into > 0.0 and id not in ["walk", "run"]:      # his legs run on while the rest of him dances, in longer strides the faster he comes
+			var step_length := c.run_stride if id == "run" else c.stride
+			var b := (sim.dist - pz) / (step_length * tall * big) + sim.mseed[i] * 7.0
+			var walking := id == "walk" or id == "run"
+			if into > 0.0 and not walking:      # his legs run on while the rest of him dances, in longer strides the faster he comes
 				var wl: Array = clips.walk
-				legs_ = 1.0 + wl[0] + fposmod(-b * (0.72 if sim.phase == "rush" else 1.0), 1.0) * wl[1] + (10000.0 if sim.phase == "rush" else 0.0)
-			b = -b if id in ["walk", "run"] else (held if id == "star" else beat) / cl[3]
+				legs_ = 1.0 + wl[0] + fposmod(-b * (0.72 if rushing else 1.0), 1.0) * wl[1] + (10000.0 if rushing else 0.0)
+			b = -b if walking else (held if id == "star" else beat) / cl[3]
 			var f: float = fposmod(b, 1.0) * cl[1]
 			f0 = cl[0] + int(f)
 			f1 = cl[0] + (int(f) + 1) % int(cl[1])
