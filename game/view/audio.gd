@@ -161,6 +161,9 @@ const RAPID_DB := {"shot": 8.0, "hit": 7.0, "die": 7.0, "heavy": 4.0, "laser": 4
 func _one(k: String, louder: float, pitch := 1.0) -> void:
 	var d: Dictionary = _def[k]
 	if _t - _last.get(k, -9.0) < d.gap: return
+	# Leave room for the riff while keeping warnings and bell feedback prominent.
+	if k in ["shot", "hit", "die", "heavy", "zap", "laser", "masskill"] or k.begins_with("kill"):
+		louder -= 4.0
 	# Keep rapid volleys under the music without thinning the opening shots.
 	if RAPID_DB.has(k):
 		var density := 1.0 - smoothstep(0.07, 0.24, _t - _last.get(k, -9.0))

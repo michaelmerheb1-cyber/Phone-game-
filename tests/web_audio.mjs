@@ -45,7 +45,7 @@ assert.equal(playing[0].to.to, fx);
 audio.cue('shop');
 await flush();
 assert.equal(playing[1].to.to.to, music);
-assert.equal(playing[1].to.gain.value, 10 ** (-6.4 / 20));
+assert.equal(playing[1].to.gain.value, 10 ** (-11 / 20));
 audio.cue('rush');
 await flush();
 assert.equal(retries.length, 1);

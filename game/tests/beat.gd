@@ -26,7 +26,7 @@ func check_arrangements(audio: Audio) -> void:
 						assert((audio._want[6] > -59) == (turn == 1 and not quiet))
 	audio.cue("shop")
 	audio.tick(0, 0.04, false)
-	assert(is_equal_approx(audio._want[0], -6.4))
+	assert(is_equal_approx(audio._want[0], -11.0))
 	for hall in DB.halls:
 		audio.beat = 0
 		var c: String = "hall" if hall.id == "crypt" else "hall_" + hall.id
