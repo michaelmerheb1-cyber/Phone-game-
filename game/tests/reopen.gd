@@ -60,8 +60,15 @@ func run() -> void:
 		m.sim.step(1.0 / 60)
 		old.step(1.0 / 60)
 	assert(m.sim.mx == old.mx and m.sim.hp == old.hp)
+	m._checkpoint()
+	var stale := FileAccess.get_file_as_bytes(m.RUN_FILE)
 	m.sim.phase = "dead"
 	m._between()
+	assert(not m._recover())
+	# A crash between profile commit and checkpoint cleanup can leave
+	# either copy on disk. A subsequent revive still has to work.
+	assert(m._replace_file(m.RUN_FILE + ".bak", stale))
+	m._load()
 	assert(not m._recover())
 	var paid := int(m.save.embers)
 	assert(paid > 0)
@@ -74,9 +81,13 @@ func run() -> void:
 	m._load()
 	assert(m.save.embers == paid and m._recover())
 	assert(m.sim.revived and m.sim.safe == 3.0)
+	stale = FileAccess.get_file_as_bytes(m.RUN_FILE + ".bak")
 	m.sim.phase = "dead"
 	m._between()
 	assert(m.save.embers == paid and not m._recover())
+	assert(m._replace_file(m.RUN_FILE, stale))
+	m._load()
+	assert(not m._recover())
 	# Saving the correct simulation is insufficient if the model stays hidden.
 	for hall in DB.hall:
 		m._start()
@@ -208,6 +219,31 @@ func market(m: Node) -> void:
 	var door: String = m.sim.doors[0]
 	for i in 2: m._picked("door", door)
 	assert(m._recover() and m.sim.hall_no == 2 and m.sim.hall_id == door)
+
+	# The story has ended. Even a repeat Belfry now offers a real choice.
+	for spare in ["0", "1"]:
+		m._start()
+		var run: Sim = m.sim
+		run.endless = true
+		run.hall_no = 7
+		run.wins = 6
+		run.wicks = 5
+		run.vows = ["full", "dark"]
+		run.start_hall("belfry")
+		run._start_boss()
+		run._boss_down()
+		run.won_t = 3.3
+		run.step(1.0 / 60)
+		m._between()
+		assert(m.screens._name == "spare")
+		var before := run.earned()
+		var money := run.gold
+		var details: String = m.screens._col.get_child(3).text
+		assert("9 extra embers" in details and "1750 gold" in m.screens._col.get_child(5).text)
+		for i in 2: m._picked("spare", spare)
+		assert(m._recover() and m.screens._name == "keep" and m.sim.wicks == 5)
+		assert(m.sim.earned() == before + (9 if spare == "1" else 0))
+		assert(m.sim.gold == money + (1750 if spare == "0" else 0))
 
 
 func carrier_labels(m: Node) -> void:

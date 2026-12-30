@@ -314,11 +314,11 @@ func count(what: String) -> void:
 
 
 ## Embers this run brings home for the tower.
-func earned() -> int:
+func earned(extra_embers := 0) -> int:
 	var far := (hall_no - 1) + minf(1.0, t / length)
 	# Earn the opening three over the first quarter of the Crypt.
 	var opening := mini(3, floori(far * 12.0))
-	return int(roundf((opening + far * 15.0 + kills / 220.0 + embers + wins * 14.0) * (1.0 + 0.4 * vows.size())))
+	return int(roundf((opening + far * 15.0 + kills / 220.0 + embers + extra_embers + wins * 14.0) * (1.0 + 0.4 * vows.size())))
 
 
 ## Two runes that belong together turn into one new thing the moment you hold both.
@@ -1678,11 +1678,20 @@ var won_t := 0.0
 
 # ------------------------------------------------------------------ between halls
 
+const ENDLESS_EMBERS := 5
+
+
+func snuff_gold() -> int:
+	return 250 * hall_no
+
+
 func spare(yes: bool) -> void:
-	if yes:
+	if yes and endless:
+		embers += ENDLESS_EMBERS
+	elif yes:
 		wicks += 1
 	else:
-		gold += 250.0 * hall_no
+		gold += snuff_gold()
 	ev("choice")
 	phase = "keep"
 
@@ -1795,7 +1804,7 @@ func step(dt: float) -> void:
 	if phase == "won":
 		won_t += dt
 		_hero(dt)
-		if won_t > 3.3: phase = "spare" if hall_id != "belfry" else "keep"
+		if won_t > 3.3: phase = "spare" if endless or hall_id != "belfry" else "keep"
 		return
 	t += dt
 	if phase != "boss":

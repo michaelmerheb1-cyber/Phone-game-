@@ -17,7 +17,7 @@ var pause_b := Button.new()
 var exile_b := Button.new()
 var _exiled_in := 0           ## the hall after which he was last asked
 var state := "title"            ## title, play, pause, menu, test
-var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "music_level": 100, "effects_level": 80, "vibration": true, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0, "marks": {}, "found": [], "ranks": {}, "light": false, "known": {}}
+var save := {"best": 0, "embers": 0, "auto": false, "sound": true, "music_level": 100, "effects_level": 80, "vibration": true, "floors": 0, "keeper": "bell", "vows": [], "deeds": [], "runs": 0, "paid_stage": 0, "marks": {}, "found": [], "ranks": {}, "light": false, "known": {}}
 var tower := Tower.new()
 var gain := 0                  ## embers the last run brought home
 var _down := {}                ## tap candidates, keyed by touch index
@@ -321,11 +321,10 @@ func _between(resume_runes := false) -> void:
 			else: screens.shop()
 		"door": screens.door()
 		"dead":
-			_discard_run()
 			_bank()
 			var best := gain > 0 and sim.hall_no > int(save.best)
 			if best: save.best = sim.hall_no
-			_store()
+			_close_run()
 			screens.dead(best, gain, _new_deeds, save)
 		_: return
 	state = "menu"
@@ -483,9 +482,8 @@ func _picked(what: String, id: String) -> void:
 				save["quiet_room"] = true
 				audio.play("bell_perfect")
 			if what == "finish":
-				_discard_run()
 				_bank()
-				_store()
+				_close_run()
 				_demo()
 				screens.title(save, "+%d embers brought home" % gain)
 			else:
@@ -915,11 +913,24 @@ func _flush_web() -> void:
 	if OS.is_userfs_persistent(): JavaScriptBridge.force_fs_sync()
 
 
-func _store() -> void:
+func _store() -> bool:
 	var bytes := JSON.stringify(save).to_utf8_buffer()
 	if _replace_file(SAVE, bytes):
 		_replace_file(SAVE + ".bak", bytes)
 		_sync_web()
+		return true
+	return false
+
+
+# Each run can pay twice, once before a revive and once after.
+# Save the receipt with the payout before deleting either checkpoint.
+func _stage(runs: int, revived: bool) -> int:
+	return 2 * runs + int(revived) + 1
+
+
+func _close_run() -> void:
+	save.paid_stage = _stage(int(save.runs), sim.revived)
+	if _store(): _discard_run()
 
 
 const RUN_FILE := "user://run-v1.bin"
@@ -973,6 +984,7 @@ func _resume_file(path: String) -> bool:
 	if not _valid_run(data): return false
 	var resumed := Sim.new()
 	if not resumed.restore(data.sim) or resumed.phase == "dead": return false
+	if _stage(data.runs, resumed.revived) <= int(save.paid_stage): return false
 	sim = resumed
 	_run_of = sim
 	_banked = data.bank

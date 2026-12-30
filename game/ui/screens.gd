@@ -629,9 +629,12 @@ func spare() -> void:
 	c.add_child(Kit.label(sim.boss_def.name, 40, Kit.INK, true))
 	c.add_child(Kit.label("Its flame still burns in the wax.", 20, Kit.SOFT))
 	c.add_child(_b("Spare the flame", "spare", "1"))
-	c.add_child(Kit.label("Get a wick. Five wicks open another ending. You have %d." % sim.wicks, 16, Kit.SOFT))
+	var reward := "Get a wick. Five wicks open another ending. You have %d." % sim.wicks
+	if sim.endless:
+		reward = "Bring %d extra embers home to the tower." % (sim.earned(Sim.ENDLESS_EMBERS) - sim.earned())
+	c.add_child(Kit.label(reward, 16, Kit.SOFT))
 	c.add_child(_b("Put it out", "spare", "0", false))
-	c.add_child(Kit.label("Get %s gold." % DB.short(250.0 * sim.hall_no), 16, Kit.SOFT))
+	c.add_child(Kit.label("Get %d gold." % sim.snuff_gold(), 16, Kit.SOFT))
 
 
 class WickLights extends Control:
