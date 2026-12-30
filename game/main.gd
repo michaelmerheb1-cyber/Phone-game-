@@ -306,7 +306,7 @@ func _loud() -> float:
 
 
 ## Opens the right screen when a hall ends.
-func _between() -> void:
+func _between(resume_runes := false) -> void:
 	match sim.phase:
 		"spare": screens.spare()
 		"keep":
@@ -314,7 +314,7 @@ func _between() -> void:
 				screens.ending()
 			else: screens.keep()
 		"shop":
-			if _exiled_in != sim.hall_no and sim.exiles > 0:
+			if resume_runes or (_exiled_in != sim.hall_no and sim.exiles > 0):
 				_exiled_in = sim.hall_no
 				_from = "shop"
 				screens.runes("shop")
@@ -418,7 +418,10 @@ func _picked(what: String, id: String) -> void:
 		"resume": _resume()
 		"runes": screens.runes(id)
 		"runes_done":
-			if id == "shop": screens.shop()
+			if id == "shop":
+				if sim.phase != "shop" or screens._name != "runes": return
+				screens.shop()
+				_checkpoint()
 			elif id == "play": _resume()
 			else: screens.pause(save.auto, save.sound, save.light)
 		"favor":
@@ -469,6 +472,7 @@ func _picked(what: String, id: String) -> void:
 			sim.phase = "dead"
 			_between()
 		"spare":
+			if sim.phase != "spare" or id not in ["0", "1"]: return
 			sim.spare(id == "1")
 			state = "play"
 		"finish", "endless":
@@ -489,24 +493,32 @@ func _picked(what: String, id: String) -> void:
 				_checkpoint()
 				screens.keep()
 		"keep":
+			if sim.phase != "keep" or screens._name != "keep": return
+			if not sim.runes.has(id) and not (id == "" and sim.runes.is_empty()): return
 			sim.keep(id)
 			state = "play"
 		"buy":
+			if sim.phase != "shop" or screens._name != "shop": return
+			if not id.is_valid_int() or int(id) < 0 or int(id) >= sim.offers.size(): return
 			if sim.buy(int(id)): audio.play("buy")
 			screens.shop()
 		"restock":
+			if sim.phase != "shop" or screens._name != "shop": return
 			sim.restock()
 			screens.shop()
 		"leave":
+			if sim.phase != "shop" or screens._name != "shop": return
 			sim.leave_shop()
 			_store()
 			state = "play"
 		"door":
+			if sim.phase != "door" or id not in sim.doors: return
 			sim.enter(id)
 			state = "play"
 			screens.close()
 			hud.say("Hall %d" % sim.hall_no, DB.hall[id].name)
-		"revive": _pretend_ad()
+		"revive":
+			if sim.phase == "dead" and not sim.revived: _pretend_ad()
 		"test": _start_test()
 		"back_to_run": _return_from_test()
 	if what in ["play", "buy", "restock", "exile", "favor", "door", "revive", "leave", "keep", "spare"]: _checkpoint()
@@ -924,6 +936,7 @@ func _checkpoint() -> void:
 	if sim == null or sim.phase == "dead" or state in ["test", "title", "warm"] or bot_plays: return
 	_until_save = 5.0
 	var bytes := var_to_bytes({"sim": sim.checkpoint(), "lesson": hud.lesson_state(),
+		"shop_runes": sim.phase == "shop" and screens._name == "runes",
 		"bank": _banked if _run_of == sim else 0,
 		"deeds": _new_deeds if _run_of == sim else [], "exiled": _exiled_in, "runs": int(save.runs)})
 	# Same length-prefixed format as FileAccess.store_var in existing saves.
@@ -973,6 +986,7 @@ func _resume_file(path: String) -> bool:
 	hud.coach = save.runs <= 5
 	hud.show_fps = false
 	state = "play"
-	_between()
+	# A reload during the shop's rune choice must not dismiss it.
+	_between(data.get("shop_runes", false) == true)
 	if state == "play": _on_pause()
 	return true

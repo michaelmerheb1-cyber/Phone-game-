@@ -21,6 +21,7 @@ func run() -> void:
 		profile.merge(bad, true)
 		assert(not m._valid_profile(profile))
 	assert(not m._valid_run({"sim": {}, "deeds": []}))
+	market(m)
 	carrier_labels(m)
 	full_crowd(m)
 	m._start()
@@ -154,6 +155,46 @@ func run() -> void:
 	await create_timer(0.6).timeout
 	print("PASS reopen, focus, interrupted writes, revive, single payout and six visible bosses")
 	quit()
+
+
+func market(m: Node) -> void:
+	m._start()
+	m.sim._start_boss()
+	m.sim._boss_down()
+	m.sim.events.clear()
+	m.sim.phase = "spare"
+	m.sim.add_rune("drill")
+	m.sim.gold = 5000
+	m._between()
+	for i in 2: m._picked("spare", "1")
+	assert(m.sim.wicks == 1 and m._recover() and m.screens._name == "keep")
+	m._picked("keep", "drill")
+	var rng_state: int = m.sim.rng.state
+	m._picked("keep", "drill")
+	assert(m.sim.rng.state == rng_state)
+	m._process(1.0 / 60)
+	assert(m.screens._name == "runes")
+	var star: String = m.sim.deck[0]
+	m._picked("favor", star)
+	assert(m._recover() and m.screens._name == "runes" and m.sim.favorite == star)
+	m._picked("runes_done", "shop")
+	assert(m._recover() and m.screens._name == "shop")
+	m._picked("buy", "-1")
+	m._picked("buy", "0")
+	var balance: float = m.sim.gold
+	m._picked("buy", "0")
+	assert(m._recover() and m.sim.gold == balance and m.sim.offers[0].sold)
+	var dice: int = m.sim.dice
+	m._picked("restock", "")
+	var stock: Array = m.sim.offers.duplicate(true)
+	assert(m._recover() and m.sim.dice == dice - 1 and m.sim.offers == stock)
+	m._picked("leave", "")
+	assert(m._recover() and m.screens._name == "door")
+	m._picked("door", "belfry")
+	assert(m.sim.hall_no == 1)
+	var door: String = m.sim.doors[0]
+	for i in 2: m._picked("door", door)
+	assert(m._recover() and m.sim.hall_no == 2 and m.sim.hall_id == door)
 
 
 func carrier_labels(m: Node) -> void:
