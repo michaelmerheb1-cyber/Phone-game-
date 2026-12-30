@@ -626,7 +626,13 @@ func home(t: Tower) -> void:
 func show_everything() -> void:
 	for i in DB.monsters.size(): sim.spawn(i, (i % 9 - 4) * 0.8, -8.0 - (i / 9) * 14.0)
 	for k in range(1, 9): sim.course[k] = ["alt", "nave"][k % 2]
-	sim._gate("rune", 20.0); sim._gate("gem", 26.0); sim._gate("surge", 34.0)
+	# Prime the common card layout and the outlined percentage glyphs
+	# during the existing covered draw, before the first Play tap.
+	sim._gate("gem", 20.0)
+	sim.gates[0].l = "rate"
+	sim.gates[0].r = "spread"
+	sim._gate("rune", 26.0)
+	sim._gate("surge", 34.0)
 	sim._zone(0.0, 2.0, 2.0)
 	for q in ["gem", "seal", "ember"]: sim.drops.append({"kind": q, "id": DB.gems[0].id, "x": 0.0, "z": -5.0})
 	sim._shot(0.0, 0.0, 1.0, 0.2, 0, 0)
@@ -1962,7 +1968,7 @@ func _draw_things(_dt: float) -> void:
 		for t in n.get_meta("words"):
 			t.position = Vector3(t.get_meta("x") + at.x, t.get_meta("y") + at.y, 0.06)
 			var seen_ := smoothstep(-56.0, -50.0, g.z) * (1.0 - past)
-			if not speaks: seen_ *= 0.0 if t.font_size < 120 else 0.5      # the one after it keeps quiet until this one is passed
+			if not speaks: seen_ *= 0.5 if t.get_meta("headline") else 0.0      # the one after it keeps quiet until this one is passed
 			if g.used: seen_ = 0.0
 			t.visible = seen_ > 0.001
 			t.modulate.a = seen_
@@ -2206,7 +2212,15 @@ func _gate(g: Dictionary, tag: String) -> Node3D:
 		elif g.kind == "surge": many = [[info.get("sign", info.title), 120, 1.6]]
 		else: many = [[info.title, 86, 0.65]]
 		for q in many:
-			var t := _word(q[0], q[1], px, q[2] + CLEARANCE)
+			# Share glyph pages across banners. Keep the original world
+			# dimensions and distinguish headlines independently of font size.
+			var fs: int = q[1]
+			var t := _word(q[0], 64, px, q[2] + CLEARANCE)
+			t.set_meta("headline", fs >= 120)
+			var ratio := fs / 64.0
+			t.pixel_size *= ratio
+			t.width /= ratio
+			t.outline_size = 8 if fs >= 168 else (16 if fs >= 100 else 20)
 			if g.kind == "rune" or g.kind == "gem":
 				# Long trade-offs and fractional gains must stay on their own cloth.
 				t.autowrap_mode = TextServer.AUTOWRAP_OFF

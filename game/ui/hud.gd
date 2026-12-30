@@ -215,6 +215,8 @@ func shout(t: String) -> void:
 	toast_t = 1.2
 
 
+# Fade text and outline together through alpha. Varying stroke width
+# every frame rasterizes a separate glyph set for each thickness.
 func _text(at: Vector2, t: String, fs: int, c: Color, align := 0, f: Font = Kit.TITLE, edge := 6) -> void:
 	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var p := at - Vector2(w * 0.5 * align, 0)
@@ -321,16 +323,16 @@ func _draw() -> void:
 			at_ = Vector2(clampf(hero_px.x + (half_ + 52.0) * (1.0 if right_ else -1.0), 26.0 + half_, w - 12.0 - half_), hero_px.y + 92.0)
 		var line := at_ + Vector2(0, -26.0 - up_ - fl_[4])
 		if small > 0:
-			_text(line, cost, small, Color(Color("#ffae95"), a_), 1, Kit.TEXT, int(7 * a_))
+			_text(line, cost, small, Color(Color("#ffae95"), a_), 1, Kit.TEXT, 7)
 			line.y -= 21
-		_text(line, fl_[0], font_size, Color(fl_[1], a_), 1, Kit.TITLE, int(7 * a_))
+		_text(line, fl_[0], font_size, Color(fl_[1], a_), 1, Kit.TITLE, 7)
 	if _ring_t > 0.0:
 		var a := clampf(_ring_t * 4.0, 0.0, 1.0)
 		var up := (0.9 - _ring_t) * 26.0
 		# how well it was rung stands over the bell itself
 		var guarded := sim.boss >= 0 and sim.boss_wind > 0 and sim.boss_guard > 0
 		var fs: int = _card_size(Kit.TITLE, _ring_word, 145, 18 if guarded else 21)
-		_text(Vector2(w - 12.0, stats_rect().position.y - 7.0 - up * 0.5), _ring_word, fs, Color([Color("#b8a8b8"), Color("#ffd98a"), Color("#fff2a0")][_ring_good], a), 2, Kit.TITLE, int(9 * a))
+		_text(Vector2(w - 12.0, stats_rect().position.y - 7.0 - up * 0.5), _ring_word, fs, Color([Color("#b8a8b8"), Color("#ffd98a"), Color("#fff2a0")][_ring_good], a), 2, Kit.TITLE, 9)
 	# surge
 	# one line of news at a time, always in the same place under the bars
 	var slot := top + 128.0
@@ -338,7 +340,10 @@ func _draw() -> void:
 		var p := 1.0 + 0.08 * sin(clock * 22.0)
 		var small_ := sim.boss >= 0      # at the boss it steps aside, off his face
 		var at_s := Vector2(w * 0.5, slot + 14.0) if not small_ else Vector2(52.0, slot + 62.0)
-		_text(at_s, "x%d" % int(sim.surge), int((54 if not small_ else 36) * p), Kit.BLUE, 1, Kit.TITLE, 14 if not small_ else 10)
+		# Pulse the existing glyphs without creating a new font size every frame.
+		draw_set_transform(at_s, 0.0, Vector2(p, p))
+		_text(Vector2.ZERO, "x%d" % int(sim.surge), 54 if not small_ else 36, Kit.BLUE, 1, Kit.TITLE, 14 if not small_ else 10)
+		draw_set_transform(Vector2.ZERO)
 		var wide_ := 100.0 if not small_ else 70.0
 		_bar(Rect2(at_s.x - wide_ * 0.5, at_s.y + 10.0, wide_, 11), sim.surge_fraction(), Kit.BLUE)
 		_text(at_s + Vector2(0, 43), "%.1f s" % maxf(0.1, sim.surge_t), 19, Color.WHITE, 1, Kit.TEXT, 7)
@@ -354,8 +359,8 @@ func _draw() -> void:
 		var a := clampf(note_t * 3.0, 0.0, 1.0)
 		var fs := 38
 		while fs > 26 and Kit.TITLE.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40: fs -= 2
-		_text(Vector2(w * 0.5, ny), note, fs, Color(1, 0.9, 0.72, a), 1, Kit.TITLE, int(12 * a))
-		if note_small != "": _text(Vector2(w * 0.5, ny + 28), note_small, _fit(note_small, w - 136.0), Color(1, 0.85, 0.65, a), 1, Kit.TEXT, int(7 * a))
+		_text(Vector2(w * 0.5, ny), note, fs, Color(1, 0.9, 0.72, a), 1, Kit.TITLE, 12)
+		if note_small != "": _text(Vector2(w * 0.5, ny + 28), note_small, _fit(note_small, w - 136.0), Color(1, 0.85, 0.65, a), 1, Kit.TEXT, 7)
 	if toast_t > 0.0 and count_in <= 0.0:
 		var a := clampf(toast_t * 3.0, 0.0, 1.0)
 		var age := 1.6 - toast_t
@@ -366,7 +371,7 @@ func _draw() -> void:
 		if not quiet and sim.boss >= 0:      # the window behind is bright, so the words get a plate
 			var tw := Kit.TITLE.get_string_size(toast, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 28.0
 			draw_style_box(Kit.box(Color(0.08, 0.03, 0.05, 0.85 * a), Color(Kit.BRONZE, a), 12, 2, 0), Rect2(w * 0.5 - tw * 0.5, slot - 24, tw, 34))
-		if not quiet: _text(Vector2(w * 0.5, slot), toast, 23, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, int(8 * a))
+		if not quiet: _text(Vector2(w * 0.5, slot), toast, 23, Color(1, 0.95, 0.85, a), 1, Kit.TITLE, 8)
 	if show_fps: _text(Vector2(8, foot - 12), fps_text, 13, Color("#b9ffb0"), 0, Kit.TEXT, 4)
 
 

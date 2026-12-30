@@ -1500,6 +1500,22 @@ func offer_feedback(m: Node) -> void:
 	assert(panels[0].get_shader_parameter("clearance") == HallView.CLEARANCE)
 	for label in words:
 		assert(label.visible and label.get_meta("y") > HallView.CLEARANCE)
+	# The second banner keeps its faint headline but hides the small print
+	# until the first banner clears, independent of the shared font size.
+	s._gate("gem", 42.0)
+	var next_gate: Dictionary = s.gates.back()
+	next_gate.l = "rate"
+	next_gate.r = "spread"
+	v.draw(0, 1)
+	var later: Array = v.gate_nodes[next_gate.node].get_meta("words")
+	assert(later.size() == 4)
+	for i in later.size():
+		assert(later[i].font_size == words[0].font_size)
+		assert(later[i].visible == (i % 2 == 0))
+		if later[i].visible: assert(is_equal_approx(later[i].modulate.a, 0.5))
+		var width: float = later[i].font.get_string_size(later[i].text, HORIZONTAL_ALIGNMENT_LEFT, -1, later[i].font_size).x
+		assert(width * later[i].pixel_size <= 3.321)
+	s.gates.pop_back()
 	assert(v._on_words(HallView.TALL + HallView.CLEARANCE - 0.1, gate.z + 0.1))
 	# Aim can change even after the text hands off to the HUD.
 	for lane in [-1.0, 1.0, -1.0]:
