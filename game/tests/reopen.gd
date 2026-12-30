@@ -503,3 +503,9 @@ func tower_spending(m: Node) -> void:
 			balance -= m.RANK_COST[rank]
 			m._load()
 			assert(m.save.ranks[id] == rank + 1 and m.save.embers == balance)
+			var updated: Control = m.screens._col.get_child(2 + n).get_child(0)
+			var learned := 0
+			for line in updated.get_children():
+				if line is Label and line.text.begins_with("Learned: "): learned += 1
+			assert(learned == rank + 1)
+			if rank == 2: assert(updated.get_child(-1).get_child(-1) is Label)

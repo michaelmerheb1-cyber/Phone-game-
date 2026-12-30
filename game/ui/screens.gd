@@ -334,15 +334,25 @@ func keepers(save: Dictionary, own: Array) -> void:
 			continue
 		var rank := int(save.ranks.get(k.id, 0))
 		var p := _row(k.name, k.text, "Chosen" if save.keeper == k.id else "", -1.0, save.keeper == k.id, "res://textures/keeper-%s.jpg" % k.id)
-		var all_ := ["Learn: " + k.learn, "Then: start with %s" % DB.gem[k.gift].name, "Then: start with %s" % DB.rune[k.rune].name]
-		if rank < 2: p.get_child(0).add_child(Kit.label("Later: starts with %s" % " and ".join(all_.slice(rank + 1).map(func(q): return q.trim_prefix("Then: start with "))), 16, Color("#f0cfa8"), false, false))
-		var next: String = ["Learn: " + k.learn, "Learn: start with %s" % DB.gem[k.gift].name, "Learn: start with %s" % DB.rune[k.rune].name, "Knows everything"][rank]
+		var lessons := [k.learn, "start with %s" % DB.gem[k.gift].name, "start with %s" % DB.rune[k.rune].name]
+		for i in lessons.size():
+			if i == rank: continue
+			var earned := i < rank
+			var line := ("Learned: " if earned else "Later: ") + str(lessons[i])
+			p.get_child(0).add_child(Kit.label(line, 16, Color("#b2ecc3" if earned else "#f0cfa8"), false, false))
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
 		if save.keeper != k.id: h.add_child(_b("Choose", "wear", k.id, true, 17))
-		var b := _b(next + ("\n%d embers" % [15, 40, 90][rank] if rank < 3 else ""), "rank", k.id, false, 16)
-		b.disabled = rank >= 3 or int(save.embers) < [15, 40, 90, 0][rank]
-		h.add_child(b)
+		if rank < 3:
+			var cost: int = [15, 40, 90][rank]
+			var b := _b("Learn: %s\n%d embers" % [lessons[rank], cost], "rank", k.id, false, 16)
+			b.disabled = int(save.embers) < cost
+			h.add_child(b)
+		else:
+			var done := Kit.label("Fully trained", 18, Kit.GOLD, true)
+			done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			done.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			h.add_child(done)
 		for q in h.get_children(): q.custom_minimum_size.y = 48
 		p.get_child(0).add_child(h)
 		c.add_child(p)

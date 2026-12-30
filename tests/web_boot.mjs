@@ -53,6 +53,11 @@ const tap = (x, y) => { for (const t of ['touchstart', 'touchend']) canvas.fire(
 const spin = setInterval(() => {
 	const q = queue.splice(0); if (!q.length) { if (Date.now() - t0 > 9000) { console.log('no frames asked for'); process.exit(1) } return }
 	const a = performance.now(); q.forEach(f => f(a)); const d = performance.now() - a; if (n > 60) { busy += d; worst = Math.max(worst, d) }
+	// Asset progress also requests frames. Only count frames after the loader closes.
+	if (els.load.style.display !== "none") {
+		if (Date.now() - t0 > 30000) { console.error("loader stayed open"); process.exit(1) }
+		return
+	}
 	n++;
 	if (n === 60) { const at = (process.argv[3] || '195,672').split(',').map(Number); console.log('tapping', at); tap(...at) }
 	if (n >= frames) { console.log(`ran ${n} frames, ${draws} draws, ${sounds} sounds, ${(busy / (n - 61)).toFixed(2)} ms a frame, worst ${worst.toFixed(1)}`); process.exit(0) }
