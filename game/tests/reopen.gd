@@ -229,6 +229,10 @@ func inspect_stats(m: Node) -> void:
 	m.sim.bell = 1.0
 	m._fit()
 	var strip: Rect2 = m.hud.stats_rect()
+	assert(m.hud._stat_plate.visible and m.hud._stat_plate.position == strip.position)
+	m.hud.low += 20.0
+	assert(m.hud._stat_plate.position == strip.position + Vector2.UP * 20)
+	m.hud.low -= 20.0
 	var names := ["Base damage", "Fire rate", "Armor", "Side shots"]
 	for i in names.size():
 		var touch := InputEventScreenTouch.new()
@@ -1207,6 +1211,10 @@ func offer_feedback(m: Node) -> void:
 	s.add_gem("spread")
 	hud.tick(0.01)
 	assert(hud._changes.w == 0 and s.side_shots() == 12)
+	assert(hud._last_values.w == 12)
+	s.phase = "won"
+	hud.tick(0.0)
+	assert(not hud._stat_plate.visible)
 
 
 func late_floor(m) -> void:

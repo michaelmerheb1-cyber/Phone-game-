@@ -2,7 +2,10 @@ class_name Hud
 extends Control
 ## Everything drawn over the hall while playing. Laid out for a 390 wide upright phone.
 var sim: Sim
-var low := 0.0             ## space for the home bar
+var low := 0.0:             ## space for the home bar
+	set(value):
+		low = value
+		_position_stats()
 var top := 10.0            ## space for the notch
 var show_fps := false
 var note := ""             ## big words in the middle
@@ -33,7 +36,23 @@ var _ring_good := 0
 var _dark := GradientTexture2D.new()
 
 
+# Keep the geometry of the four icons between frames. Redrawing it
+# with every beat makes the compatibility renderer rebuild its buffers.
+var _stat_plate := Node2D.new()
+var _stat_numbers := Node2D.new()
+
+
+func _position_stats() -> void:
+	_stat_plate.position = stats_rect().position
+
+
 func _ready() -> void:
+	add_child(_stat_plate)
+	_stat_plate.add_child(_stat_numbers)
+	_stat_plate.draw.connect(_draw_stat_plate)
+	_stat_numbers.draw.connect(_draw_stat_numbers)
+	resized.connect(_position_stats)
+	_position_stats()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dark.gradient = Gradient.new()
 	_dark.gradient.set_color(0, Color(0.03, 0.01, 0.05, 0.0))
@@ -72,6 +91,8 @@ func watch(run: Sim) -> void:
 	_last_stats = sim.S
 	_last_values = _live_values()
 	_changes = Vector4.ZERO
+	_stat_numbers.queue_redraw()
+	_stat_plate.visible = sim.phase in ["walk", "rush", "boss"]
 	count_in = 0.0
 	_hp = sim.hp / sim.S.hp
 	_gold = sim.gold
@@ -91,6 +112,7 @@ func _live_values() -> Vector4:
 func tick(dt: float) -> void:
 	omen_t = maxf(0.0, omen_t - dt)
 	clock += dt
+	var fading := _changes != Vector4.ZERO
 	for i in 4: _changes[i] = move_toward(_changes[i], 0.0, dt)
 	# Only compare permanent upgrades. Light, stun and temporary fire
 	# rate effects can change the displayed numbers on every frame.
@@ -101,6 +123,9 @@ func tick(dt: float) -> void:
 			if sim.S.get(key, 0.0) != _last_stats.get(key, 0.0) or (i == 1 and sim.S.get("side", 0) != _last_stats.get("side", 0)):
 				_changes[i] = signf(values[i] - _last_values[i]) * 1.25
 		_last_stats = sim.S
+	_stat_plate.visible = sim.phase in ["walk", "rush", "boss"]
+	if fading or _changes != Vector4.ZERO or values != _last_values:
+		_stat_numbers.queue_redraw()
 	_last_values = values
 	for q in floats: q[2] -= dt
 	_count(dt)
@@ -289,7 +314,6 @@ func _draw() -> void:
 			_text(line, cost, small, Color(Color("#ffae95"), a_), 1, Kit.TEXT, int(7 * a_))
 			line.y -= 21
 		_text(line, fl_[0], font_size, Color(fl_[1], a_), 1, Kit.TITLE, int(7 * a_))
-	if sim.phase in ["walk", "rush", "boss"]: _stats(w, foot)
 	if _ring_t > 0.0:
 		var a := clampf(_ring_t * 4.0, 0.0, 1.0)
 		var up := (0.9 - _ring_t) * 26.0
@@ -509,34 +533,38 @@ func stat_at(p: Vector2) -> int:
 	return clampi(floori((p.y - box.position.y - 3.0) / 26.0), 0, 3)
 
 
-func _stats(_w: float, _foot: float) -> void:
-	var box := stats_rect()
-	draw_style_box(Kit.box(Color("#190f19ed"), Kit.BRONZE, 12, 2, 0), box)
+func _draw_stat_plate() -> void:
+	_stat_plate.draw_style_box(Kit.box(Color("#190f19ed"), Kit.BRONZE, 12, 2, 0), Rect2(Vector2.ZERO, stats_rect().size))
+	for i in 4:
+		var at := Vector2(16, 16 + 26 * i)
+		var ink: Color = [Color("#ff8651"), Kit.GOLD, Color("#bcd9ff"), Color("#68efdb")][i]
+		if i > 0: _stat_plate.draw_line(at + Vector2(-9,-13), at + Vector2(58,-13), Color("#604337"))
+		match i:
+			0:
+				_stat_plate.draw_circle(at, 7, ink, false, 2, true)
+				_stat_plate.draw_circle(at, 2.6, ink)
+				for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+					_stat_plate.draw_line(at + d * 5, at + d * 10, ink, 2, true)
+			1:
+				for j in 2:
+					var v := at + Vector2(j * 7 - 6, 0)
+					_stat_plate.draw_polyline(PackedVector2Array([v + Vector2(0,-7), v + Vector2(6,0), v + Vector2(0,7)]), ink, 3, true)
+			2:
+				_stat_plate.draw_colored_polygon(PackedVector2Array([at+Vector2(-7,-6), at+Vector2(0,-9), at+Vector2(7,-6), at+Vector2(6,3), at+Vector2(0,9), at+Vector2(-6,3)]), ink)
+				_stat_plate.draw_line(at+Vector2(0,-5), at+Vector2(0,4), Color("#617b98"), 2)
+			3:
+				for j in [-1,0,1]:
+					_stat_plate.draw_line(at+Vector2(j*3,7), at+Vector2(j*7,-6), ink, 2, true)
+					_stat_plate.draw_circle(at+Vector2(j*7,-6), 2, ink)
+
+
+func _draw_stat_numbers() -> void:
 	var rate := _last_values.y
 	var base := _last_values.x
 	var armor := _last_values.z
 	var values := [DB.short(base) if base >= 100.0 else ("%.1f" % base).trim_suffix(".0"), DB.short(rate) if rate >= 100.0 else "%.1f" % rate, DB.short(armor) if absf(armor) >= 100.0 else str(snappedf(armor, 0.01)).trim_suffix(".0"), str(int(_last_values.w))]
 	for i in 4:
-		var at := box.position + Vector2(16, 16 + 26 * i)
-		var ink: Color = [Color("#ff8651"), Kit.GOLD, Color("#bcd9ff"), Color("#68efdb")][i]
-		if i > 0: draw_line(at + Vector2(-9,-13), at + Vector2(58,-13), Color("#604337"))
-		match i:
-			0:
-				draw_circle(at, 7, ink, false, 2, true)
-				draw_circle(at, 2.6, ink)
-				for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-					draw_line(at + d * 5, at + d * 10, ink, 2, true)
-			1:
-				for j in 2:
-					var v := at + Vector2(j * 7 - 6, 0)
-					draw_polyline(PackedVector2Array([v + Vector2(0,-7), v + Vector2(6,0), v + Vector2(0,7)]), ink, 3, true)
-			2:
-				draw_colored_polygon(PackedVector2Array([at+Vector2(-7,-6), at+Vector2(0,-9), at+Vector2(7,-6), at+Vector2(6,3), at+Vector2(0,9), at+Vector2(-6,3)]), ink)
-				draw_line(at+Vector2(0,-5), at+Vector2(0,4), Color("#617b98"), 2)
-			3:
-				for j in [-1,0,1]:
-					draw_line(at+Vector2(j*3,7), at+Vector2(j*7,-6), ink, 2, true)
-					draw_circle(at+Vector2(j*7,-6), 2, ink)
+		var at := Vector2(16, 16 + 26 * i)
 		var change := _changes[i]
 		var value_color := Color.WHITE
 		if not is_zero_approx(change):
@@ -545,9 +573,10 @@ func _stats(_w: float, _foot: float) -> void:
 			value_color = value_color.lerp(accent, strength)
 			var tip := at + Vector2(15, -3 * signf(change))
 			var base_y := Vector2(0, 6 * signf(change))
-			draw_colored_polygon(PackedVector2Array([tip, tip + base_y + Vector2.LEFT * 4, tip + base_y + Vector2.RIGHT * 4]), Color(accent, strength))
+			_stat_numbers.draw_colored_polygon(PackedVector2Array([tip, tip + base_y + Vector2.LEFT * 4, tip + base_y + Vector2.RIGHT * 4]), Color(accent, strength))
 		var fs := _card_size(Kit.TITLE, values[i], 36 if change else 48, 17)
-		_text(at + Vector2(56, 6), values[i], fs, value_color, 2, Kit.TITLE, 0)
+		var width := Kit.TITLE.get_string_size(values[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		_stat_numbers.draw_string(Kit.TITLE, at + Vector2(56 - width, 6), values[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, value_color)
 
 
 const CARD_GAP := 8.0
