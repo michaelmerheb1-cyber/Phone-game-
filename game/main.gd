@@ -942,12 +942,23 @@ func _replace_file(path: String, bytes: PackedByteArray) -> bool:
 # to persist the whole action together, including both mirrors and deletions.
 var _sync_pending := false
 var _recovery: JavaScriptObject
+var _hide_callback: JavaScriptObject
+
+
+func _web_hidden(_args: Array) -> void:
+	if not is_node_ready(): return
+	_on_pause()
+	# A pending menu action or focus-out checkpoint also needs to reach
+	# local storage before the browser can suspend the event loop.
+	if _sync_pending: _flush_web()
 
 
 func _restore_web() -> void:
 	if not OS.has_feature("web"): return
 	_recovery = JavaScriptBridge.get_interface("hordeRecovery")
 	if not _recovery: return
+	_hide_callback = JavaScriptBridge.create_callback(_web_hidden)
+	_recovery.onHide(_hide_callback)
 	var record = _recovery.read()
 	if not record is String or record.is_empty(): return
 	var json := JSON.new()
@@ -976,6 +987,7 @@ func _sync_web() -> void:
 
 
 func _flush_web() -> void:
+	if not _sync_pending: return
 	_sync_pending = false
 	if _recovery:
 		var run := ""

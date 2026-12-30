@@ -151,7 +151,10 @@ console.log('PASS revive fades old combat voices and preserves the clock');
 const recoveryStart = html.indexOf('window.hordeRecovery =');
 const source = html.slice(recoveryStart, html.indexOf('})();', recoveryStart) + 5);
 const storage = new Map();
-const recovery = { window: {}, localStorage: {
+const lifecycle = {};
+const listen = (event, fn) => lifecycle[event] = fn;
+const recovery = { window: {}, document: { addEventListener: listen },
+  addEventListener: listen, localStorage: {
   getItem: key => storage.get(key) ?? null,
   setItem: (key, value) => storage.set(key, value),
   removeItem: key => storage.delete(key)
@@ -159,6 +162,17 @@ const recovery = { window: {}, localStorage: {
 vm.runInNewContext(source, recovery);
 const journal = recovery.window.hordeRecovery;
 assert.equal(journal.read(), null);
+lifecycle.pagehide(); // The engine has not attached yet.
+let pauses = 0;
+journal.onHide(() => { pauses++; journal.write('paused') });
+recovery.document.hidden = false;
+lifecycle.visibilitychange();
+assert.equal(pauses, 0);
+recovery.document.hidden = true;
+lifecycle.visibilitychange();
+assert.equal(journal.read(), 'paused');
+lifecycle.pagehide();
+assert.equal(pauses, 2);
 assert.equal(journal.write('active'), true);
 assert.equal(journal.read(), 'active');
 recovery.localStorage.setItem = () => { throw Error('quota') };

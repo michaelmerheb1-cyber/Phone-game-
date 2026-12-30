@@ -47,7 +47,13 @@ prepareInstances(document.getElementById('canvas'));
 // and Godot finishing its asynchronous IndexedDB transaction.
 window.hordeRecovery = (() => {
 	const key = 'hordehall.recovery.v1';
+	let pause;
+	const interrupt = () => pause?.();
+	// Mobile browsers can freeze the page without a window blur or another frame.
+	document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt() });
+	addEventListener('pagehide', interrupt);
 	return {
+		onHide(callback) { pause = callback },
 		read() {
 			try { return localStorage.getItem(key) } catch { return null }
 		},
