@@ -30,7 +30,7 @@ var _note_t := 0.0
 var _buffer_duration := 0.0
 var _track_origin := 0.0
 var _output_latency := 0.0
-var _duck_until := 0.0
+var _duck_until := -1.0
 var _js: JavaScriptObject
 
 
@@ -133,8 +133,8 @@ func play(k: String, amount := 1.0) -> void:
 	var pitch := 0.72 if guarded else 1.0
 	if k == "lamp": pitch = [1.0, 1.125, 1.333, 1.5, 1.778, 2.0][int(amount) % 6]
 	if k in ["bell_perfect", "bell", "snort", "windup", "slam"] and _effects_db > -99.0:
+		_duck_until = _t + 0.5
 		if _js: _js.duck()
-		else: _duck_until = _t + 0.5
 	_one(k, minf(5.0, log(maxf(1.0, amount)) * 2.0) if k != "lamp" else 0.0, pitch)
 
 
@@ -150,6 +150,10 @@ func _one(k: String, louder: float, pitch := 1.0) -> void:
 	if RAPID_DB.has(k):
 		var density := 1.0 - smoothstep(0.07, 0.24, _t - _last.get(k, -9.0))
 		louder = minf(louder, 1.0) - density * RAPID_DB[k]
+	# Leave the pulse intact and clear space around the warning or bell.
+	# New volleys fade back up over the next half beat on both platforms.
+	if _t < _duck_until + 0.25 and (RAPID_DB.has(k) or k.begins_with("kill") or k == "masskill"):
+		louder -= 8.0 * (1.0 - smoothstep(0.0, 0.25, _t - _duck_until))
 	_last[k] = _t
 	pitch *= 1.0 + randf_range(-d.jitter, d.jitter)
 	if _js:

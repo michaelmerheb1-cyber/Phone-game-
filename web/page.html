@@ -71,7 +71,7 @@ const hordeAudio = window.hordeAudio = (() => {
 	let musicGain = 1, fxGain = 1, musicBus, fxBus, request = 0;
 	let ctx, master, song, start = -1, muted = false, cue = '', playing = null, want = {};
 	const voices = new Set();
-	const vital = new Set(['windup', 'slam', 'bell', 'bell_perfect', 'hurt', 'dead', 'won']);
+	const vital = new Set(['windup', 'slam', 'bell', 'bell_perfect', 'bell_weak', 'snort', 'wax', 'hurt', 'dead', 'won']);
 	function reserve(priority) {
 		if (voices.size < (priority ? 16 : 12)) return true;
 		if (!priority) return false;

@@ -46,6 +46,28 @@ func check_arrangements(audio: Audio) -> void:
 	audio.restart()
 
 
+func check_warning_mix(audio: Audio) -> void:
+	for key in ["shot", "hit", "heavy", "kill1", "masskill"]:
+		audio._t += 1.0
+		audio._one(key, 0.0)
+		var base: float = audio._players[key].volume_db
+		audio.play("windup", 0)
+		audio._t += 0.3
+		audio._one(key, 0.0)
+		assert(is_equal_approx(audio._players[key].volume_db, base - 8.0))
+		audio._t += 0.325
+		audio._one(key, 0.0)
+		assert(is_equal_approx(audio._players[key].volume_db, base - 4.0))
+		audio._t += 0.3
+		audio._one(key, 0.0)
+		assert(is_equal_approx(audio._players[key].volume_db, base))
+		audio._players[key].stop()
+	audio.play("slam")
+	audio.play("bell_perfect")
+	assert(is_equal_approx(audio._players.bell_perfect.volume_db, audio._def.bell_perfect.db))
+	for key in ["windup", "bell_perfect", "slam"]: audio._players[key].stop()
+
+
 func run() -> void:
 	var audio := Audio.new()
 	root.add_child(audio)
@@ -56,6 +78,7 @@ func run() -> void:
 		audio.play(signal_name, 1 if guarded or signal_name == "gust" else 0)
 		assert(is_equal_approx(audio._players.windup.pitch_scale, 0.72 if guarded else 1.0))
 	audio._players.windup.stop()
+	check_warning_mix(audio)
 	check_arrangements(audio)
 	audio.cue("rush")
 	audio.beat = 60.0

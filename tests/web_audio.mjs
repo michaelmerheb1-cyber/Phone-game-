@@ -121,6 +121,12 @@ assert.equal(playing.length - volley, 20);
 for (const s of burst.slice(4)) s.onended();
 audio.play('shot', -6, 1, false);
 assert.equal(playing.length - volley, 21);
+playing.at(-1).onended();
+for (let i = 0; i < 16; ++i) audio.play('click', -10, 1, true);
+for (const key of ['snort', 'wax', 'bell_weak']) {
+  audio.play(key, -6, 1, true);
+  assert.equal(playing.at(-1).buffer.name, 'sounds/' + key + '.wav');
+}
 console.log('PASS warnings and bell replace old shots at the voice limit');
 
 // A denied write must remove the old recovery copy or it could replay a payout.
